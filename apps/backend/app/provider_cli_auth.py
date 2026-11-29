@@ -40,6 +40,7 @@ class _LoginAttempt:
     sent_auth_method_answer: bool = False
     sent_open_answer: bool = False
     output: str = ""
+    diagnostic_stage: str = "starting"
 
 
 _attempts: dict[ProviderName, _LoginAttempt] = {}
@@ -177,6 +178,7 @@ async def _monitor(attempt: _LoginAttempt) -> None:
 
             attempt.output = (attempt.output + data.decode("utf-8", "replace"))[-20000:]
             readable_output = _ANSI_RE.sub("", attempt.output)
+            diagnostic_stage = "output_received"
 
             # GitHub CLI asks whether to configure Git credentials. CVKA only
             # needs the Copilot token, so answer no without requiring Git in
@@ -197,6 +199,7 @@ async def _monitor(attempt: _LoginAttempt) -> None:
                 await asyncio.sleep(0.1)
                 os.write(attempt.master_fd, b"\r")
                 attempt.sent_git_answer = True
+                diagnostic_stage = "git_auth_prompt_submitted"
             if (
                 attempt.provider == "copilot_cli"
                 and not attempt.sent_auth_method_answer
@@ -207,6 +210,7 @@ async def _monitor(attempt: _LoginAttempt) -> None:
                 await asyncio.sleep(0.2)
                 os.write(attempt.master_fd, b"\r")
                 attempt.sent_auth_method_answer = True
+                diagnostic_stage = "browser_auth_method_submitted"
             if (
                 attempt.provider == "copilot_cli"
                 and not attempt.sent_open_answer
@@ -214,11 +218,24 @@ async def _monitor(attempt: _LoginAttempt) -> None:
             ):
                 os.write(attempt.master_fd, b"\r")
                 attempt.sent_open_answer = True
+                diagnostic_stage = "browser_prompt_submitted"
 
             attempt.authorization_url = _safe_url(attempt.provider, readable_output)
             if attempt.provider == "copilot_cli":
                 code = _GITHUB_CODE_RE.search(readable_output)
                 attempt.user_code = code.group(0) if code else None
+                if attempt.user_code:
+                    diagnostic_stage = "device_code_received"
+                elif attempt.sent_auth_method_answer:
+                    diagnostic_stage = "waiting_for_device_code"
+
+            if diagnostic_stage != attempt.diagnostic_stage:
+                logger.info(
+                    "Provider CLI sign-in for %s reached stage %s",
+                    attempt.provider,
+                    diagnostic_stage,
+                )
+                attempt.diagnostic_stage = diagnostic_stage
 
             if attempt.authorization_url and (
                 attempt.provider != "copilot_cli" or attempt.user_code
