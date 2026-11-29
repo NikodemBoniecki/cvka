@@ -96,13 +96,24 @@ async def _cli_connected(provider: ProviderName) -> bool:
             *command,
             cwd="/tmp",
             stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
         )
-        await asyncio.wait_for(process.wait(), timeout=10)
+        output, _ = await asyncio.wait_for(process.communicate(), timeout=10)
     except (FileNotFoundError, TimeoutError):
         return False
-    return process.returncode == 0
+    if process.returncode != 0:
+        return False
+    result = output.decode("utf-8", "replace").strip()
+    if provider == "copilot_cli":
+        return bool(result)
+    if re.search(
+        r"\b(not logged in|not authenticated|no active session)\b", result, re.I
+    ):
+        return False
+    return bool(
+        re.search(r"\b(authenticated|logged in|login successful)\b", result, re.I)
+    )
 
 
 def _snapshot(
@@ -169,16 +180,23 @@ async def _monitor(attempt: _LoginAttempt) -> None:
             if (
                 attempt.provider == "copilot_cli"
                 and not attempt.sent_git_answer
-                and "Authenticate Git with your GitHub credentials" in readable_output
+                and re.search(
+                    r"Authenticate Git with (?:your )?(?:GitHub )?credentials",
+                    readable_output,
+                    re.I,
+                )
             ):
-                os.write(attempt.master_fd, b"n\n")
+                # gh uses a terminal selection prompt: `n` chooses No and CR
+                # submits the selection. LF alone moves the highlight but may
+                # leave the login waiting for Enter indefinitely.
+                os.write(attempt.master_fd, b"n\r")
                 attempt.sent_git_answer = True
             if (
                 attempt.provider == "copilot_cli"
                 and not attempt.sent_open_answer
                 and "Press Enter" in readable_output
             ):
-                os.write(attempt.master_fd, b"\n")
+                os.write(attempt.master_fd, b"\r")
                 attempt.sent_open_answer = True
 
             attempt.authorization_url = _safe_url(attempt.provider, readable_output)

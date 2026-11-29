@@ -66,15 +66,10 @@ export function SubscriptionCliConnection({
   const signIn = async () => {
     setWorking(true);
     setError(false);
-    const popup = window.open('about:blank', '_blank');
-    if (popup) popup.opener = null;
     try {
       const result = await startSubscriptionCliLogin(provider);
       setLogin(result);
-      if (popup && result.authorization_url) popup.location.replace(result.authorization_url);
-      else if (popup) popup.close();
     } catch {
-      popup?.close();
       setError(true);
     } finally {
       setWorking(false);
@@ -100,13 +95,13 @@ export function SubscriptionCliConnection({
             {t('settings.llmConfiguration.subscriptionCliNotConnected')}
           </StatusIndicator>
         )}
-        <Button type="button" onClick={signIn} disabled={working || connected}>
+        <Button type="button" onClick={signIn} disabled={working || pending || connected}>
           {working || pending ? (
             <SpinnerGap aria-hidden="true" className="animate-spin" />
           ) : connected ? (
             <Check aria-hidden="true" />
           ) : null}
-          {working
+          {working || pending
             ? t('settings.llmConfiguration.subscriptionCliStarting')
             : connected
               ? t('settings.llmConfiguration.subscriptionCliConnected')
