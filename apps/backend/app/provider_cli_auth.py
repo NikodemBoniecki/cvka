@@ -186,10 +186,12 @@ async def _monitor(attempt: _LoginAttempt) -> None:
                     re.I,
                 )
             ):
-                # gh uses a terminal selection prompt: `n` chooses No and CR
-                # submits the selection. LF alone moves the highlight but may
-                # leave the login waiting for Enter indefinitely.
-                os.write(attempt.master_fd, b"n\r")
+                # gh uses a terminal selection prompt. It needs time to render
+                # the `No` selection after `n` before CR submits it; sending
+                # both bytes together can leave the prompt waiting forever.
+                os.write(attempt.master_fd, b"n")
+                await asyncio.sleep(0.1)
+                os.write(attempt.master_fd, b"\r")
                 attempt.sent_git_answer = True
             if (
                 attempt.provider == "copilot_cli"
