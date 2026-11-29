@@ -314,8 +314,8 @@ class QueueManager:
             )
             job_id = job["job_id"]
             await db.update_queue_item(item["item_id"], {"job_id": job_id})
-        # The same per-operation deadline AIOperationRoute gives POST /improve.
-        async with operation_budget(settings.request_timeout_seconds):
+        # Queue jobs have a longer background deadline than interactive POSTs.
+        async with operation_budget(settings.queue_tailor_timeout_seconds):
             tailored_resume, *_ = await resumes.execute_tailoring_pipeline(
                 resume_id=item["resume_id"],
                 job_id=job_id,

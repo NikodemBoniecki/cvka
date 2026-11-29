@@ -364,6 +364,10 @@ class Settings(BaseSettings):
     # (Ollama, llama.cpp, …) often need longer than the 240s default; bounded to
     # [30, 1800]s so a stuck request can't hold a worker indefinitely.
     request_timeout_seconds: int = 240
+    # Queue work runs in the background and does not hold a browser request open.
+    # Heavy resume tailoring can make several sequential model calls, so it gets
+    # a separate, longer shared deadline than interactive API requests.
+    queue_tailor_timeout_seconds: int = 600
     preview_ttl_seconds: int = Field(default=86400, ge=60, le=604800)
 
     @field_validator("preview_ttl_seconds", mode="before")
@@ -389,6 +393,18 @@ class Settings(BaseSettings):
             # against nan/garbage. A bad env value must never crash startup.
             return 240
         return max(30, min(1800, seconds))
+
+    @field_validator("queue_tailor_timeout_seconds", mode="before")
+    @classmethod
+    def clamp_queue_tailor_timeout(cls, value: Any) -> int:
+        """Clamp queue tailoring to [60, 1800] seconds; default to 600."""
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return 600
+        try:
+            seconds = int(float(str(value).strip()))
+        except (TypeError, ValueError, OverflowError):
+            return 600
+        return max(60, min(1800, seconds))
 
     # Reasoning effort for models that support it (OpenAI gpt-5 family,
     # Anthropic Claude 3.7+, DeepSeek R1, etc.). None means "do not send the
