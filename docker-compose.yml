@@ -23,6 +23,7 @@ services:
       # Keep the host account's provider logins across backend container rebuilds.
       - copilot-auth:/home/appuser/.config/gh
       - cursor-auth:/home/appuser/.cursor
+      - cursor-config-auth:/home/appuser/.config/cursor
     #secrets:
     #  - llm_api_key
     environment:
@@ -105,4 +106,6 @@ volumes:
   copilot-auth:
     driver: local
   cursor-auth:
+    driver: local
+  cursor-config-auth:
     driver: local
