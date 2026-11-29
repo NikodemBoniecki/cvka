@@ -37,6 +37,7 @@ class _LoginAttempt:
     ready: asyncio.Event = field(default_factory=asyncio.Event)
     monitor: asyncio.Task[None] | None = None
     sent_git_answer: bool = False
+    sent_auth_method_answer: bool = False
     sent_open_answer: bool = False
     output: str = ""
 
@@ -195,6 +196,14 @@ async def _monitor(attempt: _LoginAttempt) -> None:
                 attempt.sent_git_answer = True
             if (
                 attempt.provider == "copilot_cli"
+                and not attempt.sent_auth_method_answer
+                and "How would you like to authenticate GitHub CLI?" in readable_output
+            ):
+                # The default choice is the browser/device flow.
+                os.write(attempt.master_fd, b"\r")
+                attempt.sent_auth_method_answer = True
+            if (
+                attempt.provider == "copilot_cli"
                 and not attempt.sent_open_answer
                 and "Press Enter" in readable_output
             ):
@@ -270,7 +279,6 @@ async def start_login(provider: ProviderName) -> dict:
             "github.com",
             "--git-protocol",
             "https",
-            "--web",
         ]
         environment["BROWSER"] = "true"
     else:
