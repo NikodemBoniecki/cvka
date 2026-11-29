@@ -675,7 +675,14 @@ export interface ImportedJobOffer extends JobMetadata {
 export async function importJobOfferUrl(url: string): Promise<ImportedJobOffer> {
   const res = await apiPost('/jobs/import-url', { url });
   if (!res.ok) {
-    throw new Error(`Failed to import job offer (${res.status})`);
+    let detail = '';
+    try {
+      const body = (await res.json()) as { detail?: unknown };
+      if (typeof body.detail === 'string') detail = body.detail;
+    } catch {
+      // Keep the status fallback when the server response is not JSON.
+    }
+    throw new Error(detail || `Failed to import job offer (${res.status})`);
   }
   return res.json();
 }

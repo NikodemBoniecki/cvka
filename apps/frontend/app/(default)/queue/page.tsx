@@ -208,7 +208,9 @@ export default function QueuePage() {
       setQueueSuccessMessage(t('queue.form.imported'));
     } catch (err) {
       console.error('Failed to import job offer URL', err);
-      setQueueError(t('queue.errors.importFailed'));
+      setQueueError(
+        err instanceof Error && err.message ? err.message : t('queue.errors.importFailed')
+      );
     } finally {
       setIsImportingUrl(false);
     }
