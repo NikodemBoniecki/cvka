@@ -197,7 +197,7 @@ async def _monitor(attempt: _LoginAttempt) -> None:
                 # the `No` selection after `n` before CR submits it; sending
                 # both bytes together can leave the prompt waiting forever.
                 os.write(attempt.master_fd, b"n")
-                await asyncio.sleep(0.1)
+                await asyncio.sleep(0.75)
                 os.write(attempt.master_fd, b"\r")
                 attempt.sent_git_answer = True
                 diagnostic_stage = "git_auth_prompt_submitted"
