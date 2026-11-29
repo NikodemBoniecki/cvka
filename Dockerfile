@@ -178,7 +178,7 @@ RUN useradd -m -u 1000 appuser \
 
 # Install the subscription-backed CLIs used by CVKA's Copilot and Cursor
 # providers. Authentication is stored separately in named Docker volumes.
-RUN mkdir -p /home/appuser/.config/gh /home/appuser/.cursor \
+RUN mkdir -p /home/appuser/.config/gh /home/appuser/.config/cursor /home/appuser/.cursor \
     && chown -R appuser:appuser /home/appuser
 RUN curl -fsSL https://gh.io/copilot-install | PREFIX=/usr/local bash
 RUN curl -fsSL https://cursor.com/install | HOME=/home/appuser bash \
