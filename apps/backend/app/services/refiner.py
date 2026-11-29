@@ -28,6 +28,7 @@ from app.schemas.refinement import (
     RefinementConfig,
     RefinementResult,
 )
+from app.services.ats_matching import ats_term_matches
 from app.services.resume_preservation import finalize_ai_resume
 from app.services.text_match import keyword_in_text, normalize_skill_key
 
@@ -41,7 +42,7 @@ MIN_TRUNCATION_WARNING_LENGTH = 1500
 def count_retained_keywords(keywords: list[str], resume: dict[str, Any]) -> int:
     """Count refinement keywords still present in the finalized resume."""
     text = _extract_all_text(resume)
-    return sum(keyword_in_text(keyword, text) for keyword in keywords)
+    return sum(ats_term_matches(keyword, text, resume) for keyword in keywords)
 
 
 def _extract_jd_skill_keys(
@@ -204,7 +205,7 @@ async def refine_resume(
             for keyword in (
                 keyword_analysis.injectable_keywords if keyword_analysis else []
             )
-            if keyword_in_text(keyword, _extract_all_text(current))
+            if ats_term_matches(keyword, _extract_all_text(current), current)
         ],
         alignment_violations_fixed=alignment_fixed,
         keyword_analysis=keyword_analysis,
@@ -245,9 +246,9 @@ def analyze_keyword_gaps(
     non_injectable: list[str] = []
 
     for keyword in all_jd_keywords:
-        if not keyword_in_text(keyword, tailored_text):
+        if not ats_term_matches(keyword, tailored_text, tailored):
             missing.append(keyword)
-            if keyword_in_text(keyword, master_text):
+            if ats_term_matches(keyword, master_text, master):
                 injectable.append(keyword)
             else:
                 non_injectable.append(keyword)
@@ -798,7 +799,7 @@ def calculate_keyword_match(
         return 0.0
 
     # SVC-010: Use word boundary matching instead of substring
-    matched = sum(1 for kw in all_keywords if keyword_in_text(kw, resume_text))
+    matched = sum(1 for kw in all_keywords if ats_term_matches(kw, resume_text, resume))
     return (matched / len(all_keywords)) * 100
 
 

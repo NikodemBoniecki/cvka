@@ -339,6 +339,39 @@ LLM_PROVIDER=chatgpt
 LLM_MODEL=gpt-6.1-sol  # replace with a model from your account's list in Settings
 ```
 
+### Use your ChatGPT plan on a self-hosted CVKA VM (single account)
+
+OpenAI's loopback callback returns to the computer running the browser, so a
+sign-in started on a remote VM cannot complete directly through its public
+domain. For a personal VM, sign in to ChatGPT on your local CVKA first, then
+stream the credentials to the VM through SSH. CVKA encrypts them again with the
+VM's own data key and keeps the VM's stable host ID:
+
+```bash
+# Run from apps/backend on the computer where you signed in to local CVKA.
+uv run cvka-chatgpt-transfer export | ssh YOUR_SSH_HOST \
+  'docker exec -i resume-matcher python -m app.chatgpt_transfer import'
+```
+
+Replace `YOUR_SSH_HOST` with an SSH host alias or `user@server`. The default
+Docker Compose deployment names its container `resume-matcher`; adjust the
+remote command if your container has a different name. For a non-Docker
+installation, run `uv run cvka-chatgpt-transfer import` in the remote
+`apps/backend` directory as the SSH command instead.
+
+The export refuses to print credentials directly to a terminal. Keep it piped
+to SSH as shown; the credential JSON is streamed over the encrypted SSH
+connection and is not written to a local file. The VM stores the imported
+session encrypted in `chatgpt_credentials.enc`. This transfer supports one
+ChatGPT account for the whole CVKA installation; importing a different account
+is refused while one is connected. OpenAI currently notes that transferred
+sessions do not have host-specific usage attribution or per-host revocation in
+ChatGPT settings ([self-hosted VM guidance](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms)).
+After the transfer, open the VM's CVKA Settings, select **ChatGPT plan**, choose
+a model and save the provider configuration. From then on, let the VM refresh
+and use this session. Do not run plan requests from local CVKA or disconnect its
+copied session; the local copy still holds the pre-transfer refresh token.
+
 ---
 
 ## Docker Deployment

@@ -538,9 +538,17 @@
         "processingFailed": "No se pudo convertir la foto a WebP. Prueba con otra imagen.",
         "previewAlt": "Vista previa de la foto",
         "position": "Posición de la foto",
-        "positions": { "left": "Izquierda", "center": "Centro", "right": "Derecha" },
+        "positions": {
+          "left": "Izquierda",
+          "center": "Centro",
+          "right": "Derecha"
+        },
         "size": "Tamaño de la foto",
-        "sizes": { "small": "Pequeña · 4 × 4 cm", "medium": "Mediana · 5 × 5,5 cm", "large": "Grande · 6 × 7 cm" },
+        "sizes": {
+          "small": "Pequeña · 4 × 4 cm",
+          "medium": "Mediana · 5 × 5,5 cm",
+          "large": "Grande · 6 × 7 cm"
+        },
         "crop": "Crop",
         "cropHelp": "Drag the photo to adjust the crop.",
         "zoom": "Zoom"
@@ -1254,6 +1262,8 @@
     "downloadFailedTitle": "Error de descarga",
     "renameFailedTitle": "Error al cambiar el nombre",
     "renameTitle": "Renombrar currículum",
+    "tailoredFor": "ADAPTADO A",
+    "openJobOffer": "Abrir oferta de empleo",
     "defaultBadge": "Maestro predeterminado",
     "setDefault": "Establecer como maestro predeterminado",
     "setDefaultSuccess": "Este maestro ahora es el predeterminado para la personalización.",
@@ -1593,7 +1603,13 @@
       "cooldownHint": "Pausa tras cada oferta para reducir el riesgo de alcanzar el límite de uso de tu proveedor.",
       "submit": "Añadir a la cola",
       "adding": "Añadiendo...",
-      "added": "Añadida a la cola. Pega la siguiente descripción del puesto."
+      "added": "Añadida a la cola. Pega la siguiente descripción del puesto.",
+      "jobUrlLabel": "Enlace de oferta de empleo",
+      "jobUrlPlaceholder": "Pega un enlace público de una oferta de empleo",
+      "importUrl": "Importar oferta",
+      "importingUrl": "Importando…",
+      "jobUrlHint": "CVKA completará la descripción, el puesto, la empresa y el ID. Revisa los datos antes de añadir la oferta.",
+      "imported": "Oferta importada. Elige la intensidad y añádela a la cola."
     },
     "monitor": {
       "title": "Cola",
@@ -1625,7 +1641,8 @@
       "loadFailed": "No se pudo cargar la cola.",
       "deleteFailed": "No se pudo quitar la oferta. Inténtalo de nuevo.",
       "deleteInProgress": "Esta oferta se está adaptando. Quítala cuando termine.",
-      "clearFailed": "No se pudo vaciar la cola. Inténtalo de nuevo."
+      "clearFailed": "No se pudo vaciar la cola. Inténtalo de nuevo.",
+      "importFailed": "No se pudo leer la oferta. Comprueba que el enlace sea público y válido, o pega la descripción abajo."
     }
   },
   "agentPrompt": {

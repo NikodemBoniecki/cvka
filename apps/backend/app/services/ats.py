@@ -22,6 +22,7 @@ import logging
 import re
 from typing import Any
 
+from app.services.ats_matching import ats_term_matches
 from app.services.ats_parse.roundtrip import CONDENSED_ORDER
 from app.services.text_match import keyword_in_text
 
@@ -165,7 +166,9 @@ def _compute_skills_coverage(
             continue
         skill_lower = skill.lower()
         # Direct skill list match or whole-word text match (resume_text is pre-lowercased)
-        if skill_lower in resume_skills_lower or keyword_in_text(skill, resume_text):
+        if skill_lower in resume_skills_lower or ats_term_matches(
+            skill, resume_text, content
+        ):
             matched += 1
 
     return min(100.0, (matched / len(jd_skills)) * 100)
@@ -193,12 +196,16 @@ def compute_title_match(
         else ""
     )
 
-    if keyword_in_text(role, headline.lower()):
+    # Job titles often add a specialization after a dash; the core role still
+    # gives the same recruiter-facing title signal (e.g. Product Designer).
+    core_role = re.split(r"\s+[-–—|:]\s+", role, maxsplit=1)[0].strip()
+    title_terms = list(dict.fromkeys(term for term in (role, core_role) if term))
+    if any(keyword_in_text(term, headline.lower()) for term in title_terms):
         return _TITLE_IN_HEADLINE
-    if keyword_in_text(role, summary.lower()):
+    if any(keyword_in_text(term, summary.lower()) for term in title_terms):
         return _TITLE_IN_SUMMARY
 
-    role_tokens = _title_tokens(role)
+    role_tokens = _title_tokens(core_role or role)
     if not role_tokens:
         return 0.0
     overlap = len(role_tokens & _title_tokens(headline)) / len(role_tokens)

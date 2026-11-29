@@ -9,6 +9,7 @@ import {
   addJobToQueue,
   deleteQueueItem,
   clearQueueItems,
+  importJobOfferUrl,
   parseJobMetadata,
   QueueItemInProgressError,
   type QueueItem,
@@ -84,6 +85,9 @@ export default function QueuePage() {
 
   // Form inputs
   const [jobDescriptionInput, setJobDescriptionInput] = useState('');
+  const [jobUrlInput, setJobUrlInput] = useState('');
+  const [jobSourceUrl, setJobSourceUrl] = useState('');
+  const [isImportingUrl, setIsImportingUrl] = useState(false);
   const [roleInput, setRoleInput] = useState('');
   const [companyInput, setCompanyInput] = useState('');
   const [jobReqIdInput, setJobReqIdInput] = useState('');
@@ -185,6 +189,31 @@ export default function QueuePage() {
     if (e.key === 'Enter') e.stopPropagation();
   };
 
+  const handleImportJobUrl = async () => {
+    if (!jobUrlInput.trim()) return;
+    setIsImportingUrl(true);
+    setQueueError(null);
+    setQueueSuccessMessage(null);
+    try {
+      const imported = await importJobOfferUrl(jobUrlInput.trim());
+      userEdited.current.clear();
+      if (imported.role) userEdited.current.add('role');
+      if (imported.company) userEdited.current.add('company');
+      if (imported.job_req_id) userEdited.current.add('jobReqId');
+      setJobDescriptionInput(imported.job_description);
+      setJobSourceUrl(imported.source_url);
+      setRoleInput(imported.role);
+      setCompanyInput(imported.company);
+      setJobReqIdInput(imported.job_req_id);
+      setQueueSuccessMessage(t('queue.form.imported'));
+    } catch (err) {
+      console.error('Failed to import job offer URL', err);
+      setQueueError(t('queue.errors.importFailed'));
+    } finally {
+      setIsImportingUrl(false);
+    }
+  };
+
   // Only the newest read may update the list; mutations also retire reads in flight.
   const queueRequest = useRef(0);
   // The master whose rows are on screen: a late answer about another one is dropped.
@@ -266,11 +295,14 @@ export default function QueuePage() {
         roleInput.trim() || undefined,
         companyInput.trim() || undefined,
         jobReqIdInput.trim() || undefined,
-        selectedPromptId
+        selectedPromptId,
+        jobSourceUrl || undefined
       );
       queueRequest.current++;
       setQueueItems((prev) => [newItem, ...prev.filter((i) => i.item_id !== newItem.item_id)]);
       setJobDescriptionInput('');
+      setJobUrlInput('');
+      setJobSourceUrl('');
       userEdited.current.clear();
       setRoleInput('');
       setCompanyInput('');
@@ -334,7 +366,8 @@ export default function QueuePage() {
     }
   };
 
-  const formDisabled = isAddingToQueue || !(isLlmConfigured || agentMode) || !selectedResumeId;
+  const formDisabled =
+    isAddingToQueue || isImportingUrl || !(isLlmConfigured || agentMode) || !selectedResumeId;
 
   return (
     <PageFrame>
@@ -400,8 +433,43 @@ export default function QueuePage() {
               }}
               label={t('tailor.promptLabel')}
               description={t('tailor.promptDescription')}
-              disabled={isAddingToQueue || promptLoading}
+              disabled={isAddingToQueue || isImportingUrl || promptLoading}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="queue-job-url">{t('queue.form.jobUrlLabel')}</Label>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Input
+                id="queue-job-url"
+                type="url"
+                placeholder={t('queue.form.jobUrlPlaceholder')}
+                value={jobUrlInput}
+                onChange={(e) => {
+                  setJobUrlInput(e.target.value);
+                  setJobSourceUrl('');
+                }}
+                disabled={isImportingUrl || isAddingToQueue || !selectedResumeId}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleImportJobUrl}
+                disabled={
+                  isImportingUrl || isAddingToQueue || !selectedResumeId || !jobUrlInput.trim()
+                }
+              >
+                {isImportingUrl ? (
+                  <>
+                    <SpinnerGap className="animate-spin" aria-hidden="true" />
+                    {t('queue.form.importingUrl')}
+                  </>
+                ) : (
+                  t('queue.form.importUrl')
+                )}
+              </Button>
+            </div>
+            <p className="text-sm text-ink-soft">{t('queue.form.jobUrlHint')}</p>
           </div>
 
           <div className="space-y-2">
@@ -414,7 +482,7 @@ export default function QueuePage() {
               value={jobDescriptionInput}
               onChange={(e) => setJobDescriptionInput(e.target.value)}
               onKeyDown={handleTextareaKeyDown}
-              disabled={isAddingToQueue}
+              disabled={isAddingToQueue || isImportingUrl}
             />
             <p id="queue-job-description-hint" className="text-sm text-ink-soft">
               {t('queue.form.jobDescriptionHint')}
@@ -431,7 +499,7 @@ export default function QueuePage() {
                   placeholder={t('queue.form.rolePlaceholder')}
                   value={roleInput}
                   onChange={(e) => editField('role', e.target.value, setRoleInput)}
-                  disabled={isAddingToQueue}
+                  disabled={isAddingToQueue || isImportingUrl}
                 />
               </div>
               <div className="space-y-1">
@@ -441,7 +509,7 @@ export default function QueuePage() {
                   placeholder={t('queue.form.companyPlaceholder')}
                   value={companyInput}
                   onChange={(e) => editField('company', e.target.value, setCompanyInput)}
-                  disabled={isAddingToQueue}
+                  disabled={isAddingToQueue || isImportingUrl}
                 />
               </div>
               <div className="space-y-1">
@@ -451,7 +519,7 @@ export default function QueuePage() {
                   placeholder={t('common.optional')}
                   value={jobReqIdInput}
                   onChange={(e) => editField('jobReqId', e.target.value, setJobReqIdInput)}
-                  disabled={isAddingToQueue}
+                  disabled={isAddingToQueue || isImportingUrl}
                 />
               </div>
             </div>
@@ -471,7 +539,7 @@ export default function QueuePage() {
               onChange={(e) =>
                 setRateLimitSeconds(clampCooldown(Number.parseFloat(e.target.value)))
               }
-              disabled={isAddingToQueue}
+              disabled={isAddingToQueue || isImportingUrl}
             />
             <p id="queue-cooldown-hint" className="text-sm text-ink-soft">
               {t('queue.form.cooldownHint')}

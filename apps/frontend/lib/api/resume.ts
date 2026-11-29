@@ -619,9 +619,12 @@ export async function recalculateAtsScore(resumeId: string): Promise<ATSScoreRec
 export interface ResumeJobDescription {
   job_id: string;
   content: string;
+  role?: string | null;
   /** Terms the ATS score's keyword match counts; null when the job has no valid saved keywords. */
   keywords: string[] | null;
   company: string | null;
+  job_req_id?: string | null;
+  source_url?: string | null;
   /** Keywords the user forced in; JD Match highlights them apart. */
   forced_keywords?: string[];
 }
@@ -645,6 +648,7 @@ export interface QueueItem {
   role: string;
   company: string;
   job_req_id: string;
+  source_url?: string;
   status: QueueItemStatus;
   tailored_resume_id: string | null;
   title: string | null;
@@ -662,6 +666,20 @@ export interface JobMetadata {
   job_req_id: string;
 }
 
+export interface ImportedJobOffer extends JobMetadata {
+  source_url: string;
+  job_description: string;
+}
+
+/** Import a public job offer from a supported portal for the queue form. */
+export async function importJobOfferUrl(url: string): Promise<ImportedJobOffer> {
+  const res = await apiPost('/jobs/import-url', { url });
+  if (!res.ok) {
+    throw new Error(`Failed to import job offer (${res.status})`);
+  }
+  return res.json();
+}
+
 /** Queue an individual job description for sequential background tailoring */
 export async function addJobToQueue(
   resumeId: string,
@@ -670,7 +688,8 @@ export async function addJobToQueue(
   role?: string,
   company?: string,
   jobReqId?: string,
-  promptId?: string
+  promptId?: string,
+  sourceUrl?: string
 ): Promise<QueueItem> {
   const res = await apiPost('/jobs/queue', {
     resume_id: resumeId,
@@ -679,6 +698,7 @@ export async function addJobToQueue(
     role: role || undefined,
     company: company || undefined,
     job_req_id: jobReqId || undefined,
+    source_url: sourceUrl || undefined,
     prompt_id: promptId || undefined,
   });
   if (!res.ok) {

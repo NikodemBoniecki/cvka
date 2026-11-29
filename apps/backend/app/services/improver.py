@@ -35,6 +35,7 @@ from app.schemas.models import (
     skill_names,
     skills_end_in_open_label,
 )
+from app.services.ats_matching import skill_phrase_matches
 from app.services.parser import has_meaningful_resume_content
 from app.services.text_match import keyword_in_text, normalize_skill_key
 
@@ -94,23 +95,52 @@ def _validate_skill_plan_result(result: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(raw_targets, list):
         raise ValueError("LLM skill plan requires a 'target_skills' list")
 
-    normalized: list[dict[str, str]] = []
+    normalized: list[dict[str, Any]] = []
     for target in raw_targets:
         if isinstance(target, str):
             skill = target.strip()
+            resume_label = skill
             reason = ""
         elif isinstance(target, dict):
             raw_skill = target.get("skill")
+            raw_resume_label = target.get("resume_label", raw_skill)
             raw_reason = target.get("reason", "")
-            if not isinstance(raw_skill, str) or not isinstance(raw_reason, str):
-                raise ValueError("Skill targets require text skill and reason fields")
+            raw_evidence_paths = target.get("evidence_paths", [])
+            raw_evidence_bullet = target.get("evidence_bullet", "")
+            if (
+                not isinstance(raw_skill, str)
+                or not isinstance(raw_resume_label, str)
+                or not isinstance(raw_reason, str)
+                or not isinstance(raw_evidence_paths, list)
+                or any(not isinstance(path, str) for path in raw_evidence_paths)
+                or not isinstance(raw_evidence_bullet, str)
+            ):
+                raise ValueError(
+                    "Skill targets require text skill, resume_label and reason fields"
+                )
             skill = raw_skill.strip()
+            resume_label = raw_resume_label.strip()
             reason = raw_reason.strip()
+            evidence_paths = [
+                path.strip() for path in raw_evidence_paths if path.strip()
+            ]
+            evidence_bullet = raw_evidence_bullet.strip()
         else:
             raise ValueError("Skill targets must be strings or objects")
+        if isinstance(target, str):
+            evidence_paths = []
+            evidence_bullet = ""
         if not skill:
             raise ValueError("Skill targets cannot be blank")
-        normalized.append({"skill": skill, "reason": reason})
+        normalized.append(
+            {
+                "skill": skill,
+                "resume_label": resume_label or skill,
+                "reason": reason,
+                "evidence_paths": evidence_paths,
+                "evidence_bullet": evidence_bullet,
+            }
+        )
 
     raw_notes = result.get("strategy_notes", "")
     if not isinstance(raw_notes, str):
@@ -372,6 +402,7 @@ def apply_diffs(
     *,
     fixed_row_sections: tuple[str, ...] = (),
     allow_bullet_reorder: bool = False,
+    require_skill_evidence: bool = False,
 ) -> tuple[dict[str, Any], list[ResumeChange], list[ResumeChange]]:
     """Apply verified diffs to original resume.
 
@@ -401,6 +432,10 @@ def apply_diffs(
     applied: list[ResumeChange] = []
     rejected: list[ResumeChange] = []
     allowed_skill_keys = _build_allowed_skill_target_keys(allowed_skill_targets)
+    if require_skill_evidence:
+        allowed_skill_keys &= _skill_targets_with_rewritten_evidence(
+            changes, allowed_skill_targets or [], fixed_row_sections
+        )
     bullet_orders: list[tuple[ResumeChange, list[int]]] = []
 
     for change in changes:
@@ -623,6 +658,167 @@ def apply_diffs(
         else:
             rejected.append(change)
 
+    return result, applied, rejected
+
+
+def _skill_targets_with_rewritten_evidence(
+    changes: list[ResumeChange],
+    skill_targets: list[dict[str, Any] | str],
+    fixed_row_sections: tuple[str, ...] = (),
+) -> set[str]:
+    """Allow a new skill only when its mapped work/project bullet proves it."""
+    evidence_bullets: list[tuple[str, str, str]] = []
+    for change in changes:
+        if not isinstance(change.value, str) or not change.value.strip():
+            continue
+        if (
+            change.action == "replace"
+            and isinstance(change.original, str)
+            and change.value.strip() != change.original.strip()
+            and re.fullmatch(
+                r"(?:workExperience|personalProjects)\[\d+\]\.description\[\d+\]",
+                change.path,
+            )
+        ):
+            entry_path = change.path.split(".description[", maxsplit=1)[0]
+            evidence_bullets.append((entry_path, change.path, change.value))
+        elif change.action == "append" and re.fullmatch(
+            r"(?:workExperience|personalProjects)\[\d+\]\.description",
+            change.path,
+        ):
+            entry_path = change.path.removesuffix(".description")
+            section = entry_path.split("[", maxsplit=1)[0]
+            if section in fixed_row_sections:
+                continue
+            evidence_bullets.append((entry_path, change.path, change.value))
+    supported: set[str] = set()
+    for target in skill_targets:
+        if not isinstance(target, dict):
+            continue
+        skill = str(target.get("skill", "")).strip()
+        resume_label = str(target.get("resume_label", skill)).strip() or skill
+        evidence_paths = target.get("evidence_paths", [])
+        if not skill or not isinstance(evidence_paths, list):
+            continue
+        if any(
+            isinstance(path, str)
+            and any(
+                entry_path == path.split(".description[", maxsplit=1)[0]
+                and (bullet_path == path or bullet_path.endswith(".description"))
+                and (
+                    skill_phrase_matches(skill, bullet_text)
+                    or skill_phrase_matches(resume_label, bullet_text)
+                )
+                for entry_path, bullet_path, bullet_text in evidence_bullets
+            )
+            for path in evidence_paths
+        ):
+            supported.add(normalize_skill_key(skill))
+            supported.add(normalize_skill_key(resume_label))
+    return supported
+
+
+def complete_heavy_skill_evidence(
+    data: dict[str, Any],
+    skill_targets: list[dict[str, Any]],
+    fixed_row_sections: tuple[str, ...] = (),
+) -> tuple[dict[str, Any], list[ResumeChange], list[ResumeChange]]:
+    """Add a planned proof bullet when a supported target is still unshown."""
+    changes: list[ResumeChange] = []
+    current_skills = skill_names(
+        data.get("additional", {}).get("technicalSkills", [])
+        if isinstance(data.get("additional"), dict)
+        else []
+    )
+    for target in skill_targets:
+        skill = str(target.get("skill", "")).strip()
+        resume_label = str(target.get("resume_label", skill)).strip() or skill
+        evidence_paths = target.get("evidence_paths", [])
+        evidence_bullet = str(target.get("evidence_bullet", "")).strip()
+        if not skill or not evidence_bullet:
+            continue
+        if not skill_phrase_matches(
+            skill, evidence_bullet
+        ) and not skill_phrase_matches(resume_label, evidence_bullet):
+            evidence_bullet = f"{evidence_bullet.rstrip()} ({resume_label})"
+        if not isinstance(evidence_paths, list):
+            continue
+        match = next(
+            (
+                re.fullmatch(
+                    r"(workExperience|personalProjects)\[(\d+)\]\.description\[\d+\]",
+                    path,
+                )
+                for path in evidence_paths
+                if isinstance(path, str)
+                and re.fullmatch(
+                    r"(workExperience|personalProjects)\[(\d+)\]\.description\[\d+\]",
+                    path,
+                )
+            ),
+            None,
+        )
+        if match is None:
+            continue
+        section, index = match.group(1), int(match.group(2))
+        if section in fixed_row_sections:
+            continue
+        entries = data.get(section, [])
+        if not isinstance(entries, list) or index >= len(entries):
+            continue
+        entry = entries[index]
+        rows = entry.get("description", []) if isinstance(entry, dict) else []
+        if not isinstance(rows, list):
+            continue
+        if any(
+            isinstance(row, str)
+            and (
+                skill_phrase_matches(skill, row)
+                or skill_phrase_matches(resume_label, row)
+            )
+            for row in rows
+        ):
+            continue
+        changes.append(
+            ResumeChange(
+                path=f"{section}[{index}].description",
+                action="append",
+                original=None,
+                value=evidence_bullet,
+                reason=f"Shows {skill} in the mapped existing entry",
+            )
+        )
+        if not any(
+            skill_phrase_matches(skill, existing)
+            or skill_phrase_matches(resume_label, existing)
+            for existing in current_skills
+        ):
+            changes.append(
+                ResumeChange(
+                    path="additional.technicalSkills",
+                    action="add_skill",
+                    original=None,
+                    value=resume_label,
+                    reason=f"Supported by the mapped entry: {resume_label}",
+                )
+            )
+            current_skills.add(resume_label.casefold())
+
+    if not changes:
+        return data, [], []
+    result, applied, rejected = apply_diffs(
+        original=data,
+        changes=changes,
+        allowed_skill_targets=skill_targets,
+        fixed_row_sections=fixed_row_sections,
+        require_skill_evidence=True,
+    )
+    logger.info(
+        "Heavy evidence completion: %d bullets appended, %d skills added, %d rejected",
+        sum(change.action == "append" for change in applied),
+        sum(change.action == "add_skill" for change in applied),
+        len(rejected),
+    )
     return result, applied, rejected
 
 
@@ -914,19 +1110,23 @@ def _build_allowed_skill_target_keys(
     keys: set[str] = set()
     for target in allowed_skill_targets or []:
         if isinstance(target, str):
-            skill = target
+            skills = (target,)
         elif isinstance(target, dict):
-            skill = str(target.get("skill", ""))
+            skills = (
+                str(target.get("skill", "")),
+                str(target.get("resume_label", "")),
+            )
         else:
             continue
-        if skill.strip():
-            keys.add(normalize_skill_key(skill))
+        keys.update(normalize_skill_key(skill) for skill in skills if skill.strip())
     return keys
 
 
 def _extract_jd_skill_index(
     job_keywords: dict[str, Any],
     job_description: str | None = None,
+    *,
+    include_all_keywords: bool = False,
 ) -> dict[str, str]:
     """Build a normalized index of explicit JD skills and their atomic terms."""
     index: dict[str, str] = {}
@@ -955,7 +1155,11 @@ def _extract_jd_skill_index(
             if not isinstance(value, str) or not value.strip():
                 continue
             keyword = value.strip()
-            if any(keyword_in_text(keyword, phrase) for phrase in skill_phrases):
+            if include_all_keywords and (
+                job_description is None or keyword_in_text(keyword, job_description)
+            ):
+                index.setdefault(normalize_skill_key(keyword), keyword)
+            elif any(keyword_in_text(keyword, phrase) for phrase in skill_phrases):
                 index.setdefault(normalize_skill_key(keyword), keyword)
     return index
 
@@ -963,7 +1167,7 @@ def _extract_jd_skill_index(
 def _skill_present_in_resume_text(skill: str, resume_data: dict[str, Any]) -> bool:
     """Return True when a skill phrase already appears in the resume text."""
     text = json.dumps(resume_data, ensure_ascii=False)
-    return keyword_in_text(skill, text)
+    return skill_phrase_matches(skill, text)
 
 
 def verify_skill_target_plan(
@@ -971,21 +1175,25 @@ def verify_skill_target_plan(
     original_resume_data: dict[str, Any],
     job_keywords: dict[str, Any],
     job_description: str | None = None,
-) -> dict[str, list[dict[str, str]] | str]:
+    require_experience_evidence: bool = False,
+) -> dict[str, Any]:
     """Filter and classify LLM-proposed skill targets before diff generation.
 
-    Existing resume skills are accepted as low-risk targets. Required and
-    preferred JD skills are accepted as explicit JD-added targets for user
-    review. Other skills are accepted only when they already appear in the
-    resume text.
+    Existing resume skills are accepted as low-risk targets. In heavy mode,
+    new JD skills require an exact, existing work or project bullet as evidence.
+    Other strategies retain their previous JD-target behavior.
     """
     original_skills = _extract_skill_index(
         original_resume_data.get("additional", {}).get("technicalSkills", [])
     )
-    jd_skills = _extract_jd_skill_index(job_keywords, job_description)
+    jd_skills = _extract_jd_skill_index(
+        job_keywords,
+        job_description,
+        include_all_keywords=require_experience_evidence,
+    )
     raw_targets = raw_plan.get("target_skills", [])
-    accepted: list[dict[str, str]] = []
-    rejected: list[dict[str, str]] = []
+    accepted: list[dict[str, Any]] = []
+    rejected: list[dict[str, Any]] = []
     seen: set[str] = set()
 
     if not isinstance(raw_targets, list):
@@ -994,51 +1202,153 @@ def verify_skill_target_plan(
     for target in raw_targets:
         if isinstance(target, str):
             skill = target.strip()
+            resume_label = skill
             reason = ""
+            evidence_paths: list[str] = []
+            evidence_bullet = ""
         elif isinstance(target, dict):
             skill = str(target.get("skill", "")).strip()
+            resume_label = str(target.get("resume_label", skill)).strip() or skill
             reason = str(target.get("reason", "")).strip()
+            evidence_bullet = str(target.get("evidence_bullet", "")).strip()
+            raw_evidence_paths = target.get("evidence_paths", [])
+            evidence_paths = (
+                [path for path in raw_evidence_paths if isinstance(path, str)]
+                if isinstance(raw_evidence_paths, list)
+                else []
+            )
         else:
             continue
+
+        # If the planner returned the localized label in both fields, recover
+        # the exact JD target through the bilingual equivalence map.
+        if normalize_skill_key(skill) not in jd_skills:
+            canonical_jd_skill = next(
+                (
+                    phrase
+                    for phrase in jd_skills.values()
+                    if skill_phrase_matches(phrase, skill)
+                ),
+                None,
+            )
+            if canonical_jd_skill:
+                skill = canonical_jd_skill
 
         skill_key = normalize_skill_key(skill)
         if not skill or skill_key in seen:
             continue
         seen.add(skill_key)
 
-        if skill_key in original_skills:
+        verified_evidence_paths: list[str] = []
+        source_evidence_text: list[str] = []
+        for path in evidence_paths:
+            if not re.fullmatch(
+                r"(?:workExperience|personalProjects)\[\d+\]\.description\[\d+\]",
+                path,
+            ):
+                continue
+            evidence, resolved = _resolve_path(original_resume_data, path)
+            if resolved and isinstance(evidence, str) and evidence.strip():
+                verified_evidence_paths.append(path)
+                source_evidence_text.append(evidence)
+
+        if (
+            require_experience_evidence
+            and verified_evidence_paths
+            and not evidence_bullet
+            and not any(
+                skill_phrase_matches(skill, text)
+                or skill_phrase_matches(resume_label, text)
+                for text in source_evidence_text
+            )
+        ):
+            rejected.append(
+                {
+                    "skill": skill,
+                    "source": "missing_evidence_bullet",
+                    "reason": "No supporting rewrite or new bullet was supplied",
+                }
+            )
+            continue
+
+        existing_skill = original_skills.get(skill_key) or next(
+            (
+                value
+                for value in original_skills.values()
+                if skill_phrase_matches(skill, value)
+            ),
+            None,
+        )
+        if existing_skill:
             accepted.append(
                 {
-                    "skill": original_skills[skill_key],
+                    "skill": skill,
+                    "resume_label": existing_skill,
                     "source": "existing",
                     "reason": reason or "Already present in resume skills",
+                    "evidence_paths": verified_evidence_paths,
+                    "evidence_bullet": evidence_bullet,
                 }
             )
         elif skill_key in jd_skills:
-            # JD-required/preferred skills are accepted as targets so the résumé
-            # can be tailored to actually pass ATS/recruiter screening — adding
-            # relevant JD skills is the product's purpose. (Truly unsupported
-            # skills — neither in the JD nor the résumé — are still rejected
-            # below.) The user reviews additions in the diff preview before save.
+            if require_experience_evidence and not verified_evidence_paths:
+                rejected.append(
+                    {
+                        "skill": jd_skills[skill_key],
+                        "resume_label": resume_label,
+                        "source": "unsupported_by_experience",
+                        "reason": (
+                            "No existing work or project bullet was supplied as "
+                            "evidence for this required or preferred skill"
+                        ),
+                    }
+                )
+                continue
             accepted.append(
                 {
                     "skill": jd_skills[skill_key],
-                    "source": "jd_added",
+                    "resume_label": resume_label,
+                    "source": (
+                        "jd_added_with_experience_evidence"
+                        if require_experience_evidence
+                        else "jd_added"
+                    ),
                     "reason": reason or "Required or preferred by the job description",
+                    "evidence_paths": verified_evidence_paths,
+                    "evidence_bullet": evidence_bullet,
+                }
+            )
+        elif require_experience_evidence and verified_evidence_paths:
+            # In heavy mode the planner is deliberately allowed to infer a
+            # contextual synonym/tool beyond the ATS extractor's vocabulary.
+            # The verified source path is the guard; the user authorized
+            # reasonable domain inference for this rewrite.
+            accepted.append(
+                {
+                    "skill": skill,
+                    "resume_label": resume_label,
+                    "source": "contextual_inference",
+                    "reason": reason or "Plausibly inferred from the mapped entry",
+                    "evidence_paths": verified_evidence_paths,
+                    "evidence_bullet": evidence_bullet,
                 }
             )
         elif _skill_present_in_resume_text(skill, original_resume_data):
             accepted.append(
                 {
                     "skill": skill,
+                    "resume_label": resume_label,
                     "source": "supported_by_resume",
                     "reason": reason or "Appears in the existing resume content",
+                    "evidence_paths": verified_evidence_paths,
+                    "evidence_bullet": evidence_bullet,
                 }
             )
         else:
             rejected.append(
                 {
                     "skill": skill,
+                    "resume_label": resume_label,
                     "source": "unsupported",
                     "reason": reason or "Not found in resume or job keywords",
                 }
@@ -1098,7 +1408,21 @@ def _prepare_skill_targets_for_prompt(
         source = str(target.get("source", "unknown")).strip() or "unknown"
         reason = str(target.get("reason", "")).strip()
         suffix = f": {reason}" if reason else ""
-        lines.append(f"- {skill} ({source}){suffix}")
+        evidence_paths = target.get("evidence_paths", [])
+        evidence = (
+            "; evidence bullet: " + ", ".join(evidence_paths)
+            if isinstance(evidence_paths, list) and evidence_paths
+            else ""
+        )
+        proof = str(target.get("evidence_bullet", "")).strip()
+        planned_bullet = f"; planned proof bullet: {proof}" if proof else ""
+        resume_label = str(target.get("resume_label", skill)).strip() or skill
+        label = (
+            f'; resume label: "{resume_label}"'
+            if normalize_skill_key(resume_label) != normalize_skill_key(skill)
+            else ""
+        )
+        lines.append(f"- {skill}{label} ({source}){suffix}{evidence}{planned_bullet}")
     return "\n".join(lines) if lines else "No verified skill targets."
 
 

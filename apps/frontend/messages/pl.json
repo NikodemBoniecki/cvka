@@ -538,9 +538,16 @@
         "processingFailed": "Nie udało się przekonwertować zdjęcia do WebP. Spróbuj z innym obrazem.",
         "previewAlt": "Podgląd zdjęcia do CV",
         "position": "Pozycja zdjęcia",
-        "positions": { "left": "Lewa", "right": "Prawa" },
+        "positions": {
+          "left": "Lewa",
+          "right": "Prawa"
+        },
         "size": "Rozmiar zdjęcia",
-        "sizes": { "small": "Małe · 4 × 4 cm", "medium": "Średnie · 5 × 5,5 cm", "large": "Duże · 6 × 7 cm" },
+        "sizes": {
+          "small": "Małe · 4 × 4 cm",
+          "medium": "Średnie · 5 × 5,5 cm",
+          "large": "Duże · 6 × 7 cm"
+        },
         "crop": "Kadrowanie",
         "cropHelp": "Przeciągnij zdjęcie bezpośrednio w kadrze i ustaw powiększenie.",
         "zoom": "Powiększenie"
@@ -1254,6 +1261,8 @@
     "downloadFailedTitle": "Nie udało się pobrać",
     "renameFailedTitle": "Nie udało się zmienić nazwy",
     "renameTitle": "Zmień nazwę CV",
+    "tailoredFor": "DOPASOWANO DO OFERTY",
+    "openJobOffer": "Otwórz ofertę pracy",
     "defaultBadge": "Główne CV — domyślne",
     "setDefault": "Ustaw jako główne CV",
     "setDefaultSuccess": "To CV jest teraz domyślnym źródłem dopasowania.",
@@ -1593,7 +1602,13 @@
       "cooldownHint": "Odczekaj chwilę po każdej ofercie, aby ograniczyć ryzyko przekroczenia limitu dostawcy AI.",
       "submit": "Dodaj do kolejki",
       "adding": "Dodawanie…",
-      "added": "Dodano do kolejki. Wklej opis kolejnej oferty."
+      "added": "Dodano do kolejki. Wklej opis kolejnej oferty.",
+      "jobUrlLabel": "Link do oferty pracy",
+      "jobUrlPlaceholder": "Wklej publiczny link do oferty z obsługiwanego portalu",
+      "importUrl": "Pobierz ofertę",
+      "importingUrl": "Pobieranie…",
+      "jobUrlHint": "CVKA uzupełni opis stanowiska, nazwę firmy i identyfikator oferty. Sprawdź pobrane dane przed dodaniem.",
+      "imported": "Pobrano dane oferty. Wybierz intensywność dopasowania i dodaj ją do kolejki."
     },
     "monitor": {
       "title": "Kolejka",
@@ -1625,7 +1640,8 @@
       "loadFailed": "Nie udało się wczytać kolejki.",
       "deleteFailed": "Nie udało się usunąć oferty. Spróbuj ponownie.",
       "deleteInProgress": "Oferta jest właśnie przetwarzana. Usuń ją po zakończeniu.",
-      "clearFailed": "Nie udało się wyczyścić kolejki. Spróbuj ponownie."
+      "clearFailed": "Nie udało się wyczyścić kolejki. Spróbuj ponownie.",
+      "importFailed": "Nie udało się odczytać oferty. Sprawdź, czy link do ogłoszenia jest publiczny i aktualny, albo wklej opis poniżej."
     }
   },
   "agentPrompt": {

@@ -538,9 +538,17 @@
         "processingFailed": "Impossible de convertir cette photo en WebP. Essayez une autre image.",
         "previewAlt": "Aperçu de la photo",
         "position": "Position de la photo",
-        "positions": { "left": "Gauche", "center": "Centre", "right": "Droite" },
+        "positions": {
+          "left": "Gauche",
+          "center": "Centre",
+          "right": "Droite"
+        },
         "size": "Taille de la photo",
-        "sizes": { "small": "Petite · 4 × 4 cm", "medium": "Moyenne · 5 × 5,5 cm", "large": "Grande · 6 × 7 cm" },
+        "sizes": {
+          "small": "Petite · 4 × 4 cm",
+          "medium": "Moyenne · 5 × 5,5 cm",
+          "large": "Grande · 6 × 7 cm"
+        },
         "crop": "Crop",
         "cropHelp": "Drag the photo to adjust the crop.",
         "zoom": "Zoom"
@@ -1254,6 +1262,8 @@
     "downloadFailedTitle": "Échec du téléchargement",
     "renameFailedTitle": "Échec du renommage",
     "renameTitle": "Renommer le CV",
+    "tailoredFor": "ADAPTÉ À",
+    "openJobOffer": "Ouvrir l’offre d’emploi",
     "defaultBadge": "CV principal par défaut",
     "setDefault": "Définir comme CV principal par défaut",
     "setDefaultSuccess": "Ce CV principal est désormais celui utilisé par défaut pour la personnalisation.",
@@ -1593,7 +1603,13 @@
       "cooldownHint": "Pause après chaque offre pour réduire le risque d'atteindre la limite de débit de votre fournisseur.",
       "submit": "Ajouter à la file",
       "adding": "Ajout...",
-      "added": "Ajoutée à la file. Collez la description de poste suivante."
+      "added": "Ajoutée à la file. Collez la description de poste suivante.",
+      "jobUrlLabel": "Lien de l’offre d’emploi",
+      "jobUrlPlaceholder": "Collez un lien public vers une offre d’emploi",
+      "importUrl": "Importer l’offre",
+      "importingUrl": "Importation…",
+      "jobUrlHint": "CVKA remplira la description, le poste, l’entreprise et l’identifiant. Vérifiez les données avant l’ajout.",
+      "imported": "Offre importée. Choisissez l’intensité et ajoutez-la à la file."
     },
     "monitor": {
       "title": "File",
@@ -1625,7 +1641,8 @@
       "loadFailed": "Impossible de charger la file.",
       "deleteFailed": "Impossible de retirer l'offre. Veuillez réessayer.",
       "deleteInProgress": "Cette offre est en cours d'adaptation. Retirez-la une fois terminée.",
-      "clearFailed": "Impossible de vider la file. Veuillez réessayer."
+      "clearFailed": "Impossible de vider la file. Veuillez réessayer.",
+      "importFailed": "Impossible de lire cette offre. Vérifiez que le lien est public et valide, ou collez la description ci-dessous."
     }
   },
   "agentPrompt": {

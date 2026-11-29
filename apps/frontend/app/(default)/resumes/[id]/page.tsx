@@ -22,6 +22,8 @@ import {
   renameResume,
   setDefaultMasterResume,
   duplicateResume,
+  fetchJobDescription,
+  type ResumeJobDescription,
 } from '@/lib/api/resume';
 import { useStatusCache } from '@/lib/context/status-cache';
 import {
@@ -89,6 +91,7 @@ export default function ResumeViewerPage() {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editingTitleValue, setEditingTitleValue] = useState('');
   const [isTailoredResume, setIsTailoredResume] = useState(false);
+  const [jobContext, setJobContext] = useState<ResumeJobDescription | null>(null);
   // The resume's own formatting (saved in the builder), so this page and its PDF
   // match the builder. A resume never formatted shows the defaults.
   const [templateSettings, setTemplateSettings] =
@@ -132,6 +135,7 @@ export default function ResumeViewerPage() {
     setDuplicateError(null);
     setIsMasterResume(false);
     setIsDefaultMaster(false);
+    setJobContext(null);
     const token = beginResumeLoad();
     if (token === null) return;
 
@@ -149,6 +153,15 @@ export default function ResumeViewerPage() {
         // Capture title for editable display (always set to clear stale state)
         setResumeTitle(data.title ?? null);
         setIsTailoredResume(Boolean(data.parent_id));
+        if (data.parent_id) {
+          void fetchJobDescription(resumeId)
+            .then((job) => {
+              if (isCurrentResumeLoad(token)) setJobContext(job);
+            })
+            .catch((err: unknown) => {
+              console.warn('Could not load tailored resume job context:', err);
+            });
+        }
         setIsMasterResume(Boolean(data.is_master));
         setIsDefaultMaster(Boolean(data.is_default_master));
         setTemplateSettings({
@@ -549,52 +562,98 @@ export default function ResumeViewerPage() {
         <PageHeader.Back href="/dashboard">{t('nav.backToDashboard')}</PageHeader.Back>
 
         {/* Editable title (the track name for a master) */}
-        <div className="flex flex-wrap items-center gap-4">
-          {isEditingTitle ? (
-            <Input
-              type="text"
-              aria-label={t('resumeViewer.renameTitle')}
-              value={editingTitleValue}
-              onChange={(e) => setEditingTitleValue(e.target.value)}
-              onBlur={handleTitleSave}
-              onKeyDown={handleTitleKeyDown}
-              autoFocus
-              maxLength={80}
-              placeholder={t('resumeViewer.titlePlaceholder')}
-              className="h-12 max-w-xl font-serif text-2xl font-bold"
-            />
-          ) : (
-            <>
-              <PageHeader.Title className={resumeTitle ? undefined : 'text-steel'}>
-                {resumeTitle || t('resumeViewer.titlePlaceholder')}
-              </PageHeader.Title>
+        <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-4">
+            {isEditingTitle ? (
+              <Input
+                type="text"
+                aria-label={t('resumeViewer.renameTitle')}
+                value={editingTitleValue}
+                onChange={(e) => setEditingTitleValue(e.target.value)}
+                onBlur={handleTitleSave}
+                onKeyDown={handleTitleKeyDown}
+                autoFocus
+                maxLength={80}
+                placeholder={t('resumeViewer.titlePlaceholder')}
+                className="h-12 max-w-xl font-serif text-2xl font-bold"
+              />
+            ) : (
+              <>
+                <PageHeader.Title className={resumeTitle ? undefined : 'text-steel'}>
+                  {resumeTitle || t('resumeViewer.titlePlaceholder')}
+                </PageHeader.Title>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('resumeViewer.renameTitle')}
+                  className="text-steel hover:text-ink"
+                  onClick={() => {
+                    setEditingTitleValue(resumeTitle || '');
+                    setIsEditingTitle(true);
+                  }}
+                >
+                  <PencilSimple aria-hidden="true" />
+                </Button>
+              </>
+            )}
+            {isDefaultMaster && <DefaultBadge>{t('resumeViewer.defaultBadge')}</DefaultBadge>}
+            {isMasterResume && !isDefaultMaster && (
               <Button
                 type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('resumeViewer.renameTitle')}
-                className="text-steel hover:text-ink"
-                onClick={() => {
-                  setEditingTitleValue(resumeTitle || '');
-                  setIsEditingTitle(true);
-                }}
+                variant="outline"
+                size="sm"
+                onClick={handleSetDefault}
+                disabled={isSettingDefault}
               >
-                <PencilSimple aria-hidden="true" />
+                {t('resumeViewer.setDefault')}
               </Button>
-            </>
-          )}
-          {isDefaultMaster && <DefaultBadge>{t('resumeViewer.defaultBadge')}</DefaultBadge>}
-          {isMasterResume && !isDefaultMaster && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleSetDefault}
-              disabled={isSettingDefault}
-            >
-              {t('resumeViewer.setDefault')}
-            </Button>
-          )}
+            )}
+          </div>
+          {isTailoredResume &&
+            jobContext &&
+            (jobContext.role || jobContext.company || jobContext.source_url) &&
+            (jobContext.source_url ? (
+              <a
+                href={jobContext.source_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block max-w-full border-l-2 border-primary pl-4 text-ink underline decoration-primary underline-offset-4 hover:text-primary md:w-72 md:shrink-0 md:text-right"
+              >
+                <span className="block font-mono text-xs font-bold uppercase tracking-wide text-steel">
+                  {t('resumeViewer.tailoredFor')}
+                </span>
+                {jobContext.role && (
+                  <span className="mt-1 block font-serif text-lg font-bold leading-tight">
+                    {jobContext.role}
+                  </span>
+                )}
+                {jobContext.company && (
+                  <span className="mt-1 block font-mono text-xs text-steel">
+                    {jobContext.company}
+                  </span>
+                )}
+                {!jobContext.role && !jobContext.company && (
+                  <span className="mt-1 block font-mono text-xs font-bold uppercase">
+                    {t('resumeViewer.openJobOffer')}
+                  </span>
+                )}
+              </a>
+            ) : (
+              <div className="max-w-full border-l-2 border-primary pl-4 md:w-72 md:shrink-0 md:text-right">
+                <p className="font-mono text-xs font-bold uppercase tracking-wide text-steel">
+                  {t('resumeViewer.tailoredFor')}
+                </p>
+                {jobContext.role && (
+                  <p className="mt-1 font-serif text-lg font-bold leading-tight text-ink">
+                    {jobContext.role}
+                  </p>
+                )}
+                {jobContext.company && (
+                  <p className="mt-1 font-mono text-xs text-steel">{jobContext.company}</p>
+                )}
+              </div>
+            ))}
         </div>
 
         <PageHeader.Actions>

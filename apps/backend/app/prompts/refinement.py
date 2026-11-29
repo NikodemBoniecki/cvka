@@ -135,16 +135,17 @@ AI_PHRASE_REPLACEMENTS: dict[str, str] = {
 
 
 # Prompt for injecting missing keywords into a resume
-KEYWORD_INJECTION_PROMPT = """Inject the following keywords into this resume by reframing the candidate's existing experience in the job description's language. Target EVERY section (summary, work experience, projects, technical skills) by default.
+KEYWORD_INJECTION_PROMPT = """Inject the following keywords into this resume by reframing the candidate's existing experience in the job description's language. Choose only sections where the master resume provides relevant evidence.
 
 CRITICAL RULES:
 1. Only reframe with keywords the master resume substantively supports (e.g., if the master shows "used Python for data analysis", surface "Python" and "data analysis" language)
 2. Do NOT add skills, technologies, or certifications not in the master resume
-3. Rephrase existing bullet points and content to include keywords - do not invent new content, metrics, or work history
-4. Maintain the exact same JSON structure
-5. Do not use em-dashes (—) or their variants (---, --)
-6. Make keyword incorporation the DEFAULT across all content sections, not an optional enhancement
-7. Preserve descriptionStyles arrays and keep them aligned one-to-one with description arrays
+3. A skill appearing only in the master's technicalSkills list does not prove it was used in a specific job or project. Do not insert it into a work or project description unless that entry's own source content supports the connection.
+4. Rephrase existing bullet points and content to include supported keywords - do not invent new content, metrics, or work history
+5. Maintain the exact same JSON structure
+6. Do not use em-dashes (—) or their variants (---, --)
+7. Do not force a keyword into every section. If no relevant work/project evidence exists, leave it out of that description.
+8. Preserve descriptionStyles arrays and keep them aligned one-to-one with description arrays
 
 Keywords to inject (only if supported by master resume):
 {keywords_to_inject}

@@ -206,6 +206,7 @@ class QueueItem(Base):
     role: Mapped[str] = mapped_column(String, default="")
     company: Mapped[str] = mapped_column(String, default="")
     job_req_id: Mapped[str] = mapped_column(String, default="")
+    source_url: Mapped[str] = mapped_column(String, default="", server_default="")
     status: Mapped[str] = mapped_column(String, default="pending", index=True)
     job_id: Mapped[str | None] = mapped_column(String, nullable=True)
     tailored_resume_id: Mapped[str | None] = mapped_column(String, nullable=True)

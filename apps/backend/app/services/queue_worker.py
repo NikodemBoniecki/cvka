@@ -58,7 +58,7 @@ def extract_job_details(text: str) -> dict[str, str]:
         # Role / Position / Title
         if not details["role"]:
             m_role = re.search(
-                r"^(?:job\s+title|role|position|title)\s*[:\-]\s*(\S.*)$",
+                r"^(?:job\s+title|role|position|title|stanowisko)\s*[:\-]\s*(\S.*)$",
                 line,
                 re.IGNORECASE,
             )
@@ -68,7 +68,7 @@ def extract_job_details(text: str) -> dict[str, str]:
         # Company / Organization / Client
         if not details["company"]:
             m_comp = re.search(
-                r"^(?:company|organization|employer|client)\s*[:\-]\s*(\S.*)$",
+                r"^(?:company|organization|employer|client|firma)\s*[:\-]\s*(\S.*)$",
                 line,
                 re.IGNORECASE,
             )
@@ -304,7 +304,13 @@ class QueueManager:
                 return saved
         else:
             job = await db.create_job(
-                content=item["job_description"], resume_id=item["resume_id"]
+                content=item["job_description"],
+                resume_id=item["resume_id"],
+                metadata={
+                    key: item[key]
+                    for key in ("role", "company", "job_req_id", "source_url")
+                    if item.get(key)
+                },
             )
             job_id = job["job_id"]
             await db.update_queue_item(item["item_id"], {"job_id": job_id})

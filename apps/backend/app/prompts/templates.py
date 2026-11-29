@@ -206,6 +206,10 @@ Example format:
 Extract numeric years (e.g., "5+ years" → 5) and infer seniority level.
 Set "company" to the hiring company name and "role" to the job title exactly as
 written in the posting; use an empty string for either if it is not stated.
+Keep requirements in the language used by the job description. Do not translate
+Polish phrases into English. Put only genuine candidate competencies in
+required_skills and preferred_skills; do not treat job types, benefits, or
+employer-provided opportunities such as internships or mentorship as skills.
 
 Job description:
 {job_description}"""
@@ -243,9 +247,10 @@ CRITICAL_TRUTHFULNESS_RULES = {
 1. Keep employer names, job titles, employment dates and education credentials exactly as provided.
 2. Keep project names, project type, scope, stated outcomes and every stated number true and unchanged.
 3. Do not create employers, roles, projects, dates, credentials or numeric achievements.
-4. For this heavy rewrite, infer plausible responsibilities, methods, tools and skills from the described work and projects, the target job, and normal domain practice. Use those inferences to position the candidate strongly, even when the source CV does not name them explicitly.
-5. Do not present an inference as a new measurable result or as a change to the project's identity or scope. The user reviews this draft before saving it.
-6. Preserve all original skills, certifications, languages and awards; reorder them by relevance.
+4. The candidate authorizes reasonable professional inference. Infer tools, methods and skills that could plausibly have been used in the described role/project, even if the source CV does not name them. Do not reject an inference only because the source bullet omits the tool name.
+5. For each relevant inferred skill, show it in the mapped work/project entry by rewriting the mapped bullet or adding a concise bullet to that same entry, then include it in technicalSkills. Examples: event coordination plausibly involves Excel/Word/PowerPoint for schedules, budgets and materials; building and launching websites plausibly involves HTML/CSS, UX/UI, Figma, hosting, servers, networking and basic Google Analytics/Hotjar exposure; coordinating service teams and building an operations system plausibly involves CX, service design, process mapping, stakeholder collaboration and product lifecycle work; automating workflows with AI tools plausibly supports practical AI agent design/automation exposure.
+6. State the inferred tool or method directly, at a practical level. Write descriptive skills and responsibilities in {output_language}; preserve official product, technology and certification names as proper nouns. When the CV and job description are Polish, use natural Polish skill labels and do not add English translations in parentheses just for ATS. Never put job types, benefits, or employer-provided opportunities such as internships or mentorship in technicalSkills. Do not claim seniority or advanced expertise without support, and never invent outcomes, metrics, dates, employers, projects or project scope. The user reviews this draft before saving it.
+7. Preserve all original skills, certifications, languages and awards; reorder them by relevance. Do not remove original skill rows.
 """,
 }
 
@@ -354,10 +359,10 @@ Do NOT include personalInfo in your output - it will be preserved from the origi
 Rules:
 - Rewrite every bullet as Challenge, Action, Result: open with a strong action verb, state what changed because of the work. Keep every fact of the original bullet.
 - In Polish, lead with the completed action rather than a purpose clause beginning "Aby...", "Żeby..." or "W celu..."; use the grammatical voice used by most existing bullets.
-- Rewrite the summary from scratch as a positioning statement: role identity, years and domain, signature strength, all taken from the resume.
+- Rewrite the summary from scratch as a candidate-centered positioning statement: current professional identity, years and domain, and signature strength, all taken from the resume. Do NOT start it by copying the exact target job title; the target title belongs in the headline. If useful, mention the desired role family or department naturally (for example, "Szukam możliwości rozwoju w obszarze integracji technicznych"), then support that direction with evidence from the candidate's background.
 - You may reorder bullets within a role so the strongest evidence for this job comes first.
 - Add bullets when they clarify likely responsibilities or methods anchored in an existing role or project. Do not merge or drop source bullets.
-- Infer plausible job-relevant tools and skills from the work and projects; add those that fit to the skills list, including tools common to the target discipline when the project context supports them.
+- Infer plausible job-relevant tools and skills from the work and projects; add those that fit to the skills list, including tools common to the target discipline when the project context supports them. Write generic skill labels in {output_language}; keep official product and technology names unchanged. Do not put job types, benefits, or opportunities offered by the employer in technicalSkills.
 - Never invent metrics. When a bullet has no number, state the outcome or scope it already implies.
 - Keep proper nouns (names, company names, locations) unchanged
 - Preserve descriptionStyles arrays and keep them aligned one-to-one with description arrays
@@ -573,7 +578,7 @@ DIFF_STRATEGY_INSTRUCTIONS = {
     "nudge": "Make minimal edits. Only rephrase where there is a clear match. Do not add new bullet points.",
     "keywords": "Weave in relevant keywords where evidence already exists. You may rephrase bullets but do not add new ones.",
     "full": "Make targeted adjustments. You may rephrase bullets, add verified JD skills, and add new bullets that elaborate on existing work, but do not invent new responsibilities.",
-    "heavy": "Heavy rewrite. Maximize fit to the job: rewrite the summary and every existing work and project bullet, and add bullets when they clarify relevant work already anchored in an existing role or project. Infer plausible responsibilities, methods, tools and skills from the source context, the job description and normal domain practice, even when the CV does not name them. For every required or preferred skill target that is a reasonable inference from the candidate's work or projects, add it to technicalSkills; do not leave a plausible target out just because it was not named in the source. For example, infer Figma from relevant website or app design work when a UX/UI offer requires it. Preserve employer names, job titles, dates, project names and identity, stated scope, outcomes and every number. Never create a role, employer, project, scope or metric. Reorder bullets within an entry so the strongest evidence comes first.",
+    "heavy": "Heavy rewrite. Maximize fit to the job by substantively rewriting the summary and every existing work and project bullet. Put the exact target title in the resume headline only. Keep the summary candidate-centered: do not open with or repeat the exact target title. Describe the candidate's current professional identity, strengths and relevant background; if helpful, mention interest in the target role family or department in a natural phrase. Review every required skill, preferred skill and extracted JD keyword. The candidate authorizes reasonable inference: if a tool or method could plausibly have been used in an existing role/project, infer it even when it is not named in the source CV. Map each such skill to the most relevant existing work/project entry, rewrite that entry or add a concise bullet to it that states the inferred use, and add the skill to technicalSkills. Do not stop at a skill list: each supported/inferred skill must appear in a work or project bullet. For a website project, include basic Google Analytics and Hotjar exposure when the JD asks for them; for an automation/AI project, include practical AI agent design/automation exposure when requested. Other examples: event coordination plausibly involves Microsoft Office for schedules, budgets and client materials; a website project plausibly involves UX/UI, Figma, HTML/CSS, prototyping, hosting, servers and networking; coordinating service teams or building an operations system plausibly involves CX, service design, user journeys, process mapping, stakeholder collaboration and product lifecycle work. Use exact technical product names where useful, but write generic skills and responsibilities in {output_language}; do not add English translations in parentheses just for ATS. Exclude job types, benefits, and employer-provided opportunities such as internships or mentorship from technicalSkills. State exposure at a practical level; do not inflate proficiency or seniority, and never invent outcomes, metrics, dates, employers, projects or scope. Preserve employer names, job titles, dates, project names, identity, stated outcomes and every number. Reorder bullets within an entry so the strongest evidence comes first.",
 }
 
 # Appended to the strategy rule when the harness already chose the bullets (bullet selection).
@@ -587,12 +592,14 @@ SKILL_TARGET_PLAN_PROMPT = """Build a concise skill target plan for tailoring th
 Return ONLY a JSON object. Do not rewrite the resume.
 
 Rules:
-1. Prefer required and preferred JD skills.
-2. Include existing resume skills that are highly relevant to the JD.
-3. You may include JD skills that are missing from the resume skills list.
-4. Do not include skills unrelated to the JD.
-5. Do not include certifications.
-6. Generate reasons in {output_language}.
+1. Assess every item in required_skills, preferred_skills, and keywords in the job data. Include each item that can plausibly be connected to an existing role or project; omit only items implausible for every entry.
+2. Set "skill" to the exact source phrase from the JD keywords/skills so the verifier can identify it. Set "resume_label" to a natural equivalent in {output_language} for the candidate's skills section. Preserve official product, technology and certification names; translate generic skills and soft skills instead of repeating English phrases from a Polish JD extraction. Exclude job types, benefits, and employer-provided opportunities such as internships or mentorship from technical skills.
+3. The candidate explicitly authorizes reasonable professional inference, so do not omit a target only because the source CV does not spell out the tool or method. Specifically, if the resume has website projects, map requested Google Analytics/Hotjar requirements to the most relevant website project; if it has automation or AI-tool projects, map a requested AI-agent requirement there as practical exposure.
+4. For each target skill, return exact source paths in evidence_paths, using paths such as "workExperience[0].description[1]" or "personalProjects[0].description[0]". The path must point to an existing non-empty bullet in the supplied resume. Never invent a path.
+5. Provide evidence_bullet: use an empty string ONLY when the exact JD term or a clear equivalent already appears in one of the cited source bullets. Otherwise write one concise, assertive bullet in {output_language} that can be added to the same existing role/project entry and states the direct or plausibly inferred use as practical experience. Use the natural {output_language} form of generic skills; keep official product and technology names unchanged. Do not append English translations just for ATS. Do not use conditional/uncertain wording such as "if applicable", "could have", "jeśli dotyczy" or "mogłem". Do not invent outcomes, metrics, dates, project scope or unrelated facts.
+6. A reason must explain the actual connection between that source entry and the skill, including the inferred task/context where needed. A generic statement that the job requires the skill is not evidence.
+7. Do not include certifications as skills.
+8. Generate reasons in {output_language}.
 
 Existing resume skills:
 {existing_skills}
@@ -610,8 +617,11 @@ Output this exact JSON format:
 {{
   "target_skills": [
     {{
-      "skill": "skill name",
-      "reason": "why this skill should be emphasized"
+      "skill": "exact JD phrase",
+      "resume_label": "natural skill label in {output_language}",
+      "reason": "how the cited work or project demonstrates this skill",
+      "evidence_paths": ["workExperience[0].description[1]"],
+      "evidence_bullet": "A concise supported bullet, or an empty string if already explicit"
     }}
   ],
   "strategy_notes": "brief notes for the next editing pass"
@@ -659,8 +669,9 @@ RULES:
 10. Do not use em dash characters
 11. Follow the selected strategy's level of change. Do not let a minimal-edit preference override the heavy rewrite strategy.
 12. Exception to rule 2: you may add a skill only if it appears in the allowed skill targets below
-13. By DEFAULT for non-heavy strategies, scan the summary and every work, project, and education description for content that already demonstrates a job-description keyword or skill, and reframe it in the job's terminology where useful. For heavy, use the source CV plus domain knowledge to infer relevant methods, tools, responsibilities and skills, and apply them throughout the summary, work and project descriptions. Add plausible required or preferred skill targets to technicalSkills as well as using them in descriptions. For example, infer Figma from relevant website or app design work when a UX/UI offer requires it. Keep all protected facts in rules 1 and 2 unchanged.
-14. Preserve original capitalization, especially for proper nouns, technical terms (e.g., REST, API, AWS), and acronyms. Do not change the casing of words that were capitalized in the original.
+13. When adding a technical skill, use its candidate-facing resume_label from Allowed skill targets. Use the job's exact wording only for matching the target; do not copy English generic phrases into a Polish CV. Preserve official product and technology names.
+14. By DEFAULT for non-heavy strategies, scan the summary and every work, project, and education description for content that already demonstrates a job-description keyword or skill, and reframe it in the job's terminology where useful. For heavy, use only the verified skill targets and their cited evidence paths. Show the supported use in the cited work/project entry by rewriting its bullet or adding a concise bullet to that same entry before adding that skill to technicalSkills. A JD requirement without a mapped evidence path must not be added to technicalSkills or described as the candidate's experience. Infer plausible methods or tools from context only when the cited entry supports the inference; for example, event coordination involving schedules/materials may support basic Microsoft Office, and website deployment may support basic server or networking exposure. A website/app by itself does not prove every common design or technical tool. Keep all protected facts in rules 1 and 2 unchanged.
+15. Preserve original capitalization, especially for proper nouns, technical terms (e.g., REST, API, AWS), and acronyms. Do not change the casing of words that were capitalized in the original.
 
 PATHS you can target:
 - "summary" — the resume summary text

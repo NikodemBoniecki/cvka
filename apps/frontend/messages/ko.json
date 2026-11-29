@@ -508,9 +508,17 @@
         "processingFailed": "사진을 WebP로 변환하지 못했습니다. 다른 이미지를 사용해 주세요.",
         "previewAlt": "사진 미리보기",
         "position": "사진 위치",
-        "positions": { "left": "왼쪽", "center": "가운데", "right": "오른쪽" },
+        "positions": {
+          "left": "왼쪽",
+          "center": "가운데",
+          "right": "오른쪽"
+        },
         "size": "사진 크기",
-        "sizes": { "small": "작게 · 4 × 4 cm", "medium": "보통 · 5 × 5.5 cm", "large": "크게 · 6 × 7 cm" },
+        "sizes": {
+          "small": "작게 · 4 × 4 cm",
+          "medium": "보통 · 5 × 5.5 cm",
+          "large": "크게 · 6 × 7 cm"
+        },
         "crop": "Crop",
         "cropHelp": "Drag the photo to adjust the crop.",
         "zoom": "Zoom"
@@ -1254,6 +1262,8 @@
     "downloadFailedTitle": "다운로드 실패",
     "renameFailedTitle": "이름 변경 실패",
     "renameTitle": "이력서 이름 변경",
+    "tailoredFor": "지원 대상",
+    "openJobOffer": "채용 공고 열기",
     "defaultBadge": "기본 마스터",
     "setDefault": "기본 마스터로 설정",
     "setDefaultSuccess": "이 마스터가 이제 맞춤화의 기본 마스터입니다.",
@@ -1593,7 +1603,13 @@
       "cooldownHint": "공고마다 잠시 멈춰 제공업체의 요청 한도에 걸릴 위험을 줄입니다.",
       "submit": "대기열에 추가",
       "adding": "추가 중...",
-      "added": "대기열에 추가했습니다. 다음 채용 공고를 붙여넣으세요."
+      "added": "대기열에 추가했습니다. 다음 채용 공고를 붙여넣으세요.",
+      "jobUrlLabel": "채용 공고 링크",
+      "jobUrlPlaceholder": "공개된 채용 공고 URL을 붙여 넣으세요",
+      "importUrl": "공고 가져오기",
+      "importingUrl": "가져오는 중…",
+      "jobUrlHint": "CVKA가 공고 내용, 직무, 회사, 공고 ID를 입력합니다. 대기열에 추가하기 전에 확인하세요.",
+      "imported": "공고 정보를 가져왔습니다. 맞춤화 강도를 선택하고 대기열에 추가하세요."
     },
     "monitor": {
       "title": "대기열",
@@ -1625,7 +1641,8 @@
       "loadFailed": "대기열을 불러오지 못했습니다.",
       "deleteFailed": "공고를 제거하지 못했습니다. 다시 시도하세요.",
       "deleteInProgress": "이 공고는 맞춤화 중입니다. 완료된 뒤 제거하세요.",
-      "clearFailed": "대기열을 지우지 못했습니다. 다시 시도하세요."
+      "clearFailed": "대기열을 지우지 못했습니다. 다시 시도하세요.",
+      "importFailed": "공고를 읽을 수 없습니다. 공개된 유효한 링크인지 확인하거나 아래에 공고 내용을 붙여 넣으세요."
     }
   },
   "agentPrompt": {

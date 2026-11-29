@@ -5,6 +5,7 @@ import copy
 import hashlib
 import json
 import logging
+import re
 import unicodedata
 from collections.abc import Awaitable
 from datetime import datetime, timezone
@@ -86,6 +87,7 @@ from app.services.cover_letter import (
 from app.services.improver import (
     MONTH_PATTERN,
     apply_diffs,
+    complete_heavy_skill_evidence,
     extract_job_keywords,
     generate_improvements,
     generate_resume_diffs,
@@ -129,7 +131,7 @@ from app.services.tailor_selection import (
     final_page_check,
     run_bullet_selection,
 )
-from app.services.text_match import keyword_in_text, normalize_skill_key
+from app.services.text_match import keyword_in_text
 from app.services.writing_loop import finalized_writing_report, run_writing_loop
 
 logger = logging.getLogger(__name__)
@@ -423,6 +425,7 @@ async def _plan_skill_targets(
             original_resume_data=original_resume_data,
             job_keywords=job_keywords,
             job_description=job_description,
+            require_experience_evidence=prompt_id == "heavy",
         )
         accepted_targets = verified_skill_plan.get("accepted", [])
         if isinstance(accepted_targets, list):
@@ -430,6 +433,13 @@ async def _plan_skill_targets(
                 target for target in accepted_targets if isinstance(target, dict)
             ]
         rejected_targets = verified_skill_plan.get("rejected", [])
+        if prompt_id == "heavy":
+            logger.info(
+                "Heavy skill plan verified: %d accepted, %d rejected; targets=%s",
+                len(skill_targets),
+                len(rejected_targets) if isinstance(rejected_targets, list) else 0,
+                [target.get("skill") for target in skill_targets],
+            )
         if isinstance(rejected_targets, list) and rejected_targets:
             response_warnings.append(
                 f"{len(rejected_targets)} unsupported skill target(s) rejected"
@@ -439,33 +449,6 @@ async def _plan_skill_targets(
     except Exception as e:
         logger.warning("Skill target planning failed, continuing without it: %s", e)
         response_warnings.append("Skill target planning failed")
-
-    if prompt_id == "heavy":
-        allowed_keys = {
-            normalize_skill_key(str(target.get("skill", "")))
-            for target in skill_targets
-        }
-        for field in ("required_skills", "preferred_skills"):
-            values = job_keywords.get(field, [])
-            if not isinstance(values, list):
-                continue
-            for value in values:
-                if not isinstance(value, str) or not value.strip():
-                    continue
-                skill_key = normalize_skill_key(value)
-                if skill_key in allowed_keys:
-                    continue
-                skill_targets.append(
-                    {
-                        "skill": value,
-                        "source": "job_inference",
-                        "reason": (
-                            "Required or preferred by the job; include when the "
-                            "source work or project makes it plausible."
-                        ),
-                    }
-                )
-                allowed_keys.add(skill_key)
 
     return skill_targets
 
@@ -492,31 +475,38 @@ async def _complete_heavy_rewrite(
 
     if progress is not None:
         progress["stage"] = "complete_heavy_rewrite"
-    try:
-        completion = await generate_resume_diffs(
-            original_resume=json.dumps(improved_data, ensure_ascii=False),
-            job_description=job_description,
-            job_keywords=job_keywords,
-            language=language,
-            prompt_id="heavy",
-            original_resume_data=improved_data,
-            skill_targets=skill_targets or [],
-            fixed_row_sections=fixed_row_sections,
-            required_paths=missing_paths,
-        )
-        improved_data, completion_applied, completion_rejected = apply_diffs(
-            original=improved_data,
-            changes=completion.changes,
-            allowed_skill_targets=skill_targets or [],
-            fixed_row_sections=fixed_row_sections,
-        )
-        applied_changes.extend(completion_applied)
-        rejected_changes.extend(completion_rejected)
-    except (AIOperationDeadlineExceeded, PromptSizeError):
-        raise
-    except Exception as e:
-        logger.warning("Heavy rewrite completion pass failed: %s", e)
-        response_warnings.append("Heavy rewrite completion pass failed")
+    # Keep each completion response small. A single request with every missed
+    # bullet can be truncated on long resumes, leaving the summary rewritten
+    # while most experience rows stay untouched.
+    completion_batch_size = 4
+    for start in range(0, len(missing_paths), completion_batch_size):
+        batch_paths = missing_paths[start : start + completion_batch_size]
+        try:
+            completion = await generate_resume_diffs(
+                original_resume=json.dumps(improved_data, ensure_ascii=False),
+                job_description=job_description,
+                job_keywords=job_keywords,
+                language=language,
+                prompt_id="heavy",
+                original_resume_data=improved_data,
+                skill_targets=skill_targets or [],
+                fixed_row_sections=fixed_row_sections,
+                required_paths=batch_paths,
+            )
+            improved_data, completion_applied, completion_rejected = apply_diffs(
+                original=improved_data,
+                changes=completion.changes,
+                allowed_skill_targets=skill_targets or [],
+                fixed_row_sections=fixed_row_sections,
+                require_skill_evidence=True,
+            )
+            applied_changes.extend(completion_applied)
+            rejected_changes.extend(completion_rejected)
+        except (AIOperationDeadlineExceeded, PromptSizeError):
+            raise
+        except Exception as e:
+            logger.warning("Heavy rewrite completion pass failed: %s", e)
+            response_warnings.append("Heavy rewrite completion pass failed")
 
     still_missing = _missing_heavy_rewrite_paths(required_paths, applied_changes)
     if still_missing:
@@ -529,54 +519,6 @@ async def _complete_heavy_rewrite(
             "summary or bullet line(s) remain unchanged"
         )
     return improved_data, applied_changes, rejected_changes
-
-
-def _heavy_inferred_skills(
-    data: dict[str, Any], job_keywords: dict[str, Any], job_description: str
-) -> list[str]:
-    """Return narrowly grounded tool inferences for heavy rewrites.
-
-    A website or app project is enough context to infer Figma when the target
-    role explicitly asks for it. Other skills remain model-selected from the
-    candidate's specific source context.
-    """
-    requested = [
-        skill
-        for field in ("required_skills", "preferred_skills")
-        for skill in job_keywords.get(field, [])
-        if isinstance(skill, str) and normalize_skill_key(skill) == "figma"
-    ]
-    if not requested or not keyword_in_text("Figma", job_description):
-        return []
-
-    project_context = json.dumps(
-        data.get("personalProjects", []), ensure_ascii=False
-    ).lower()
-    has_digital_project = any(
-        marker in project_context
-        for marker in ("website", "stron", "app", "aplikac", "interfejs", "ui")
-    )
-    return [requested[0]] if has_digital_project else []
-
-
-def _apply_heavy_skill_inferences(
-    data: dict[str, Any], job_keywords: dict[str, Any], job_description: str
-) -> dict[str, Any]:
-    """Add explicitly mapped, context-supported heavy-mode tool inferences."""
-    inferred = _heavy_inferred_skills(data, job_keywords, job_description)
-    if not inferred:
-        return data
-    additional = data.setdefault("additional", {})
-    if not isinstance(additional, dict):
-        return data
-    skills = additional.setdefault("technicalSkills", [])
-    if not isinstance(skills, list):
-        return data
-    existing = {normalize_skill_key(s) for s in skills if isinstance(s, str)}
-    skills.extend(
-        skill for skill in inferred if normalize_skill_key(skill) not in existing
-    )
-    return data
 
 
 async def _grounding_master_data(resume: dict[str, Any]) -> dict[str, Any] | None:
@@ -844,6 +786,34 @@ def _preserve_personal_info(
     result = copy.deepcopy(improved_data)
     result["personalInfo"] = copy.deepcopy(original_info)
     return result, warnings
+
+
+def _set_tailored_headline(
+    resume_data: dict[str, Any], prompt_id: str, job_keywords: dict[str, Any]
+) -> dict[str, Any]:
+    """Set the heavy-mode headline and avoid repeating it at summary opening."""
+    role = job_keywords.get("role")
+    personal_info = resume_data.get("personalInfo")
+    if (
+        prompt_id == "heavy"
+        and isinstance(role, str)
+        and role.strip()
+        and isinstance(personal_info, dict)
+    ):
+        personal_info["title"] = role.strip()
+        summary = resume_data.get("summary")
+        if isinstance(summary, str):
+            role_prefix = role.strip()
+            actual_prefix = summary[: len(role_prefix)]
+            if " ".join(actual_prefix.casefold().split()) == " ".join(
+                role_prefix.casefold().split()
+            ):
+                remainder = summary[len(role_prefix) :]
+                if not remainder or not remainder[0].isalnum():
+                    remainder = re.sub(r"^[\s,;:|.!?–—-]+", "", remainder)
+                    if remainder:
+                        resume_data["summary"] = remainder[0].upper() + remainder[1:]
+    return resume_data
 
 
 def _finalized_refinement_stats(
@@ -1700,6 +1670,7 @@ async def _improve_preview_flow(
             allowed_skill_targets=skill_targets,
             fixed_row_sections=fixed_row_sections,
             allow_bullet_reorder=prompt_id == "heavy",
+            require_skill_evidence=prompt_id == "heavy",
         )
 
         if prompt_id == "heavy":
@@ -1720,10 +1691,17 @@ async def _improve_preview_flow(
                 fixed_row_sections=fixed_row_sections,
                 progress=progress,
             )
-            improved_data = _apply_heavy_skill_inferences(
-                improved_data, job_keywords, job["content"]
+            (
+                improved_data,
+                evidence_applied,
+                evidence_rejected,
+            ) = complete_heavy_skill_evidence(
+                improved_data,
+                skill_targets,
+                fixed_row_sections=fixed_row_sections,
             )
-
+            applied_changes.extend(evidence_applied)
+            rejected_changes.extend(evidence_rejected)
         allow_appended_rows = any(
             change.action == "append" for change in applied_changes
         )
@@ -2400,6 +2378,7 @@ async def execute_tailoring_pipeline(
             changes=diff_result.changes,
             allowed_skill_targets=skill_targets,
             allow_bullet_reorder=effective_prompt_id == "heavy",
+            require_skill_evidence=effective_prompt_id == "heavy",
         )
         if effective_prompt_id == "heavy":
             (
@@ -2417,6 +2396,13 @@ async def execute_tailoring_pipeline(
                 response_warnings=response_warnings,
                 skill_targets=skill_targets,
             )
+            (
+                improved_data,
+                evidence_applied,
+                evidence_rejected,
+            ) = complete_heavy_skill_evidence(improved_data, skill_targets)
+            applied_changes.extend(evidence_applied)
+            rejected_changes.extend(evidence_rejected)
         allow_appended_rows = any(
             change.action == "append" for change in applied_changes
         )
@@ -2499,11 +2485,6 @@ async def execute_tailoring_pipeline(
         if refinement_attempted:
             response_warnings.append(REFINEMENT_FAILED_WARNING)
 
-    if effective_prompt_id == "heavy":
-        improved_data = _apply_heavy_skill_inferences(
-            improved_data, job_keywords, job["content"]
-        )
-
     improved_data, _writing = await _run_tailor_writing_loop(
         improved_data, language, effective_prompt_id
     )
@@ -2525,6 +2506,10 @@ async def execute_tailoring_pipeline(
                 improved_data,
                 job_keywords,
             )
+
+    improved_data = _set_tailored_headline(
+        improved_data, effective_prompt_id, job_keywords
+    )
 
     improved_text = json.dumps(improved_data, indent=2)
 
@@ -3462,12 +3447,26 @@ async def get_job_description_for_resume(resume_id: str) -> dict:
         )
 
     keywords = _scorable_job_keywords(job)
+    role = job.get("role")
+    company = job.get("company")
+    job_req_id = job.get("job_req_id")
+    source_url = job.get("source_url")
+    if not role or not company or not job_req_id:
+        from app.services.queue_worker import extract_job_details
+
+        extracted = extract_job_details(job["content"])
+        role = role or extracted.get("role")
+        company = company or extracted.get("company")
+        job_req_id = job_req_id or extracted.get("job_req_id")
     return {
         "job_id": job["job_id"],
         "content": job["content"],
         # The terms the ATS score's keyword match counts, so JD Match shows the same number.
         "keywords": job_keyword_terms(keywords) if keywords else None,
-        "company": job.get("company") or None,
+        "role": role or None,
+        "company": company or None,
+        "job_req_id": job_req_id or None,
+        "source_url": source_url or None,
         # Keywords the user forced in; JD Match highlights them apart.
         "forced_keywords": improvement.get("forced_keywords") or [],
     }

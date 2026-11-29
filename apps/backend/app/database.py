@@ -311,6 +311,7 @@ class Database:
             "role": row.role,
             "company": row.company,
             "job_req_id": row.job_req_id,
+            "source_url": row.source_url,
             "status": row.status,
             "job_id": row.job_id,
             "tailored_resume_id": row.tailored_resume_id,
@@ -1576,6 +1577,7 @@ class Database:
         job_req_id: str = "",
         rate_limit_seconds: float = 5.0,
         prompt_id: str | None = None,
+        source_url: str = "",
     ) -> dict[str, Any]:
         """Persist one pending tailoring request."""
         now = _now()
@@ -1586,6 +1588,7 @@ class Database:
             role=role,
             company=company,
             job_req_id=job_req_id,
+            source_url=source_url,
             status="pending",
             rate_limit_seconds=rate_limit_seconds,
             prompt_id=prompt_id,

@@ -3,6 +3,7 @@
 import logging
 from uuid import uuid4
 
+import httpx
 from fastapi import APIRouter, HTTPException
 
 from app.ai_limits import MAX_JOB_CHARACTERS, require_source_size
@@ -14,11 +15,40 @@ from app.schemas import (
     JobQueueItemResponse,
     JobUploadRequest,
     JobUploadResponse,
+    JobUrlImportRequest,
+    JobUrlImportResponse,
 )
+from app.services.job_import import JobImportError, import_job_offer, validate_offer_url
 from app.services.queue_worker import extract_job_details, queue_manager
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
 logger = logging.getLogger(__name__)
+
+
+@router.post("/import-url", response_model=JobUrlImportResponse)
+async def import_job_url(request: JobUrlImportRequest) -> JobUrlImportResponse:
+    """Read a public job offer and return queue-ready text and metadata."""
+    try:
+        imported = await import_job_offer(request.url)
+        detected = extract_job_details(imported["job_description"])
+        for key in ("role", "company", "job_req_id"):
+            if not imported.get(key):
+                imported[key] = detected.get(key, "")
+        return JobUrlImportResponse.model_validate(imported)
+    except JobImportError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        logger.exception("Failed to fetch public job offer")
+        raise HTTPException(
+            status_code=502,
+            detail="The offer could not be downloaded. Paste its description manually.",
+        ) from exc
+    except Exception as exc:
+        logger.exception("Failed to import public job offer")
+        raise HTTPException(
+            status_code=500,
+            detail="The offer could not be imported. Paste its description manually.",
+        ) from exc
 
 
 @router.post("/upload", response_model=JobUploadResponse)
@@ -72,6 +102,7 @@ def _format_queue_item(item: dict) -> JobQueueItemResponse:
         tailored_resume_id=item.get("tailored_resume_id"),
         title=item.get("title"),
         job_id=item.get("job_id"),
+        source_url=item.get("source_url", "") or "",
         error=item.get("error"),
         rate_limit_seconds=float(item.get("rate_limit_seconds", 5.0)),
         created_at=item.get("created_at", ""),
@@ -111,6 +142,12 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
     role = (request.role or "").strip() or extracted.get("role", "")
     company = (request.company or "").strip() or extracted.get("company", "")
     job_req_id = (request.job_req_id or "").strip() or extracted.get("job_req_id", "")
+    try:
+        source_url = (
+            validate_offer_url(request.source_url) if request.source_url else ""
+        )
+    except JobImportError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     item_id = str(uuid4())
 
@@ -121,6 +158,7 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
         role=role,
         company=company,
         job_req_id=job_req_id,
+        source_url=source_url,
         rate_limit_seconds=request.rate_limit_seconds,
         prompt_id=request.prompt_id,
     )

@@ -29,6 +29,7 @@ dependencies = [
 app = "app.main:main"
 cvka-mcp = "app.mcp_server.server:main"
 cvka = "app.mcp_server.cli:main"
+cvka-chatgpt-transfer = "app.chatgpt_transfer:main"
 
 [project.optional-dependencies]
 dev = [

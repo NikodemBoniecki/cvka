@@ -538,9 +538,17 @@
         "processingFailed": "写真をWebPに変換できませんでした。別の画像をお試しください。",
         "previewAlt": "写真のプレビュー",
         "position": "写真の位置",
-        "positions": { "left": "左", "center": "中央", "right": "右" },
+        "positions": {
+          "left": "左",
+          "center": "中央",
+          "right": "右"
+        },
         "size": "写真のサイズ",
-        "sizes": { "small": "小 · 4 × 4 cm", "medium": "中 · 5 × 5.5 cm", "large": "大 · 6 × 7 cm" },
+        "sizes": {
+          "small": "小 · 4 × 4 cm",
+          "medium": "中 · 5 × 5.5 cm",
+          "large": "大 · 6 × 7 cm"
+        },
         "crop": "Crop",
         "cropHelp": "Drag the photo to adjust the crop.",
         "zoom": "Zoom"
@@ -1254,6 +1262,8 @@
     "downloadFailedTitle": "ダウンロードに失敗しました",
     "renameFailedTitle": "名前の変更に失敗しました",
     "renameTitle": "履歴書の名前を変更",
+    "tailoredFor": "応募先",
+    "openJobOffer": "求人を開く",
     "defaultBadge": "デフォルトのマスター",
     "setDefault": "デフォルトのマスターに設定",
     "setDefaultSuccess": "このマスターがカスタマイズのデフォルトになりました。",
@@ -1593,7 +1603,13 @@
       "cooldownHint": "各求人の後に待機し、プロバイダーのレート制限に達するリスクを下げます。",
       "submit": "キューに追加",
       "adding": "追加中...",
-      "added": "キューに追加しました。次の求人内容を貼り付けてください。"
+      "added": "キューに追加しました。次の求人内容を貼り付けてください。",
+      "jobUrlLabel": "求人リンク",
+      "jobUrlPlaceholder": "公開中の求人URLを貼り付け",
+      "importUrl": "求人を取り込む",
+      "importingUrl": "取り込み中…",
+      "jobUrlHint": "CVKAが求人内容、職種、会社名、求人IDを入力します。追加する前に内容を確認してください。",
+      "imported": "求人情報を取り込みました。調整の強さを選んでキューに追加してください。"
     },
     "monitor": {
       "title": "キュー",
@@ -1625,7 +1641,8 @@
       "loadFailed": "キューを読み込めませんでした。",
       "deleteFailed": "求人を削除できませんでした。もう一度お試しください。",
       "deleteInProgress": "この求人はカスタマイズ中です。完了してから削除してください。",
-      "clearFailed": "キューを削除できませんでした。もう一度お試しください。"
+      "clearFailed": "キューを削除できませんでした。もう一度お試しください。",
+      "importFailed": "求人を読み取れませんでした。公開中の有効な求人リンクを確認するか、下に求人内容を貼り付けてください。"
     }
   },
   "agentPrompt": {

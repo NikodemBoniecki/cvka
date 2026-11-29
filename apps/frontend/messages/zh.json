@@ -538,9 +538,17 @@
         "processingFailed": "无法将照片转换为 WebP。请尝试其他图片。",
         "previewAlt": "简历照片预览",
         "position": "照片位置",
-        "positions": { "left": "左侧", "center": "居中", "right": "右侧" },
+        "positions": {
+          "left": "左侧",
+          "center": "居中",
+          "right": "右侧"
+        },
         "size": "照片尺寸",
-        "sizes": { "small": "小 · 4 × 4 cm", "medium": "中 · 5 × 5.5 cm", "large": "大 · 6 × 7 cm" },
+        "sizes": {
+          "small": "小 · 4 × 4 cm",
+          "medium": "中 · 5 × 5.5 cm",
+          "large": "大 · 6 × 7 cm"
+        },
         "crop": "Crop",
         "cropHelp": "Drag the photo to adjust the crop.",
         "zoom": "Zoom"
@@ -1254,6 +1262,8 @@
     "downloadFailedTitle": "下载失败",
     "renameFailedTitle": "重命名失败",
     "renameTitle": "重命名简历",
+    "tailoredFor": "针对职位",
+    "openJobOffer": "打开职位信息",
     "defaultBadge": "默认主简历",
     "setDefault": "设为默认主简历",
     "setDefaultSuccess": "此主简历现已成为定制时的默认主简历。",
@@ -1593,7 +1603,13 @@
       "cooldownHint": "每个职位完成后暂停，降低触发服务商速率限制的风险。",
       "submit": "加入队列",
       "adding": "正在添加...",
-      "added": "已加入队列。请粘贴下一个职位描述。"
+      "added": "已加入队列。请粘贴下一个职位描述。",
+      "jobUrlLabel": "职位链接",
+      "jobUrlPlaceholder": "粘贴公开的职位链接",
+      "importUrl": "导入职位",
+      "importingUrl": "正在导入…",
+      "jobUrlHint": "CVKA 会填写职位描述、职位名称、公司和职位 ID。加入队列前请检查导入内容。",
+      "imported": "职位信息已导入。选择匹配强度并加入队列。"
     },
     "monitor": {
       "title": "队列",
@@ -1625,7 +1641,8 @@
       "loadFailed": "无法加载队列。",
       "deleteFailed": "无法移除该职位，请重试。",
       "deleteInProgress": "该职位正在定制中，请在完成后再移除。",
-      "clearFailed": "无法清空队列，请重试。"
+      "clearFailed": "无法清空队列，请重试。",
+      "importFailed": "无法读取此职位。请确认链接公开且有效，或在下方粘贴职位描述。"
     }
   },
   "agentPrompt": {

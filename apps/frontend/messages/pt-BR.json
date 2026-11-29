@@ -538,9 +538,17 @@
         "processingFailed": "Não foi possível converter esta foto para WebP. Tente outra imagem.",
         "previewAlt": "Prévia da foto",
         "position": "Posição da foto",
-        "positions": { "left": "Esquerda", "center": "Centro", "right": "Direita" },
+        "positions": {
+          "left": "Esquerda",
+          "center": "Centro",
+          "right": "Direita"
+        },
         "size": "Tamanho da foto",
-        "sizes": { "small": "Pequena · 4 × 4 cm", "medium": "Média · 5 × 5,5 cm", "large": "Grande · 6 × 7 cm" },
+        "sizes": {
+          "small": "Pequena · 4 × 4 cm",
+          "medium": "Média · 5 × 5,5 cm",
+          "large": "Grande · 6 × 7 cm"
+        },
         "crop": "Crop",
         "cropHelp": "Drag the photo to adjust the crop.",
         "zoom": "Zoom"
@@ -1254,6 +1262,8 @@
     "downloadFailedTitle": "Falha no download",
     "renameFailedTitle": "Falha ao renomear",
     "renameTitle": "Renomear currículo",
+    "tailoredFor": "ADAPTADO PARA",
+    "openJobOffer": "Abrir vaga",
     "defaultBadge": "Principal padrão",
     "setDefault": "Definir como principal padrão",
     "setDefaultSuccess": "Este currículo principal agora é o padrão para personalização.",
@@ -1593,7 +1603,13 @@
       "cooldownHint": "Pausa após cada vaga para reduzir o risco de atingir o limite de uso do seu provedor.",
       "submit": "Adicionar à fila",
       "adding": "Adicionando...",
-      "added": "Adicionada à fila. Cole a próxima descrição de vaga."
+      "added": "Adicionada à fila. Cole a próxima descrição de vaga.",
+      "jobUrlLabel": "Link da vaga",
+      "jobUrlPlaceholder": "Cole o link público de uma vaga",
+      "importUrl": "Importar vaga",
+      "importingUrl": "Importando…",
+      "jobUrlHint": "O CVKA preencherá a descrição, o cargo, a empresa e o ID da vaga. Revise os dados antes de adicionar.",
+      "imported": "Vaga importada. Escolha a intensidade e adicione à fila."
     },
     "monitor": {
       "title": "Fila",
@@ -1625,7 +1641,8 @@
       "loadFailed": "Não foi possível carregar a fila.",
       "deleteFailed": "Não foi possível remover a vaga. Tente novamente.",
       "deleteInProgress": "Esta vaga está sendo personalizada. Remova-a quando terminar.",
-      "clearFailed": "Não foi possível limpar a fila. Tente novamente."
+      "clearFailed": "Não foi possível limpar a fila. Tente novamente.",
+      "importFailed": "Não foi possível ler esta vaga. Confira se o link é público e válido ou cole a descrição abaixo."
     }
   },
   "agentPrompt": {

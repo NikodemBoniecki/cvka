@@ -538,9 +538,16 @@
         "processingFailed": "Couldn't convert this photo to WebP. Try another image.",
         "previewAlt": "Resume photo preview",
         "position": "Photo position",
-        "positions": { "left": "Left", "right": "Right" },
+        "positions": {
+          "left": "Left",
+          "right": "Right"
+        },
         "size": "Photo size",
-        "sizes": { "small": "Small · 4 × 4 cm", "medium": "Medium · 5 × 5.5 cm", "large": "Large · 6 × 7 cm" },
+        "sizes": {
+          "small": "Small · 4 × 4 cm",
+          "medium": "Medium · 5 × 5.5 cm",
+          "large": "Large · 6 × 7 cm"
+        },
         "crop": "Crop",
         "cropHelp": "Drag the photo inside the crop frame and adjust the zoom.",
         "zoom": "Zoom"
@@ -1254,6 +1261,8 @@
     "downloadFailedTitle": "Download Failed",
     "renameFailedTitle": "Rename Failed",
     "renameTitle": "Rename resume",
+    "tailoredFor": "TAILORED FOR",
+    "openJobOffer": "Open job offer",
     "defaultBadge": "Default master",
     "setDefault": "Set as default master",
     "setDefaultSuccess": "This master is now the default for tailoring.",
@@ -1593,7 +1602,13 @@
       "cooldownHint": "Pause after each job to lower the risk of hitting your provider's rate limit.",
       "submit": "Add to queue",
       "adding": "Adding...",
-      "added": "Added to the queue. Paste the next job description."
+      "added": "Added to the queue. Paste the next job description.",
+      "jobUrlLabel": "Job offer link",
+      "jobUrlPlaceholder": "Paste a public job offer URL from a supported portal",
+      "importUrl": "Import offer",
+      "importingUrl": "Importing…",
+      "jobUrlHint": "CVKA will fill in the job description, role, company and offer ID. Review the imported details before adding it.",
+      "imported": "Offer details imported. Choose the tailoring intensity and add it to the queue."
     },
     "monitor": {
       "title": "Queue",
@@ -1625,7 +1640,8 @@
       "loadFailed": "Couldn't load the queue.",
       "deleteFailed": "Couldn't remove the job. Please try again.",
       "deleteInProgress": "This job is being tailored. Remove it once it finishes.",
-      "clearFailed": "Couldn't clear the queue. Please try again."
+      "clearFailed": "Couldn't clear the queue. Please try again.",
+      "importFailed": "Could not read this offer. Check that the offer link is public and current, or paste the job description below."
     }
   },
   "agentPrompt": {

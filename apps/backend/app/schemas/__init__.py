@@ -12,6 +12,7 @@ from app.schemas.applications import (
     BulkStatusUpdate,
     ManualApplicationCreate,
 )
+from app.schemas.jobs import JobUrlImportRequest, JobUrlImportResponse
 from app.schemas.models import (
     AdditionalInfo,
     ApiKeyProviderStatus,
@@ -108,6 +109,8 @@ __all__ = [
     "JobQueueItemResponse",
     "JobMetadataParseRequest",
     "JobMetadataParseResponse",
+    "JobUrlImportRequest",
+    "JobUrlImportResponse",
     "ImproveResumeRequest",
     "PageFitSettings",
     "BulletSelectionSummary",

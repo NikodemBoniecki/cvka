@@ -1278,6 +1278,7 @@ class JobQueueAddRequest(BaseModel):
     role: str | None = None
     company: str | None = None
     job_req_id: str | None = None
+    source_url: str | None = Field(default=None, max_length=2048)
     # Cooldown after this item; bounded so one request cannot stall the worker.
     rate_limit_seconds: float = Field(
         default=5.0, ge=0, le=MAX_QUEUE_COOLDOWN_SECONDS, allow_inf_nan=False
@@ -1294,6 +1295,7 @@ class JobQueueItemResponse(BaseModel):
     role: str
     company: str
     job_req_id: str
+    source_url: str = ""
     status: str
     tailored_resume_id: str | None = None
     title: str | None = None
