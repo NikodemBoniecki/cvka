@@ -192,7 +192,9 @@ async def subscription_acompletion(
             # The temporary workspace has no project configuration; Ask mode
             # prevents file writes and shell commands.
 
-        output, _, returncode = await _run(args, prompt, cwd, timeout, env=environment)
+        output, error_output, returncode = await _run(
+            args, prompt, cwd, timeout, env=environment
+        )
         content = output.decode("utf-8", "replace").strip()
         if returncode != 0 or not content:
             # CLI diagnostics can contain user prompts or personal resume
@@ -200,6 +202,17 @@ async def subscription_acompletion(
             logger.warning(
                 "%s CLI request failed (exit status %s)", provider, returncode
             )
+            diagnostic = error_output.decode("utf-8", "replace")
+            if provider == "cursor_cli" and re.search(
+                r"you(?:'|’)ve hit your usage limit|usage limit.*(?:reached|hit)",
+                diagnostic,
+                re.IGNORECASE,
+            ):
+                raise SubscriptionCliError(
+                    "Cursor Agent reached this account's usage limit. Sign-in is "
+                    "active; check the Cursor plan's Agent quota or retry after "
+                    "it resets."
+                ) from None
             raise SubscriptionCliError(
                 f"{provider} CLI returned no completion (exit status {returncode})."
             ) from None
