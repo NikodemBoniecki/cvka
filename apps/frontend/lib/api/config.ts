@@ -14,6 +14,8 @@ export type LLMProvider =
   | 'ollama'
   | 'claude_cli'
   | 'chatgpt'
+  | 'copilot_cli'
+  | 'cursor_cli'
   | 'agent';
 
 // Reasoning-effort levels supported by LiteLLM. `null` (or absent) means
@@ -245,6 +247,18 @@ export const PROVIDER_INFO: Record<
   claude_cli: {
     name: 'Claude subscription (via Claude Code)',
     defaultModel: 'claude_cli',
+    requiresKey: false,
+    localCli: true,
+  },
+  copilot_cli: {
+    name: 'GitHub Copilot subscription (via CLI)',
+    defaultModel: 'auto',
+    requiresKey: false,
+    localCli: true,
+  },
+  cursor_cli: {
+    name: 'Cursor subscription (via CLI)',
+    defaultModel: 'auto',
     requiresKey: false,
     localCli: true,
   },

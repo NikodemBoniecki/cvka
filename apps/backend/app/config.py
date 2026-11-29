@@ -306,6 +306,8 @@ class Settings(BaseSettings):
         "ollama",
         "claude_cli",
         "chatgpt",
+        "copilot_cli",
+        "cursor_cli",
         "agent",
     ] = "default"
     llm_model: str = "gpt-5-nano-2025-08-07"

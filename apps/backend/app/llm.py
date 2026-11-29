@@ -28,6 +28,11 @@ from app.config import (
 from app.crypto import keyed_digest
 from app.host_guard import LOOPBACK_HOSTS
 from app.redaction import redact_credentials
+from app.subscription_cli import (
+    SubscriptionCliError,
+    SubscriptionCliNotFoundError,
+    subscription_acompletion,
+)
 
 if TYPE_CHECKING:
     from litellm import Router
@@ -546,12 +551,12 @@ def _is_max_tokens_unsupported(error: Exception) -> bool:
 
 
 async def _route_acompletion(config: LLMConfig, transport: Any, **kwargs: Any) -> Any:
-    """Route a completion to the local Claude Code CLI or to LiteLLM.
+    """Route a completion to a signed-in CLI, ChatGPT, or LiteLLM.
 
-    When ``config.provider == "claude_cli"`` the request is served by the
-    machine's installed ``claude`` CLI (no API key configured here; the CLI
-    itself still calls Anthropic); otherwise it goes through ``transport`` — the LiteLLM ``Router`` for
-    completions, or the ``litellm`` module for the health check.
+    Claude Code, Copilot, and Cursor use their installed CLI and host account;
+    ChatGPT uses its signed-in plan session. Other providers go through
+    ``transport`` — the LiteLLM Router for completions or the ``litellm``
+    module for the health check.
 
     Providers other than native OpenAI send ``max_tokens`` (see
     ``_output_token_kwarg``), but an OpenAI-style one fronting a reasoning model
@@ -569,6 +574,10 @@ async def _route_acompletion(config: LLMConfig, transport: Any, **kwargs: Any) -
         # Signed-in ChatGPT plan: the Responses API with the sign-in token.
         # ``kwargs["model"]`` is the Router alias here, so pass the real slug.
         return await chatgpt_acompletion(config.model, **kwargs)
+    if config.provider in ("copilot_cli", "cursor_cli"):
+        return await subscription_acompletion(
+            config.provider, cli_model=config.model, **kwargs
+        )
     try:
         return await transport.acompletion(**kwargs)
     except _litellm().BadRequestError as e:
@@ -848,7 +857,16 @@ _PROVIDER_KEY_MAP: dict[str, str] = {
 # default), because the env var may hold a real paid-API key that would then
 # leak to a local/compatible endpoint the user set up expecting no auth.
 _PROVIDERS_WITHOUT_ENV_KEY_FALLBACK: frozenset[str] = frozenset(
-    {"default", "openai_compatible", "ollama", "claude_cli", "chatgpt", "agent"}
+    {
+        "default",
+        "openai_compatible",
+        "ollama",
+        "claude_cli",
+        "chatgpt",
+        "copilot_cli",
+        "cursor_cli",
+        "agent",
+    }
 )
 
 
@@ -1252,11 +1270,8 @@ def get_router(config: LLMConfig | None = None) -> tuple[Router | None, LLMConfi
 
     The Router is cached and only rebuilt when the underlying config changes.
     Returns the Router and the config it was built from. The Router is ``None``
-    for ``claude_cli``: that provider is served by the local ``claude`` binary
-    (see ``_route_acompletion``) and has no LiteLLM deployment — LiteLLM rejects
-    the bare ``claude_cli`` model name when the Router is constructed. It is
-    also ``None`` for ``chatgpt``, whose bearer token is per call and comes from
-    the Sign in with ChatGPT store, not from a Router deployment.
+    for the subscription CLIs and ChatGPT: they have no LiteLLM deployment and
+    are routed directly by ``_route_acompletion``.
     """
     global _router, _router_config_key
 
@@ -1268,7 +1283,12 @@ def get_router(config: LLMConfig | None = None) -> tuple[Router | None, LLMConfi
             "Agent mode is on: CVKA makes no AI calls. "
             "Ask your coding agent to do this instead."
         )
-    if config.provider in ("claude_cli", "chatgpt"):
+    if config.provider in (
+        "claude_cli",
+        "chatgpt",
+        "copilot_cli",
+        "cursor_cli",
+    ):
         return None, config
 
     key = _config_fingerprint(config)
@@ -1353,7 +1373,15 @@ async def check_llm_health(
     # providers — a sentinel is passed downstream (see _effective_api_key)
     # to satisfy the OpenAI client's non-empty-string validation.
     if (
-        config.provider not in ("ollama", "openai_compatible", "claude_cli", "chatgpt")
+        config.provider
+        not in (
+            "ollama",
+            "openai_compatible",
+            "claude_cli",
+            "chatgpt",
+            "copilot_cli",
+            "cursor_cli",
+        )
         and not config.api_key
     ):
         return {
@@ -1465,6 +1493,10 @@ async def check_llm_health(
         message = str(e)
         if isinstance(e, ClaudeCliNotFoundError):
             error_code = "claude_cli_not_found"
+        elif isinstance(e, SubscriptionCliNotFoundError):
+            error_code = f"{config.provider}_not_found"
+        elif isinstance(e, SubscriptionCliError):
+            error_code = f"{config.provider}_not_ready"
         elif isinstance(e, ChatGPTNotConnectedError):
             error_code = "chatgpt_not_connected"
         elif isinstance(e, ChatGPTPlanError):

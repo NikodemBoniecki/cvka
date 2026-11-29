@@ -20,6 +20,9 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - resume-data:/app/backend/data
+      # Keep the host account's provider logins across backend container rebuilds.
+      - copilot-auth:/home/appuser/.config/gh
+      - cursor-auth:/home/appuser/.cursor
     #secrets:
     #  - llm_api_key
     environment:
@@ -98,4 +101,8 @@ services:
 
 volumes:
   resume-data:
+    driver: local
+  copilot-auth:
+    driver: local
+  cursor-auth:
     driver: local

@@ -48,11 +48,18 @@ async def get_status() -> StatusResponse:
         # In agent mode the user's coding agent does the AI work, so the app
         # has no model of its own to configure.
         agent_mode = config.provider == AGENT_PROVIDER
-        # ollama / openai_compatible / claude_cli run without a key, matching
+        # Local models and signed-in CLIs run without an API key, matching
         # check_llm_health. chatgpt is configured once the user has signed in.
         llm_configured = not agent_mode and (
             bool(config.api_key)
-            or config.provider in ("ollama", "openai_compatible", "claude_cli")
+            or config.provider
+            in (
+                "ollama",
+                "openai_compatible",
+                "claude_cli",
+                "copilot_cli",
+                "cursor_cli",
+            )
             or (config.provider == "chatgpt" and chatgpt_is_connected())
         )
         llm_status = await check_llm_health(config)

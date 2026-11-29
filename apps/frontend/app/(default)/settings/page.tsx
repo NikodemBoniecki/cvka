@@ -101,6 +101,8 @@ const PROVIDERS: LLMProvider[] = [
   'ollama',
   'claude_cli',
   'chatgpt',
+  'copilot_cli',
+  'cursor_cli',
   'agent',
 ];
 
@@ -109,12 +111,16 @@ const SHORT_NAME_KEYS: Partial<Record<LLMProvider, string>> = {
   default: 'settings.llmConfiguration.defaultProviderShortName',
   claude_cli: 'settings.llmConfiguration.claudeCliShortName',
   chatgpt: 'settings.llmConfiguration.chatgptShortName',
+  copilot_cli: 'settings.llmConfiguration.copilotCliShortName',
+  cursor_cli: 'settings.llmConfiguration.cursorCliShortName',
   agent: 'settings.llmConfiguration.agentShortName',
 };
 const FULL_NAME_KEYS: Partial<Record<LLMProvider, string>> = {
   default: 'settings.llmConfiguration.defaultProviderName',
   claude_cli: 'settings.llmConfiguration.claudeCliName',
   chatgpt: 'settings.llmConfiguration.chatgptName',
+  copilot_cli: 'settings.llmConfiguration.copilotCliName',
+  cursor_cli: 'settings.llmConfiguration.cursorCliName',
   agent: 'settings.llmConfiguration.agentName',
 };
 /** Claude Code's model aliases; `claude_cli` (the stored default) keeps Claude Code's own model. */
@@ -1059,25 +1065,53 @@ export default function SettingsPage() {
                 </Alert>
               ) : usesLocalCli ? (
                 <>
-                  <Alert tone="info">{t('settings.llmConfiguration.claudeCliNote')}</Alert>
-                  <div className="space-y-2">
-                    <Dropdown
-                      label={t('settings.llmConfiguration.modelLabel')}
-                      value={claudeCliModel}
-                      onChange={setModel}
-                      options={claudeCliModelOptions}
-                    />
-                    <p className="text-xs text-steel font-mono">
-                      {t('settings.llmConfiguration.claudeCliModelHint')}
-                    </p>
-                  </div>
-                  <Alert
-                    tone="warning"
-                    title={t('settings.llmConfiguration.claudeCliWarningTitle')}
-                  >
-                    <p>{t('settings.llmConfiguration.claudeCliWarning')}</p>
-                    <p className="mt-2">{t('settings.llmConfiguration.communityBuilt')}</p>
+                  <Alert tone="info">
+                    {provider === 'claude_cli'
+                      ? t('settings.llmConfiguration.claudeCliNote')
+                      : t(
+                          provider === 'copilot_cli'
+                            ? 'settings.llmConfiguration.copilotCliNote'
+                            : 'settings.llmConfiguration.cursorCliNote'
+                        )}
                   </Alert>
+                  {provider === 'claude_cli' ? (
+                    <div className="space-y-2">
+                      <Dropdown
+                        label={t('settings.llmConfiguration.modelLabel')}
+                        value={claudeCliModel}
+                        onChange={setModel}
+                        options={claudeCliModelOptions}
+                      />
+                      <p className="text-xs text-steel font-mono">
+                        {t('settings.llmConfiguration.claudeCliModelHint')}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Label htmlFor="model">{t('settings.llmConfiguration.modelLabel')}</Label>
+                      <Input
+                        id="model"
+                        value={model}
+                        onChange={(event) => setModel(event.target.value)}
+                        placeholder={providerInfo.defaultModel}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="font-mono"
+                      />
+                      <p className="text-xs text-steel font-mono">
+                        {t('settings.llmConfiguration.subscriptionCliModelHint')}
+                      </p>
+                    </div>
+                  )}
+                  {provider === 'claude_cli' && (
+                    <Alert
+                      tone="warning"
+                      title={t('settings.llmConfiguration.claudeCliWarningTitle')}
+                    >
+                      <p>{t('settings.llmConfiguration.claudeCliWarning')}</p>
+                      <p className="mt-2">{t('settings.llmConfiguration.communityBuilt')}</p>
+                    </Alert>
+                  )}
                 </>
               ) : usesChatGptSignIn ? (
                 <>

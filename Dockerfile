@@ -72,6 +72,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     && apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
+    gh \
     # The Node.js binary copied from the frontend builder needs it (Node 26+)
     libatomic1 \
     # Playwright dependencies
@@ -174,6 +175,15 @@ RUN mkdir -p /app/backend/data
 # Create a non-root user for security
 RUN useradd -m -u 1000 appuser \
     && chown -R appuser:appuser /app
+
+# Install the subscription-backed CLIs used by CVKA's Copilot and Cursor
+# providers. Authentication is stored separately in named Docker volumes.
+RUN mkdir -p /home/appuser/.config/gh /home/appuser/.cursor \
+    && chown -R appuser:appuser /home/appuser
+RUN curl -fsSL https://gh.io/copilot-install | PREFIX=/usr/local bash
+RUN curl -fsSL https://cursor.com/install | HOME=/home/appuser bash \
+    && chown -R appuser:appuser /home/appuser/.local
+ENV PATH="/home/appuser/.local/bin:${PATH}"
 
 USER appuser
 

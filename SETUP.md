@@ -19,6 +19,8 @@ Welcome! This guide will walk you through setting up CVKA on your local machine.
   - [Option A: Cloud Providers](#option-a-cloud-providers)
   - [Option B: Local AI with Ollama](#option-b-local-ai-with-ollama-free)
   - [Option C: Your ChatGPT plan (Sign in with ChatGPT)](#option-c-your-chatgpt-plan-sign-in-with-chatgpt)
+  - [Option D: GitHub Copilot subscription](#option-d-github-copilot-subscription)
+  - [Option E: Cursor subscription](#option-e-cursor-subscription)
 - [Docker Deployment](#docker-deployment)
 - [Accessing the Application](#accessing-the-application)
 - [Use CVKA with a coding agent](#use-cvka-with-a-coding-agent)
@@ -354,6 +356,38 @@ The equivalent `.env` (you still sign in from Settings):
 LLM_PROVIDER=chatgpt
 LLM_MODEL=gpt-6.1-sol  # replace with a model from your account's list in Settings
 ```
+
+### Option D: GitHub Copilot subscription (via CLI)
+
+CVKA can send prompts through the GitHub Copilot CLI already signed in on the machine running the backend. This uses the account's Copilot entitlement and limits; it does not need a model API key. GitHub documents both programmatic CLI use and the Copilot SDK for applications. [Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/run-cli-programmatically) · [Copilot SDK for SaaS](https://docs.github.com/en/copilot/how-tos/copilot-sdk/setup/github-oauth).
+
+For a non-Docker install, install the official [GitHub CLI](https://cli.github.com/) and [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli). Then sign in as the operating-system account running the backend:
+
+```bash
+gh auth login
+```
+
+In CVKA Settings, choose **GitHub Copilot** and save. CVKA reads the GitHub CLI token for each request and passes it to Copilot without storing it. On a VPS, SSH into the VPS to install both CLIs and sign in; the credentials belong to the operating-system account running CVKA. The current integration uses that one host account, not separate Copilot accounts for each CVKA user.
+
+The Docker image includes both CLIs. Their sign-in state is kept in dedicated Docker volumes across container rebuilds. To sign in on a VPS, run `docker exec -it resume-matcher gh auth login` and follow GitHub's device flow.
+
+Set `LLM_PROVIDER=copilot_cli` to select it through `.env`. `LLM_MODEL=auto` uses Copilot's automatic model choice; a specific model ID can also be entered in Settings.
+
+### Option E: Cursor subscription (via CLI)
+
+CVKA can send prompts through Cursor Agent CLI signed in on the backend host. This uses the account's Cursor plan and usage limits without a separate model API key. Cursor documents programmatic CLI output and its Agent SDK. [Cursor CLI](https://cursor.com/docs/cli/using) · [Cursor SDK](https://cursor.com/docs/sdk/typescript).
+
+For a non-Docker install, install Cursor Agent CLI using Cursor's [official instructions](https://cursor.com/docs/cli/overview). Then sign in as the operating-system account running the backend:
+
+```bash
+agent login
+```
+
+In CVKA Settings, choose **Cursor** and save. On a VPS, SSH into the VPS to install and sign in; the CLI credentials belong to the operating-system account running CVKA. The current integration uses that one host account, not separate Cursor accounts for each CVKA user.
+
+The Docker image includes both CLIs. Their sign-in state is kept in dedicated Docker volumes across container rebuilds. To sign in on a VPS, run `docker exec -it resume-matcher agent login` and follow the URL and code shown by the CLI.
+
+Set `LLM_PROVIDER=cursor_cli` to select it through `.env`. `LLM_MODEL=auto` uses the CLI's automatic choice; a specific Cursor model ID can also be entered in Settings. The CLI runs in Ask mode from an empty temporary directory, so it cannot access the CVKA source tree through its workspace.
 
 ### Alternative: transfer a local ChatGPT session to a self-hosted VM
 
