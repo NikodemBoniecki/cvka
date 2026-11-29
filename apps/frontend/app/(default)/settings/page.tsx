@@ -36,6 +36,7 @@ import {
 import { API_URL } from '@/lib/api/client';
 import { CHATGPT_RETURN_OUTCOMES, type ChatGptReturnOutcome } from '@/lib/api/chatgpt';
 import { ChatGptConnection } from '@/components/settings/chatgpt-connection';
+import { SubscriptionCliConnection } from '@/components/settings/subscription-cli-connection';
 import { CvkaWordmark } from '@/components/common/cvka-wordmark';
 import {
   AGENT_SETUP_URL,
@@ -1074,6 +1075,12 @@ export default function SettingsPage() {
                             : 'settings.llmConfiguration.cursorCliNote'
                         )}
                   </Alert>
+                  {(provider === 'copilot_cli' || provider === 'cursor_cli') && (
+                    <SubscriptionCliConnection
+                      provider={provider}
+                      onConnectionChange={refreshStatus}
+                    />
+                  )}
                   {provider === 'claude_cli' ? (
                     <div className="space-y-2">
                       <Dropdown

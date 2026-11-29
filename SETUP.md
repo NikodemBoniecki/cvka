@@ -369,7 +369,7 @@ gh auth login
 
 In CVKA Settings, choose **GitHub Copilot** and save. CVKA reads the GitHub CLI token for each request and passes it to Copilot without storing it. On a VPS, SSH into the VPS to install both CLIs and sign in; the credentials belong to the operating-system account running CVKA. The current integration uses that one host account, not separate Copilot accounts for each CVKA user.
 
-The Docker image includes both CLIs. Their sign-in state is kept in dedicated Docker volumes across container rebuilds. To sign in on a VPS, run `docker exec -it resume-matcher gh auth login` and follow GitHub's device flow.
+The Docker image includes both CLIs. Their sign-in state is kept in dedicated Docker volumes across container rebuilds. In CVKA Settings, choose **GitHub Copilot** and click **Sign in**; authorize the account in the browser and enter the displayed device code if prompted.
 
 Set `LLM_PROVIDER=copilot_cli` to select it through `.env`. `LLM_MODEL=auto` uses Copilot's automatic model choice; a specific model ID can also be entered in Settings.
 
@@ -385,7 +385,7 @@ agent login
 
 In CVKA Settings, choose **Cursor** and save. On a VPS, SSH into the VPS to install and sign in; the CLI credentials belong to the operating-system account running CVKA. The current integration uses that one host account, not separate Cursor accounts for each CVKA user.
 
-The Docker image includes both CLIs. Their sign-in state is kept in dedicated Docker volumes across container rebuilds. To sign in on a VPS, run `docker exec -it resume-matcher agent login` and follow the URL and code shown by the CLI.
+The Docker image includes both CLIs. Their sign-in state is kept in dedicated Docker volumes across container rebuilds. In CVKA Settings, choose **Cursor** and click **Sign in**; complete the authorization in the browser window opened by CVKA.
 
 Set `LLM_PROVIDER=cursor_cli` to select it through `.env`. `LLM_MODEL=auto` uses the CLI's automatic choice; a specific Cursor model ID can also be entered in Settings. The CLI runs in Ask mode from an empty temporary directory, so it cannot access the CVKA source tree through its workspace.
 
