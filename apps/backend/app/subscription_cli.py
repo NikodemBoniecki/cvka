@@ -178,6 +178,10 @@ async def subscription_acompletion(
             args = [
                 executable,
                 "-p",
+                # Every request runs in a fresh, empty temporary directory.
+                # Cursor otherwise blocks headless calls on its interactive
+                # Workspace Trust prompt and exits without a completion.
+                "--trust",
                 "--mode=ask",
                 "--output-format",
                 "text",
