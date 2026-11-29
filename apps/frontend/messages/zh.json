@@ -1097,6 +1097,8 @@
       "subscriptionCliNotConnected": "未连接",
       "subscriptionCliConnected": "已连接",
       "subscriptionCliSignIn": "登录",
+      "subscriptionCliSignOut": "退出登录",
+      "subscriptionCliSigningOut": "正在退出…",
       "subscriptionCliStarting": "正在启动登录…",
       "subscriptionCliAwaiting": "请在浏览器窗口中完成登录。",
       "subscriptionCliOpenLogin": "打开登录页面",

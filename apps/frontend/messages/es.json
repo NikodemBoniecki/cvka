@@ -1097,6 +1097,8 @@
       "subscriptionCliNotConnected": "No conectado",
       "subscriptionCliConnected": "Conectado",
       "subscriptionCliSignIn": "Iniciar sesión",
+      "subscriptionCliSignOut": "Cerrar sesión",
+      "subscriptionCliSigningOut": "Cerrando sesión…",
       "subscriptionCliStarting": "Iniciando sesión…",
       "subscriptionCliAwaiting": "Completa el inicio de sesión en la ventana del navegador.",
       "subscriptionCliOpenLogin": "Abrir página de inicio de sesión",

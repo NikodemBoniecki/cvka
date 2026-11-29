@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowSquareOut, Check, SpinnerGap } from '@phosphor-icons/react';
+import { ArrowSquareOut, SignOut, SpinnerGap } from '@phosphor-icons/react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { StatusIndicator } from '@/components/ui/status-indicator';
 import {
   fetchSubscriptionCliStatus,
+  logoutSubscriptionCli,
   startSubscriptionCliLogin,
   type SubscriptionCliLoginStatus,
   type SubscriptionCliProvider,
@@ -76,6 +77,20 @@ export function SubscriptionCliConnection({
     }
   };
 
+  const signOut = async () => {
+    setWorking(true);
+    setError(false);
+    try {
+      const result = await logoutSubscriptionCli(provider);
+      setLogin(result);
+      onConnectionChange?.();
+    } catch {
+      setError(true);
+    } finally {
+      setWorking(false);
+    }
+  };
+
   const connected = login?.connected ?? false;
   const pending = login?.phase === 'starting' || login?.phase === 'waiting';
 
@@ -95,16 +110,23 @@ export function SubscriptionCliConnection({
             {t('settings.llmConfiguration.subscriptionCliNotConnected')}
           </StatusIndicator>
         )}
-        <Button type="button" onClick={signIn} disabled={working || pending || connected}>
+        <Button
+          type="button"
+          onClick={connected ? signOut : signIn}
+          disabled={working || pending || login === null}
+          variant={connected ? 'secondary' : 'default'}
+        >
           {working || pending ? (
             <SpinnerGap aria-hidden="true" className="animate-spin" />
           ) : connected ? (
-            <Check aria-hidden="true" />
+            <SignOut aria-hidden="true" />
           ) : null}
           {working || pending
-            ? t('settings.llmConfiguration.subscriptionCliStarting')
+            ? connected
+              ? t('settings.llmConfiguration.subscriptionCliSigningOut')
+              : t('settings.llmConfiguration.subscriptionCliStarting')
             : connected
-              ? t('settings.llmConfiguration.subscriptionCliConnected')
+              ? t('settings.llmConfiguration.subscriptionCliSignOut')
               : t('settings.llmConfiguration.subscriptionCliSignIn')}
         </Button>
       </div>

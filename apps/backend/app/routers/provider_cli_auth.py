@@ -8,6 +8,7 @@ from app.provider_cli_auth import (
     ProviderCliAuthError,
     ProviderName,
     get_login_status,
+    logout,
     start_login,
 )
 from app.routers.chatgpt import _require_trusted_origin
@@ -44,4 +45,20 @@ async def start_provider_cli_login(provider: str, request: Request) -> dict[str,
         raise HTTPException(
             status_code=502,
             detail="Could not start provider sign-in. Please try again.",
+        ) from None
+
+
+@router.post("/{provider}/logout")
+async def logout_provider_cli(provider: str, request: Request) -> dict[str, Any]:
+    """Clear the saved provider CLI session."""
+    _require_trusted_origin(request)
+    name = _provider(provider)
+    try:
+        return await logout(name)
+    except ProviderCliAuthError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except Exception:
+        raise HTTPException(
+            status_code=502,
+            detail="Could not sign out from provider. Please try again.",
         ) from None

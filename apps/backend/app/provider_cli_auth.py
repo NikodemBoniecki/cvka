@@ -18,6 +18,30 @@ LOGIN_INFO_TIMEOUT_SECONDS = 20.0
 _ANSI_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")
 _GITHUB_CODE_RE = re.compile(r"\b[A-Z0-9]{4}-[A-Z0-9]{4}\b")
 logger = logging.getLogger(__name__)
+COPILOT_HOME_ENV = "CVKA_COPILOT_HOME"
+
+
+def copilot_home() -> os.PathLike[str] | str:
+    """Return Copilot's isolated, persistent auth/config directory."""
+    configured = os.environ.get(COPILOT_HOME_ENV)
+    if configured:
+        return os.path.expanduser(configured)
+    return os.path.join(os.path.expanduser("~"), ".config", "gh", "copilot")
+
+
+def _copilot_connected_marker() -> os.PathLike[str] | str:
+    return os.path.join(copilot_home(), ".cvka-authenticated")
+
+
+def _mark_copilot_connected() -> bool:
+    home = os.fspath(copilot_home())
+    if not os.path.isfile(os.path.join(home, "config.json")):
+        return False
+    os.makedirs(home, mode=0o700, exist_ok=True)
+    marker = os.fspath(_copilot_connected_marker())
+    descriptor = os.open(marker, os.O_CREAT | os.O_WRONLY | os.O_TRUNC, 0o600)
+    os.close(descriptor)
+    return True
 
 
 class ProviderCliAuthError(RuntimeError):
@@ -36,10 +60,7 @@ class _LoginAttempt:
     started_at: float = field(default_factory=time.monotonic)
     ready: asyncio.Event = field(default_factory=asyncio.Event)
     monitor: asyncio.Task[None] | None = None
-    sent_git_answer: bool = False
-    sent_auth_method_answer: bool = False
     sent_open_answer: bool = False
-    fallback_enters: int = 0
     output: str = ""
     diagnostic_stage: str = "starting"
 
@@ -50,9 +71,8 @@ _attempts_lock = asyncio.Lock()
 
 def _safe_url(provider: ProviderName, output: str) -> str | None:
     if provider == "copilot_cli":
-        # gh prints the verification URL separately from the one-time code,
-        # and some versions omit it after a headless browser opener succeeds.
-        # The device-code endpoint is fixed by GitHub's CLI flow.
+        # Copilot CLI uses GitHub's device-code flow and may omit the URL if
+        # its browser opener succeeds in the backend environment.
         if "github.com/login/device" in output or _GITHUB_CODE_RE.search(output):
             return "https://github.com/login/device"
         return None
@@ -94,9 +114,11 @@ async def _read_fd(fd: int, timeout: float) -> bytes | None:
 
 
 async def _cli_connected(provider: ProviderName) -> bool:
-    command = (
-        ("gh", "auth", "token") if provider == "copilot_cli" else ("agent", "status")
-    )
+    if provider == "copilot_cli":
+        return os.path.isfile(
+            os.fspath(_copilot_connected_marker())
+        ) and os.path.isfile(os.path.join(os.fspath(copilot_home()), "config.json"))
+    command = ("agent", "status")
     try:
         process = await asyncio.create_subprocess_exec(
             *command,
@@ -111,8 +133,6 @@ async def _cli_connected(provider: ProviderName) -> bool:
     if process.returncode != 0:
         return False
     result = output.decode("utf-8", "replace").strip()
-    if provider == "copilot_cli":
-        return bool(result)
     if re.search(
         r"\b(not logged in|not authenticated|no active session)\b", result, re.I
     ):
@@ -174,17 +194,6 @@ async def _monitor(attempt: _LoginAttempt) -> None:
                 break
             data = await _read_fd(attempt.master_fd, min(remaining, 1.0))
             if data is None:
-                # Some gh versions redraw a terminal selector without flushing
-                # its updated prompt. After declining Git credential setup,
-                # bounded Enter retries advance the default browser choices.
-                if (
-                    attempt.provider == "copilot_cli"
-                    and attempt.sent_git_answer
-                    and not attempt.user_code
-                    and attempt.fallback_enters < 3
-                ):
-                    os.write(attempt.master_fd, b"\r")
-                    attempt.fallback_enters += 1
                 continue
             if not data:
                 break
@@ -193,37 +202,6 @@ async def _monitor(attempt: _LoginAttempt) -> None:
             readable_output = _ANSI_RE.sub("", attempt.output)
             diagnostic_stage = "output_received"
 
-            # GitHub CLI asks whether to configure Git credentials. CVKA only
-            # needs the Copilot token, so answer no without requiring Git in
-            # the backend image.
-            if (
-                attempt.provider == "copilot_cli"
-                and not attempt.sent_git_answer
-                and re.search(
-                    r"Authenticate Git with (?:your )?(?:GitHub )?credentials",
-                    readable_output,
-                    re.I,
-                )
-            ):
-                # gh uses a terminal selection prompt. It needs time to render
-                # the `No` selection after `n` before CR submits it; sending
-                # both bytes together can leave the prompt waiting forever.
-                os.write(attempt.master_fd, b"n")
-                await asyncio.sleep(0.75)
-                os.write(attempt.master_fd, b"\r")
-                attempt.sent_git_answer = True
-                diagnostic_stage = "git_auth_prompt_submitted"
-            if (
-                attempt.provider == "copilot_cli"
-                and not attempt.sent_auth_method_answer
-                and "How would you like to authenticate GitHub CLI?" in readable_output
-                and "Login with a web browser" in readable_output
-            ):
-                # The default choice is the browser/device flow.
-                await asyncio.sleep(0.2)
-                os.write(attempt.master_fd, b"\r")
-                attempt.sent_auth_method_answer = True
-                diagnostic_stage = "browser_auth_method_submitted"
             if (
                 attempt.provider == "copilot_cli"
                 and not attempt.sent_open_answer
@@ -239,8 +217,6 @@ async def _monitor(attempt: _LoginAttempt) -> None:
                 attempt.user_code = code.group(0) if code else None
                 if attempt.user_code:
                     diagnostic_stage = "device_code_received"
-                elif attempt.sent_auth_method_answer:
-                    diagnostic_stage = "waiting_for_device_code"
 
             if diagnostic_stage != attempt.diagnostic_stage:
                 logger.warning(
@@ -258,6 +234,8 @@ async def _monitor(attempt: _LoginAttempt) -> None:
 
         if attempt.process.returncode is None:
             await asyncio.wait_for(attempt.process.wait(), timeout=5)
+        if attempt.process.returncode == 0 and attempt.provider == "copilot_cli":
+            _mark_copilot_connected()
         if attempt.process.returncode == 0 and await _cli_connected(attempt.provider):
             attempt.phase = "connected"
             attempt.error_code = None
@@ -306,16 +284,11 @@ async def start_login(provider: ProviderName) -> dict:
     master_fd, slave_fd = pty.openpty()
     environment = os.environ.copy()
     if provider == "copilot_cli":
-        args = [
-            "gh",
-            "auth",
-            "login",
-            "--hostname",
-            "github.com",
-            "--git-protocol",
-            "https",
-        ]
-        environment["BROWSER"] = "true"
+        args = ["copilot", "login", "--device-code"]
+        environment["COPILOT_HOME"] = os.fspath(copilot_home())
+        environment["COPILOT_AUTO_UPDATE"] = "false"
+        for token_name in ("COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"):
+            environment.pop(token_name, None)
     else:
         args = ["agent", "login"]
         environment["NO_OPEN_BROWSER"] = "1"
@@ -356,3 +329,51 @@ async def start_login(provider: ProviderName) -> dict:
         # Keep the monitor running so it can still capture a slow CLI startup.
         pass
     return _snapshot(attempt, provider, False)
+
+
+async def logout(provider: ProviderName) -> dict:
+    """End a provider's saved CLI session without exposing credential data."""
+    async with _attempts_lock:
+        attempt = _attempts.pop(provider, None)
+    if attempt is not None:
+        if attempt.process.returncode is None:
+            attempt.process.kill()
+        if attempt.monitor and not attempt.monitor.done():
+            attempt.monitor.cancel()
+            try:
+                await attempt.monitor
+            except asyncio.CancelledError:
+                pass
+
+    if provider == "copilot_cli":
+        home = os.fspath(copilot_home())
+        for name in (".cvka-authenticated", "config.json"):
+            try:
+                os.unlink(os.path.join(home, name))
+            except FileNotFoundError:
+                pass
+    else:
+        try:
+            process = await asyncio.create_subprocess_exec(
+                "agent",
+                "logout",
+                cwd="/tmp",
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            await asyncio.wait_for(process.wait(), timeout=20)
+        except FileNotFoundError as error:
+            raise ProviderCliAuthError(
+                "Cursor Agent CLI is not installed on the backend."
+            ) from error
+        except TimeoutError as error:
+            raise ProviderCliAuthError("Cursor sign-out timed out.") from error
+        except Exception as error:
+            raise ProviderCliAuthError("Cursor sign-out failed.") from error
+
+    if await _cli_connected(provider):
+        raise ProviderCliAuthError("The provider is still signed in.")
+    async with _attempts_lock:
+        _attempts.pop(provider, None)
+    return _snapshot(None, provider, False)

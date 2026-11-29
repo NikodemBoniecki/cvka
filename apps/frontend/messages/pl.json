@@ -1096,6 +1096,8 @@
       "subscriptionCliNotConnected": "Nie połączono",
       "subscriptionCliConnected": "Połączono",
       "subscriptionCliSignIn": "Zaloguj się",
+      "subscriptionCliSignOut": "Wyloguj się",
+      "subscriptionCliSigningOut": "Wylogowywanie…",
       "subscriptionCliStarting": "Uruchamianie logowania…",
       "subscriptionCliAwaiting": "Dokończ logowanie w oknie przeglądarki.",
       "subscriptionCliOpenLogin": "Otwórz stronę logowania",

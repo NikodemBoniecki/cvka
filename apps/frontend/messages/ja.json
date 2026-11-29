@@ -1097,6 +1097,8 @@
       "subscriptionCliNotConnected": "未接続",
       "subscriptionCliConnected": "接続済み",
       "subscriptionCliSignIn": "ログイン",
+      "subscriptionCliSignOut": "ログアウト",
+      "subscriptionCliSigningOut": "ログアウト中…",
       "subscriptionCliStarting": "ログインを開始中…",
       "subscriptionCliAwaiting": "ブラウザーのウィンドウでログインを完了してください。",
       "subscriptionCliOpenLogin": "ログインページを開く",

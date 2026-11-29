@@ -1097,6 +1097,8 @@
       "subscriptionCliNotConnected": "연결되지 않음",
       "subscriptionCliConnected": "연결됨",
       "subscriptionCliSignIn": "로그인",
+      "subscriptionCliSignOut": "로그아웃",
+      "subscriptionCliSigningOut": "로그아웃 중…",
       "subscriptionCliStarting": "로그인 시작 중…",
       "subscriptionCliAwaiting": "브라우저 창에서 로그인을 완료하세요.",
       "subscriptionCliOpenLogin": "로그인 페이지 열기",

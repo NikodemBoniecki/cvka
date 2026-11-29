@@ -16,6 +16,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from app.provider_cli_auth import copilot_home
+
 logger = logging.getLogger(__name__)
 
 _CLI = {
@@ -102,32 +104,6 @@ async def _run(
     return output, error_output, process.returncode
 
 
-async def _github_cli_token() -> str:
-    """Read the signed-in GitHub CLI token without persisting it in CVKA."""
-    try:
-        process = await asyncio.create_subprocess_exec(
-            "gh",
-            "auth",
-            "token",
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
-        )
-        output, _ = await asyncio.wait_for(process.communicate(), timeout=10)
-    except FileNotFoundError as error:
-        raise SubscriptionCliError(
-            "GitHub CLI is missing; install it and sign in with `gh auth login`."
-        ) from error
-    except TimeoutError as error:
-        raise SubscriptionCliError("GitHub CLI authentication timed out.") from error
-    token = output.decode("utf-8", "replace").strip()
-    if process.returncode != 0 or not token:
-        raise SubscriptionCliError(
-            "GitHub CLI is not signed in; run `gh auth login` on the CVKA host."
-        )
-    return token
-
-
 async def subscription_acompletion(
     provider: str, *, cli_model: str | None = None, **kwargs: Any
 ) -> SimpleNamespace:
@@ -141,7 +117,6 @@ async def subscription_acompletion(
     timeout_value = kwargs.get("timeout")
     timeout = float(timeout_value or DEFAULT_TIMEOUT_SECONDS)
     prompt = _prompt(kwargs.get("messages") or [])
-    copilot_token = await _github_cli_token() if provider == "copilot_cli" else None
 
     # A fresh, empty workspace prevents either agent from seeing CVKA's files.
     # Cursor Ask mode is read-only; Copilot's tool categories are explicitly denied.
@@ -150,8 +125,6 @@ async def subscription_acompletion(
         copilot_session_id: str | None = None
         if provider == "copilot_cli":
             copilot_session_id = str(uuid.uuid4())
-            copilot_home = cwd / "copilot-home"
-            copilot_home.mkdir()
             args = [
                 executable,
                 "-p",
@@ -171,9 +144,14 @@ async def subscription_acompletion(
                 "computer-use",
             ]
             environment = os.environ.copy()
-            environment["COPILOT_GITHUB_TOKEN"] = copilot_token or ""
-            environment["COPILOT_HOME"] = str(copilot_home)
+            environment["COPILOT_HOME"] = os.fspath(copilot_home())
             environment["COPILOT_AUTO_UPDATE"] = "false"
+            for token_name in (
+                "COPILOT_GITHUB_TOKEN",
+                "GH_TOKEN",
+                "GITHUB_TOKEN",
+            ):
+                environment.pop(token_name, None)
         else:
             args = [
                 executable,

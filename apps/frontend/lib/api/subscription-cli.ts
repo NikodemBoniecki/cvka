@@ -19,10 +19,10 @@ export interface SubscriptionCliLoginStatus {
 
 async function request(
   provider: SubscriptionCliProvider,
-  action: 'status' | 'login'
+  action: 'status' | 'login' | 'logout'
 ): Promise<SubscriptionCliLoginStatus> {
   const res = await apiFetch(`/config/provider-cli/${provider}/${action}`, {
-    method: action === 'login' ? 'POST' : 'GET',
+    method: action === 'status' ? 'GET' : 'POST',
     credentials: 'include',
   });
   const body = (await res.json().catch(() => null)) as
@@ -46,4 +46,10 @@ export function startSubscriptionCliLogin(
   provider: SubscriptionCliProvider
 ): Promise<SubscriptionCliLoginStatus> {
   return request(provider, 'login');
+}
+
+export function logoutSubscriptionCli(
+  provider: SubscriptionCliProvider
+): Promise<SubscriptionCliLoginStatus> {
+  return request(provider, 'logout');
 }
