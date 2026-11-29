@@ -63,9 +63,15 @@ export function ChatGptConnection({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [isRemoteHost, setIsRemoteHost] = useState(false);
   // The return message stays until the user starts another action.
   const [outcomeDismissed, setOutcomeDismissed] = useState(false);
   const outcome = outcomeDismissed ? null : returnOutcome;
+
+  useEffect(() => {
+    const hostname = window.location.hostname.toLowerCase();
+    setIsRemoteHost(!['localhost', '127.0.0.1', '::1', '[::1]'].includes(hostname));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -185,6 +191,9 @@ export function ChatGptConnection({
       {showPlanDeclined && <Alert tone="warning">{t('settings.chatgpt.planDeclined')}</Alert>}
       {notice && <Alert tone="info">{notice}</Alert>}
       {error && <Alert tone="error">{error}</Alert>}
+      {isRemoteHost && !connected && (
+        <Alert tone="info">{t('settings.chatgpt.remoteTunnelHint')}</Alert>
+      )}
 
       {status !== null && (
         <div className="flex flex-wrap gap-3">

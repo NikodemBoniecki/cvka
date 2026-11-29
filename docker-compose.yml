@@ -25,6 +25,10 @@ services:
     environment:
       # domain in reverse proxy
       - FRONTEND_BASE_URL=${FRONTEND_BASE_URL:-http://localhost:3000}
+      # Optional remote ChatGPT OAuth through a user-side SSH loopback tunnel.
+      # Enable only when the app's public domain is access-controlled.
+      - CHATGPT_REMOTE_LOGIN_ENABLED=${CHATGPT_REMOTE_LOGIN_ENABLED:-false}
+      - CHATGPT_CALLBACK_PORT=${CHATGPT_CALLBACK_PORT:-1455}
       # Extra hostnames the app answers for (comma-separated), besides localhost and the
       # FRONTEND_BASE_URL host, e.g. 192.168.1.20 for LAN access. "*" allows any.
       - ALLOWED_HOSTS=${ALLOWED_HOSTS:-}

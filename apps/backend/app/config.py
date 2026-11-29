@@ -347,6 +347,11 @@ class Settings(BaseSettings):
     reload: bool = False
     log_level: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "INFO"
     frontend_base_url: str = "http://localhost:3000"
+    # Remote ChatGPT sign-in uses a user-side SSH loopback tunnel to relay the
+    # OAuth callback to this instance. Keep disabled unless the public app is
+    # protected by an access gate (for example, Cloudflare Access).
+    chatgpt_remote_login_enabled: bool = False
+    chatgpt_callback_port: int = Field(default=1455, ge=1024, le=65535)
 
     # Total timeout for AI operations, including validation, database preloads,
     # model attempts and persistence. Nested stages share one deadline. It MUST be

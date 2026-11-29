@@ -36,12 +36,22 @@ def _is_loopback(host: str | None) -> bool:
 
 
 def _require_loopback(request: Request) -> None:
-    """Sign-in only works from this machine: the redirect targets 127.0.0.1."""
+    """Only accept OAuth callbacks received through a local loopback hop."""
     if not _is_loopback(request.client.host if request.client else None):
         raise HTTPException(
             status_code=403,
             detail="Sign in with ChatGPT only works from the machine running CVKA.",
         )
+
+
+def _origin_is_loopback(origin: str) -> bool:
+    """Whether a browser origin uses a local loopback hostname."""
+    parts = urlsplit(origin)
+    return bool(
+        parts.scheme == "http"
+        and parts.hostname
+        and (parts.hostname == "localhost" or _is_loopback(parts.hostname))
+    )
 
 
 def _caller_origin(request: Request) -> str | None:
@@ -86,30 +96,57 @@ def _require_trusted_origin(request: Request) -> None:
 def _callback_port(request: Request) -> int:
     """The port the browser reaches this app on, for the loopback redirect.
 
-    A page opened at ``http://localhost:<port>`` (the frontend, which proxies
-    ``/auth/callback`` here, so it is the one port Docker publishes) returns the
-    browser to that same port. Otherwise use the port this backend accepted the
-    connection on, so the redirect also works with uvicorn's ``--port``.
+    A local page returns the browser to its own frontend port. For a remote
+    trusted origin, use the local port users forward with SSH to the published
+    frontend. Otherwise use the backend's accepted port, as in bare uvicorn.
     """
     origin = _caller_origin(request)
-    if origin:
+    if origin and _origin_is_loopback(origin):
         parts = urlsplit(origin)
-        if parts.scheme == "http" and (
-            parts.hostname == "localhost" or _is_loopback(parts.hostname)
-        ):
-            try:
-                return parts.port or 80
-            except ValueError:
-                pass
+        try:
+            return parts.port or 80
+        except ValueError:
+            pass
+    if (
+        origin
+        and settings.chatgpt_remote_login_enabled
+        and _is_trusted_origin(request, origin)
+    ):
+        # The browser receives the OAuth callback on its local forwarded port;
+        # SSH carries that loopback request to the app's published frontend.
+        return settings.chatgpt_callback_port
     server = request.scope.get("server")
     return int(server[1]) if server and server[1] else settings.port
+
+
+def _require_login_origin(request: Request) -> None:
+    """Allow remote OAuth starts only for the configured, trusted app origin."""
+    origin = _caller_origin(request)
+    if origin is None and _is_loopback(request.client.host if request.client else None):
+        _require_loopback(request)
+        return
+    if origin and _origin_is_loopback(origin):
+        _require_trusted_origin(request)
+        return
+    if (
+        settings.chatgpt_remote_login_enabled
+        and origin is not None
+        and _is_trusted_origin(request, origin)
+    ):
+        return
+    raise HTTPException(
+        status_code=403,
+        detail=(
+            "Remote ChatGPT sign-in is disabled or the browser origin is not "
+            "trusted. Use local CVKA or enable the protected SSH-tunnel flow."
+        ),
+    )
 
 
 @router.post("/login")
 async def start_chatgpt_login(request: Request) -> dict[str, str]:
     """Return the OpenAI authorization URL for the browser to open."""
-    _require_loopback(request)
-    _require_trusted_origin(request)
+    _require_login_origin(request)
     try:
         url = chatgpt_auth.start_login(_callback_port(request))
     except Exception:

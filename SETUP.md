@@ -330,7 +330,23 @@ A community-built provider that uses OpenAI's official [Sign in with ChatGPT for
 
 OpenAI sends the browser back to `http://127.0.0.1:<port>/auth/callback`, where `<port>` is the port you opened CVKA on (`3000` by default). The frontend forwards that path to the backend, and the backend accepts the callback only from the machine it runs on. So the browser must run on the machine that runs CVKA, and you must open it as `http://localhost:<port>` or `http://127.0.0.1:<port>`. Tokens are stored encrypted in the backend data directory (`chatgpt_credentials.enc`). **Disconnect** revokes the session at OpenAI and deletes the tokens; **Manage usage** opens your ChatGPT usage settings.
 
-**Docker:** sign-in works with the default setup, which publishes only port 3000: open CVKA at `http://localhost:3000` (or the `PORT` you published) on the machine that runs the container. OpenAI returns the browser to that same port, and the frontend forwards `/auth/callback` to the backend inside the container. It does not work from another computer or through a reverse-proxy domain, because OpenAI only allows `http://127.0.0.1` redirects.
+**Docker:** sign-in works with the default setup, which publishes only port 3000: open CVKA at `http://localhost:3000` on the machine that runs the container. For a self-hosted domain, CVKA can also receive the loopback callback through a local SSH tunnel. Set these values in the VPS `.env`:
+
+```env
+FRONTEND_BASE_URL=https://cvka.example.com
+CHATGPT_REMOTE_LOGIN_ENABLED=true
+CHATGPT_CALLBACK_PORT=1455
+```
+
+Enable remote login only after protecting the domain with an access gate such as Cloudflare Access or reverse-proxy authentication. CVKA itself does not yet have user accounts, so an unprotected public domain would let visitors access the app and its connected ChatGPT plan.
+
+On your computer, start this tunnel and leave it open while signing in:
+
+```bash
+ssh -N -L 1455:127.0.0.1:3000 YOUR_SSH_HOST
+```
+
+Then open the domain, choose **ChatGPT plan**, and click **Continue with ChatGPT**. OpenAI returns the browser to `127.0.0.1:1455`; SSH forwards that callback to the CVKA frontend on the VPS, which passes it to the backend. CVKA stores the ChatGPT session on the VPS, so no manual token export is needed. The tunnel is only needed for sign-in or reauthorization.
 
 The equivalent `.env` (you still sign in from Settings):
 
@@ -339,7 +355,7 @@ LLM_PROVIDER=chatgpt
 LLM_MODEL=gpt-6.1-sol  # replace with a model from your account's list in Settings
 ```
 
-### Use your ChatGPT plan on a self-hosted CVKA VM (single account)
+### Alternative: transfer a local ChatGPT session to a self-hosted VM
 
 OpenAI's loopback callback returns to the computer running the browser, so a
 sign-in started on a remote VM cannot complete directly through its public
