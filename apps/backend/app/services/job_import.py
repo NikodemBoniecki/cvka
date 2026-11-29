@@ -4,7 +4,7 @@ import json
 import logging
 import re
 from html.parser import HTMLParser
-from urllib.parse import parse_qs, unquote, urljoin, urlsplit
+from urllib.parse import parse_qs, unquote, urljoin, urlsplit, urlunsplit
 
 import httpx
 
@@ -262,6 +262,82 @@ def _format_offer(
     return role[:300], company[:300], content
 
 
+async def _import_with_reader(url: str) -> dict[str, str]:
+    """Retry a portal-blocked public offer through Jina Reader.
+
+    Only the canonical public offer path is sent to the reader; tracking query
+    parameters are deliberately omitted. The reader is a fallback for portal
+    anti-bot responses, not the primary fetch path.
+    """
+    parsed = urlsplit(url)
+    clean_url = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, "", ""))
+    reader_url = f"https://r.jina.ai/{clean_url}"
+    timeout = httpx.Timeout(45.0, connect=8.0)
+    async with httpx.AsyncClient(
+        timeout=timeout,
+        follow_redirects=False,
+        headers={"Accept": "application/json"},
+    ) as client:
+        response = await client.get(reader_url)
+        if response.status_code != 200:
+            raise JobImportError(
+                "The portal blocked direct access and the fallback reader could not retrieve the offer."
+            )
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise JobImportError(
+                "The fallback reader returned an invalid response."
+            ) from exc
+
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(data, dict):
+        raise JobImportError("The fallback reader could not read this offer.")
+
+    final_url = data.get("finalUrl") or data.get("url")
+    if isinstance(final_url, str) and final_url:
+        validate_offer_url(final_url)
+
+    content = data.get("content")
+    if not isinstance(content, str):
+        raise JobImportError("The fallback reader found no job-description text.")
+    content = content.strip()
+    if len(content) < 50:
+        raise JobImportError(
+            "The offer page did not expose enough job-description text."
+        )
+    if len(content) > MAX_JOB_CHARACTERS:
+        raise JobImportError("The extracted job description is too long to import.")
+
+    title = str(data.get("title") or "").strip()
+    title = re.sub(r"^Oferta pracy\s+", "", title, flags=re.I)
+    company_match = re.search(
+        r"##\s*Siedziba firmy\s*.*?!\[[^\]]*?:\s*([^\]]+)\]",
+        content,
+        flags=re.I | re.S,
+    )
+    company = company_match.group(1).strip() if company_match else ""
+    role = title.split(", ", 1)[0].strip()
+    if company and title.startswith(role):
+        role = re.sub(rf"\s*,?\s*{re.escape(company)}(?:,.*)?$", "", title).strip(", ")
+    description = "\n\n".join(
+        part
+        for part in (
+            f"Stanowisko: {role}" if role else "",
+            f"Firma: {company}" if company else "",
+            content,
+        )
+        if part
+    )
+    return {
+        "source_url": url,
+        "job_description": description,
+        "role": role[:300],
+        "company": company[:300],
+        "job_req_id": _job_req_id(url),
+    }
+
+
 async def import_job_offer(url: str) -> dict[str, str]:
     """Fetch a supported public job offer without following foreign redirects."""
     current_url = validate_offer_url(url)
@@ -287,6 +363,12 @@ async def import_job_offer(url: str) -> dict[str, str]:
                     current_url = validate_offer_url(urljoin(current_url, location))
                     continue
                 if response.status_code != 200:
+                    if response.status_code in {403, 429, 503}:
+                        logger.info(
+                            "Portal returned %s; retrying offer import through the fallback reader",
+                            response.status_code,
+                        )
+                        return await _import_with_reader(url)
                     raise JobImportError("The offer is unavailable or has expired.")
                 if "html" not in response.headers.get("content-type", "").casefold():
                     raise JobImportError(
