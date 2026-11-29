@@ -38,6 +38,7 @@ from app.schemas.models import (
 from app.services.ats_matching import skill_phrase_matches
 from app.services.parser import has_meaningful_resume_content
 from app.services.text_match import keyword_in_text, normalize_skill_key
+from app.services.writing_quality import fact_violations
 
 logger = logging.getLogger(__name__)
 
@@ -395,6 +396,26 @@ def _apply_bullet_order(result: dict[str, Any], path: str, order: list[int]) -> 
     return True
 
 
+def _condense_bullets(
+    result: dict[str, Any],
+    path: str,
+    condensed_rows: list[str],
+) -> bool:
+    """Replace an entry's bullet list with a shorter version, keeping styles aligned."""
+    entry_path = path.rsplit(".", 1)[0]
+    entry, resolved = _resolve_path(result, entry_path)
+    if not resolved or not isinstance(entry, dict):
+        return False
+    entry["description"] = condensed_rows
+    styles = entry.get("descriptionStyles")
+    if isinstance(styles, list):
+        first_style = next(
+            (style for style in styles if isinstance(style, str)), "bullet"
+        )
+        entry["descriptionStyles"] = [first_style] * len(condensed_rows)
+    return True
+
+
 def apply_diffs(
     original: dict[str, Any],
     changes: list[ResumeChange],
@@ -517,6 +538,75 @@ def apply_diffs(
                 rejected.append(change)
                 continue
             bullet_orders.append((change, order))
+
+        elif action == "condense":
+            source_rows, _ = _resolve_path(original, path)
+            condensed_rows = change.value
+            source_entry, entry_resolved = _resolve_path(
+                original, path.rsplit(".", 1)[0]
+            )
+            source_styles = (
+                source_entry.get("descriptionStyles", [])
+                if entry_resolved and isinstance(source_entry, dict)
+                else []
+            )
+            styles_allow_condense = not (
+                isinstance(source_styles, list) and "plain" in source_styles
+            )
+            original_matches = (
+                isinstance(change.original, list)
+                and all(isinstance(row, str) for row in change.original)
+                and isinstance(source_rows, list)
+                and all(isinstance(row, str) for row in source_rows)
+                and len(change.original) == len(source_rows)
+                and all(
+                    before.strip().casefold() == after.strip().casefold()
+                    for before, after in zip(change.original, source_rows)
+                    if isinstance(before, str) and isinstance(after, str)
+                )
+            )
+            if (
+                not allow_bullet_reorder
+                or not _BULLET_LIST_PATH_RE.match(path)
+                or not styles_allow_condense
+                or not original_matches
+                or not isinstance(condensed_rows, list)
+                or not all(
+                    isinstance(row, str) and row.strip() for row in condensed_rows
+                )
+                or len(condensed_rows) < 1
+                or len(condensed_rows) >= len(source_rows)
+            ):
+                logger.info("Diff rejected (invalid bullet condensation): %s", path)
+                rejected.append(change)
+                continue
+
+            allowed_terms = [
+                term
+                for target in (allowed_skill_targets or [])
+                if isinstance(target, dict)
+                for term in (target.get("skill"), target.get("resume_label"))
+                if isinstance(term, str) and term.strip()
+            ]
+            violations = fact_violations(
+                "\n".join(source_rows),
+                "\n".join(condensed_rows),
+                known_terms=allowed_terms,
+                allowed_additions=allowed_terms,
+            )
+            if violations:
+                logger.info(
+                    "Diff rejected (condensed bullets dropped or added facts): "
+                    "path=%s violations=%s",
+                    path,
+                    violations,
+                )
+                rejected.append(change)
+                continue
+            if not _condense_bullets(result, path, condensed_rows):
+                rejected.append(change)
+                continue
+            applied.append(change)
 
         elif action == "reorder":
             if not isinstance(actual_value, list) or not isinstance(change.value, list):
@@ -669,6 +759,14 @@ def _skill_targets_with_rewritten_evidence(
     """Allow a new skill only when its mapped work/project bullet proves it."""
     evidence_bullets: list[tuple[str, str, str]] = []
     for change in changes:
+        if change.action == "condense" and isinstance(change.value, list):
+            entry_path = change.path.rsplit(".description", 1)[0]
+            evidence_bullets.extend(
+                (entry_path, change.path, row)
+                for row in change.value
+                if isinstance(row, str) and row.strip()
+            )
+            continue
         if not isinstance(change.value, str) or not change.value.strip():
             continue
         if (
@@ -722,8 +820,9 @@ def complete_heavy_skill_evidence(
     data: dict[str, Any],
     skill_targets: list[dict[str, Any]],
     fixed_row_sections: tuple[str, ...] = (),
+    condensed_entries: set[str] | None = None,
 ) -> tuple[dict[str, Any], list[ResumeChange], list[ResumeChange]]:
-    """Add a planned proof bullet when a supported target is still unshown."""
+    """Integrate a planned skill into its existing evidence bullet when needed."""
     changes: list[ResumeChange] = []
     current_skills = skill_names(
         data.get("additional", {}).get("technicalSkills", [])
@@ -737,22 +836,25 @@ def complete_heavy_skill_evidence(
         evidence_bullet = str(target.get("evidence_bullet", "")).strip()
         if not skill or not evidence_bullet:
             continue
-        if not skill_phrase_matches(
-            skill, evidence_bullet
-        ) and not skill_phrase_matches(resume_label, evidence_bullet):
-            evidence_bullet = f"{evidence_bullet.rstrip()} ({resume_label})"
+        if not (
+            skill_phrase_matches(skill, evidence_bullet)
+            or skill_phrase_matches(resume_label, evidence_bullet)
+        ):
+            # Never manufacture a dangling keyword suffix. A malformed plan is
+            # safer to omit than to turn into artificial experience text.
+            continue
         if not isinstance(evidence_paths, list):
             continue
         match = next(
             (
                 re.fullmatch(
-                    r"(workExperience|personalProjects)\[(\d+)\]\.description\[\d+\]",
+                    r"(workExperience|personalProjects)\[(\d+)\]\.description\[(\d+)\]",
                     path,
                 )
                 for path in evidence_paths
                 if isinstance(path, str)
                 and re.fullmatch(
-                    r"(workExperience|personalProjects)\[(\d+)\]\.description\[\d+\]",
+                    r"(workExperience|personalProjects)\[(\d+)\]\.description\[(\d+)\]",
                     path,
                 )
             ),
@@ -760,15 +862,21 @@ def complete_heavy_skill_evidence(
         )
         if match is None:
             continue
-        section, index = match.group(1), int(match.group(2))
+        section, index, row_index = (
+            match.group(1),
+            int(match.group(2)),
+            int(match.group(3)),
+        )
         if section in fixed_row_sections:
+            continue
+        if f"{section}[{index}].description" in (condensed_entries or set()):
             continue
         entries = data.get(section, [])
         if not isinstance(entries, list) or index >= len(entries):
             continue
         entry = entries[index]
         rows = entry.get("description", []) if isinstance(entry, dict) else []
-        if not isinstance(rows, list):
+        if not isinstance(rows, list) or row_index >= len(rows):
             continue
         if any(
             isinstance(row, str)
@@ -779,13 +887,16 @@ def complete_heavy_skill_evidence(
             for row in rows
         ):
             continue
+        current_bullet = rows[row_index]
+        if not isinstance(current_bullet, str) or not current_bullet.strip():
+            continue
         changes.append(
             ResumeChange(
-                path=f"{section}[{index}].description",
-                action="append",
-                original=None,
+                path=f"{section}[{index}].description[{row_index}]",
+                action="replace",
+                original=current_bullet,
                 value=evidence_bullet,
-                reason=f"Shows {skill} in the mapped existing entry",
+                reason=f"Naturally integrates {skill} into existing evidence",
             )
         )
         if not any(

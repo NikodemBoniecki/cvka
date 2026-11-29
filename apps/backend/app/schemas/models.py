@@ -1238,24 +1238,25 @@ class ResumeChange(BaseModel):
     path: str = Field(
         description="Dot+bracket path, e.g. 'workExperience[0].description[1]'"
     )
-    action: Literal["replace", "append", "reorder", "add_skill"]
+    action: Literal["replace", "append", "reorder", "condense", "add_skill"]
     original: str | list[str] | None = Field(
         default=None,
-        description="Current text at path — for verification. May be a list (the "
-        "current items) for the reorder action; only used for text verification of "
-        "replace/append, ignored otherwise.",
+        description="Current text at path for verification. May be a list of current "
+        "items for reorder/condense actions; text actions use a string.",
     )
     value: str | list[str] = Field(description="New content")
     reason: str = Field(description="Why this change helps match the JD")
 
     @model_validator(mode="after")
     def _list_original_only_for_reorder(self) -> "ResumeChange":
-        """A list ``original`` is only meaningful for ``reorder`` (the LLM sends
-        the current items). For the text actions it must stay a string/None — a
-        list there would silently bypass the replace verification gate and crash
-        the invented-metrics check, so reject it at parse time."""
-        if isinstance(self.original, list) and self.action != "reorder":
-            raise ValueError("'original' may be a list only for the reorder action")
+        """Allow list originals only when verifying complete description lists."""
+        if isinstance(self.original, list) and self.action not in (
+            "reorder",
+            "condense",
+        ):
+            raise ValueError(
+                "'original' may be a list only for reorder/condense actions"
+            )
         return self
 
 

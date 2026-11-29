@@ -320,6 +320,7 @@ class QueueManager:
                 resume_id=item["resume_id"],
                 job_id=job_id,
                 prompt_id=item.get("prompt_id"),
+                max_pages=3,
             )
         return tailored_resume
 

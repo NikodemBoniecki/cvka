@@ -396,7 +396,19 @@ def _missing_heavy_rewrite_paths(
         and isinstance(change.value, str)
         and change.original.strip() != change.value.strip()
     }
-    return [path for path in required_paths if path not in replaced]
+    condensed_entries = {
+        change.path
+        for change in applied_changes
+        if change.action == "condense" and isinstance(change.path, str)
+    }
+    return [
+        path
+        for path in required_paths
+        if path not in replaced
+        and not any(
+            path.startswith(f"{entry_path}[") for entry_path in condensed_entries
+        )
+    ]
 
 
 async def _plan_skill_targets(
@@ -1699,6 +1711,11 @@ async def _improve_preview_flow(
                 improved_data,
                 skill_targets,
                 fixed_row_sections=fixed_row_sections,
+                condensed_entries={
+                    change.path
+                    for change in applied_changes
+                    if change.action == "condense"
+                },
             )
             applied_changes.extend(evidence_applied)
             rejected_changes.extend(evidence_rejected)
@@ -2316,6 +2333,7 @@ async def execute_tailoring_pipeline(
     resume_id: str,
     job_id: str,
     prompt_id: str | None = None,
+    max_pages: int | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], str, dict[str, Any]]:
     """Core tailoring pipeline for a single resume and job description.
 
@@ -2400,7 +2418,15 @@ async def execute_tailoring_pipeline(
                 improved_data,
                 evidence_applied,
                 evidence_rejected,
-            ) = complete_heavy_skill_evidence(improved_data, skill_targets)
+            ) = complete_heavy_skill_evidence(
+                improved_data,
+                skill_targets,
+                condensed_entries={
+                    change.path
+                    for change in applied_changes
+                    if change.action == "condense"
+                },
+            )
             applied_changes.extend(evidence_applied)
             rejected_changes.extend(evidence_rejected)
         allow_appended_rows = any(
@@ -2510,6 +2536,57 @@ async def execute_tailoring_pipeline(
     improved_data = _set_tailored_headline(
         improved_data, effective_prompt_id, job_keywords
     )
+
+    # Queue heavy rewrites have no preview form where the user can choose a
+    # length limit. Keep those generated CVs within the conventional 3-page cap.
+    if max_pages is not None and original_resume_data:
+        saved_settings = resume.get("template_settings") or {}
+        if not isinstance(saved_settings, dict):
+            saved_settings = {}
+        margins = saved_settings.get("margins") or {}
+        spacing = saved_settings.get("spacing") or {}
+        font_size = saved_settings.get("fontSize") or {}
+        if not isinstance(margins, dict):
+            margins = {}
+        if not isinstance(spacing, dict):
+            spacing = {}
+        if not isinstance(font_size, dict):
+            font_size = {}
+        page_fit = PageFitSettings.model_validate(
+            {
+                "template": saved_settings.get("template", "swiss-single"),
+                "pageSize": saved_settings.get("pageSize", "A4"),
+                "marginTop": margins.get("top", 10),
+                "marginBottom": margins.get("bottom", 10),
+                "marginLeft": margins.get("left", 10),
+                "marginRight": margins.get("right", 10),
+                "sectionSpacing": spacing.get("section", 3),
+                "itemSpacing": spacing.get("item", 2),
+                "lineHeight": spacing.get("lineHeight", 3),
+                "fontSize": font_size.get("base", 3),
+                "headerScale": font_size.get("headerScale", 3),
+                "headerFont": font_size.get("headerFont", "serif"),
+                "bodyFont": font_size.get("bodyFont", "sans-serif"),
+                "compactMode": saved_settings.get("compactMode", False),
+                "showContactIcons": saved_settings.get("showContactIcons", False),
+                "accentColor": saved_settings.get("accentColor", "blue"),
+                "lang": language,
+            }
+        )
+        fitted = await run_bullet_selection(
+            source_data=improved_data,
+            job_description=job["content"],
+            job_keywords=job_keywords,
+            max_per_entry=None,
+            page_fit=page_fit,
+            max_pages=max_pages,
+        )
+        improved_data = fitted.data
+        response_warnings.extend(fitted.warnings)
+        if fitted.summary.page_fit in ("fits", "trimmed"):
+            final_pages = await final_page_check(improved_data, page_fit)
+            if final_pages is None or final_pages > max_pages:
+                response_warnings.append(PAGE_FIT_FINAL_OVER_WARNING)
 
     improved_text = json.dumps(improved_data, indent=2)
 
