@@ -149,6 +149,7 @@ def _snapshot(
         "authorization_url": attempt.authorization_url,
         "user_code": attempt.user_code,
         "error_code": attempt.error_code,
+        "diagnostic_stage": attempt.diagnostic_stage,
     }
 
 
