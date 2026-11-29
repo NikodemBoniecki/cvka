@@ -230,7 +230,7 @@ async def _monitor(attempt: _LoginAttempt) -> None:
                     diagnostic_stage = "waiting_for_device_code"
 
             if diagnostic_stage != attempt.diagnostic_stage:
-                logger.info(
+                logger.warning(
                     "Provider CLI sign-in for %s reached stage %s",
                     attempt.provider,
                     diagnostic_stage,
