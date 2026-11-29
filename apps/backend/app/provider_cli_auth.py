@@ -201,8 +201,10 @@ async def _monitor(attempt: _LoginAttempt) -> None:
                 attempt.provider == "copilot_cli"
                 and not attempt.sent_auth_method_answer
                 and "How would you like to authenticate GitHub CLI?" in readable_output
+                and "Login with a web browser" in readable_output
             ):
                 # The default choice is the browser/device flow.
+                await asyncio.sleep(0.2)
                 os.write(attempt.master_fd, b"\r")
                 attempt.sent_auth_method_answer = True
             if (
