@@ -48,7 +48,10 @@ _attempts_lock = asyncio.Lock()
 
 def _safe_url(provider: ProviderName, output: str) -> str | None:
     if provider == "copilot_cli":
-        if "github.com/login/device" in output:
+        # gh prints the verification URL separately from the one-time code,
+        # and some versions omit it after a headless browser opener succeeds.
+        # The device-code endpoint is fixed by GitHub's CLI flow.
+        if "github.com/login/device" in output or _GITHUB_CODE_RE.search(output):
             return "https://github.com/login/device"
         return None
 
