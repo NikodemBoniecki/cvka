@@ -39,6 +39,7 @@ class _LoginAttempt:
     sent_git_answer: bool = False
     sent_auth_method_answer: bool = False
     sent_open_answer: bool = False
+    fallback_enters: int = 0
     output: str = ""
     diagnostic_stage: str = "starting"
 
@@ -173,6 +174,17 @@ async def _monitor(attempt: _LoginAttempt) -> None:
                 break
             data = await _read_fd(attempt.master_fd, min(remaining, 1.0))
             if data is None:
+                # Some gh versions redraw a terminal selector without flushing
+                # its updated prompt. After declining Git credential setup,
+                # bounded Enter retries advance the default browser choices.
+                if (
+                    attempt.provider == "copilot_cli"
+                    and attempt.sent_git_answer
+                    and not attempt.user_code
+                    and attempt.fallback_enters < 3
+                ):
+                    os.write(attempt.master_fd, b"\r")
+                    attempt.fallback_enters += 1
                 continue
             if not data:
                 break
