@@ -53,14 +53,3 @@ jobs:
             "$DEPLOY_USER@$DEPLOY_HOST" \
             "sudo /usr/local/sbin/deploy-cvka $GITHUB_SHA"
 
-          # The public domain is routed to a separate anonymous candidate
-          # container. Update only that CVKA service, keeping its auth volumes
-          # and every unrelated service intact.
-          ssh \
-            -i "$HOME/.ssh/cvka_deploy" \
-            -p "$DEPLOY_PORT" \
-            -o BatchMode=yes \
-            -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            "sudo sh -eu -c 'docker image tag \$(docker inspect --format {{.Image}} cvka-anonymous-candidate) cvka:anonymous-rollback-$GITHUB_SHA; docker image tag cvka:latest cvka:anonymous-candidate; docker compose -p cvka-anonymous --project-directory /opt/cvka-releases/anonymous.Qz3vMCWv -f /opt/cvka-releases/anonymous.Qz3vMCWv/docker-compose.yml -f /opt/cvka-releases/anonymous.Qz3vMCWv/compose.stage.yml -f /opt/cvka-releases/anonymous.Qz3vMCWv/compose.subscription-auth.yml up -d --no-build --force-recreate resume-matcher; for attempt in \$(seq 1 30); do if curl -fsS https://cvka.221studio.pl/api/v1/config/provider-cli/cursor_cli/status >/dev/null; then exit 0; fi; sleep 2; done; echo CVKA anonymous candidate did not become healthy >&2; exit 1'"
