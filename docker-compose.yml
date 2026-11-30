@@ -53,7 +53,7 @@ services:
       #- LLM_API_KEY_FILE=${LLM_API_KEY_FILE:-/run/secrets/llm_api_key}
       - LLM_API_KEY=${LLM_API_KEY:-}
       # Optional server-managed, ordered failover pool used when the "default"
-      # provider is selected. Other provider selections use the user's key.
+      # provider is selected. OpenRouter also uses the shared server key below.
       - LLM_FALLBACK_ORDER=${LLM_FALLBACK_ORDER:-ollama,gemini,groq,openrouter}
       - OLLAMA_MODEL=${OLLAMA_MODEL:-hf.co/speakleash/Bielik-11B-v3.0-Instruct-GGUF:Q8_0}
       - OLLAMA_API_BASE=${OLLAMA_API_BASE:-http://host.docker.internal:11434/v1}
@@ -62,7 +62,7 @@ services:
       - GROQ_API_KEY=${GROQ_API_KEY:-}
       - GROQ_MODEL=${GROQ_MODEL:-openai/gpt-oss-120b}
       - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
-      - OPENROUTER_MODEL=${OPENROUTER_MODEL:-openrouter/free}
+      - OPENROUTER_MODEL=${OPENROUTER_MODEL:-particle-ai/particle-1:free}
       # Ollama (or LM Studio, llama.cpp) running on this machine, outside Docker: inside
       # the container "localhost" is the container itself, so use host.docker.internal:
       # - LLM_API_BASE=http://host.docker.internal:11434

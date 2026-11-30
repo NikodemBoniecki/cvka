@@ -560,7 +560,7 @@ export default function SettingsPage() {
       // (1) Persist the key to the encrypted PER-PROVIDER store (only when the
       // user typed a new one). This is the bug fix: keys no longer ride on the
       // shared config slot, so saving one provider never wipes another's key.
-      if (trimmedKey && provider !== 'default') {
+      if (trimmedKey && provider !== 'default' && !usesSharedApiKey) {
         const keyProvider = llmProviderToKeyProvider(provider);
         if (keyProvider) {
           await updateApiKeys({ [keyProvider]: trimmedKey } as Record<ApiKeyProvider, string>);
@@ -577,7 +577,7 @@ export default function SettingsPage() {
         reasoning_effort: reasoningEffort === 'auto' ? '' : (reasoningEffort as ReasoningEffort),
       };
       // Not persisted: proves the key may follow a changed Base URL.
-      if (trimmedKey) {
+      if (trimmedKey && !usesSharedApiKey) {
         update.api_key = trimmedKey;
       }
       await updateLlmConfig(update);
@@ -633,7 +633,7 @@ export default function SettingsPage() {
       // Send the user-typed key if present (for any provider, required or
       // optional). If blank, omit the field so the backend falls back to
       // the stored key for that provider.
-      if (apiKey.trim()) {
+      if (apiKey.trim() && !usesSharedApiKey) {
         testConfig.api_key = apiKey.trim();
       }
 
@@ -813,6 +813,7 @@ export default function SettingsPage() {
   const requiresApiKey = providerInfo.requiresKey ?? true;
   const requiresApiBase = providerInfo.requiresBaseUrl ?? false;
   const usesServerManaged = providerInfo.serverManaged ?? false;
+  const usesSharedApiKey = providerInfo.sharedApiKey ?? false;
   const usesLocalCli = providerInfo.localCli ?? false;
   const usesChatGptSignIn = providerInfo.chatgptSignIn ?? false;
   const usesAgent = providerInfo.agentMode ?? false;
@@ -1082,6 +1083,10 @@ export default function SettingsPage() {
                 </p>
               </div>
 
+              {usesSharedApiKey && (
+                <Alert tone="info">{t('settings.llmConfiguration.openrouterSharedKeyNote')}</Alert>
+              )}
+
               {usesServerManaged ? (
                 <Alert tone="info" title={t('settings.llmConfiguration.defaultProviderName')}>
                   {t('settings.llmConfiguration.defaultProviderNote')}
@@ -1196,36 +1201,38 @@ export default function SettingsPage() {
                   their deployment needs auth (e.g., a secured LM Studio or a
                   hosted OpenAI-compatible proxy). Save-time validation only
                   fails when `requiresApiKey` is true. */}
-                  <div className="space-y-2">
-                    <Label htmlFor="apiKey">
-                      {t('settings.llmConfiguration.apiKeyLabel')}{' '}
-                      {!requiresApiKey && (
-                        <span className="text-steel">
-                          {t('settings.llmConfiguration.apiKeyOptional')}
-                        </span>
+                  {!usesSharedApiKey && (
+                    <div className="space-y-2">
+                      <Label htmlFor="apiKey">
+                        {t('settings.llmConfiguration.apiKeyLabel')}{' '}
+                        {!requiresApiKey && (
+                          <span className="text-steel">
+                            {t('settings.llmConfiguration.apiKeyOptional')}
+                          </span>
+                        )}
+                      </Label>
+                      <Input
+                        id="apiKey"
+                        name="llm-api-key"
+                        type="password"
+                        autoComplete="new-password"
+                        spellCheck={false}
+                        value={apiKey}
+                        onChange={(e) => setApiKey(e.target.value)}
+                        placeholder={
+                          requiresApiKey
+                            ? t('settings.llmConfiguration.apiKeyPlaceholder')
+                            : t('settings.llmConfiguration.apiKeyOptionalPlaceholder')
+                        }
+                        className="font-mono"
+                      />
+                      {hasStoredApiKey && !apiKey && (
+                        <p className="text-xs text-steel font-mono">
+                          {t('settings.llmConfiguration.leaveBlankToKeepExistingKey')}
+                        </p>
                       )}
-                    </Label>
-                    <Input
-                      id="apiKey"
-                      name="llm-api-key"
-                      type="password"
-                      autoComplete="new-password"
-                      spellCheck={false}
-                      value={apiKey}
-                      onChange={(e) => setApiKey(e.target.value)}
-                      placeholder={
-                        requiresApiKey
-                          ? t('settings.llmConfiguration.apiKeyPlaceholder')
-                          : t('settings.llmConfiguration.apiKeyOptionalPlaceholder')
-                      }
-                      className="font-mono"
-                    />
-                    {hasStoredApiKey && !apiKey && (
-                      <p className="text-xs text-steel font-mono">
-                        {t('settings.llmConfiguration.leaveBlankToKeepExistingKey')}
-                      </p>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </>
               )}
 
@@ -1270,25 +1277,27 @@ export default function SettingsPage() {
               {!usesServerManaged && !usesLocalCli && !usesChatGptSignIn && !usesAgent && (
                 <>
                   {/* API Base URL (optional, for proxies/aggregators/custom endpoints) */}
-                  <div className="space-y-2">
-                    <Label htmlFor="apiBase">
-                      {baseUrlLabel}{' '}
-                      {requiresApiBase && <span className="text-destructive">*</span>}
-                    </Label>
-                    <Input
-                      id="apiBase"
-                      type="url"
-                      inputMode="url"
-                      autoComplete="off"
-                      spellCheck={false}
-                      aria-required={requiresApiBase}
-                      value={apiBase}
-                      onChange={(e) => setApiBase(e.target.value)}
-                      placeholder={baseUrlPlaceholder}
-                      className="font-mono"
-                    />
-                    <p className="text-xs text-steel font-mono">{baseUrlDescription}</p>
-                  </div>
+                  {!usesSharedApiKey && (
+                    <div className="space-y-2">
+                      <Label htmlFor="apiBase">
+                        {baseUrlLabel}{' '}
+                        {requiresApiBase && <span className="text-destructive">*</span>}
+                      </Label>
+                      <Input
+                        id="apiBase"
+                        type="url"
+                        inputMode="url"
+                        autoComplete="off"
+                        spellCheck={false}
+                        aria-required={requiresApiBase}
+                        value={apiBase}
+                        onChange={(e) => setApiBase(e.target.value)}
+                        placeholder={baseUrlPlaceholder}
+                        className="font-mono"
+                      />
+                      <p className="text-xs text-steel font-mono">{baseUrlDescription}</p>
+                    </div>
+                  )}
 
                   {/* Reasoning Effort (optional, only applies to reasoning-capable models) */}
                   <div className="space-y-2">

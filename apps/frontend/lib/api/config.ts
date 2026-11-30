@@ -199,6 +199,8 @@ export const PROVIDER_INFO: Record<
     agentMode?: boolean;
     /** Uses the server-owned, ordered provider pool instead of a user key. */
     serverManaged?: boolean;
+    /** Uses the deployment's OpenRouter key; users may choose a model but not a key. */
+    sharedApiKey?: boolean;
   }
 > = {
   default: {
@@ -228,8 +230,9 @@ export const PROVIDER_INFO: Record<
   anthropic: { name: 'Anthropic', defaultModel: 'claude-haiku-4-5-20251001', requiresKey: true },
   openrouter: {
     name: 'OpenRouter',
-    defaultModel: 'deepseek/deepseek-chat',
-    requiresKey: true,
+    defaultModel: 'particle-ai/particle-1:free',
+    requiresKey: false,
+    sharedApiKey: true,
   },
   gemini: { name: 'Google Gemini', defaultModel: 'gemini-3-flash-preview', requiresKey: true },
   deepseek: { name: 'DeepSeek', defaultModel: 'deepseek-chat', requiresKey: true },
@@ -497,17 +500,16 @@ export type ApiKeyProvider =
   | 'azure_foundry'
   | 'anthropic'
   | 'google'
-  | 'openrouter'
   | 'deepseek'
   | 'groq'
   | 'openai_compatible'
   | 'ollama';
 
-// Map an LLM provider (the active-provider axis) to its key-store provider
-// name. Mirrors the backend `_PROVIDER_KEY_MAP` (gemini → google; the local
-// providers pass through). Keys are persisted under the key-store name.
+// Map a user-key LLM provider to its key-store name. OpenRouter is server-owned
+// and default uses the deployment pool, so neither has a per-user key entry.
+// Gemini maps to Google; other user-key providers pass through.
 export function llmProviderToKeyProvider(provider: LLMProvider): ApiKeyProvider | null {
-  if (provider === 'default') return null;
+  if (provider === 'default' || provider === 'openrouter') return null;
   if (provider === 'gemini') return 'google';
   return provider as ApiKeyProvider;
 }
@@ -527,7 +529,6 @@ export interface ApiKeysUpdateRequest {
   azure_foundry?: string;
   anthropic?: string;
   google?: string;
-  openrouter?: string;
   deepseek?: string;
   groq?: string;
   openai_compatible?: string;
@@ -546,7 +547,6 @@ export const API_KEY_PROVIDER_INFO: Record<ApiKeyProvider, { name: string; descr
     azure_foundry: { name: 'Azure AI Foundry', description: 'Azure AI Inference models' },
     anthropic: { name: 'Anthropic', description: 'Claude 3.5, Claude 4, etc.' },
     google: { name: 'Google', description: 'Gemini 1.5, Gemini 2, etc.' },
-    openrouter: { name: 'OpenRouter', description: 'Access multiple providers' },
     deepseek: { name: 'DeepSeek', description: 'DeepSeek chat models' },
     groq: { name: 'Groq', description: 'Llama, Mixtral, Gemma on Groq' },
     openai_compatible: { name: 'OpenAI-Compatible', description: 'Self-hosted / proxy endpoints' },

@@ -156,8 +156,16 @@ async def get_llm_config_endpoint() -> LLMConfigResponse:
     return LLMConfigResponse(
         provider=config.provider,
         model=config.model,
-        api_key="" if config.server_managed else _mask_api_key(config.api_key),
-        api_base=None if config.server_managed else config.api_base,
+        api_key=(
+            ""
+            if config.server_managed or config.provider == "openrouter"
+            else _mask_api_key(config.api_key)
+        ),
+        api_base=(
+            None
+            if config.server_managed or config.provider == "openrouter"
+            else config.api_base
+        ),
         reasoning_effort=config.reasoning_effort,
     )
 
@@ -224,6 +232,12 @@ async def update_llm_config(
     # Build normalized config for response and background health check
     resolved_provider = stored.get("provider", settings.llm_provider)
 
+    if resolved_provider == "openrouter":
+        # OpenRouter uses the deployment's shared credential and fixed
+        # OpenRouter endpoint. Discard legacy user-key endpoint bindings.
+        stored.pop("api_base", None)
+        stored.pop(API_BASE_KEY_BINDING, None)
+
     # M-05: `requiresBaseUrl` was enforced in the settings UI only, so the
     # .env-driven path could persist a provider that cannot work without an
     # endpoint. Fail at save time with a field name instead of surfacing an
@@ -245,10 +259,18 @@ async def update_llm_config(
     # The API is unauthenticated: pointing a saved key at a new custom endpoint
     # requires that key, or anyone who can reach this server could redirect it.
     resolved_key = resolve_api_key(stored, resolved_provider)
-    moves_key = _moves_key_to_new_endpoint(
-        previous, resolved_provider, _effective_api_base(stored)
+    moves_key = (
+        False
+        if resolved_provider == "openrouter"
+        else _moves_key_to_new_endpoint(
+            previous, resolved_provider, _effective_api_base(stored)
+        )
     )
-    proves_key = _proves_key(request.api_key, resolved_key)
+    proves_key = (
+        False
+        if resolved_provider == "openrouter"
+        else _proves_key(request.api_key, resolved_key)
+    )
     if resolved_key and moves_key and not proves_key:
         logger.warning(
             "Refused to move the %s API key to a new endpoint without the key",
@@ -265,28 +287,50 @@ async def update_llm_config(
     # Bind a saved custom base to the key confirmed for it, so a key that
     # resolves later (a replaced or deleted key, LLM_API_KEY) is not sent there.
     # A save that neither moves nor proves the key keeps the existing binding.
-    if not stored.get("api_base"):
+    if resolved_provider == "openrouter":
+        endpoint_confirmed = True
+        effective_api_base = "https://openrouter.ai/api"
+    elif not stored.get("api_base"):
         stored.pop(API_BASE_KEY_BINDING, None)
+        effective_api_base = _effective_api_base(stored)
+        endpoint_confirmed = saved_endpoint_accepts_key(
+            stored, resolved_provider, effective_api_base, resolved_key
+        )
     elif moves_key or proves_key:
         stored[API_BASE_KEY_BINDING] = api_base_key_binding(
             resolved_provider, stored["api_base"], resolved_key
         )
-    endpoint_confirmed = saved_endpoint_accepts_key(
-        stored, resolved_provider, _effective_api_base(stored), resolved_key
-    )
+        effective_api_base = _effective_api_base(stored)
+        endpoint_confirmed = saved_endpoint_accepts_key(
+            stored, resolved_provider, effective_api_base, resolved_key
+        )
+    else:
+        effective_api_base = _effective_api_base(stored)
+        endpoint_confirmed = saved_endpoint_accepts_key(
+            stored, resolved_provider, effective_api_base, resolved_key
+        )
     raw_re = stored.get("reasoning_effort", settings.reasoning_effort)
     resolved_reasoning_effort = raw_re if raw_re else None
     test_config = LLMConfig(
         provider=resolved_provider,
-        model=stored.get("model", settings.llm_model),
+        model=stored.get(
+            "model",
+            settings.openrouter_model
+            if resolved_provider == "openrouter"
+            else settings.llm_model,
+        ),
         api_key=resolved_key if endpoint_confirmed else "",
-        api_base=_effective_api_base(stored),
+        api_base=effective_api_base,
         reasoning_effort=resolved_reasoning_effort,
         endpoint_confirmed=endpoint_confirmed,
     )
 
     # Save config regardless of health check outcome (see docstring).
     _save_config(stored)
+    if resolved_provider == "openrouter":
+        # Remove any key saved by earlier CVKA versions. It is no longer
+        # accepted or displayed for this shared provider.
+        delete_api_key_from_config("openrouter")
 
     # Best-effort health check for server-side logs/diagnostics (do not block response).
     background_tasks.add_task(_log_llm_health_check, test_config)
@@ -294,8 +338,10 @@ async def update_llm_config(
     return LLMConfigResponse(
         provider=test_config.provider,
         model=test_config.model,
-        api_key=_mask_api_key(resolved_key),
-        api_base=test_config.api_base,
+        api_key=""
+        if resolved_provider == "openrouter"
+        else _mask_api_key(resolved_key),
+        api_base=None if resolved_provider == "openrouter" else test_config.api_base,
         reasoning_effort=test_config.reasoning_effort,
     )
 
@@ -318,14 +364,25 @@ async def test_llm_connection(request: LLMConfigRequest | None = None) -> dict:
     test_model = (
         request.model
         if request and request.model
-        else stored.get("model", settings.llm_model)
+        else stored.get(
+            "model",
+            settings.openrouter_model
+            if test_provider == "openrouter"
+            else settings.llm_model,
+        )
     )
     test_api_base = (
-        request.api_base
-        if request and request.api_base is not None
-        else _effective_api_base(stored)
+        "https://openrouter.ai/api"
+        if test_provider == "openrouter"
+        else (
+            request.api_base
+            if request and request.api_base is not None
+            else _effective_api_base(stored)
+        )
     )
-    if request and request.api_key:
+    if test_provider == "openrouter":
+        test_api_key = settings.openrouter_api_key
+    elif request and request.api_key:
         test_api_key = request.api_key
     else:
         test_api_key = resolve_api_key(stored, test_provider)
@@ -578,7 +635,6 @@ SUPPORTED_PROVIDERS = [
     "azure_foundry",
     "anthropic",
     "google",
-    "openrouter",
     "deepseek",
     "groq",
     "openai_compatible",
@@ -657,13 +713,6 @@ async def update_api_keys(request: ApiKeysUpdateRequest) -> ApiKeysUpdateRespons
             del stored_keys["google"]
         updated.append("google")
 
-    if request.openrouter is not None:
-        if request.openrouter:
-            stored_keys["openrouter"] = request.openrouter
-        elif "openrouter" in stored_keys:
-            del stored_keys["openrouter"]
-        updated.append("openrouter")
-
     if request.deepseek is not None:
         if request.deepseek:
             stored_keys["deepseek"] = request.deepseek
@@ -732,7 +781,7 @@ async def delete_api_key(provider: str) -> dict:
     """Delete API key for a specific provider.
 
     Args:
-        provider: The provider name (openai, anthropic, google, openrouter, deepseek)
+        provider: A provider with a user-managed API key.
 
     Returns:
         Success message

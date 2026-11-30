@@ -845,7 +845,6 @@ _PROVIDER_KEY_MAP: dict[str, str] = {
     "azure_foundry": "azure_foundry",
     "anthropic": "anthropic",
     "gemini": "google",
-    "openrouter": "openrouter",
     "deepseek": "deepseek",
     "groq": "groq",
     "ollama": "ollama",
@@ -873,17 +872,21 @@ _PROVIDERS_WITHOUT_ENV_KEY_FALLBACK: frozenset[str] = frozenset(
 def resolve_api_key(stored: dict, provider: str) -> str:
     """Resolve the effective API key from stored config.
 
-    Priority: top-level ``api_key`` > ``api_keys[provider]`` > env/settings
-    default — EXCEPT for providers in ``_PROVIDERS_WITHOUT_ENV_KEY_FALLBACK``
-    (``openai_compatible`` / ``ollama``), where the env-level default is
-    skipped so a paid OpenAI key in ``LLM_API_KEY`` cannot leak to a local
-    self-hosted server when the user leaves the provider key blank.
+    Most providers use top-level ``api_key`` > ``api_keys[provider]`` >
+    environment default. OpenRouter is server-owned and always uses
+    ``OPENROUTER_API_KEY``. Local providers skip the environment-level default
+    so a paid OpenAI key cannot leak to a local self-hosted server.
 
     This is the single source of truth for key resolution. Every code path
     that needs an API key (runtime, config display, health check, test
     endpoint) must call this function instead of reading ``stored["api_key"]``
     directly.
     """
+    # OpenRouter is a shared, server-owned provider. Never resolve a key from
+    # a user's encrypted key store or legacy config slot for this provider.
+    if provider == "openrouter":
+        return settings.openrouter_api_key
+
     api_key = stored.get("api_key", "")
     if not api_key:
         api_keys = stored.get("api_keys", {})
@@ -1014,7 +1017,10 @@ def get_llm_config() -> LLMConfig:
             server_managed=True,
         )
 
-    model = stored.get("model", settings.llm_model)
+    model = stored.get(
+        "model",
+        settings.openrouter_model if provider == "openrouter" else settings.llm_model,
+    )
 
     # One-shot migration: preserve old gpt-5 reasoning_effort behavior for
     # existing configs. Gated on ABSENT key so users can opt out by clearing
@@ -1036,8 +1042,16 @@ def get_llm_config() -> LLMConfig:
             logging.warning("Failed to persist gpt-5 migration: %s", e)
 
     api_key = resolve_api_key(stored, provider)
-    api_base = stored.get("api_base") or settings.llm_api_base or None
-    endpoint_confirmed = saved_endpoint_accepts_key(stored, provider, api_base, api_key)
+    if provider == "openrouter":
+        # The shared secret must only be sent to OpenRouter, regardless of
+        # legacy per-user endpoint settings or a crafted settings request.
+        api_base = "https://openrouter.ai/api"
+        endpoint_confirmed = True
+    else:
+        api_base = stored.get("api_base") or settings.llm_api_base or None
+        endpoint_confirmed = saved_endpoint_accepts_key(
+            stored, provider, api_base, api_key
+        )
     if not endpoint_confirmed:
         logging.warning(
             "Withholding the %s API key: it is not the key confirmed for the "

@@ -217,7 +217,7 @@ def migrate_legacy_keys() -> None:
 
     if isinstance(legacy_map, dict):
         for provider, key in legacy_map.items():
-            if key and provider not in existing:
+            if key and provider != "openrouter" and provider not in existing:
                 db.set_api_key_ciphertext(provider, encrypt(key))
                 existing.add(provider)
 
@@ -225,7 +225,7 @@ def migrate_legacy_keys() -> None:
         # Map the active LLM provider to its key-store provider name.
         provider = config.get("provider") or settings.llm_provider
         key_provider = _LEGACY_PROVIDER_KEY_MAP.get(provider, provider)
-        if key_provider not in existing:
+        if provider != "openrouter" and key_provider not in existing:
             db.set_api_key_ciphertext(key_provider, encrypt(legacy_single))
 
     # Strip the legacy slots from config.json now that they're in the store.
@@ -242,7 +242,6 @@ _LEGACY_PROVIDER_KEY_MAP: dict[str, str] = {
     "azure_foundry": "azure_foundry",
     "anthropic": "anthropic",
     "gemini": "google",
-    "openrouter": "openrouter",
     "deepseek": "deepseek",
     "groq": "groq",
     "ollama": "ollama",
@@ -271,7 +270,6 @@ def _get_llm_api_key_with_fallback() -> str:
         "azure_foundry": "azure_foundry",
         "anthropic": "anthropic",
         "gemini": "google",
-        "openrouter": "openrouter",
         "deepseek": "deepseek",
         "groq": "groq",
         "ollama": "ollama",
@@ -323,7 +321,7 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
     openrouter_api_key: str = ""
-    openrouter_model: str = "openrouter/free"
+    openrouter_model: str = "particle-ai/particle-1:free"
     log_llm: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "WARNING"
 
     @field_validator("llm_provider", mode="before")

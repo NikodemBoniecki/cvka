@@ -5,7 +5,7 @@ import re
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.ai_limits import validate_source_size
 from app.config import normalize_provider
@@ -1141,11 +1141,12 @@ class ApiKeyStatusResponse(BaseModel):
 class ApiKeysUpdateRequest(BaseModel):
     """Request to update API keys."""
 
+    model_config = ConfigDict(extra="forbid")
+
     openai: str | None = None
     azure_foundry: str | None = None
     anthropic: str | None = None
     google: str | None = None
-    openrouter: str | None = None
     deepseek: str | None = None
     groq: str | None = None
     # Local/self-hosted providers that may sit behind an auth proxy.
