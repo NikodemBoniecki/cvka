@@ -61,6 +61,7 @@ class _LoginAttempt:
     ready: asyncio.Event = field(default_factory=asyncio.Event)
     monitor: asyncio.Task[None] | None = None
     sent_open_answer: bool = False
+    sent_plaintext_storage_answer: bool = False
     output: str = ""
     diagnostic_stage: str = "starting"
 
@@ -204,6 +205,29 @@ async def _monitor(attempt: _LoginAttempt) -> None:
 
             if (
                 attempt.provider == "copilot_cli"
+                and not attempt.sent_plaintext_storage_answer
+                and re.search(
+                    r"(?:system vault|keychain|credential store).{0,100}"
+                    r"(?:plain.?text|config file)|"
+                    r"(?:store|save).{0,100}(?:token|credential).{0,100}"
+                    r"(?:plain.?text|config file)",
+                    readable_output,
+                    re.I | re.S,
+                )
+            ):
+                # Headless containers have no system keychain. Persist the
+                # user's explicitly requested Copilot session in COPILOT_HOME.
+                answer = (
+                    b"y\r"
+                    if re.search(r"\[?\s*y\s*/\s*n\s*\]?", readable_output, re.I)
+                    else b"1\r"
+                )
+                os.write(attempt.master_fd, answer)
+                attempt.sent_plaintext_storage_answer = True
+                diagnostic_stage = "plaintext_storage_prompt_submitted"
+
+            if (
+                attempt.provider == "copilot_cli"
                 and not attempt.sent_open_answer
                 and "Press Enter" in readable_output
             ):
@@ -214,9 +238,11 @@ async def _monitor(attempt: _LoginAttempt) -> None:
             attempt.authorization_url = _safe_url(attempt.provider, readable_output)
             if attempt.provider == "copilot_cli":
                 code = _GITHUB_CODE_RE.search(readable_output)
-                attempt.user_code = code.group(0) if code else None
-                if attempt.user_code:
+                if code and not attempt.user_code:
+                    attempt.user_code = code.group(0)
                     diagnostic_stage = "device_code_received"
+                if re.search(r"signed in successfully", readable_output, re.I):
+                    diagnostic_stage = "login_success_message"
 
             if diagnostic_stage != attempt.diagnostic_stage:
                 logger.warning(
