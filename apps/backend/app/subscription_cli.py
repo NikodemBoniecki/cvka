@@ -127,7 +127,6 @@ async def subscription_acompletion(
             copilot_session_id = str(uuid.uuid4())
             args = [
                 executable,
-                "-p",
                 "-s",
                 "--model",
                 model_arg,
