@@ -1075,6 +1075,9 @@
     },
     "llmConfiguration": {
       "selectedProvider": "SELECTED: {provider}",
+      "providerCategoryApi": "API KEY REQUIRED",
+      "providerCategorySubscription": "SUBSCRIPTION / SIGN-IN",
+      "providerCategoryOther": "LOCAL AND OTHER",
       "defaultProviderName": "Default (CVKA)",
       "defaultProviderShortName": "Default",
       "defaultProviderNote": "CVKA uses the provider pool configured on this server and switches to the next provider when one is unavailable. To use your own API key, select a specific provider.",

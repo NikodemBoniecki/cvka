@@ -1076,6 +1076,9 @@
     },
     "llmConfiguration": {
       "selectedProvider": "SELECCIONADO: {provider}",
+      "providerCategoryApi": "REQUIERE CLAVE API",
+      "providerCategorySubscription": "SUSCRIPCIÓN / INICIO DE SESIÓN",
+      "providerCategoryOther": "LOCALES Y OTROS",
       "defaultProviderName": "Predeterminado (CVKA)",
       "defaultProviderShortName": "Predeterminado",
       "defaultProviderNote": "CVKA usa la lista de proveedores configurada en este servidor y cambia al siguiente si uno no está disponible. Para usar tu propia clave API, selecciona un proveedor específico.",

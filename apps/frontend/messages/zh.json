@@ -1076,6 +1076,9 @@
     },
     "llmConfiguration": {
       "selectedProvider": "已选择：{provider}",
+      "providerCategoryApi": "需要 API 密钥",
+      "providerCategorySubscription": "订阅 / 登录",
+      "providerCategoryOther": "本地及其他",
       "defaultProviderName": "默认（CVKA）",
       "defaultProviderShortName": "默认",
       "defaultProviderNote": "CVKA 使用此服务器配置的提供商列表，并在某个提供商不可用时切换到下一个。若要使用自己的 API 密钥，请选择具体的提供商。",

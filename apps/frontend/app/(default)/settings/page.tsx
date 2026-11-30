@@ -107,6 +107,24 @@ const PROVIDERS: LLMProvider[] = [
   'agent',
 ];
 
+const PROVIDER_GROUPS: {
+  labelKey: string;
+  providers: LLMProvider[];
+}[] = [
+  {
+    labelKey: 'settings.llmConfiguration.providerCategoryApi',
+    providers: ['openai', 'azure_foundry', 'anthropic', 'openrouter', 'gemini', 'deepseek', 'groq'],
+  },
+  {
+    labelKey: 'settings.llmConfiguration.providerCategorySubscription',
+    providers: ['claude_cli', 'chatgpt', 'copilot_cli', 'cursor_cli'],
+  },
+  {
+    labelKey: 'settings.llmConfiguration.providerCategoryOther',
+    providers: ['default', 'openai_compatible', 'ollama', 'agent'],
+  },
+];
+
 /** Picker labels translated instead of derived from PROVIDER_INFO's English name. */
 const SHORT_NAME_KEYS: Partial<Record<LLMProvider, string>> = {
   default: 'settings.llmConfiguration.defaultProviderShortName',
@@ -1014,32 +1032,49 @@ export default function SettingsPage() {
               {/* Provider Selection */}
               <div className="space-y-2">
                 <Label id="provider-label">{t('settings.providerLabel')}</Label>
-                <SegmentedControl
-                  aria-labelledby="provider-label"
-                  size="sm"
-                  className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
-                  items={PROVIDERS.map((p) => {
-                    const mark = brandMark(p);
-                    const shortNameKey = SHORT_NAME_KEYS[p];
-                    return {
-                      value: p,
-                      label: (
-                        <span className="inline-flex items-center gap-2">
-                          {p === 'default' ? (
-                            <CvkaWordmark
-                              className={`size-5 shrink-0 ${p === provider ? 'brightness-0 invert' : 'brightness-0'}`}
-                            />
-                          ) : hasBrandIcon(mark) ? (
-                            <BrandIcon name={mark} className="size-4 shrink-0" />
-                          ) : null}
-                          {shortNameKey ? t(shortNameKey) : PROVIDER_INFO[p].name.split(' ')[0]}
-                        </span>
-                      ),
-                    };
+                <div className="space-y-4" aria-labelledby="provider-label">
+                  {PROVIDER_GROUPS.map(({ labelKey, providers }, groupIndex) => {
+                    const groupLabelId = `provider-group-${groupIndex}`;
+                    return (
+                      <fieldset key={labelKey} className="space-y-2">
+                        <legend
+                          id={groupLabelId}
+                          className="font-mono text-xs uppercase tracking-wider text-steel"
+                        >
+                          {t(labelKey)}
+                        </legend>
+                        <SegmentedControl
+                          aria-labelledby={groupLabelId}
+                          size="sm"
+                          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
+                          items={PROVIDERS.filter((p) => providers.includes(p)).map((p) => {
+                            const mark = brandMark(p);
+                            const shortNameKey = SHORT_NAME_KEYS[p];
+                            return {
+                              value: p,
+                              label: (
+                                <span className="inline-flex items-center gap-2">
+                                  {p === 'default' ? (
+                                    <CvkaWordmark
+                                      className={`size-5 shrink-0 ${p === provider ? 'brightness-0 invert' : 'brightness-0'}`}
+                                    />
+                                  ) : hasBrandIcon(mark) ? (
+                                    <BrandIcon name={mark} className="size-4 shrink-0" />
+                                  ) : null}
+                                  {shortNameKey
+                                    ? t(shortNameKey)
+                                    : PROVIDER_INFO[p].name.split(' ')[0]}
+                                </span>
+                              ),
+                            };
+                          })}
+                          value={provider}
+                          onChange={handleProviderChange}
+                        />
+                      </fieldset>
+                    );
                   })}
-                  value={provider}
-                  onChange={handleProviderChange}
-                />
+                </div>
                 <p className="text-xs text-steel font-mono">
                   {t('settings.llmConfiguration.selectedProvider', {
                     provider: fullNameKey ? t(fullNameKey) : providerInfo.name,

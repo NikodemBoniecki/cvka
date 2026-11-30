@@ -1076,6 +1076,9 @@
     },
     "llmConfiguration": {
       "selectedProvider": "選択中: {provider}",
+      "providerCategoryApi": "APIキーが必要",
+      "providerCategorySubscription": "サブスクリプション / サインイン",
+      "providerCategoryOther": "ローカル・その他",
       "defaultProviderName": "デフォルト（CVKA）",
       "defaultProviderShortName": "デフォルト",
       "defaultProviderNote": "CVKA はこのサーバーで設定されたプロバイダー群を使い、利用できない場合は次のプロバイダーに切り替えます。独自の API キーを使うには、特定のプロバイダーを選択してください。",
