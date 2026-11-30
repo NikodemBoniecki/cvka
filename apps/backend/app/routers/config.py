@@ -6,9 +6,11 @@ from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 
+from app import chatgpt_inference
+from app.chatgpt_auth import ChatGPTNotConnectedError
 from app.config import (
-    PINNED_LLM_MODEL,
-    PINNED_LLM_PROVIDER,
+    DEFAULT_LLM_MODEL,
+    DEFAULT_LLM_PROVIDER,
     clear_all_api_keys,
     delete_api_key_from_config,
     get_api_keys_from_config,
@@ -99,6 +101,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/config", tags=["Configuration"])
 
+ACTIVE_LLM_PROVIDERS = frozenset({"openrouter", "chatgpt"})
+
 
 def _get_config_path() -> Path:
     """Get path to config storage file."""
@@ -155,7 +159,7 @@ async def get_llm_config_endpoint() -> LLMConfigResponse:
         model=config.model,
         api_key=(
             ""
-            if config.server_managed or config.provider == "openrouter"
+            if config.server_managed or config.provider in {"openrouter", "chatgpt"}
             else _mask_api_key(config.api_key)
         ),
         api_base=(
@@ -172,23 +176,17 @@ async def update_llm_config(
     request: LLMConfigRequest,
     background_tasks: BackgroundTasks,
 ) -> LLMConfigResponse:
-    """Persist allowed reasoning preferences while keeping provider/model pinned."""
+    """Save the selected shared OpenRouter or locally signed-in ChatGPT plan."""
     stored = _load_config()
-    if request.provider not in {None, "default", "openrouter"}:
+    provider = request.provider or stored.get("provider", DEFAULT_LLM_PROVIDER)
+    if provider == "default":
+        provider = DEFAULT_LLM_PROVIDER
+    if provider not in ACTIVE_LLM_PROVIDERS:
         raise HTTPException(
             status_code=422,
             detail={
                 "code": "provider_temporarily_disabled",
-                "message": "OpenRouter is the only active LLM provider.",
-            },
-        )
-
-    if request.model not in {None, PINNED_LLM_MODEL}:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "code": "model_temporarily_disabled",
-                "message": f"{PINNED_LLM_MODEL} is the only active LLM model.",
+                "message": "Choose OpenRouter or ChatGPT plan.",
             },
         )
 
@@ -197,25 +195,66 @@ async def update_llm_config(
             status_code=422,
             detail={
                 "code": "custom_endpoint_disabled",
-                "message": "Only the shared OpenRouter endpoint is active.",
+                "message": "Custom endpoints are not enabled for these providers.",
             },
         )
 
-    stored["provider"] = PINNED_LLM_PROVIDER
-    stored["model"] = PINNED_LLM_MODEL
+    if provider == "openrouter":
+        if request.model not in {None, DEFAULT_LLM_MODEL}:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "model_temporarily_disabled",
+                    "message": f"{DEFAULT_LLM_MODEL} is the active OpenRouter model.",
+                },
+            )
+        model = DEFAULT_LLM_MODEL
+    else:
+        if not request.model:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "chatgpt_model_required",
+                    "message": "Select a ChatGPT model.",
+                },
+            )
+        try:
+            available_models = await chatgpt_inference.list_models()
+        except ChatGPTNotConnectedError as exc:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "chatgpt_not_connected",
+                    "message": "Sign in with ChatGPT first.",
+                },
+            ) from exc
+        available_slugs = {item["slug"] for item in available_models}
+        if request.model not in available_slugs:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "chatgpt_model_unavailable",
+                    "message": "Choose a model available to your ChatGPT account.",
+                },
+            )
+        model = request.model
+
+    stored["provider"] = provider
+    stored["model"] = model
     stored.pop("api_base", None)
     stored.pop(API_BASE_KEY_BINDING, None)
     if request.reasoning_effort is not None:
         stored["reasoning_effort"] = request.reasoning_effort
 
     _save_config(stored)
-    delete_api_key_from_config(PINNED_LLM_PROVIDER)
+    # OpenRouter is always operator-managed; never keep a user-supplied key for it.
+    delete_api_key_from_config("openrouter")
     active_config = get_llm_config()
     background_tasks.add_task(_log_llm_health_check, active_config)
 
     return LLMConfigResponse(
-        provider=PINNED_LLM_PROVIDER,
-        model=PINNED_LLM_MODEL,
+        provider=provider,
+        model=model,
         api_key="",
         api_base=None,
         reasoning_effort=active_config.reasoning_effort,
@@ -231,21 +270,17 @@ async def test_llm_connection(request: LLMConfigRequest | None = None) -> dict:
     """
     stored = _load_config()
 
-    if request and request.provider not in {None, "default", "openrouter"}:
+    test_provider = (
+        request.provider if request and request.provider else get_llm_config().provider
+    )
+    if test_provider == "default":
+        test_provider = DEFAULT_LLM_PROVIDER
+    if test_provider not in ACTIVE_LLM_PROVIDERS:
         raise HTTPException(
             status_code=422,
             detail={
                 "code": "provider_temporarily_disabled",
-                "message": "OpenRouter is the only active LLM provider.",
-            },
-        )
-
-    if request and request.model not in {None, PINNED_LLM_MODEL}:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "code": "model_temporarily_disabled",
-                "message": f"{PINNED_LLM_MODEL} is the only active LLM model.",
+                "message": "Choose OpenRouter or ChatGPT plan.",
             },
         )
 
@@ -254,16 +289,33 @@ async def test_llm_connection(request: LLMConfigRequest | None = None) -> dict:
             status_code=422,
             detail={
                 "code": "custom_endpoint_disabled",
-                "message": "Only the shared OpenRouter endpoint is active.",
+                "message": "Custom endpoints are not enabled for these providers.",
             },
         )
 
-    test_provider = PINNED_LLM_PROVIDER
-    test_model = PINNED_LLM_MODEL
+    test_model = request.model if request and request.model else get_llm_config().model
+    if test_provider == "openrouter":
+        if request and request.model not in {None, DEFAULT_LLM_MODEL}:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "model_temporarily_disabled",
+                    "message": f"{DEFAULT_LLM_MODEL} is the active OpenRouter model.",
+                },
+            )
+        test_model = DEFAULT_LLM_MODEL
+    elif request and request.api_key:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "chatgpt_key_not_supported",
+                "message": "ChatGPT uses Sign in with ChatGPT.",
+            },
+        )
     config = LLMConfig(
         provider=test_provider,
         model=test_model,
-        api_key=settings.openrouter_api_key,
+        api_key=(settings.openrouter_api_key if test_provider == "openrouter" else ""),
         api_base=None,
         reasoning_effort=(
             (request.reasoning_effort or None)

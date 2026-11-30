@@ -20,8 +20,9 @@ from app.chatgpt_auth import is_connected as chatgpt_is_connected
 from app.chatgpt_inference import ChatGPTPlanError, chatgpt_acompletion
 from app.claude_cli import ClaudeCliNotFoundError, claude_acompletion
 from app.config import (
-    PINNED_LLM_MODEL,
-    PINNED_LLM_PROVIDER,
+    DEFAULT_CHATGPT_MODEL,
+    DEFAULT_LLM_MODEL,
+    DEFAULT_LLM_PROVIDER,
     load_config_file,
     normalize_provider,
     save_config_file,
@@ -967,34 +968,44 @@ def saved_endpoint_accepts_key(
 def get_llm_config() -> LLMConfig:
     """Get current LLM configuration.
 
-    The application route is pinned to OpenRouter and Gemini 3.8 Flash.
-    Stale local provider/model/base-URL settings are migrated on first use;
-    the OpenRouter credential always comes from the operator environment.
+    OpenRouter/Gemini is the default, with the local ChatGPT plan available as
+    an explicit alternative. The OpenRouter credential always comes from the
+    operator environment.
     """
     stored = load_config_file()
-    # Pin provider and model at the runtime boundary. This also migrates stale
-    # local config.json choices (including subscription providers) and makes
-    # environment or saved model overrides unable to route requests elsewhere.
-    changed = (
-        stored.get("provider") != PINNED_LLM_PROVIDER
-        or stored.get("model") != PINNED_LLM_MODEL
-        or stored.get("api_base") is not None
-        or stored.get("api_base_key_binding") is not None
+    provider = normalize_provider(
+        stored.get("provider", settings.llm_provider or DEFAULT_LLM_PROVIDER)
     )
-    provider = PINNED_LLM_PROVIDER
-    stored["provider"] = provider
-    stored["model"] = PINNED_LLM_MODEL
-    stored.pop("api_base", None)
-    stored.pop("api_base_key_binding", None)
+    if provider not in {"openrouter", "chatgpt"}:
+        provider = DEFAULT_LLM_PROVIDER
+
+    # OpenRouter stays on the shared Gemini model. ChatGPT uses a model slug
+    # selected from the signed-in account's catalog.
+    if provider == "openrouter":
+        model = DEFAULT_LLM_MODEL
+        changed = (
+            stored.get("provider") != provider
+            or stored.get("model") != model
+            or stored.get("api_base") is not None
+            or stored.get("api_base_key_binding") is not None
+        )
+        stored["provider"] = provider
+        stored["model"] = model
+        stored.pop("api_base", None)
+        stored.pop("api_base_key_binding", None)
+    else:
+        model = stored.get("model") or DEFAULT_CHATGPT_MODEL
+        changed = stored.get("provider") != provider or stored.get("model") != model
+        stored["provider"] = provider
+        stored["model"] = model
+        stored.pop("api_base", None)
+        stored.pop("api_base_key_binding", None)
+
     if changed:
         try:
             save_config_file(stored)
         except Exception:
-            logging.warning(
-                "Failed to pin LLM config to OpenRouter Gemini", exc_info=True
-            )
-
-    model = PINNED_LLM_MODEL
+            logging.warning("Failed to normalize the active LLM config", exc_info=True)
 
     api_key = resolve_api_key(stored, provider)
     raw_re = stored.get("reasoning_effort", settings.reasoning_effort)

@@ -17,8 +17,9 @@ from app.db_url import normalize_database_url, validate_schema_name
 from app.host_guard import LOOPBACK_HOSTS
 
 ALLOWED_LOG_LEVELS = ("CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG")
-PINNED_LLM_PROVIDER = "openrouter"
-PINNED_LLM_MODEL = "google/gemini-3.8-flash"
+DEFAULT_LLM_PROVIDER = "openrouter"
+DEFAULT_LLM_MODEL = "google/gemini-3.8-flash"
+DEFAULT_CHATGPT_MODEL = "gpt-6.1-sol"
 logger = logging.getLogger(__name__)
 _CONFIG_WRITE_LOCK = threading.Lock()
 

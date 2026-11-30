@@ -106,7 +106,7 @@ const PROVIDERS: LLMProvider[] = [
   'cursor_cli',
   'agent',
 ];
-const ENABLED_LLM_PROVIDERS: LLMProvider[] = ['openrouter'];
+const ENABLED_LLM_PROVIDERS: LLMProvider[] = ['openrouter', 'chatgpt'];
 
 const PROVIDER_GROUPS: {
   labelKey: string;
