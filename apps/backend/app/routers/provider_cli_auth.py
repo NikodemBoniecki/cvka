@@ -33,12 +33,14 @@ async def provider_cli_status(provider: str) -> dict[str, Any]:
 
 
 @router.post("/{provider}/login")
-async def start_provider_cli_login(provider: str, request: Request) -> dict[str, Any]:
+async def start_provider_cli_login(
+    provider: str, request: Request, restart: bool = False
+) -> dict[str, Any]:
     """Start a CLI login and return the browser URL and device code."""
     _require_trusted_origin(request)
     name = _provider(provider)
     try:
-        return await start_login(name)
+        return await start_login(name, restart=restart)
     except ProviderCliAuthError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
     except Exception:

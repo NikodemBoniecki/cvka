@@ -262,12 +262,32 @@ async def _monitor(attempt: _LoginAttempt) -> None:
             pass
 
 
-async def start_login(provider: ProviderName) -> dict:
+async def _stop_attempt(attempt: _LoginAttempt) -> None:
+    if attempt.process.returncode is None:
+        attempt.process.kill()
+    if attempt.monitor and not attempt.monitor.done():
+        attempt.monitor.cancel()
+        try:
+            await attempt.monitor
+        except asyncio.CancelledError:
+            pass
+    elif attempt.process.returncode is None:
+        await attempt.process.wait()
+
+
+async def start_login(provider: ProviderName, *, restart: bool = False) -> dict:
     """Start browser sign-in and return the URL/code needed to finish it."""
     async with _attempts_lock:
         current = _attempts.get(provider)
         if current and current.monitor and not current.monitor.done():
-            return _snapshot(current, provider, False)
+            if not restart:
+                return _snapshot(current, provider, False)
+            _attempts.pop(provider, None)
+        else:
+            current = None
+
+    if current is not None:
+        await _stop_attempt(current)
 
     if await _cli_connected(provider):
         async with _attempts_lock:
@@ -336,14 +356,7 @@ async def logout(provider: ProviderName) -> dict:
     async with _attempts_lock:
         attempt = _attempts.pop(provider, None)
     if attempt is not None:
-        if attempt.process.returncode is None:
-            attempt.process.kill()
-        if attempt.monitor and not attempt.monitor.done():
-            attempt.monitor.cancel()
-            try:
-                await attempt.monitor
-            except asyncio.CancelledError:
-                pass
+        await _stop_attempt(attempt)
 
     if provider == "copilot_cli":
         home = os.fspath(copilot_home())
