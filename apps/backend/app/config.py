@@ -17,6 +17,8 @@ from app.db_url import normalize_database_url, validate_schema_name
 from app.host_guard import LOOPBACK_HOSTS
 
 ALLOWED_LOG_LEVELS = ("CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG")
+PINNED_LLM_PROVIDER = "openrouter"
+PINNED_LLM_MODEL = "google/gemini-3.8-flash"
 logger = logging.getLogger(__name__)
 _CONFIG_WRITE_LOCK = threading.Lock()
 
@@ -307,13 +309,13 @@ class Settings(BaseSettings):
         "copilot_cli",
         "cursor_cli",
         "agent",
-    ] = "default"
+    ] = "openrouter"
     llm_model: str = "gpt-5-nano-2025-08-07"
     llm_api_key: str = ""
     llm_api_base: str | None = None  # For Ollama or custom endpoints
     # Optional server-managed OpenAI-compatible providers. These credentials are
     # supplied by the deployment operator and never stored in the user config.
-    llm_fallback_order: str = "ollama,gemini,groq,openrouter"
+    llm_fallback_order: str = "openrouter"
     ollama_model: str = "hf.co/speakleash/Bielik-11B-v3.0-Instruct-GGUF:Q8_0"
     ollama_api_base: str = ""
     gemini_api_key: str = ""
@@ -321,15 +323,15 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
     openrouter_api_key: str = ""
-    openrouter_model: str = "particle-ai/particle-1:free"
+    openrouter_model: str = "google/gemini-3.8-flash"
     log_llm: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "WARNING"
 
     @field_validator("llm_provider", mode="before")
     @classmethod
     def set_default_provider(cls, v: Any) -> str:
-        """Default an empty provider to openai and ignore case and padding."""
+        """Default an empty provider to OpenRouter and ignore case and padding."""
         if not v or (isinstance(v, str) and not v.strip()):
-            return "openai"
+            return "openrouter"
         return normalize_provider(v)
 
     @field_validator("log_llm", mode="before")

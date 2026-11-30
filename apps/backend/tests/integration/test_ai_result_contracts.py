@@ -423,6 +423,33 @@ async def test_skill_plan_service_accepts_explicit_empty_plan(
     )
 
 
+async def test_queue_skill_plan_failure_is_logged_and_nonfatal(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(
+        resumes,
+        "generate_skill_target_plan",
+        AsyncMock(side_effect=ValueError("No JSON found in response")),
+    )
+    warnings: list[str] = []
+
+    targets = await resumes._plan_skill_targets(
+        original_resume_data={"additional": {"technicalSkills": []}},
+        job_description="Synthetic job description",
+        job_keywords={"required_skills": [], "preferred_skills": [], "keywords": []},
+        language="en",
+        prompt_id="heavy",
+        response_warnings=warnings,
+        job_id="synthetic-job-id",
+    )
+
+    assert targets == []
+    assert warnings == ["Skill target planning failed"]
+    assert "job=synthetic-job-id skill_target_planning failed" in caplog.text
+    assert "error_type=ValueError" in caplog.text
+
+
 @pytest.mark.parametrize("provider_result", [{}, {"changes": "none"}])
 async def test_diff_service_rejects_wrong_task_schema(
     monkeypatch: pytest.MonkeyPatch,

@@ -18,7 +18,12 @@ from app.schemas import (
     JobUrlImportRequest,
     JobUrlImportResponse,
 )
-from app.services.job_import import JobImportError, import_job_offer, validate_offer_url
+from app.services.job_import import (
+    JobImportError,
+    import_job_offer,
+    trim_pracuj_application_tail,
+    validate_offer_url,
+)
 from app.services.queue_worker import extract_job_details, queue_manager
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
@@ -61,7 +66,9 @@ async def upload_job_descriptions(request: JobUploadRequest) -> JobUploadRespons
     if not request.job_descriptions:
         raise HTTPException(status_code=400, detail="No job descriptions provided")
 
-    descriptions = [jd.strip() for jd in request.job_descriptions]
+    descriptions = [
+        trim_pracuj_application_tail(jd.strip()) for jd in request.job_descriptions
+    ]
     if any(not jd for jd in descriptions):
         raise HTTPException(status_code=400, detail="Empty job description")
     try:
@@ -117,7 +124,9 @@ async def parse_job_metadata(
     """Instantly parse role, company, and job req ID using heuristics with 0 LLM calls."""
     # The same cap as /jobs/queue, before the text is parsed.
     require_source_size(request.job_description.strip(), MAX_JOB_CHARACTERS)
-    extracted = extract_job_details(request.job_description)
+    extracted = extract_job_details(
+        trim_pracuj_application_tail(request.job_description)
+    )
     return JobMetadataParseResponse(
         role=extracted.get("role", ""),
         company=extracted.get("company", ""),
@@ -130,15 +139,20 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
     """Queue a single job description for sequential background resume tailoring."""
     if not request.job_description or not request.job_description.strip():
         raise HTTPException(status_code=400, detail="Job description cannot be empty")
-    # Refuse now what the worker would fail later, before anything is stored.
+    # Refuse oversized raw input before cleanup, then store a clean JD so it
+    # cannot leak application-form and footer text into resume tailoring.
     require_source_size(request.job_description.strip(), MAX_JOB_CHARACTERS)
+    job_description = trim_pracuj_application_tail(request.job_description.strip())
+    if not job_description:
+        raise HTTPException(status_code=400, detail="Job description cannot be empty")
+    require_source_size(job_description, MAX_JOB_CHARACTERS)
 
     resume = await db.get_resume(request.resume_id)
     if not resume:
         raise HTTPException(status_code=404, detail="Master resume not found")
 
     # Extract metadata if not provided
-    extracted = extract_job_details(request.job_description)
+    extracted = extract_job_details(job_description)
     role = (request.role or "").strip() or extracted.get("role", "")
     company = (request.company or "").strip() or extracted.get("company", "")
     job_req_id = (request.job_req_id or "").strip() or extracted.get("job_req_id", "")
@@ -154,7 +168,7 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
     item = await db.create_queue_item(
         item_id=item_id,
         resume_id=request.resume_id,
-        job_description=request.job_description.strip(),
+        job_description=job_description,
         role=role,
         company=company,
         job_req_id=job_req_id,

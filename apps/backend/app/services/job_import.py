@@ -164,6 +164,71 @@ def _plain_value(value: object) -> str:
     return ""
 
 
+def _olx_description(value: object) -> str:
+    """Repair line breaks introduced around inline formatting in OLX text."""
+    if not isinstance(value, str):
+        return _plain_value(value)
+    text = _html_to_text(value) if "<" in value else _normalise_text(value)
+    lines = text.splitlines()
+    if not lines:
+        return ""
+
+    paragraphs: list[str] = []
+    current = lines[0]
+    for line in lines[1:]:
+        normalized = line.strip()
+        continuation = (
+            normalized[:1].islower()
+            or normalized.startswith(",")
+            or bool(re.match(r"[-–—]\s+[a-ząćęłńóśźż]", normalized, re.I))
+        )
+        if current.endswith((".", "!", "?", ":")) or not continuation:
+            paragraphs.append(current)
+            current = normalized
+        elif normalized.startswith(","):
+            current = f"{current.rstrip()}{normalized}"
+        else:
+            current = f"{current.rstrip()} {normalized}"
+    paragraphs.append(current)
+    return "\n".join(paragraphs)
+
+
+def _employment_type(value: object, description: str) -> str:
+    """Prefer the contract type stated in the offer over portal enum values."""
+    text = description.casefold()
+    has_mandate = bool(re.search(r"umow[ęae]?\s+zlecen(?:ie|ia)|\buzl\b", text))
+    has_employment = bool(re.search(r"umow[ęae]?\s+o\s+pracę|\buop\b", text))
+    if has_mandate and has_employment:
+        return "Umowa zlecenie lub umowa o pracę"
+    if has_mandate:
+        return "Umowa zlecenie"
+    if has_employment:
+        return "Umowa o pracę"
+
+    normalized = _plain_value(value).strip()
+    return {
+        "FULL_TIME": "Pełny etat",
+        "PART_TIME": "Niepełny etat",
+        "CONTRACTOR": "Kontrakt",
+        "TEMPORARY": "Praca tymczasowa",
+        "INTERN": "Staż",
+        "VOLUNTEER": "Wolontariat",
+        "PER_DIEM": "Praca dorywcza",
+    }.get(normalized.upper(), normalized)
+
+
+def _experience_requirement(value: object) -> str:
+    normalized = _plain_value(value).strip()
+    if normalized.casefold() in {
+        "no requirements",
+        "no requirement",
+        "no experience required",
+        "not required",
+    }:
+        return "Brak wymagań"
+    return normalized
+
+
 def _job_location(value: object) -> str:
     locations = value if isinstance(value, list) else [value]
     found: list[str] = []
@@ -210,6 +275,171 @@ def _job_req_id(url: str) -> str:
     return ""
 
 
+def trim_pracuj_application_tail(content: str) -> str:
+    """Remove Pracuj application widgets and the page footer from pasted text."""
+    content = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", content)
+    patterns = (
+        r"^\s*(?:#{1,6}\s*)?(?:[-*]\s*)?\*{0,2}\s*(?:Aplikuj na ofertę|Aplikuj szybko|Apply quickly|Apply for (?:the )?(?:job|offer))\b",
+        r"^\s*(?:#{1,6}\s*)?(?:Aplikuj na ofertę|Apply for (?:the )?offer)\s*$",
+        r"^\s*(?:Klikając w przycisk [“\"']?Aplikuj|By clicking [“\"']?Apply)",
+        r"^\s*(?:Zapisz Drukuj Udostępnij|Save Print Share)\s*$",
+    )
+    cut_points = [
+        match.start()
+        for pattern in patterns
+        if (match := re.search(pattern, content, flags=re.I | re.M))
+    ]
+    if cut_points:
+        content = content[: min(cut_points)]
+    return re.sub(r"\n{3,}", "\n\n", content).rstrip()
+
+
+def _trim_pracuj_reader_content(content: str) -> tuple[str, str]:
+    """Keep the offer details from Jina's full-page Pracuj capture."""
+    content = trim_pracuj_application_tail(content)
+    company_match = re.search(
+        r"^##\s+(.+?)\s*\[(?:O firmie|About the company)\]",
+        content,
+        flags=re.I | re.M,
+    )
+    company = company_match.group(1).strip() if company_match else ""
+
+    details_match = re.search(
+        r"^##\s+(?:Dodatkowe informacje|Additional information)\s*$",
+        content,
+        flags=re.I | re.M,
+    )
+    if not details_match:
+        details_match = re.search(
+            r"^##\s+(?:Twój zakres obowiązków|Your responsibilities)\s*$",
+            content,
+            flags=re.I | re.M,
+        )
+        if not details_match:
+            return content, company
+
+    summary_items: list[str] = []
+    if company_match and company_match.start() < details_match.start():
+        summary = content[company_match.end() : details_match.start()]
+        for line in summary.splitlines():
+            item = re.match(r"^\s*[*•-]\s+(.+?)\s*$", line)
+            if not item:
+                continue
+            value = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", item.group(1))
+            if re.search(
+                r"valid for|ważna jeszcze|ważne jeszcze|expires|do \d{1,2}\s+(?:sty|lut|mar|kwi|maj|cze|lip|sie|wrz|paź|lis|gru)",
+                value,
+                flags=re.I,
+            ):
+                continue
+            summary_items.append(value.strip())
+
+    content = content[details_match.start() :]
+    if summary_items:
+        summary_heading = (
+            "## Informacje o ofercie"
+            if "dodatkowe informacje" in details_match.group(0).casefold()
+            else "## Offer details"
+        )
+        content = (
+            summary_heading
+            + "\n\n"
+            + "\n".join(f"* {item}" for item in summary_items)
+            + "\n\n"
+            + content
+        )
+    # Reader output wraps navigation and apply controls in Markdown links.
+    # Unwrap those before looking for section boundaries so the labels match.
+    content = trim_pracuj_application_tail(content)
+    end_positions: list[int] = []
+    for pattern in (
+        r"^##\s+(?:Sprawdź podobne oferty|Podobne oferty|Related offers|Similar offers)",
+        r"^##\s+(?:Cenimy Twoją prywatność|We value your privacy)",
+        r"^\s*(?:#{1,6}\s*)?\*{0,2}\s*(?:Aplikuj szybko|Aplikuj na ofertę|Apply quickly|Apply for (?:the )?job)\b",
+        r"^\s*(?:\*\s*)?(?:Klikając w przycisk [“\"']?Aplikuj|By clicking [“\"']?Apply)",
+        r"^\s*(?:\*\s*)?(?:Zapisz Drukuj Udostępnij|Save Print Share)\s*$",
+    ):
+        match = re.search(pattern, content, flags=re.I | re.M)
+        if match:
+            end_positions.append(match.start())
+    if company:
+        company_heading = re.search(
+            rf"^##\s+{re.escape(company)}\s*$",
+            content,
+            flags=re.I | re.M,
+        )
+        if company_heading:
+            end_positions.append(company_heading.start())
+    if end_positions:
+        content = content[: min(end_positions)]
+
+    content = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", content)
+    content = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", content)
+    content = re.sub(
+        r"(?m)^(\s*(?:\*\s*)?[^:\n]+)\s*\n\s*:\s*\n\s*",
+        r"\1: ",
+        content,
+    )
+
+    cleaned_lines: list[str] = []
+    in_company_location = False
+    skip_map_details = False
+    route_labels = {
+        "samochód",
+        "komunikacja",
+        "rower",
+        "pieszo",
+        "car",
+        "public transport",
+        "bike",
+        "bicycle",
+        "on foot",
+    }
+    for line in content.splitlines():
+        normalized = re.sub(r"\s+", " ", line).strip()
+        folded = normalized.casefold()
+        if normalized.startswith("##"):
+            skip_map_details = False
+            in_company_location = folded in {
+                "## company location",
+                "## siedziba firmy",
+            }
+        elif skip_map_details:
+            continue
+        elif in_company_location and (
+            folded in route_labels
+            or "zlokalizuj się lub podaj dokładny adres" in folded
+            or "locate yourself or provide an exact address" in folded
+            or "check travel time" in folded
+            or re.fullmatch(r"\d+(?:[.,]\d+)?\s*(?:km|min|miles?)", folded)
+        ):
+            skip_map_details = True
+            continue
+        if normalized in {"-", "–", "—"}:
+            continue
+        if cleaned_lines and normalized == cleaned_lines[-1].strip():
+            continue
+        cleaned_lines.append(line.rstrip())
+
+    nonempty_next_is_heading: list[str] = []
+    for index, line in enumerate(cleaned_lines):
+        if line.lstrip().startswith("#"):
+            next_line = next(
+                (
+                    candidate.strip()
+                    for candidate in cleaned_lines[index + 1 :]
+                    if candidate.strip()
+                ),
+                "",
+            )
+            if next_line.startswith("#"):
+                continue
+        nonempty_next_is_heading.append(line)
+
+    content = re.sub(r"\n{3,}", "\n\n", "\n".join(nonempty_next_is_heading))
+    return content.strip(), company
+
+
 def _format_offer(
     parser: _OfferHTMLParser, posting: dict[str, object], url: str
 ) -> tuple[str, str, str]:
@@ -222,19 +452,31 @@ def _format_offer(
         flags=re.I,
     )
     company = _plain_value(posting.get("hiringOrganization"))
-    description = _plain_value(posting.get("description"))
+    if company.casefold() in {"confidential", "confidential company"}:
+        company = "Nieujawniona"
+    description = (
+        _olx_description(posting.get("description"))
+        if (urlsplit(url).hostname or "").removeprefix("www.") == "olx.pl"
+        else _plain_value(posting.get("description"))
+    )
     metadata_description = parser.meta.get("og:description", "") or parser.meta.get(
         "description", ""
     )
 
     details: list[tuple[str, str]] = [
         ("Lokalizacja", _job_location(posting.get("jobLocation"))),
-        ("Rodzaj umowy", _plain_value(posting.get("employmentType"))),
+        (
+            "Rodzaj umowy",
+            _employment_type(posting.get("employmentType"), f"{role}\n{description}"),
+        ),
         ("Zakres obowiązków", _plain_value(posting.get("responsibilities"))),
         ("Wymagania", _plain_value(posting.get("qualifications"))),
         ("Umiejętności", _plain_value(posting.get("skills"))),
         ("Wykształcenie", _plain_value(posting.get("educationRequirements"))),
-        ("Doświadczenie", _plain_value(posting.get("experienceRequirements"))),
+        (
+            "Doświadczenie",
+            _experience_requirement(posting.get("experienceRequirements")),
+        ),
         ("Benefity", _plain_value(posting.get("jobBenefits"))),
     ]
     sections = [
@@ -251,6 +493,8 @@ def _format_offer(
         if len(visible_text) > 300:
             sections.append(visible_text)
     content = "\n\n".join(section for section in sections if section)
+    if (urlsplit(url).hostname or "").removeprefix("www.") == "pracuj.pl":
+        content = trim_pracuj_application_tail(content)
     if len(content) < 50:
         raise JobImportError(
             "The offer page did not expose enough job-description text."
@@ -302,6 +546,9 @@ async def _import_with_reader(url: str) -> dict[str, str]:
     if not isinstance(content, str):
         raise JobImportError("The fallback reader found no job-description text.")
     content = content.strip()
+    company = ""
+    if (urlsplit(url).hostname or "").removeprefix("www.") == "pracuj.pl":
+        content, company = _trim_pracuj_reader_content(content)
     if len(content) < 50:
         raise JobImportError(
             "The offer page did not expose enough job-description text."
@@ -311,12 +558,15 @@ async def _import_with_reader(url: str) -> dict[str, str]:
 
     title = str(data.get("title") or "").strip()
     title = re.sub(r"^Oferta pracy\s+", "", title, flags=re.I)
-    company_match = re.search(
-        r"##\s*Siedziba firmy\s*.*?!\[[^\]]*?:\s*([^\]]+)\]",
-        content,
-        flags=re.I | re.S,
-    )
-    company = company_match.group(1).strip() if company_match else ""
+    if not company:
+        company_match = re.search(
+            r"##\s*Siedziba firmy\s*.*?!\[[^\]]*?:\s*([^\]]+)\]",
+            content,
+            flags=re.I | re.S,
+        )
+        company = company_match.group(1).strip() if company_match else ""
+    if company.casefold() in {"confidential", "confidential company"}:
+        company = "Nieujawniona"
     role = title.split(", ", 1)[0].strip()
     if company and title.startswith(role):
         role = re.sub(rf"\s*,?\s*{re.escape(company)}(?:,.*)?$", "", title).strip(", ")

@@ -314,6 +314,12 @@ class QueueManager:
             )
             job_id = job["job_id"]
             await db.update_queue_item(item["item_id"], {"job_id": job_id})
+        logger.info(
+            "Tailoring queue item %s starting job %s (prompt=%s)",
+            item["item_id"],
+            job_id,
+            item.get("prompt_id") or "default",
+        )
         # Queue jobs have a longer background deadline than interactive POSTs.
         async with operation_budget(settings.queue_tailor_timeout_seconds):
             tailored_resume, *_ = await resumes.execute_tailoring_pipeline(

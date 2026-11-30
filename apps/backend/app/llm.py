@@ -20,6 +20,8 @@ from app.chatgpt_auth import is_connected as chatgpt_is_connected
 from app.chatgpt_inference import ChatGPTPlanError, chatgpt_acompletion
 from app.claude_cli import ClaudeCliNotFoundError, claude_acompletion
 from app.config import (
+    PINNED_LLM_MODEL,
+    PINNED_LLM_PROVIDER,
     load_config_file,
     normalize_provider,
     save_config_file,
@@ -965,101 +967,36 @@ def saved_endpoint_accepts_key(
 def get_llm_config() -> LLMConfig:
     """Get current LLM configuration.
 
-    Priority for api_key: top-level api_key > api_keys[provider] > env/settings
-    Priority for reasoning_effort: config.json > env/settings
-
-    Runs a one-shot migration for existing gpt-5 users: if provider is openai,
-    model contains 'gpt-5', and reasoning_effort is ABSENT from config.json
-    (not merely empty), persist reasoning_effort='minimal' to preserve the
-    behavior the removed hardcoded branch provided. Users who clear the
-    field explicitly (empty string persisted by the PUT handler) will not
-    have it restored.
+    The application route is pinned to OpenRouter and Gemini 3.8 Flash.
+    Stale local provider/model/base-URL settings are migrated on first use;
+    the OpenRouter credential always comes from the operator environment.
     """
     stored = load_config_file()
-    provider = stored.get("provider", settings.llm_provider)
-
-    # Older builds saved OpenAI as the initial provider even when the user had
-    # never configured a personal key. Move that implicit default to CVKA's
-    # server pool, while preserving an explicitly configured OpenAI provider.
-    if (
-        provider == "openai"
-        and _has_server_managed_credentials()
-        and not resolve_api_key(stored, "openai")
-        and not stored.get("api_base")
-    ):
-        provider = "default"
-        stored["provider"] = provider
+    # Pin provider and model at the runtime boundary. This also migrates stale
+    # local config.json choices (including subscription providers) and makes
+    # environment or saved model overrides unable to route requests elsewhere.
+    changed = (
+        stored.get("provider") != PINNED_LLM_PROVIDER
+        or stored.get("model") != PINNED_LLM_MODEL
+        or stored.get("api_base") is not None
+        or stored.get("api_base_key_binding") is not None
+    )
+    provider = PINNED_LLM_PROVIDER
+    stored["provider"] = provider
+    stored["model"] = PINNED_LLM_MODEL
+    stored.pop("api_base", None)
+    stored.pop("api_base_key_binding", None)
+    if changed:
         try:
             save_config_file(stored)
         except Exception:
             logging.warning(
-                "Failed to migrate an unconfigured OpenAI default", exc_info=True
+                "Failed to pin LLM config to OpenRouter Gemini", exc_info=True
             )
 
-    if provider == "default":
-        server_deployments = _server_managed_deployments()
-        if not server_deployments:
-            if _has_server_managed_credentials():
-                raise ValueError(
-                    "Server-managed LLM credentials are set, but no provider is usable. "
-                    "Check LLM_FALLBACK_ORDER and provider model settings."
-                )
-            raise ValueError("The CVKA default provider pool is not configured.")
-        primary, *fallbacks = server_deployments
-        raw_re = stored.get("reasoning_effort", settings.reasoning_effort)
-        return LLMConfig(
-            provider="default",
-            model=primary.model,
-            api_key=primary.api_key,
-            api_base=primary.api_base,
-            reasoning_effort=raw_re if raw_re else None,
-            fallback_deployments=fallbacks,
-            server_managed=True,
-        )
-
-    model = stored.get(
-        "model",
-        settings.openrouter_model if provider == "openrouter" else settings.llm_model,
-    )
-
-    # One-shot migration: preserve old gpt-5 reasoning_effort behavior for
-    # existing configs. Gated on ABSENT key so users can opt out by clearing
-    # the field (PUT handler persists an empty string on clear).
-    if (
-        provider == "openai"
-        and "gpt-5" in model.lower()
-        and "reasoning_effort" not in stored
-    ):
-        stored["reasoning_effort"] = "minimal"
-        try:
-            save_config_file(stored)
-            logging.info(
-                "Migrated gpt-5 config to preserve reasoning_effort=minimal "
-                "(set REASONING_EFFORT= or clear in Settings to disable)"
-            )
-        except Exception as e:
-            # Non-fatal — retry on next call.
-            logging.warning("Failed to persist gpt-5 migration: %s", e)
+    model = PINNED_LLM_MODEL
 
     api_key = resolve_api_key(stored, provider)
-    if provider == "openrouter":
-        # The shared secret must only be sent to OpenRouter, regardless of
-        # legacy per-user endpoint settings or a crafted settings request.
-        api_base = "https://openrouter.ai/api"
-        endpoint_confirmed = True
-    else:
-        api_base = stored.get("api_base") or settings.llm_api_base or None
-        endpoint_confirmed = saved_endpoint_accepts_key(
-            stored, provider, api_base, api_key
-        )
-    if not endpoint_confirmed:
-        logging.warning(
-            "Withholding the %s API key: it is not the key confirmed for the "
-            "saved Base URL",
-            provider,
-        )
-        api_key = ""
-
     raw_re = stored.get("reasoning_effort", settings.reasoning_effort)
     # Normalize empty string to None — user explicitly cleared.
     reasoning_effort = raw_re if raw_re else None
@@ -1068,10 +1005,9 @@ def get_llm_config() -> LLMConfig:
         provider=provider,
         model=model,
         api_key=api_key,
-        api_base=api_base,
-        api_version=stored.get("api_version"),
+        api_base=None,
         reasoning_effort=reasoning_effort,
-        endpoint_confirmed=endpoint_confirmed,
+        endpoint_confirmed=True,
     )
 
 
@@ -1657,6 +1593,11 @@ def _is_response_format_unsupported(error: Exception) -> bool:
 
 
 FALLBACK_MAX_TOKENS = 4096
+KNOWN_MODEL_OUTPUT_TOKEN_LIMITS: dict[tuple[str, str], int] = {
+    # Google lists 64K output tokens for Gemini 3.8 Flash. LiteLLM currently
+    # recognizes this OpenRouter model but omits both output-limit fields.
+    ("openrouter", "google/gemini-3.8-flash"): 65_536,
+}
 
 
 def get_safe_max_tokens(
@@ -1701,6 +1642,22 @@ def get_safe_max_tokens(
     except Exception:
         pass  # Model not in registry, drop down to fallback logic
 
+    if config is not None:
+        configured_slug = config.model.strip().lower().removeprefix("openrouter/")
+        known_limit = KNOWN_MODEL_OUTPUT_TOKEN_LIMITS.get(
+            (config.provider.strip().lower(), configured_slug)
+        )
+        if known_limit is not None:
+            safe = min(safe_requested, known_limit)
+            logging.debug(
+                "max_tokens clamped %d → %d for %s/%s (known model limit)",
+                safe_requested,
+                safe,
+                config.provider,
+                configured_slug,
+            )
+            return safe
+
     fallback_limit = (
         DEFAULT_JSON_MAX_TOKENS
         if config is not None and _uses_opencode_zen_hy3(config)
@@ -1725,8 +1682,8 @@ def _appears_truncated(data: dict, schema_type: str = "resume") -> bool:
     Args:
         data: Parsed JSON dict.
         schema_type: Expected schema — "resume" (full resume), "enrichment"
-            (analyze output), "diff" (diff changes), "keywords", or
-            "interview_prep".
+            (analyze output), "diff" (diff changes), "keywords",
+            "skill_plan", or "interview_prep".
             Determines which fields are checked for truncation.
     """
     if not isinstance(data, dict):
@@ -1762,6 +1719,19 @@ def _appears_truncated(data: dict, schema_type: str = "resume") -> bool:
             logging.warning(
                 "Possible truncation detected: interview_prep missing required keys: %s",
                 ", ".join(sorted(missing)),
+            )
+            return True
+        return False
+
+    if schema_type == "skill_plan":
+        if not isinstance(data.get("target_skills"), list):
+            logging.warning(
+                "Possible truncation detected: skill_plan missing target_skills list"
+            )
+            return True
+        if not isinstance(data.get("strategy_notes", ""), str):
+            logging.warning(
+                "Possible truncation detected: skill_plan strategy_notes is not text"
             )
             return True
         return False
@@ -2084,6 +2054,7 @@ async def complete_json(
     retries: int = 2,
     schema_type: str = "resume",
     response_validator: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
+    operation_name: str = "json_completion",
 ) -> dict[str, Any]:
     """Make a completion request expecting JSON response.
 
@@ -2124,6 +2095,8 @@ async def complete_json(
     json_mode_failed = False
 
     for attempt in range(retries + 1):
+        response = None
+        content = ""
         try:
             kwargs: dict[str, Any] = {
                 "model": "primary",
@@ -2185,9 +2158,17 @@ async def complete_json(
 
             # Do not log response bodies: they frequently contain a resume or
             # a job description and are therefore user-provided personal data.
-            logging.debug(
-                "Received LLM JSON response (attempt %d, length: %d)",
+            choice = response.choices[0]
+            usage = getattr(response, "usage", None)
+            logging.info(
+                "LLM JSON response received (operation=%s model=%s attempt=%d/%d "
+                "finish_reason=%s completion_tokens=%s chars=%d)",
+                operation_name,
+                model_name,
                 attempt + 1,
+                retries + 1,
+                getattr(choice, "finish_reason", None),
+                getattr(usage, "completion_tokens", None),
                 len(content),
             )
 
@@ -2228,7 +2209,13 @@ async def complete_json(
 
         except json.JSONDecodeError as e:
             # Content quality — malformed JSON, retry with prompt hint
-            logging.warning(f"JSON parse failed (attempt {attempt + 1}): {e}")
+            logging.warning(
+                "JSON parse failed (operation=%s attempt=%d/%d error_type=%s)",
+                operation_name,
+                attempt + 1,
+                retries + 1,
+                type(e).__name__,
+            )
             if use_json_mode and not json_mode_failed:
                 # JSON-012: Registry claimed JSON mode support but the upstream
                 # failed to return valid JSON. Disable JSON mode for retries.
@@ -2248,7 +2235,44 @@ async def complete_json(
 
         except ValueError as e:
             # Content quality — empty response, JSON extraction failure
-            logging.warning(f"Content extraction failed (attempt {attempt + 1}): {e}")
+            logging.warning(
+                "Content extraction failed (operation=%s attempt=%d/%d error_type=%s)",
+                operation_name,
+                attempt + 1,
+                retries + 1,
+                type(e).__name__,
+            )
+            fallback_to_prompt = (
+                use_json_mode and not json_mode_failed and attempt < retries
+            )
+            choice = (
+                response.choices[0]
+                if response is not None and getattr(response, "choices", None)
+                else None
+            )
+            usage = getattr(response, "usage", None)
+            completion_tokens = getattr(usage, "completion_tokens", None)
+            finish_reason = getattr(choice, "finish_reason", None)
+            logging.warning(
+                "JSON response diagnostics (operation=%s attempt %d/%d, error_type=%s, "
+                "finish_reason=%s, completion_tokens=%s, chars=%d, "
+                "retry_without_response_format=%s)",
+                operation_name,
+                attempt + 1,
+                retries + 1,
+                type(e).__name__,
+                finish_reason,
+                completion_tokens,
+                len(content) if content else 0,
+                fallback_to_prompt,
+            )
+            if fallback_to_prompt:
+                # Extraction failures (for example, prose with no JSON object
+                # or an unbalanced/truncated object) must take the same
+                # prompt-only fallback as JSONDecodeError. Otherwise every
+                # retry keeps sending response_format and can repeat the exact
+                # failure that caused this retry.
+                json_mode_failed = True
             if attempt < retries:
                 messages[-1]["content"] = (
                     prompt

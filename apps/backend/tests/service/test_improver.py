@@ -475,10 +475,12 @@ class TestGenerateResumeDiffsTokenBudget:
 class TestSkillTargetPlanning:
     """Tests for skill target planning and verification."""
 
+    @patch("app.services.improver.get_safe_max_tokens", return_value=4096)
     @patch("app.services.improver.complete_json", new_callable=AsyncMock)
     async def test_generate_skill_target_plan_parses_llm_output(
         self,
         mock_llm,
+        mock_safe_tokens,
         sample_resume,
         sample_job_keywords,
         sample_job_description,
@@ -501,7 +503,9 @@ class TestSkillTargetPlanning:
             "Kubernetes",
         ]
         assert result["strategy_notes"] == "Prioritize platform keywords"
-        assert mock_llm.call_args.kwargs["schema_type"] == "diff"
+        assert mock_llm.call_args.kwargs["schema_type"] == "skill_plan"
+        assert mock_llm.call_args.kwargs["max_tokens"] == 4096
+        mock_safe_tokens.assert_called_once()
 
     def test_verify_skill_target_plan_allows_existing_and_jd_skills(
         self,

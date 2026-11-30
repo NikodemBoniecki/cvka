@@ -1110,6 +1110,7 @@ async def generate_resume_diffs(
         max_tokens=get_safe_max_tokens(model_name, config=config),
         schema_type="diff",
         response_validator=_validate_diff_result,
+        operation_name="resume_diff_generation",
     )
 
     return ImproveDiffResult.model_validate(_validate_diff_result(result))
@@ -1492,15 +1493,21 @@ async def generate_skill_target_plan(
         original_resume=json.dumps(original_resume_data, ensure_ascii=False),
     )
 
+    config = get_llm_config()
+    model_name = get_model_name(config)
     result = await complete_json(
         prompt=prompt,
         system_prompt=(
             "You are a resume skill planning agent. Output only valid JSON with "
             "target_skills and strategy_notes."
         ),
-        max_tokens=2048,
-        schema_type="diff",
+        # A skill plan contains evidence paths and sometimes full rewritten
+        # bullets. 2048 tokens could truncate this valid, intentionally
+        # detailed JSON response on a resume with several relevant skills.
+        max_tokens=get_safe_max_tokens(model_name, requested=4096, config=config),
+        schema_type="skill_plan",
         response_validator=_validate_skill_plan_result,
+        operation_name="skill_target_planning",
     )
     return _validate_skill_plan_result(result)
 

@@ -1,6 +1,5 @@
 """LLM configuration endpoints."""
 
-import copy
 import logging
 import secrets
 from pathlib import Path
@@ -8,6 +7,8 @@ from pathlib import Path
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 
 from app.config import (
+    PINNED_LLM_MODEL,
+    PINNED_LLM_PROVIDER,
     clear_all_api_keys,
     delete_api_key_from_config,
     get_api_keys_from_config,
@@ -21,14 +22,10 @@ from app.config_cache import invalidate_config_cache
 from app.database import db
 from app.llm import (
     API_BASE_KEY_BINDING,
-    API_KEY_REQUIRED_FOR_ENDPOINT,
     LLMConfig,
-    api_base_key_binding,
     check_llm_health,
     get_llm_config,
     normalize_endpoint,
-    resolve_api_key,
-    saved_endpoint_accepts_key,
 )
 from app.prompts import (
     DEFAULT_IMPROVE_PROMPT_ID,
@@ -175,174 +172,53 @@ async def update_llm_config(
     request: LLMConfigRequest,
     background_tasks: BackgroundTasks,
 ) -> LLMConfigResponse:
-    """Update LLM configuration.
-
-    Saves the configuration and returns it (API key masked).
-
-    Note: We intentionally do NOT hard-fail the update based on a live health check.
-    Users may configure proxies/aggregators or temporarily unavailable endpoints and
-    still need to persist the configuration. Connectivity can be verified via
-    `/config/llm-test` and the System Status panel.
-    """
+    """Persist allowed reasoning preferences while keeping provider/model pinned."""
     stored = _load_config()
-    previous = copy.deepcopy(stored)
-
-    if request.provider == "default":
-        stored["provider"] = "default"
-        stored["model"] = "default"
-        stored.pop("api_base", None)
-        stored.pop(API_BASE_KEY_BINDING, None)
-        if request.reasoning_effort is not None:
-            stored["reasoning_effort"] = request.reasoning_effort
-        _save_config(stored)
-        active_config = get_llm_config()
-        background_tasks.add_task(_log_llm_health_check, active_config)
-        return LLMConfigResponse(
-            provider="default",
-            model=active_config.model,
-            api_key="",
-            api_base=None,
-            reasoning_effort=active_config.reasoning_effort,
+    if request.provider not in {None, "default", "openrouter"}:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "provider_temporarily_disabled",
+                "message": "OpenRouter is the only active LLM provider.",
+            },
         )
 
-    # Update only provided fields
-    if request.provider is not None:
-        stored["provider"] = request.provider
-    if request.model is not None:
-        stored["model"] = request.model
-    # NOTE: API keys are NOT written here anymore. They live in the encrypted
-    # per-provider store (PUT /config/api-keys). Writing the legacy single
-    # ``api_key`` slot here is what caused providers to overwrite each other and
-    # shadow the per-provider map in resolve_api_key. request.api_key is never
-    # persisted; it only proves the caller knows a key that would move to a new
-    # endpoint (see below).
-    # api_base: distinguish "omitted" (leave unchanged) from "present but
-    # blank/null" (explicit clear). The frontend sends api_base: null/"" when
-    # the Base URL field is cleared; treating that as "don't change" left a
-    # stale override in config.json (issue #760). Normalize blank → None so an
-    # empty string also never reaches LiteLLM as a bogus endpoint.
-    if "api_base" in request.model_fields_set:
-        cleaned = (request.api_base or "").strip()
-        stored["api_base"] = cleaned or None
+    if request.model not in {None, PINNED_LLM_MODEL}:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "model_temporarily_disabled",
+                "message": f"{PINNED_LLM_MODEL} is the only active LLM model.",
+            },
+        )
+
+    if request.api_base:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "custom_endpoint_disabled",
+                "message": "Only the shared OpenRouter endpoint is active.",
+            },
+        )
+
+    stored["provider"] = PINNED_LLM_PROVIDER
+    stored["model"] = PINNED_LLM_MODEL
+    stored.pop("api_base", None)
+    stored.pop(API_BASE_KEY_BINDING, None)
     if request.reasoning_effort is not None:
-        # Persist empty string on clear so the gpt-5 auto-migration doesn't
-        # re-fire on next get_llm_config() call.
         stored["reasoning_effort"] = request.reasoning_effort
 
-    # Build normalized config for response and background health check
-    resolved_provider = stored.get("provider", settings.llm_provider)
-
-    if resolved_provider == "openrouter":
-        # OpenRouter uses the deployment's shared credential and fixed
-        # OpenRouter endpoint. Discard legacy user-key endpoint bindings.
-        stored.pop("api_base", None)
-        stored.pop(API_BASE_KEY_BINDING, None)
-
-    # M-05: `requiresBaseUrl` was enforced in the settings UI only, so the
-    # .env-driven path could persist a provider that cannot work without an
-    # endpoint. Fail at save time with a field name instead of surfacing an
-    # opaque LiteLLM error on the user's first generation.
-    if resolved_provider in PROVIDERS_REQUIRING_BASE_URL and not (
-        _effective_api_base(stored)
-    ):
-        # Structured detail using the same {code, field, missing} shape as
-        # update_feature_prompts below, so the UI has one schema to read for
-        # every validation error out of this router.
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "code": "missing_base_url",
-                "field": "api_base",
-                "missing": ["api_base"],
-            },
-        )
-    # The API is unauthenticated: pointing a saved key at a new custom endpoint
-    # requires that key, or anyone who can reach this server could redirect it.
-    resolved_key = resolve_api_key(stored, resolved_provider)
-    moves_key = (
-        False
-        if resolved_provider == "openrouter"
-        else _moves_key_to_new_endpoint(
-            previous, resolved_provider, _effective_api_base(stored)
-        )
-    )
-    proves_key = (
-        False
-        if resolved_provider == "openrouter"
-        else _proves_key(request.api_key, resolved_key)
-    )
-    if resolved_key and moves_key and not proves_key:
-        logger.warning(
-            "Refused to move the %s API key to a new endpoint without the key",
-            resolved_provider,
-        )
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "code": API_KEY_REQUIRED_FOR_ENDPOINT,
-                "field": "api_key",
-                "missing": ["api_key"],
-            },
-        )
-    # Bind a saved custom base to the key confirmed for it, so a key that
-    # resolves later (a replaced or deleted key, LLM_API_KEY) is not sent there.
-    # A save that neither moves nor proves the key keeps the existing binding.
-    if resolved_provider == "openrouter":
-        endpoint_confirmed = True
-        effective_api_base = "https://openrouter.ai/api"
-    elif not stored.get("api_base"):
-        stored.pop(API_BASE_KEY_BINDING, None)
-        effective_api_base = _effective_api_base(stored)
-        endpoint_confirmed = saved_endpoint_accepts_key(
-            stored, resolved_provider, effective_api_base, resolved_key
-        )
-    elif moves_key or proves_key:
-        stored[API_BASE_KEY_BINDING] = api_base_key_binding(
-            resolved_provider, stored["api_base"], resolved_key
-        )
-        effective_api_base = _effective_api_base(stored)
-        endpoint_confirmed = saved_endpoint_accepts_key(
-            stored, resolved_provider, effective_api_base, resolved_key
-        )
-    else:
-        effective_api_base = _effective_api_base(stored)
-        endpoint_confirmed = saved_endpoint_accepts_key(
-            stored, resolved_provider, effective_api_base, resolved_key
-        )
-    raw_re = stored.get("reasoning_effort", settings.reasoning_effort)
-    resolved_reasoning_effort = raw_re if raw_re else None
-    test_config = LLMConfig(
-        provider=resolved_provider,
-        model=stored.get(
-            "model",
-            settings.openrouter_model
-            if resolved_provider == "openrouter"
-            else settings.llm_model,
-        ),
-        api_key=resolved_key if endpoint_confirmed else "",
-        api_base=effective_api_base,
-        reasoning_effort=resolved_reasoning_effort,
-        endpoint_confirmed=endpoint_confirmed,
-    )
-
-    # Save config regardless of health check outcome (see docstring).
     _save_config(stored)
-    if resolved_provider == "openrouter":
-        # Remove any key saved by earlier CVKA versions. It is no longer
-        # accepted or displayed for this shared provider.
-        delete_api_key_from_config("openrouter")
-
-    # Best-effort health check for server-side logs/diagnostics (do not block response).
-    background_tasks.add_task(_log_llm_health_check, test_config)
+    delete_api_key_from_config(PINNED_LLM_PROVIDER)
+    active_config = get_llm_config()
+    background_tasks.add_task(_log_llm_health_check, active_config)
 
     return LLMConfigResponse(
-        provider=test_config.provider,
-        model=test_config.model,
-        api_key=""
-        if resolved_provider == "openrouter"
-        else _mask_api_key(resolved_key),
-        api_base=None if resolved_provider == "openrouter" else test_config.api_base,
-        reasoning_effort=test_config.reasoning_effort,
+        provider=PINNED_LLM_PROVIDER,
+        model=PINNED_LLM_MODEL,
+        api_key="",
+        api_base=None,
+        reasoning_effort=active_config.reasoning_effort,
     )
 
 
@@ -355,55 +231,40 @@ async def test_llm_connection(request: LLMConfigRequest | None = None) -> dict:
     """
     stored = _load_config()
 
-    # Build config: use request values if provided, otherwise fall back to stored/default
-    test_provider = (
-        request.provider
-        if request and request.provider
-        else stored.get("provider", settings.llm_provider)
-    )
-    test_model = (
-        request.model
-        if request and request.model
-        else stored.get(
-            "model",
-            settings.openrouter_model
-            if test_provider == "openrouter"
-            else settings.llm_model,
+    if request and request.provider not in {None, "default", "openrouter"}:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "provider_temporarily_disabled",
+                "message": "OpenRouter is the only active LLM provider.",
+            },
         )
-    )
-    test_api_base = (
-        "https://openrouter.ai/api"
-        if test_provider == "openrouter"
-        else (
-            request.api_base
-            if request and request.api_base is not None
-            else _effective_api_base(stored)
+
+    if request and request.model not in {None, PINNED_LLM_MODEL}:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "model_temporarily_disabled",
+                "message": f"{PINNED_LLM_MODEL} is the only active LLM model.",
+            },
         )
-    )
-    if test_provider == "openrouter":
-        test_api_key = settings.openrouter_api_key
-    elif request and request.api_key:
-        test_api_key = request.api_key
-    else:
-        test_api_key = resolve_api_key(stored, test_provider)
-        # A saved key is only tested against the endpoint it was confirmed for.
-        if test_api_key and (
-            _moves_key_to_new_endpoint(stored, test_provider, test_api_base)
-            or not saved_endpoint_accepts_key(
-                stored, test_provider, test_api_base, test_api_key
-            )
-        ):
-            return {
-                "healthy": False,
-                "provider": test_provider,
-                "model": test_model,
-                "error_code": API_KEY_REQUIRED_FOR_ENDPOINT,
-            }
+
+    if request and request.api_base:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "custom_endpoint_disabled",
+                "message": "Only the shared OpenRouter endpoint is active.",
+            },
+        )
+
+    test_provider = PINNED_LLM_PROVIDER
+    test_model = PINNED_LLM_MODEL
     config = LLMConfig(
         provider=test_provider,
         model=test_model,
-        api_key=test_api_key,
-        api_base=test_api_base,
+        api_key=settings.openrouter_api_key,
+        api_base=None,
         reasoning_effort=(
             (request.reasoning_effort or None)
             if request and request.reasoning_effort is not None

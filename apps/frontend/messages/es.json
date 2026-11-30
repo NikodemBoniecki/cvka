@@ -1083,6 +1083,7 @@
       "defaultProviderShortName": "Predeterminado",
       "defaultProviderNote": "CVKA usa la lista de proveedores configurada en este servidor y cambia al siguiente si uno no está disponible. Para usar tu propia clave, elige un proveedor que admita claves de usuario; OpenRouter usa la clave compartida del servidor.",
       "openrouterSharedKeyNote": "OpenRouter usa la clave compartida configurada por el operador como OPENROUTER_API_KEY. Las solicitudes y los cargos se aplican a su cuenta; los usuarios no pueden introducir otra clave.",
+      "providerTemporarilyDisabled": "Los demás proveedores están desactivados temporalmente. OpenRouter está activo.",
       "claudeCliNote": "Ejecuta la CLI de Claude Code instalada y con sesión iniciada en este equipo, por lo que no se necesita clave de API aquí. Claude Code sigue enviando tus prompts a Anthropic a través de tu cuenta.",
       "claudeCliDefaultModel": "Predeterminado de Claude Code",
       "claudeCliModelHint": "Cada alias usa el modelo más reciente de su familia. Tu plan de Claude decide cuáles puedes usar.",

@@ -189,6 +189,21 @@ class TestProviderConfiguration:
     def test_unknown_models_keep_conservative_token_fallback(self, _mock_model_info):
         assert get_safe_max_tokens("openai/custom-model") == 4096
 
+    @patch(
+        "app.llm.litellm.get_model_info",
+        return_value={"max_output_tokens": None, "max_tokens": None},
+    )
+    def test_openrouter_gemini_38_uses_known_model_output_limit(self, _mock_model_info):
+        config = LLMConfig(
+            provider="openrouter",
+            model="google/gemini-3.8-flash",
+            api_key="test-key",
+        )
+        model_name = "openrouter/google/gemini-3.8-flash"
+
+        assert get_safe_max_tokens(model_name, requested=8192, config=config) == 8192
+        assert get_safe_max_tokens(model_name, requested=70000, config=config) == 65536
+
     @patch("app.llm.litellm.get_model_info", side_effect=Exception("unknown model"))
     def test_opencode_hy3_gets_full_json_budget_when_unknown(self, _mock_model_info):
         config = LLMConfig(
@@ -553,6 +568,13 @@ class TestAppearsTruncated:
         data = {"changes": [{"path": "summary", "action": "replace"}]}
         assert _appears_truncated(data, schema_type="diff") is False
 
+    def test_skill_plan_requires_target_skills(self) -> None:
+        assert _appears_truncated({"strategy_notes": "ok"}, "skill_plan") is True
+
+    def test_skill_plan_empty_targets_are_valid(self) -> None:
+        data = {"target_skills": [], "strategy_notes": "No supported targets"}
+        assert _appears_truncated(data, "skill_plan") is False
+
     # --- keywords schema ---
 
     def test_keywords_empty(self) -> None:
@@ -710,6 +732,54 @@ class TestCompleteJsonFallback:
         assert router.acompletion.call_args.kwargs["extra_body"] == {
             "reasoning_effort": "no_think"
         }
+
+    @pytest.mark.asyncio
+    @patch("app.llm.get_router")
+    @patch("app.llm.get_model_name")
+    @patch("app.llm._supports_json_mode")
+    async def test_json_mode_fallback_on_json_extraction_error(
+        self, mock_supports_json, mock_get_name, mock_get_router, caplog
+    ):
+        """Unextractable output must disable JSON mode on the retry too."""
+        mock_supports_json.return_value = True
+        mock_get_name.return_value = "openrouter/google/gemini-3.8-flash"
+
+        invalid_choice = MagicMock()
+        invalid_choice.message.content = '{"target_skills": ['
+        invalid_choice.finish_reason = "length"
+        valid_choice = MagicMock()
+        valid_choice.message.content = '{"target_skills": [], "strategy_notes": ""}'
+        router = MagicMock()
+        router.acompletion = AsyncMock(
+            side_effect=[
+                MagicMock(
+                    choices=[invalid_choice],
+                    usage=SimpleNamespace(completion_tokens=2048),
+                ),
+                MagicMock(choices=[valid_choice]),
+            ]
+        )
+        config = MagicMock()
+        config.provider = "openrouter"
+        config.reasoning_effort = None
+        mock_get_router.return_value = (router, config)
+
+        from app.llm import complete_json
+
+        result = await complete_json(
+            "Return the requested JSON object",
+            schema_type="skill_plan",
+            operation_name="skill_target_planning",
+            retries=1,
+        )
+
+        assert result == {"target_skills": [], "strategy_notes": ""}
+        calls = router.acompletion.call_args_list
+        assert calls[0].kwargs["response_format"] == {"type": "json_object"}
+        assert "response_format" not in calls[1].kwargs
+        assert "finish_reason=length" in caplog.text
+        assert "completion_tokens=2048" in caplog.text
+        assert "operation=skill_target_planning" in caplog.text
 
     @pytest.mark.asyncio
     @patch("app.llm.get_router")

@@ -106,6 +106,7 @@ const PROVIDERS: LLMProvider[] = [
   'cursor_cli',
   'agent',
 ];
+const ENABLED_LLM_PROVIDERS: LLMProvider[] = ['openrouter'];
 
 const PROVIDER_GROUPS: {
   labelKey: string;
@@ -197,8 +198,8 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
 
   // LLM Config state
-  const [provider, setProvider] = useState<LLMProvider>('default');
-  const [model, setModel] = useState('');
+  const [provider, setProvider] = useState<LLMProvider>('openrouter');
+  const [model, setModel] = useState(PROVIDER_INFO.openrouter.defaultModel);
   // The model as last loaded from the backend; keeps a saved full Claude model
   // name in the picker after another option is chosen.
   const [savedModel, setSavedModel] = useState('');
@@ -404,20 +405,26 @@ export default function SettingsPage() {
 
         if (llmConfig) {
           const providerFromBackend = llmConfig.provider || 'default';
-          const safeProvider = PROVIDERS.includes(providerFromBackend as LLMProvider)
+          const safeProvider = ENABLED_LLM_PROVIDERS.includes(providerFromBackend as LLMProvider)
             ? (providerFromBackend as LLMProvider)
-            : 'default';
+            : 'openrouter';
           // Back from Sign in with ChatGPT: show the ChatGPT plan panel (unsaved)
           // even if another provider is still the saved one.
-          const resumeChatGpt = returnedFromChatGpt !== null && safeProvider !== 'chatgpt';
+          const resumeChatGpt =
+            returnedFromChatGpt !== null &&
+            safeProvider !== 'chatgpt' &&
+            ENABLED_LLM_PROVIDERS.includes('chatgpt');
+          const activeModel = ENABLED_LLM_PROVIDERS.includes(providerFromBackend as LLMProvider)
+            ? llmConfig.model
+            : PROVIDER_INFO.openrouter.defaultModel;
           const activeProvider: LLMProvider = resumeChatGpt ? 'chatgpt' : safeProvider;
           setProvider(activeProvider);
           setModel(
             resumeChatGpt
               ? PROVIDER_INFO.chatgpt.defaultModel
-              : llmConfig.model || PROVIDER_INFO[safeProvider].defaultModel
+              : activeModel || PROVIDER_INFO[safeProvider].defaultModel
           );
-          setSavedModel(llmConfig.model || '');
+          setSavedModel(activeModel || '');
           // Whether THIS provider already has an encrypted key (per-provider,
           // not the legacy shared slot) drives the "leave blank to keep" hint.
           const keyProvider = llmProviderToKeyProvider(activeProvider);
@@ -504,6 +511,7 @@ export default function SettingsPage() {
   // Handle provider change. Switching to a subscription provider waits for the
   // user to accept the risk in SubscriptionRiskDialog.
   const handleProviderChange = (newProvider: LLMProvider) => {
+    if (!ENABLED_LLM_PROVIDERS.includes(newProvider)) return;
     if ((newProvider === 'claude_cli' || newProvider === 'chatgpt') && newProvider !== provider) {
       setRiskProvider(newProvider);
       return;
@@ -1053,6 +1061,10 @@ export default function SettingsPage() {
                             const shortNameKey = SHORT_NAME_KEYS[p];
                             return {
                               value: p,
+                              disabled: !ENABLED_LLM_PROVIDERS.includes(p),
+                              title: !ENABLED_LLM_PROVIDERS.includes(p)
+                                ? t('settings.llmConfiguration.providerTemporarilyDisabled')
+                                : undefined,
                               label: (
                                 <span className="inline-flex items-center gap-2">
                                   {p === 'default' ? (
@@ -1080,6 +1092,9 @@ export default function SettingsPage() {
                   {t('settings.llmConfiguration.selectedProvider', {
                     provider: fullNameKey ? t(fullNameKey) : providerInfo.name,
                   })}
+                </p>
+                <p className="text-xs text-steel">
+                  {t('settings.llmConfiguration.providerTemporarilyDisabled')}
                 </p>
               </div>
 
@@ -1182,7 +1197,8 @@ export default function SettingsPage() {
                     <Input
                       id="model"
                       value={model}
-                      onChange={(e) => setModel(e.target.value)}
+                      readOnly={usesSharedApiKey}
+                      aria-readonly={usesSharedApiKey}
                       placeholder={providerInfo.defaultModel}
                       autoComplete="off"
                       spellCheck={false}

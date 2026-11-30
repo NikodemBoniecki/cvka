@@ -1083,6 +1083,7 @@
       "defaultProviderShortName": "デフォルト",
       "defaultProviderNote": "CVKA はこのサーバーで設定されたプロバイダー群を使い、利用できない場合は次に切り替えます。独自キーに対応したプロバイダーを選ぶと自分のキーを使えます。OpenRouter はサーバーの共有キーを使用します。",
       "openrouterSharedKeyNote": "OpenRouterは運営者がOPENROUTER_API_KEYとして設定した共有キーを使用します。リクエストと料金は運営者のアカウントに計上され、ユーザーは別のキーを入力できません。",
+      "providerTemporarilyDisabled": "他のプロバイダーは一時的に無効です。OpenRouter が有効です。",
       "claudeCliNote": "このマシンにインストール済みでサインイン済みの Claude Code CLI を実行するため、ここで API キーは不要です。Claude Code はお使いのアカウント経由でプロンプトを Anthropic に送信します。",
       "claudeCliDefaultModel": "Claude Code の既定",
       "claudeCliModelHint": "各エイリアスは、そのファミリーの最新モデルを使います。使えるモデルは Claude プランによって決まります。",

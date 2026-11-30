@@ -24,8 +24,21 @@ def stub_pipeline(
 ) -> Callable[[Pipeline], None]:
     """Replace the LLM pipeline; the default records the call and returns a resume."""
 
-    async def succeed(*, resume_id: str, job_id: str, prompt_id: str | None) -> tuple:
-        calls.append({"resume_id": resume_id, "job_id": job_id, "prompt_id": prompt_id})
+    async def succeed(
+        *,
+        resume_id: str,
+        job_id: str,
+        prompt_id: str | None,
+        max_pages: int | None = None,
+    ) -> tuple:
+        calls.append(
+            {
+                "resume_id": resume_id,
+                "job_id": job_id,
+                "prompt_id": prompt_id,
+                "max_pages": max_pages,
+            }
+        )
         return (
             {"resume_id": f"tailored-{len(calls)}", "title": "Dev @ Co"},
             {},
@@ -58,6 +71,7 @@ async def test_drain_tailors_pending_items_oldest_first(
     stub_pipeline: Callable[[Pipeline], None],
     calls: list[dict[str, Any]],
     cooldowns: list[float],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     await isolated_db.create_queue_item(
         "q1", "r1", "First JD", rate_limit_seconds=3.0, prompt_id="nudge"
@@ -71,6 +85,7 @@ async def test_drain_tailors_pending_items_oldest_first(
     assert first is not None and second is not None
     assert [call["job_id"] for call in calls] == [first["job_id"], second["job_id"]]
     assert calls[0]["prompt_id"] == "nudge"
+    assert f"Tailoring queue item q1 starting job {first['job_id']}" in caplog.text
     job = await isolated_db.get_job(first["job_id"])
     assert job is not None
     assert (job["content"], job["resume_id"]) == ("First JD", "r1")
@@ -94,9 +109,13 @@ async def test_failed_item_is_recorded_and_the_queue_moves_on(
     seen: list[str] = []
 
     async def fail_first(
-        *, resume_id: str, job_id: str, prompt_id: str | None
+        *,
+        resume_id: str,
+        job_id: str,
+        prompt_id: str | None,
+        max_pages: int | None = None,
     ) -> tuple:
-        del resume_id, prompt_id
+        del resume_id, prompt_id, max_pages
         seen.append(job_id)
         if len(seen) == 1:
             raise RuntimeError("provider exploded")
@@ -221,8 +240,14 @@ async def test_shutdown_mid_item_requeues_it_for_the_next_start(
 ) -> None:
     entered = asyncio.Event()
 
-    async def hang(*, resume_id: str, job_id: str, prompt_id: str | None) -> tuple:
-        del resume_id, job_id, prompt_id
+    async def hang(
+        *,
+        resume_id: str,
+        job_id: str,
+        prompt_id: str | None,
+        max_pages: int | None = None,
+    ) -> tuple:
+        del resume_id, job_id, prompt_id, max_pages
         entered.set()
         await asyncio.Event().wait()
         raise AssertionError("unreachable")
@@ -250,8 +275,14 @@ async def test_reset_stops_the_item_being_tailored_before_clearing(
 ) -> None:
     entered, cancelled = asyncio.Event(), asyncio.Event()
 
-    async def hang(*, resume_id: str, job_id: str, prompt_id: str | None) -> tuple:
-        del resume_id, job_id, prompt_id
+    async def hang(
+        *,
+        resume_id: str,
+        job_id: str,
+        prompt_id: str | None,
+        max_pages: int | None = None,
+    ) -> tuple:
+        del resume_id, job_id, prompt_id, max_pages
         entered.set()
         try:
             await asyncio.Event().wait()
@@ -323,14 +354,20 @@ async def test_each_item_runs_under_the_ai_operation_deadline(
 
     budgets: list[float] = []
 
-    async def stall(*, resume_id: str, job_id: str, prompt_id: str | None) -> tuple:
-        del resume_id, job_id, prompt_id
+    async def stall(
+        *,
+        resume_id: str,
+        job_id: str,
+        prompt_id: str | None,
+        max_pages: int | None = None,
+    ) -> tuple:
+        del resume_id, job_id, prompt_id, max_pages
         budgets.append(remaining_timeout(preferred=60))
         await asyncio.sleep(30)
         raise AssertionError("unreachable")
 
     stub_pipeline(stall)
-    monkeypatch.setattr(settings, "request_timeout_seconds", 0.2)
+    monkeypatch.setattr(settings, "queue_tailor_timeout_seconds", 0.2)
     await isolated_db.create_queue_item("q1", "r1", "First JD")
 
     await asyncio.wait_for(QueueManager().drain(), timeout=5)

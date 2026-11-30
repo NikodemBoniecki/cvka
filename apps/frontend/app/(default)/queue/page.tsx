@@ -39,6 +39,18 @@ import { FadePresence } from '@/components/common/presence';
 const MIN_JOB_DESCRIPTION_LENGTH = 50;
 const POLL_INTERVAL_MS = 2500;
 const DETECT_DELAY_MS = 300;
+const trimPracujApplicationTail = (content: string) => {
+  const markers = [
+    /^\s*(?:#{1,6}\s*)?(?:[-*]\s*)?\*{0,2}\s*\[?(?:Aplikuj na ofertę|Aplikuj szybko|Apply quickly|Apply for (?:the )?(?:job|offer))(?=\s|$|\]|\*)/im,
+    /^\s*(?:Klikając w przycisk [“"']?Aplikuj|By clicking [“"']?Apply)/im,
+    /^\s*(?:Zapisz Drukuj Udostępnij|Save Print Share)\s*$/im,
+  ];
+  const cutAt = markers
+    .map((marker) => marker.exec(content)?.index)
+    .filter((index): index is number => index !== undefined)
+    .reduce((earliest, index) => Math.min(earliest, index), content.length);
+  return content.slice(0, cutAt).trimEnd();
+};
 // The backend accepts 0-60 seconds; typing past either end snaps to it.
 const MAX_COOLDOWN_SECONDS = 60;
 const clampCooldown = (value: number) =>
@@ -189,6 +201,18 @@ export default function QueuePage() {
     if (e.key === 'Enter') e.stopPropagation();
   };
 
+  const handleJobDescriptionPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const pastedText = e.clipboardData.getData('text/plain');
+    const cleanedText = trimPracujApplicationTail(pastedText);
+    if (cleanedText === pastedText) return;
+
+    e.preventDefault();
+    const { selectionStart, selectionEnd, value } = e.currentTarget;
+    setJobDescriptionInput(
+      value.slice(0, selectionStart) + cleanedText + value.slice(selectionEnd)
+    );
+  };
+
   const handleImportJobUrl = async () => {
     if (!jobUrlInput.trim()) return;
     setIsImportingUrl(true);
@@ -279,7 +303,8 @@ export default function QueuePage() {
       setQueueError(t('queue.form.noMaster'));
       return;
     }
-    const trimmed = jobDescriptionInput.trim();
+    const trimmed = trimPracujApplicationTail(jobDescriptionInput.trim());
+    if (trimmed !== jobDescriptionInput.trim()) setJobDescriptionInput(trimmed);
     if (trimmed.length < MIN_JOB_DESCRIPTION_LENGTH) {
       setQueueError(t('tailor.errors.jobDescriptionTooShort'));
       return;
@@ -483,6 +508,7 @@ export default function QueuePage() {
               className="min-h-48 resize-none p-4"
               value={jobDescriptionInput}
               onChange={(e) => setJobDescriptionInput(e.target.value)}
+              onPaste={handleJobDescriptionPaste}
               onKeyDown={handleTextareaKeyDown}
               disabled={isAddingToQueue || isImportingUrl}
             />

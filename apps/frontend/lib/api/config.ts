@@ -230,7 +230,7 @@ export const PROVIDER_INFO: Record<
   anthropic: { name: 'Anthropic', defaultModel: 'claude-haiku-4-5-20251001', requiresKey: true },
   openrouter: {
     name: 'OpenRouter',
-    defaultModel: 'particle-ai/particle-1:free',
+    defaultModel: 'google/gemini-3.8-flash',
     requiresKey: false,
     sharedApiKey: true,
   },

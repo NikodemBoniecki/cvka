@@ -419,6 +419,7 @@ async def _plan_skill_targets(
     language: str,
     prompt_id: str,
     response_warnings: list[str],
+    job_id: str | None = None,
     progress: dict[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Select and verify job-relevant skills before generating resume diffs."""
@@ -459,7 +460,12 @@ async def _plan_skill_targets(
     except (AIOperationDeadlineExceeded, PromptSizeError):
         raise
     except Exception as e:
-        logger.warning("Skill target planning failed, continuing without it: %s", e)
+        logger.warning(
+            "Tailoring job=%s skill_target_planning failed; continuing without it "
+            "(error_type=%s)",
+            job_id or "unknown",
+            type(e).__name__,
+        )
         response_warnings.append("Skill target planning failed")
 
     return skill_targets
@@ -2357,7 +2363,9 @@ async def execute_tailoring_pipeline(
 
     # Extract keywords from job description; the cache lets the ATS score be
     # recalculated from the builder later.
+    logger.info("Tailoring job=%s stage=extract_job_keywords started", job_id)
     job_keywords = await extract_job_keywords(job["content"])
+    logger.info("Tailoring job=%s stage=extract_job_keywords completed", job_id)
     # The refreshed job carries the extracted company/role for the tracker card.
     job = (
         await _cache_job_keywords(
@@ -2373,6 +2381,7 @@ async def execute_tailoring_pipeline(
 
     # Diff-based improvement: generate targeted changes, apply with verification
     if original_resume_data:
+        logger.info("Tailoring job=%s stage=plan_skill_targets started", job_id)
         skill_targets = await _plan_skill_targets(
             original_resume_data=original_resume_data,
             job_description=job["content"],
@@ -2380,7 +2389,15 @@ async def execute_tailoring_pipeline(
             language=language,
             prompt_id=effective_prompt_id,
             response_warnings=response_warnings,
+            job_id=job_id,
         )
+        logger.info(
+            "Tailoring job=%s stage=plan_skill_targets completed targets=%d warnings=%d",
+            job_id,
+            len(skill_targets),
+            len(response_warnings),
+        )
+        logger.info("Tailoring job=%s stage=generate_resume_diffs started", job_id)
         diff_result = await generate_resume_diffs(
             original_resume=resume["content"],
             job_description=job["content"],
@@ -2390,7 +2407,13 @@ async def execute_tailoring_pipeline(
             original_resume_data=original_resume_data,
             skill_targets=skill_targets,
         )
+        logger.info(
+            "Tailoring job=%s stage=generate_resume_diffs completed changes=%d",
+            job_id,
+            len(diff_result.changes),
+        )
 
+        logger.info("Tailoring job=%s stage=apply_resume_diffs started", job_id)
         improved_data, applied_changes, rejected_changes = apply_diffs(
             original=original_resume_data,
             changes=diff_result.changes,
@@ -2398,7 +2421,14 @@ async def execute_tailoring_pipeline(
             allow_bullet_reorder=effective_prompt_id == "heavy",
             require_skill_evidence=effective_prompt_id == "heavy",
         )
+        logger.info(
+            "Tailoring job=%s stage=apply_resume_diffs completed applied=%d rejected=%d",
+            job_id,
+            len(applied_changes),
+            len(rejected_changes),
+        )
         if effective_prompt_id == "heavy":
+            logger.info("Tailoring job=%s stage=complete_heavy_rewrite started", job_id)
             (
                 improved_data,
                 applied_changes,
@@ -2413,6 +2443,9 @@ async def execute_tailoring_pipeline(
                 language=language,
                 response_warnings=response_warnings,
                 skill_targets=skill_targets,
+            )
+            logger.info(
+                "Tailoring job=%s stage=complete_heavy_rewrite completed", job_id
             )
             (
                 improved_data,
