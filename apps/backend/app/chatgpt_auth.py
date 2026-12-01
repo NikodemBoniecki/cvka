@@ -677,6 +677,29 @@ async def disconnect() -> bool:
     return revoked
 
 
+async def reset_account() -> bool:
+    """Revoke and forget the current account so the next login can use another.
+
+    The installation's ``ext_agent_host_id`` is retained, but the account-bound
+    client registration and identity are discarded. The next login therefore
+    starts a fresh dynamic-client registration.
+    """
+    async with credentials_lock():
+        record = load_record()
+        refresh_token = record.get("refresh_token")
+        client_id = record.get("client_id")
+        revoked = True
+        if isinstance(refresh_token, str) and refresh_token and client_id:
+            revoked = await _revoke(refresh_token, str(client_id))
+        host_id = record.get("ext_agent_host_id")
+        if isinstance(host_id, str) and host_id:
+            save_record({"ext_agent_host_id": host_id})
+        else:
+            save_record({})
+        _pending_logins.clear()
+    return revoked
+
+
 def status() -> dict[str, Any]:
     """Connection state for the settings page. Never includes a token."""
     record = load_record()

@@ -9,6 +9,7 @@ import {
   fetchChatGptModels,
   fetchChatGptStatus,
   startChatGptLogin,
+  switchChatGptAccount,
   type ChatGptModel,
   type ChatGptReturnOutcome,
   type ChatGptStatus,
@@ -158,6 +159,23 @@ export function ChatGptConnection({
     }
   }, [onConnectionChange, t]);
 
+  const changeAccount = useCallback(async () => {
+    setWorking(true);
+    setError(null);
+    setOutcomeDismissed(true);
+    try {
+      await switchChatGptAccount();
+      const url = await startChatGptLogin();
+      window.location.assign(url);
+    } catch {
+      setStatus(DISCONNECTED);
+      setModels([]);
+      setModelsFailed(false);
+      setError(t('settings.chatgpt.switchAccountFailed'));
+      setWorking(false);
+    }
+  }, [t]);
+
   const returnMessage = outcome ? RETURN_MESSAGE[outcome] : null;
   const showPlanDeclined = status?.plan_declined && outcome !== 'plan_declined';
 
@@ -211,6 +229,16 @@ export function ChatGptConnection({
             <Button type="button" variant="outline" onClick={disconnect} disabled={working}>
               <SignOut aria-hidden="true" />
               {t('settings.chatgpt.disconnect')}
+            </Button>
+          )}
+          {connected && (
+            <Button type="button" variant="outline" onClick={changeAccount} disabled={working}>
+              {working ? (
+                <SpinnerGap aria-hidden="true" className="animate-spin" />
+              ) : (
+                <BrandIcon name="openai" />
+              )}
+              {t('settings.chatgpt.changeAccount')}
             </Button>
           )}
         </div>

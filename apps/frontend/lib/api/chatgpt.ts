@@ -67,6 +67,11 @@ export function disconnectChatGpt(): Promise<{ revoked: boolean }> {
   return request<{ revoked: boolean }>('logout', 'POST');
 }
 
+/** Clears the saved account binding so the next sign-in can select another account. */
+export function switchChatGptAccount(): Promise<{ revoked: boolean }> {
+  return request<{ revoked: boolean }>('switch-account', 'POST');
+}
+
 export async function fetchChatGptModels(): Promise<ChatGptModel[]> {
   const { models } = await request<{ models: ChatGptModel[] }>('models');
   return models;

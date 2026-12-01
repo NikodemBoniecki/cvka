@@ -23,8 +23,13 @@ def started(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         ran.append("logout")
         return True
 
+    async def fake_reset_account() -> bool:
+        ran.append("switch-account")
+        return True
+
     monkeypatch.setattr(chatgpt_auth, "start_login", fake_start_login)
     monkeypatch.setattr(chatgpt_auth, "disconnect", fake_disconnect)
+    monkeypatch.setattr(chatgpt_auth, "reset_account", fake_reset_account)
     return ran
 
 
@@ -32,7 +37,7 @@ def _client() -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
 
 
-@pytest.mark.parametrize("path", ["login", "logout"])
+@pytest.mark.parametrize("path", ["login", "logout", "switch-account"])
 class TestCrossSiteGuard:
     @pytest.mark.parametrize(
         "headers",

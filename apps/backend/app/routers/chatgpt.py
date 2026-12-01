@@ -198,6 +198,21 @@ async def chatgpt_logout(request: Request) -> dict[str, bool]:
     return {"revoked": revoked}
 
 
+@router.post("/switch-account")
+async def chatgpt_switch_account(request: Request) -> dict[str, bool]:
+    """Forget the account-bound registration before signing into another one."""
+    _require_trusted_origin(request)
+    try:
+        revoked = await chatgpt_auth.reset_account()
+    except Exception:
+        logger.exception("Switching ChatGPT account failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Could not switch ChatGPT account. Please try again.",
+        )
+    return {"revoked": revoked}
+
+
 @router.get("/models")
 async def chatgpt_models() -> dict[str, list[dict[str, str]]]:
     """The signed-in account's models for the picker."""

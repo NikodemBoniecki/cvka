@@ -221,6 +221,38 @@ class TestCompleteLogin:
         assert "access_token" not in chatgpt_auth.load_record()
 
 
+class TestAccountSwitch:
+    async def test_switch_forgets_account_and_registration_but_keeps_host_id(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        chatgpt_auth.save_record(
+            {
+                "ext_agent_host_id": "urn:uuid:host",
+                "client_id": "oaiapp_old",
+                "subject": "old-subject",
+                "email": "old@example.com",
+                "access_token": "access",
+                "refresh_token": "refresh",
+                "scopes": ["chatgpt.tokens.use.direct"],
+            }
+        )
+        revoked: list[tuple[str, str]] = []
+
+        async def fake_revoke(token: str, client_id: str) -> bool:
+            revoked.append((token, client_id))
+            return True
+
+        monkeypatch.setattr(chatgpt_auth, "_revoke", fake_revoke)
+        chatgpt_auth._pending_logins["old-state"] = object()  # type: ignore[assignment]
+
+        result = await chatgpt_auth.reset_account()
+
+        assert result is True
+        assert revoked == [("refresh", "oaiapp_old")]
+        assert chatgpt_auth.load_record() == {"ext_agent_host_id": "urn:uuid:host"}
+        assert chatgpt_auth._pending_logins == {}
+
+
 # ---------------------------------------------------------------------------
 # Refresh rotation, serialization, sign-out and status
 # ---------------------------------------------------------------------------
