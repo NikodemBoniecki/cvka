@@ -128,7 +128,11 @@ class TestAntiFabricationClausesPresent:
         assert (
             "Never invent or change employers, job titles, dates" in DIFF_IMPROVE_PROMPT
         )
-        assert "project scope, stated outcomes, or numbers" in DIFF_IMPROVE_PROMPT
+        assert (
+            "Never invent or change employers, job titles, dates, project names or "
+            "identity, project scope."
+        ) in DIFF_IMPROVE_PROMPT
+        assert "project scope, stated outcomes, or numbers" not in DIFF_IMPROVE_PROMPT
         assert (
             "For heavy, use the source CV plus domain knowledge to infer"
             in DIFF_IMPROVE_PROMPT

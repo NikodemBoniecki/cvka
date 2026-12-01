@@ -103,6 +103,23 @@ class TestGenerateResumeDiffs:
         assert "This is a completion pass" in prompt
         assert "one replace change for every path" in prompt
         assert "Required paths: summary, personalProjects[0].description[1]" in prompt
+        assert (
+            "if it makes logical sense, you may create new bullets or append a keyword list, "
+            "parenthetical phrase, or separate clause at the end of a bullet"
+        ) in prompt
+        assert "do not create new bullets or append a keyword list" not in prompt
+        assert "include basic Google Analytics and Hotjar exposure" not in prompt
+        assert "include practical AI agent design/automation exposure" not in prompt
+        assert "never invent outcomes, metrics, dates or employers" in prompt
+        assert "employers, projects or scope" not in prompt
+        assert (
+            "Never invent or change employers, job titles, dates, project names or "
+            "identity, project scope."
+        ) in prompt
+        assert "project scope, stated outcomes, or numbers" not in prompt
+        assert (
+            "Follow the selected strategy for inferred responsibilities" not in prompt
+        )
 
     @patch("app.services.improver.complete_json", new_callable=AsyncMock)
     async def test_returns_parsed_changes(
@@ -505,6 +522,19 @@ class TestSkillTargetPlanning:
         assert result["strategy_notes"] == "Prioritize platform keywords"
         assert mock_llm.call_args.kwargs["schema_type"] == "skill_plan"
         assert mock_llm.call_args.kwargs["max_tokens"] == 4096
+        prompt = mock_llm.call_args.kwargs["prompt"]
+        assert "Never invent a path" not in prompt
+        assert "The path must point to an existing non-empty bullet" not in prompt
+        assert "with the skill naturally integrated into its main sentence" in prompt
+        assert (
+            "Preserve all concrete facts and outcomes from that source bullet"
+            not in prompt
+        )
+        assert "Do not return a new bullet" not in prompt
+        assert (
+            "A generic statement that the job requires the skill is not evidence"
+            not in prompt
+        )
         mock_safe_tokens.assert_called_once()
 
     def test_verify_skill_target_plan_allows_existing_and_jd_skills(
