@@ -735,3 +735,48 @@ Output this exact JSON format, nothing else:
   ],
   "strategy_notes": "brief summary of the tailoring approach"
 }}"""
+
+# A completion request is intentionally a separate prompt from the main diff
+# prompt. The main prompt documents all actions available during a normal heavy
+# pass; reusing it for completion would let those broad actions conflict with
+# the completion pass's narrower contract.
+DIFF_COMPLETION_PROMPT = """Complete only the listed, still-unrewritten resume paths from a heavy tailoring pass.
+
+Output one JSON object with a "changes" array and a "strategy_notes" string.
+
+Rules:
+1. Return exactly one change for every allowed path below, with no duplicate or additional paths.
+2. Every change must use action "replace". Do not append, reorder, condense, or add skills in this completion pass.
+3. Copy the current value at that path exactly into "original". Write the tailored value into "value".
+4. Preserve all supported facts, names, dates, outcomes, and numbers. Do not invent responsibilities, scope, tools, or results.
+5. Write new text in {output_language}. Keep each description bullet concise and natural; preserve its original meaning while improving relevance to the job.
+6. Skill targets are relevant only when one of their cited evidence paths is among the allowed paths. Do not make changes outside the allowed paths.
+
+Allowed paths:
+{required_paths}
+
+Job keywords:
+{job_keywords}
+
+Relevant skill targets:
+{skill_targets}
+
+Job description:
+{job_description}
+
+Current resume JSON:
+{original_resume}
+
+Output this exact JSON shape, with one replace change for each allowed path:
+{{
+  "changes": [
+    {{
+      "path": "one of the allowed paths",
+      "action": "replace",
+      "original": "the exact current text at that path",
+      "value": "the concise tailored text",
+      "reason": "why this rewrite improves relevance while preserving the source facts"
+    }}
+  ],
+  "strategy_notes": "brief completion notes"
+}}"""

@@ -4,6 +4,7 @@ import asyncio
 import hmac
 import json
 import logging
+import os
 import re
 import threading
 import time
@@ -45,6 +46,7 @@ if TYPE_CHECKING:
 
 LITELLM_LOGGER_NAMES = ("LiteLLM", "LiteLLM Router", "LiteLLM Proxy")
 logger = logging.getLogger(__name__)
+_HEAVY_TRACE_LOCK = threading.Lock()
 
 
 def _configure_litellm_logging() -> None:
@@ -618,19 +620,137 @@ async def _timed_heavy_completion(
     progress_id, stage = timing_context
     started_at = time.perf_counter()
     status = "ok"
+    response = None
     try:
-        return await _route_acompletion(config, transport, **kwargs)
+        response = await _route_acompletion(config, transport, **kwargs)
+        return response
     except BaseException as error:
         status = "cancelled" if isinstance(error, asyncio.CancelledError) else "error"
         raise
     finally:
         duration_ms = round((time.perf_counter() - started_at) * 1000)
+        try:
+            _capture_heavy_prompt_trace(
+                progress_id=progress_id,
+                stage=stage,
+                operation=operation,
+                attempt=attempt,
+                status=status,
+                duration_ms=duration_ms,
+                config=config,
+                kwargs=kwargs,
+                response=response,
+            )
+        except Exception:
+            logger.exception(
+                "Could not save heavy prompt trace for progress_id=%s stage=%s",
+                progress_id,
+                stage,
+            )
         logger.info(
             "[heavy-timing] event=llm_call "
             f"progress_id={progress_id} stage={stage} operation={operation} "
             f"provider={config.provider} model={config.model} attempt={attempt} "
             f"status={status} duration_ms={duration_ms}"
         )
+
+
+def _capture_heavy_prompt_trace(
+    *,
+    progress_id: str,
+    stage: str,
+    operation: str,
+    attempt: int,
+    status: str,
+    duration_ms: int,
+    config: LLMConfig,
+    kwargs: dict[str, Any],
+    response: Any = None,
+) -> None:
+    """Append the exact heavy request and provider body to a private local trace."""
+    if not settings.capture_heavy_prompt_traces:
+        return
+
+    safe_trace_id = re.sub(r"[^a-zA-Z0-9._-]", "_", progress_id)[:100]
+    trace_dir = settings.sqlite_path.parent / "heavy_prompt_traces"
+    trace_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if os.name != "nt":
+        os.chmod(trace_dir, 0o700)
+
+    messages = kwargs.get("messages")
+    if config.provider == "chatgpt":
+        from app.chatgpt_inference import build_request_body
+
+        provider_request = build_request_body(
+            config.model, messages if isinstance(messages, list) else []
+        )
+        provider_request_fidelity = "exact_chatgpt_responses_body"
+    else:
+        provider_request = {
+            **kwargs,
+            "model": get_model_name(config),
+        }
+        provider_request_fidelity = "resolved_cvka_request_before_provider_adapter"
+
+    record = {
+        "event": "llm_request",
+        "progress_id": progress_id,
+        "stage": stage,
+        "operation": operation,
+        "provider": config.provider,
+        "model": config.model,
+        "attempt": attempt,
+        "status": status,
+        "duration_ms": duration_ms,
+        "cvka_request": kwargs,
+        "provider_request_fidelity": provider_request_fidelity,
+        "provider_request": provider_request,
+        "model_output": _heavy_response_output(response),
+    }
+    trace_path = trace_dir / f"{safe_trace_id}.jsonl"
+    serialized = json.dumps(record, ensure_ascii=False, default=str) + "\n"
+    with _HEAVY_TRACE_LOCK:
+        descriptor = os.open(
+            trace_path,
+            os.O_WRONLY | os.O_CREAT | os.O_APPEND,
+            0o600,
+        )
+        try:
+            if os.name != "nt":
+                os.fchmod(descriptor, 0o600)
+            with os.fdopen(descriptor, "a", encoding="utf-8") as trace_file:
+                descriptor = -1
+                trace_file.write(serialized)
+                trace_file.flush()
+        finally:
+            if descriptor >= 0:
+                os.close(descriptor)
+
+
+def _heavy_response_output(response: Any) -> dict[str, Any] | None:
+    """Extract the raw visible model output and non-sensitive response metadata."""
+    if response is None:
+        return None
+
+    def value(item: Any, key: str, default: Any = None) -> Any:
+        if isinstance(item, dict):
+            return item.get(key, default)
+        return getattr(item, key, default)
+
+    choices = value(response, "choices")
+    choice = choices[0] if isinstance(choices, (list, tuple)) and choices else None
+    if choice is None:
+        return None
+    message = value(choice, "message")
+    output = value(message, "content") if message is not None else value(choice, "text")
+    usage = value(response, "usage")
+    if hasattr(usage, "model_dump"):
+        usage = usage.model_dump()
+    return {
+        "content": output,
+        "finish_reason": value(choice, "finish_reason"),
+        "usage": usage,
+    }
 
 
 def _extract_text_parts(

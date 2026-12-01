@@ -349,6 +349,7 @@ class Settings(BaseSettings):
     port: int = 8000
     reload: bool = False
     log_level: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "INFO"
+    capture_heavy_prompt_traces: bool = False
     frontend_base_url: str = "http://localhost:3000"
     # Remote ChatGPT sign-in uses a user-side SSH loopback tunnel to relay the
     # OAuth callback to this instance. Keep disabled unless the public app is

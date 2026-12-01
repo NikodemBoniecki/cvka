@@ -81,28 +81,6 @@ class TestGenerateResumeDiffs:
             in prompt
         )
         assert "Keep changes minimal and targeted" not in prompt
-
-    @patch("app.services.improver.complete_json", new_callable=AsyncMock)
-    async def test_completion_pass_requires_only_the_missing_paths(
-        self, mock_llm, sample_resume, sample_job_keywords, sample_job_description
-    ):
-        mock_llm.return_value = {"changes": [], "strategy_notes": "test"}
-        required = ["summary", "personalProjects[0].description[1]"]
-
-        await generate_resume_diffs(
-            original_resume="# Resume",
-            job_description=sample_job_description,
-            job_keywords=sample_job_keywords,
-            language="en",
-            prompt_id="heavy",
-            original_resume_data=sample_resume,
-            required_paths=required,
-        )
-
-        prompt = mock_llm.call_args.kwargs["prompt"]
-        assert "This is a completion pass" in prompt
-        assert "one replace change for every path" in prompt
-        assert "Required paths: summary, personalProjects[0].description[1]" in prompt
         assert (
             "if it makes logical sense, you may create new bullets or append a keyword list, "
             "parenthetical phrase, or separate clause at the end of a bullet"
@@ -120,6 +98,48 @@ class TestGenerateResumeDiffs:
         assert (
             "Follow the selected strategy for inferred responsibilities" not in prompt
         )
+
+    @patch("app.services.improver.complete_json", new_callable=AsyncMock)
+    async def test_completion_pass_requires_only_the_missing_paths(
+        self, mock_llm, sample_resume, sample_job_keywords, sample_job_description
+    ):
+        required = ["summary", "personalProjects[0].description[1]"]
+        mock_llm.return_value = {
+            "changes": [
+                {
+                    "path": "summary",
+                    "action": "replace",
+                    "original": sample_resume["summary"],
+                    "value": "A concise tailored summary.",
+                    "reason": "Highlights relevant experience.",
+                },
+                {
+                    "path": "personalProjects[0].description[1]",
+                    "action": "replace",
+                    "original": sample_resume["personalProjects"][0]["description"][1],
+                    "value": "A concise tailored project result.",
+                    "reason": "Highlights the project outcome.",
+                },
+            ],
+            "strategy_notes": "test",
+        }
+
+        await generate_resume_diffs(
+            original_resume="# Resume",
+            job_description=sample_job_description,
+            job_keywords=sample_job_keywords,
+            language="en",
+            prompt_id="heavy",
+            original_resume_data=sample_resume,
+            required_paths=required,
+        )
+
+        prompt = mock_llm.call_args.kwargs["prompt"]
+        assert 'Every change must use action "replace"' in prompt
+        assert '"summary", "personalProjects[0].description[1]"' in prompt
+        assert "PATHS you can target" not in prompt
+        assert '"action": "condense"' not in prompt
+        assert '"action": "add_skill"' not in prompt
 
     @patch("app.services.improver.complete_json", new_callable=AsyncMock)
     async def test_returns_parsed_changes(

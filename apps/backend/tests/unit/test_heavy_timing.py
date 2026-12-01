@@ -1,6 +1,7 @@
 """Focused telemetry tests for heavy resume rewrites."""
 
 import asyncio
+import json
 import logging
 from types import SimpleNamespace
 
@@ -139,3 +140,57 @@ def test_queue_pipeline_does_not_time_non_heavy_rewrites(monkeypatch, caplog):
         asyncio.run(run_standard())
 
     assert "[heavy-timing]" not in caplog.text
+
+
+def test_heavy_prompt_capture_writes_messages_and_exact_chatgpt_body(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setattr(llm.settings, "capture_heavy_prompt_traces", True)
+    monkeypatch.setattr(llm.settings, "data_dir", tmp_path)
+    messages = [
+        {"role": "system", "content": "Exact system prompt."},
+        {"role": "user", "content": "Exact user input."},
+    ]
+    config = llm.LLMConfig(
+        provider="chatgpt", model="gpt-6-luna", api_key="must-not-be-saved"
+    )
+
+    llm._capture_heavy_prompt_trace(
+        progress_id="job-123",
+        stage="generate_resume_diffs",
+        operation="resume_diff_generation",
+        attempt=1,
+        status="ok",
+        duration_ms=1234,
+        config=config,
+        kwargs={"model": "primary", "messages": messages, "timeout": 45.0},
+        response=SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content='{"changes": []}'),
+                    finish_reason="stop",
+                )
+            ],
+            usage=SimpleNamespace(model_dump=lambda: {"completion_tokens": 9}),
+        ),
+    )
+
+    trace_path = tmp_path / "heavy_prompt_traces" / "job-123.jsonl"
+    record = json.loads(trace_path.read_text())
+    assert record["cvka_request"]["messages"] == messages
+    assert record["provider_request_fidelity"] == "exact_chatgpt_responses_body"
+    assert record["provider_request"] == {
+        "model": "gpt-6-luna",
+        "input": [{"role": "user", "content": "Exact user input."}],
+        "store": False,
+        "stream": True,
+        "instructions": "Exact system prompt.",
+    }
+    assert record["model_output"] == {
+        "content": '{"changes": []}',
+        "finish_reason": "stop",
+        "usage": {"completion_tokens": 9},
+    }
+    assert "must-not-be-saved" not in trace_path.read_text()
+    if hasattr(trace_path.stat(), "st_mode"):
+        assert trace_path.stat().st_mode & 0o777 == 0o600

@@ -17,6 +17,7 @@ from app.llm import (
 from app.prompts import (
     CRITICAL_TRUTHFULNESS_RULES,
     DEFAULT_IMPROVE_PROMPT_ID,
+    DIFF_COMPLETION_PROMPT,
     DIFF_FIXED_ROWS_INSTRUCTION,
     DIFF_IMPROVE_PROMPT,
     DIFF_STRATEGY_INSTRUCTIONS,
@@ -88,6 +89,31 @@ def _validate_diff_result(result: dict[str, Any]) -> dict[str, Any]:
     if "changes" not in result:
         raise ValueError("LLM diff response is missing 'changes'")
     return ImproveDiffResult.model_validate(result).model_dump()
+
+
+def _validate_completion_diff_result(
+    result: dict[str, Any], allowed_paths: set[str]
+) -> dict[str, Any]:
+    """Keep completion-pass output within its narrow, runtime path allowlist."""
+    validated = _validate_diff_result(result)
+    seen_paths: set[str] = set()
+    for change in validated["changes"]:
+        path = change["path"]
+        if change["action"] != "replace":
+            raise ValueError("Completion pass only accepts replace changes")
+        if path not in allowed_paths:
+            raise ValueError("Completion pass returned a path outside its allowlist")
+        if path in seen_paths:
+            raise ValueError("Completion pass returned a duplicate path")
+        if not isinstance(change["original"], str) or not isinstance(
+            change["value"], str
+        ):
+            raise ValueError("Completion pass replacements must contain text")
+        seen_paths.add(path)
+    missing_paths = allowed_paths - seen_paths
+    if missing_paths:
+        raise ValueError("Completion pass omitted one or more required paths")
+    return validated
 
 
 def _validate_skill_plan_result(result: dict[str, Any]) -> dict[str, Any]:
@@ -1060,31 +1086,10 @@ async def generate_resume_diffs(
     keywords_str = _prepare_keywords_for_prompt(job_keywords)
     output_language = get_language_name(language)
 
-    selected_id = prompt_id or DEFAULT_IMPROVE_PROMPT_ID
-    if selected_id not in DIFF_STRATEGY_INSTRUCTIONS:
-        logger.warning(
-            "Unknown prompt_id '%s'; using default diff strategy.",
-            selected_id,
-        )
-    strategy_instruction = DIFF_STRATEGY_INSTRUCTIONS.get(
-        selected_id, DIFF_STRATEGY_INSTRUCTIONS[DEFAULT_IMPROVE_PROMPT_ID]
-    )
-    if fixed_row_sections:
-        strategy_instruction += " " + DIFF_FIXED_ROWS_INSTRUCTION.format(
-            sections=" and ".join(fixed_row_sections)
-        )
-    if required_paths:
-        strategy_instruction += (
-            " This is a completion pass. Return one replace change for every path "
-            "listed below, and return changes only for those paths. Copy each "
-            "current value exactly into original. Required paths: "
-            + ", ".join(required_paths)
-        )
-
-    # LLM-011: Sanitize job description
+    # LLM-011: Sanitize job description before inserting it into either prompt.
     sanitized_jd = _sanitize_user_input(job_description)
 
-    # Use structured JSON if available with month precision, else markdown
+    # Use structured JSON if available with month precision, else markdown.
     if original_resume_data is not None:
         if _has_month_in_dates(original_resume_data):
             resume_input = json.dumps(original_resume_data, ensure_ascii=False)
@@ -1093,14 +1098,42 @@ async def generate_resume_diffs(
     else:
         resume_input = original_resume
 
-    prompt = DIFF_IMPROVE_PROMPT.format(
-        strategy_instruction=strategy_instruction,
-        output_language=output_language,
-        job_keywords=keywords_str,
-        skill_targets=_prepare_skill_targets_for_prompt(skill_targets),
-        job_description=sanitized_jd,
-        original_resume=resume_input,
-    )
+    selected_id = prompt_id or DEFAULT_IMPROVE_PROMPT_ID
+    if selected_id not in DIFF_STRATEGY_INSTRUCTIONS:
+        logger.warning(
+            "Unknown prompt_id '%s'; using default diff strategy.",
+            selected_id,
+        )
+    if required_paths:
+        prompt = DIFF_COMPLETION_PROMPT.format(
+            output_language=output_language,
+            required_paths=json.dumps(required_paths, ensure_ascii=False),
+            job_keywords=keywords_str,
+            skill_targets=_prepare_skill_targets_for_prompt(skill_targets),
+            job_description=sanitized_jd,
+            original_resume=resume_input,
+        )
+
+        def response_validator(result: dict[str, Any]) -> dict[str, Any]:
+            return _validate_completion_diff_result(result, set(required_paths))
+
+    else:
+        strategy_instruction = DIFF_STRATEGY_INSTRUCTIONS.get(
+            selected_id, DIFF_STRATEGY_INSTRUCTIONS[DEFAULT_IMPROVE_PROMPT_ID]
+        )
+        if fixed_row_sections:
+            strategy_instruction += " " + DIFF_FIXED_ROWS_INSTRUCTION.format(
+                sections=" and ".join(fixed_row_sections)
+            )
+        prompt = DIFF_IMPROVE_PROMPT.format(
+            strategy_instruction=strategy_instruction,
+            output_language=output_language,
+            job_keywords=keywords_str,
+            skill_targets=_prepare_skill_targets_for_prompt(skill_targets),
+            job_description=sanitized_jd,
+            original_resume=resume_input,
+        )
+        response_validator = _validate_diff_result
 
     config = get_llm_config()
     model_name = get_model_name(config)
@@ -1109,11 +1142,11 @@ async def generate_resume_diffs(
         system_prompt="You are an expert resume editor. Output only valid JSON with targeted changes.",
         max_tokens=get_safe_max_tokens(model_name, config=config),
         schema_type="diff",
-        response_validator=_validate_diff_result,
+        response_validator=response_validator,
         operation_name="resume_diff_generation",
     )
 
-    return ImproveDiffResult.model_validate(_validate_diff_result(result))
+    return ImproveDiffResult.model_validate(response_validator(result))
 
 
 async def extract_job_keywords(job_description: str) -> dict[str, Any]:
