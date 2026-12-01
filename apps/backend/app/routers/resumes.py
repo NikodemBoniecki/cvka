@@ -1554,7 +1554,9 @@ async def improve_resume_preview_endpoint(
     prompt_id = request.prompt_id or _get_default_prompt_id()
 
     detail = "Failed to preview resume. Please try again."
-    with tracked_progress(request.progress_id, "load_job_keywords") as progress:
+    with tracked_progress(
+        request.progress_id, "load_job_keywords", timed=prompt_id == "heavy"
+    ) as progress:
         return await _run_preview_with_progress(
             request, resume, job, language, prompt_id, progress, detail
         )
@@ -2341,15 +2343,51 @@ async def execute_tailoring_pipeline(
     prompt_id: str | None = None,
     max_pages: int | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], str, dict[str, Any]]:
+    """Run the tailoring pipeline and time heavy rewrites end to end."""
+    effective_prompt_id = prompt_id or _get_default_prompt_id()
+    if effective_prompt_id != "heavy":
+        return await _execute_tailoring_pipeline_inner(
+            resume_id=resume_id,
+            job_id=job_id,
+            prompt_id=effective_prompt_id,
+            max_pages=max_pages,
+        )
+
+    # The job id is present in existing pipeline logs, so it also gives every
+    # timing record a stable correlation id without changing the queue contract.
+    with tracked_progress(job_id, "load_resume", timed=True) as progress:
+        return await _execute_tailoring_pipeline_inner(
+            resume_id=resume_id,
+            job_id=job_id,
+            prompt_id=effective_prompt_id,
+            max_pages=max_pages,
+            progress=progress,
+        )
+
+
+def _set_pipeline_stage(progress: dict[str, str] | None, stage: str) -> None:
+    if progress is not None:
+        progress["stage"] = stage
+
+
+async def _execute_tailoring_pipeline_inner(
+    resume_id: str,
+    job_id: str,
+    prompt_id: str,
+    max_pages: int | None = None,
+    progress: dict[str, str] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], str, dict[str, Any]]:
     """Core tailoring pipeline for a single resume and job description.
 
     Returns:
         (tailored_resume, improved_data, improvements, request_id, extra_meta)
     """
+    _set_pipeline_stage(progress, "load_resume")
     resume = await db.get_resume(resume_id)
     if not resume:
         raise HTTPException(status_code=404, detail="Resume not found")
 
+    _set_pipeline_stage(progress, "load_job")
     job = await db.get_job(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job description not found")
@@ -2363,6 +2401,7 @@ async def execute_tailoring_pipeline(
 
     # Extract keywords from job description; the cache lets the ATS score be
     # recalculated from the builder later.
+    _set_pipeline_stage(progress, "extract_job_keywords")
     logger.info("Tailoring job=%s stage=extract_job_keywords started", job_id)
     job_keywords = await extract_job_keywords(job["content"])
     logger.info("Tailoring job=%s stage=extract_job_keywords completed", job_id)
@@ -2381,6 +2420,7 @@ async def execute_tailoring_pipeline(
 
     # Diff-based improvement: generate targeted changes, apply with verification
     if original_resume_data:
+        _set_pipeline_stage(progress, "plan_skill_targets")
         logger.info("Tailoring job=%s stage=plan_skill_targets started", job_id)
         skill_targets = await _plan_skill_targets(
             original_resume_data=original_resume_data,
@@ -2397,6 +2437,7 @@ async def execute_tailoring_pipeline(
             len(skill_targets),
             len(response_warnings),
         )
+        _set_pipeline_stage(progress, "generate_resume_diffs")
         logger.info("Tailoring job=%s stage=generate_resume_diffs started", job_id)
         diff_result = await generate_resume_diffs(
             original_resume=resume["content"],
@@ -2413,6 +2454,7 @@ async def execute_tailoring_pipeline(
             len(diff_result.changes),
         )
 
+        _set_pipeline_stage(progress, "apply_resume_diffs")
         logger.info("Tailoring job=%s stage=apply_resume_diffs started", job_id)
         improved_data, applied_changes, rejected_changes = apply_diffs(
             original=original_resume_data,
@@ -2428,6 +2470,7 @@ async def execute_tailoring_pipeline(
             len(rejected_changes),
         )
         if effective_prompt_id == "heavy":
+            _set_pipeline_stage(progress, "complete_heavy_rewrite")
             logger.info("Tailoring job=%s stage=complete_heavy_rewrite started", job_id)
             (
                 improved_data,
@@ -2443,6 +2486,7 @@ async def execute_tailoring_pipeline(
                 language=language,
                 response_warnings=response_warnings,
                 skill_targets=skill_targets,
+                progress=progress,
             )
             logger.info(
                 "Tailoring job=%s stage=complete_heavy_rewrite completed", job_id
@@ -2466,6 +2510,7 @@ async def execute_tailoring_pipeline(
             change.action == "append" for change in applied_changes
         )
 
+        _set_pipeline_stage(progress, "verify_resume_diffs")
         diff_warnings = verify_diff_result(
             original=original_resume_data,
             result=improved_data,
@@ -2487,6 +2532,7 @@ async def execute_tailoring_pipeline(
         )
     else:
         # Fallback to full-output mode when no structured data available
+        _set_pipeline_stage(progress, "generate_resume")
         improved_data = await improve_resume(
             original_resume=resume["content"],
             job_description=job["content"],
@@ -2497,6 +2543,7 @@ async def execute_tailoring_pipeline(
         )
 
     # Safety nets (defense in depth)
+    _set_pipeline_stage(progress, "preserve_source_fields")
     improved_data, preserve_warnings = _preserve_personal_info(
         original_resume_data,
         improved_data,
@@ -2516,6 +2563,7 @@ async def execute_tailoring_pipeline(
     refinement_attempted = False
     refinement_successful = False
     try:
+        _set_pipeline_stage(progress, "refine_resume")
         master_data = await _grounding_master_data(resume)
         if master_data:
             initial_match = calculate_keyword_match(improved_data, job_keywords)
@@ -2545,9 +2593,10 @@ async def execute_tailoring_pipeline(
             response_warnings.append(REFINEMENT_FAILED_WARNING)
 
     improved_data, _writing = await _run_tailor_writing_loop(
-        improved_data, language, effective_prompt_id
+        improved_data, language, effective_prompt_id, progress=progress
     )
 
+    _set_pipeline_stage(progress, "finalize_resume")
     if original_resume_data:
         improved_data = finalize_ai_resume(
             original_resume_data,
@@ -2573,6 +2622,7 @@ async def execute_tailoring_pipeline(
     # Queue heavy rewrites have no preview form where the user can choose a
     # length limit. Keep those generated CVs within the conventional 3-page cap.
     if max_pages is not None and original_resume_data:
+        _set_pipeline_stage(progress, "fit_resume_pages")
         saved_settings = resume.get("template_settings") or {}
         if not isinstance(saved_settings, dict):
             saved_settings = {}
@@ -2621,6 +2671,7 @@ async def execute_tailoring_pipeline(
             if final_pages is None or final_pages > max_pages:
                 response_warnings.append(PAGE_FIT_FINAL_OVER_WARNING)
 
+    _set_pipeline_stage(progress, "calculate_diff")
     improved_text = json.dumps(improved_data, indent=2)
 
     diff_summary, detailed_changes, diff_error = _calculate_diff_from_resume(
@@ -2632,6 +2683,7 @@ async def execute_tailoring_pipeline(
 
     improvements = generate_improvements(job_keywords)
 
+    _set_pipeline_stage(progress, "generate_auxiliary_messages")
     (
         cover_letter,
         outreach_message,
@@ -2651,6 +2703,7 @@ async def execute_tailoring_pipeline(
     # Stored as the builder's last ATS score, as at preview confirmation.
     ats_record: dict[str, Any] | None = None
     try:
+        _set_pipeline_stage(progress, "calculate_ats_score")
         ats_record = _score_tailored_data(
             improved_data,
             job_keywords,
@@ -2660,6 +2713,7 @@ async def execute_tailoring_pipeline(
         logger.warning("ATS score at tailoring failed", exc_info=True)
 
     request_id = str(uuid4())
+    _set_pipeline_stage(progress, "save_tailored_resume")
     tailored_resume = await db.create_tailored_resume(
         request_id=request_id,
         original_resume_id=resume_id,
@@ -2682,6 +2736,7 @@ async def execute_tailoring_pipeline(
         ats_score=ats_record,
     )
 
+    _set_pipeline_stage(progress, "create_tracker_application")
     await _auto_create_tracker_application(
         job_id=job_id,
         tailored_resume_id=tailored_resume["resume_id"],
@@ -2713,6 +2768,7 @@ async def execute_tailoring_pipeline(
         "original_content": resume.get("content", ""),
     }
 
+    _set_pipeline_stage(progress, "complete")
     return tailored_resume, improved_data, improvements, request_id, extra_meta
 
 

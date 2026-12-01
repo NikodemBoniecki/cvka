@@ -479,6 +479,17 @@ def _format_offer(
         ),
         ("Benefity", _plain_value(posting.get("jobBenefits"))),
     ]
+    has_structured_content = any(
+        _plain_value(posting.get(key))
+        for key in (
+            "responsibilities",
+            "qualifications",
+            "skills",
+            "educationRequirements",
+            "experienceRequirements",
+            "jobBenefits",
+        )
+    )
     sections = [
         f"Stanowisko: {role}" if role else "",
         f"Firma: {company}" if company else "",
@@ -486,7 +497,11 @@ def _format_offer(
     sections.extend(f"{label}: {value}" for label, value in details if value)
     if description:
         sections.append(description)
-    else:
+    elif not has_structured_content:
+        # A portal may expose the offer's structured fields but omit the
+        # combined description. In that case the fields above are the clean
+        # source of truth; appending all visible page text duplicates them and
+        # pulls in navigation, widgets, and the employer footer.
         if metadata_description:
             sections.append(metadata_description)
         visible_text = _normalise_text("\n".join(parser.visible_parts))

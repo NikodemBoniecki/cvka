@@ -8,11 +8,16 @@ like the rest of the app's caches (one uvicorn worker).
 
 import asyncio
 import json
+import logging
 import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
+from uuid import uuid4
+
+from app.heavy_timing import HEAVY_TIMING_CONTEXT
 
 _REGISTRY: dict[str, dict[str, str]] = {}
+logger = logging.getLogger(__name__)
 _MAX_ENTRIES = 256
 # A finished entry stays readable this long so a late subscriber sees "done".
 _DONE_RETENTION_SECONDS = 30.0
@@ -21,25 +26,104 @@ _REGISTRATION_WAIT_SECONDS = 15.0
 _POLL_SECONDS = 0.25
 
 
+class _TimedProgress(dict[str, str]):
+    """Progress dict that records elapsed stage durations for heavy rewrites."""
+
+    def __init__(self, progress_id: str | None, stage: str) -> None:
+        super().__init__(stage=stage)
+        self.trace_id = progress_id or uuid4().hex[:12]
+        self.started_at = time.perf_counter()
+        self.stage_started_at = self.started_at
+        self.stage_count = 1
+        self.finished = False
+        logger.info(
+            f"[heavy-timing] event=stage_start progress_id={self.trace_id} stage={stage}"
+        )
+
+    def __setitem__(self, key: str, value: str) -> None:
+        previous = self.get(key)
+        if key == "stage" and isinstance(value, str) and previous != value:
+            now = time.perf_counter()
+            if isinstance(previous, str):
+                duration_ms = round((now - self.stage_started_at) * 1000)
+                logger.info(
+                    "[heavy-timing] event=stage_complete "
+                    f"progress_id={self.trace_id} stage={previous} "
+                    f"duration_ms={duration_ms}"
+                )
+            super().__setitem__(key, value)
+            self.stage_started_at = now
+            self.stage_count += 1
+            context = HEAVY_TIMING_CONTEXT.get()
+            if context is not None and context[0] == self.trace_id:
+                HEAVY_TIMING_CONTEXT.set((self.trace_id, value))
+            logger.info(
+                f"[heavy-timing] event=stage_start progress_id={self.trace_id} stage={value}"
+            )
+            return
+        super().__setitem__(key, value)
+
+    def finish(self, status: str) -> None:
+        """Record the active stage and total operation duration exactly once."""
+        if self.finished:
+            return
+        finished_at = time.perf_counter()
+        stage = self.get("stage", "unknown")
+        stage_duration_ms = round((finished_at - self.stage_started_at) * 1000)
+        total_duration_ms = round((finished_at - self.started_at) * 1000)
+        logger.info(
+            "[heavy-timing] event=stage_complete "
+            f"progress_id={self.trace_id} stage={stage} "
+            f"duration_ms={stage_duration_ms}"
+        )
+        logger.info(
+            "[heavy-timing] event=operation_complete "
+            f"progress_id={self.trace_id} status={status} "
+            f"duration_ms={total_duration_ms} stages={self.stage_count}"
+        )
+        super().__setitem__("done", "1")
+        self.finished = True
+
+
 @contextmanager
-def tracked_progress(progress_id: str | None, stage: str) -> Iterator[dict[str, str]]:
-    """Yield the stage dict for one operation, registered when an id is given."""
-    progress = {"stage": stage}
+def tracked_progress(
+    progress_id: str | None, stage: str, *, timed: bool = False
+) -> Iterator[dict[str, str]]:
+    """Yield progress state, optionally timing only a heavy rewrite operation."""
+    progress: dict[str, str] = (
+        _TimedProgress(progress_id, stage) if timed else {"stage": stage}
+    )
+    timing_token = (
+        HEAVY_TIMING_CONTEXT.set((progress.trace_id, stage))
+        if isinstance(progress, _TimedProgress)
+        else None
+    )
     if progress_id:
         while len(_REGISTRY) >= _MAX_ENTRIES:
             _REGISTRY.pop(next(iter(_REGISTRY)))
         _REGISTRY[progress_id] = progress
+    status = "ok"
     try:
         yield progress
+    except BaseException as error:
+        status = "cancelled" if isinstance(error, asyncio.CancelledError) else "error"
+        raise
     finally:
-        progress["done"] = "1"
-        if progress_id:
-            try:
-                asyncio.get_running_loop().call_later(
-                    _DONE_RETENTION_SECONDS, _forget, progress_id, progress
-                )
-            except RuntimeError:
-                _forget(progress_id, progress)
+        try:
+            if isinstance(progress, _TimedProgress):
+                progress.finish(status)
+            else:
+                progress["done"] = "1"
+        finally:
+            if timing_token is not None:
+                HEAVY_TIMING_CONTEXT.reset(timing_token)
+            if progress_id:
+                try:
+                    asyncio.get_running_loop().call_later(
+                        _DONE_RETENTION_SECONDS, _forget, progress_id, progress
+                    )
+                except RuntimeError:
+                    _forget(progress_id, progress)
 
 
 def _forget(progress_id: str, progress: dict[str, str]) -> None:

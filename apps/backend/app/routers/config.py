@@ -317,11 +317,8 @@ async def test_llm_connection(request: LLMConfigRequest | None = None) -> dict:
         model=test_model,
         api_key=(settings.openrouter_api_key if test_provider == "openrouter" else ""),
         api_base=None,
-        reasoning_effort=(
-            (request.reasoning_effort or None)
-            if request and request.reasoning_effort is not None
-            else (stored.get("reasoning_effort") or settings.reasoning_effort) or None
-        ),
+        reasoning_effort="medium",
+        comparison_mode=test_provider in {"openrouter", "chatgpt"},
     )
 
     test_prompt = "Hi"

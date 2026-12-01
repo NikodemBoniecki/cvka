@@ -1,10 +1,12 @@
 """LiteLLM wrapper for multi-provider AI support."""
 
+import asyncio
 import hmac
 import json
 import logging
 import re
 import threading
+import time
 from collections.abc import Callable
 from functools import cache
 from types import ModuleType
@@ -29,6 +31,7 @@ from app.config import (
     settings,
 )
 from app.crypto import keyed_digest
+from app.heavy_timing import current_heavy_timing_context
 from app.host_guard import LOOPBACK_HOSTS
 from app.redaction import redact_credentials
 from app.subscription_cli import (
@@ -41,6 +44,7 @@ if TYPE_CHECKING:
     from litellm import Router
 
 LITELLM_LOGGER_NAMES = ("LiteLLM", "LiteLLM Router", "LiteLLM Proxy")
+logger = logging.getLogger(__name__)
 
 
 def _configure_litellm_logging() -> None:
@@ -159,6 +163,9 @@ class LLMConfig(BaseModel):
     # False when the resolved key was withheld from the saved Base URL (see
     # saved_endpoint_accepts_key); no request is made with such a config.
     endpoint_confirmed: bool = True
+    # OpenRouter/Gemini and ChatGPT plan use a shared request profile for
+    # local-vs-production model comparisons.
+    comparison_mode: bool = False
 
     @field_validator("provider", mode="before")
     @classmethod
@@ -468,10 +475,10 @@ def _output_token_kwarg(config: LLMConfig, max_tokens: int) -> dict[str, int]:
     parameter: 'max_tokens'" (issue #1030). Deciding by provider avoids keeping a
     list of model names. Every other provider keeps the portable ``max_tokens``.
 
-    The ChatGPT plan route rejects ``max_output_tokens`` (and every other
-    output cap), so ``chatgpt`` gets no output-token parameter at all.
+    The ChatGPT plan route rejects output caps. The comparison profile omits
+    output caps for both active providers so their request conditions match.
     """
-    if config.provider == "chatgpt":
+    if config.comparison_mode or config.provider == "chatgpt":
         return {}
     if _is_native_openai(config):
         return {"max_completion_tokens": max_tokens}
@@ -593,6 +600,37 @@ async def _route_acompletion(config: LLMConfig, transport: Any, **kwargs: Any) -
         retry_kwargs = {k: v for k, v in kwargs.items() if k != "max_tokens"}
         retry_kwargs["max_completion_tokens"] = kwargs["max_tokens"]
         return await transport.acompletion(**retry_kwargs)
+
+
+async def _timed_heavy_completion(
+    config: LLMConfig,
+    transport: Any,
+    *,
+    operation: str,
+    attempt: int,
+    **kwargs: Any,
+) -> Any:
+    """Measure one model request when it belongs to a heavy rewrite trace."""
+    timing_context = current_heavy_timing_context()
+    if timing_context is None:
+        return await _route_acompletion(config, transport, **kwargs)
+
+    progress_id, stage = timing_context
+    started_at = time.perf_counter()
+    status = "ok"
+    try:
+        return await _route_acompletion(config, transport, **kwargs)
+    except BaseException as error:
+        status = "cancelled" if isinstance(error, asyncio.CancelledError) else "error"
+        raise
+    finally:
+        duration_ms = round((time.perf_counter() - started_at) * 1000)
+        logger.info(
+            "[heavy-timing] event=llm_call "
+            f"progress_id={progress_id} stage={stage} operation={operation} "
+            f"provider={config.provider} model={config.model} attempt={attempt} "
+            f"status={status} duration_ms={duration_ms}"
+        )
 
 
 def _extract_text_parts(
@@ -969,8 +1007,7 @@ def get_llm_config() -> LLMConfig:
     """Get current LLM configuration.
 
     OpenRouter/Gemini is the default, with the local ChatGPT plan available as
-    an explicit alternative. The OpenRouter credential always comes from the
-    operator environment.
+    an explicit alternative. Both use a shared request profile for comparisons.
     """
     stored = load_config_file()
     provider = normalize_provider(
@@ -1008,9 +1045,11 @@ def get_llm_config() -> LLMConfig:
             logging.warning("Failed to normalize the active LLM config", exc_info=True)
 
     api_key = resolve_api_key(stored, provider)
-    raw_re = stored.get("reasoning_effort", settings.reasoning_effort)
-    # Normalize empty string to None — user explicitly cleared.
-    reasoning_effort = raw_re if raw_re else None
+    reasoning_effort = (
+        "medium"
+        if provider in {"openrouter", "chatgpt"}
+        else (stored.get("reasoning_effort", settings.reasoning_effort) or None)
+    )
 
     return LLMConfig(
         provider=provider,
@@ -1019,6 +1058,7 @@ def get_llm_config() -> LLMConfig:
         api_base=None,
         reasoning_effort=reasoning_effort,
         endpoint_confirmed=True,
+        comparison_mode=provider in {"openrouter", "chatgpt"},
     )
 
 
@@ -1165,7 +1205,7 @@ def _config_fingerprint(config: LLMConfig) -> str:
     )
     return (
         f"{config.provider}|{config.model}|{key_hash}|{config.api_base}|"
-        f"{config.api_version}|{config.server_managed}|{fallbacks}"
+        f"{config.api_version}|{config.server_managed}|{config.comparison_mode}|{fallbacks}"
     )
 
 
@@ -1202,14 +1242,15 @@ def _build_router(config: LLMConfig) -> Router:
 
     from litellm.router import RetryPolicy
 
-    retry_count = 0 if config.server_managed else 3
+    no_transport_retries = config.server_managed or config.comparison_mode
+    retry_count = 0 if no_transport_retries else 3
     retry_policy = RetryPolicy(
         AuthenticationErrorRetries=0,
         BadRequestErrorRetries=0,
-        TimeoutErrorRetries=0 if config.server_managed else 2,
-        RateLimitErrorRetries=0 if config.server_managed else 3,
+        TimeoutErrorRetries=0 if no_transport_retries else 2,
+        RateLimitErrorRetries=0 if no_transport_retries else 3,
         ContentPolicyViolationErrorRetries=0,
-        InternalServerErrorRetries=0 if config.server_managed else 2,
+        InternalServerErrorRetries=0 if no_transport_retries else 2,
     )
 
     return _policy_router_class()(
@@ -1512,16 +1553,26 @@ async def complete(
             "messages": messages,
             **_output_token_kwarg(config, max_tokens),
             "timeout": remaining_timeout(
-                _calculate_timeout("completion", max_tokens, config.provider)
+                _calculate_timeout(
+                    "completion",
+                    max_tokens,
+                    "openai" if config.comparison_mode else config.provider,
+                )
             ),
         }
-        if _supports_temperature(
+        if not config.comparison_mode and _supports_temperature(
             model_name, temperature, reasoning_effort=config.reasoning_effort
         ):
             kwargs["temperature"] = temperature
         _apply_reasoning_effort(config, kwargs, config.reasoning_effort, max_tokens)
 
-        response = await _route_acompletion(config, router, **kwargs)
+        response = await _timed_heavy_completion(
+            config,
+            router,
+            operation="completion",
+            attempt=1,
+            **kwargs,
+        )
 
         content = _extract_choice_text(response.choices[0])
         if not content:
@@ -2100,8 +2151,13 @@ async def complete_json(
     # The ChatGPT plan route has no JSON mode to opt into: never send it, even
     # when the slug is in LiteLLM's registry. The prompt plus extraction and
     # retries below carry JSON for that provider, as for claude_cli.
-    use_json_mode = config.provider != "chatgpt" and (
-        _supports_json_mode(model_name) or _openai_compatible_supports_json_mode(config)
+    use_json_mode = (
+        not config.comparison_mode
+        and config.provider != "chatgpt"
+        and (
+            _supports_json_mode(model_name)
+            or _openai_compatible_supports_json_mode(config)
+        )
     )
     json_mode_failed = False
 
@@ -2114,12 +2170,21 @@ async def complete_json(
                 "messages": messages,
                 **_output_token_kwarg(config, max_tokens),
                 "timeout": remaining_timeout(
-                    _calculate_timeout("json", max_tokens, config.provider)
+                    _calculate_timeout(
+                        "json",
+                        max_tokens,
+                        "openai" if config.comparison_mode else config.provider,
+                    )
                 ),
             }
-            # LLM-002: Increase temperature on retry for variation
-            retry_temp = _get_retry_temperature(
-                model_name, attempt, reasoning_effort=config.reasoning_effort
+            # LLM-002: Increase temperature on retry for variation, except in
+            # comparison mode where both providers keep the same sampling inputs.
+            retry_temp = (
+                None
+                if config.comparison_mode
+                else _get_retry_temperature(
+                    model_name, attempt, reasoning_effort=config.reasoning_effort
+                )
             )
             if retry_temp is not None:
                 kwargs["temperature"] = retry_temp
@@ -2158,7 +2223,13 @@ async def complete_json(
             if use_json_mode and not json_mode_failed:
                 kwargs["response_format"] = {"type": "json_object"}
 
-            response = await _route_acompletion(config, router, **kwargs)
+            response = await _timed_heavy_completion(
+                config,
+                router,
+                operation=operation_name,
+                attempt=attempt + 1,
+                **kwargs,
+            )
             # Never parse ``reasoning_content`` as JSON.  If the model has
             # consumed its budget on reasoning but produced no final answer,
             # treat it as an empty completion and retry with the full budget.
