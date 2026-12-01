@@ -125,6 +125,19 @@ _SKILL_EQUIVALENTS: tuple[tuple[str, ...], ...] = (
         "obsługa klienta",
         "wsparcie klienta",
         "obsługa klientów",
+        "business client service",
+        "business customer service",
+        "serving business clients",
+        "obsługa klienta biznesowego",
+        "obsługa klientów biznesowych",
+        "obsługę klienta biznesowego",
+        "obsługę klientów biznesowych",
+        "umiejętność pracy z klientem biznesowym",
+        "umiejętność pracy z klientami biznesowymi",
+        "obsługiwałem klientów biznesowych",
+        "obsługiwałam klientów biznesowych",
+        "obsługiwałem klienta biznesowego",
+        "obsługiwałam klienta biznesowego",
     ),
     (
         "communication skills",
@@ -183,9 +196,27 @@ _SKILL_EQUIVALENTS: tuple[tuple[str, ...], ...] = (
         "prioritization",
         "setting priorities",
         "time management",
+        "effective time management",
+        "managing one's own time",
         "ustalanie priorytetów",
         "organizacja pracy i ustalanie priorytetów",
         "zarządzanie czasem",
+        "efektywne zarządzanie czasem",
+        "zarządzanie własnym czasem",
+        "efektywne zarządzanie własnym czasem",
+    ),
+    (
+        "independent work",
+        "working independently",
+        "self-reliance",
+        "self-discipline",
+        "independence and discipline",
+        "samodzielność",
+        "samodyscyplina",
+        "samodzielność i dyscyplina",
+        "samodzielna praca",
+        "praca samodzielna",
+        "samodzielnie",
     ),
     (
         "office suite",
@@ -194,6 +225,58 @@ _SKILL_EQUIVALENTS: tuple[tuple[str, ...], ...] = (
         "pakiet microsoft office",
         "pakiet ms office",
         "pakiet biurowy microsoft office",
+    ),
+    (
+        "user guidance and support",
+        "user instruction and support",
+        "user support",
+        "instruction and support for users",
+        "instruktaż i wsparcie użytkowników",
+        "instruktaż użytkowników",
+        "instruktaż pracowników",
+        "instruowanie pracowników",
+        "szkolenie pracowników z systemów",
+        "wdrażanie pracowników w systemy",
+        "wsparcie użytkowników systemów",
+    ),
+    (
+        "software installation and configuration",
+        "installing and configuring software",
+        "software deployment",
+        "software implementation",
+        "wdrażanie oprogramowania",
+        "konfiguracja oprogramowania",
+        "wdrożenie systemu",
+        "wdrożyłem system",
+        "wdrożyłam system",
+    ),
+    (
+        "it solution development and improvement",
+        "developing and improving it solutions",
+        "technology improvements",
+        "usprawnianie rozwiązań it",
+        "rozwijanie i usprawnianie rozwiązań it",
+        "wdrażałem usprawnienia",
+        "wdrażałam usprawnienia",
+    ),
+    (
+        "documentation and operational reporting",
+        "operational documentation",
+        "dokumentacja operacyjna",
+        "raportowanie operacyjne",
+        "prowadzenie dokumentacji",
+        "prowadziłem dokumentację",
+        "prowadziłam dokumentację",
+        "dokumentowanie pracy",
+    ),
+    (
+        "working according to procedures and reporting",
+        "following procedures and reporting",
+        "procedural compliance",
+        "praca zgodnie z procedurami",
+        "przestrzeganie procedur",
+        "procedury i raportowanie",
+        "raportowanie zgodnie z procedurami",
     ),
 )
 
@@ -206,13 +289,54 @@ def _fold_phrase(value: str) -> str:
     return re.sub(r"[^\w]+", " ", without_marks, flags=re.UNICODE).strip()
 
 
+def _token_variant_matches(query: str, candidate: str) -> bool:
+    """Match a token with a small inflectional ending change, without a lexicon."""
+    if query == candidate:
+        return True
+    common = 0
+    for left, right in zip(query, candidate):
+        if left != right:
+            break
+        common += 1
+    shorter_length = min(len(query), len(candidate))
+    if common < 4 or shorter_length - common > 2:
+        return False
+    if common == shorter_length:
+        longer = query if len(query) > len(candidate) else candidate
+        added_suffix = longer[shorter_length:]
+        return len(added_suffix) == 1 and added_suffix in "aeiouys"
+    return True
+
+
+def _inflected_phrase_matches(term: str, text: str) -> bool:
+    """Match all query words across simple grammatical ending variations."""
+    query_tokens = _fold_phrase(term).split()
+    text_tokens = _fold_phrase(text).split()
+    if not query_tokens:
+        return False
+    unmatched = list(text_tokens)
+    for query_token in query_tokens:
+        match_index = next(
+            (
+                index
+                for index, candidate in enumerate(unmatched)
+                if _token_variant_matches(query_token, candidate)
+            ),
+            None,
+        )
+        if match_index is None:
+            return False
+        unmatched.pop(match_index)
+    return True
+
+
 _FOLDED_SKILL_EQUIVALENTS = tuple(
     frozenset(_fold_phrase(alias) for alias in group) for group in _SKILL_EQUIVALENTS
 )
 
 
 def skill_phrase_matches(term: str, text: str) -> bool:
-    """Match a literal skill or a curated Polish/English equivalent."""
+    """Match a literal, a grammatical variant, or a curated equivalent."""
     if keyword_in_text(term, text):
         return True
     folded_term = _fold_phrase(term)
@@ -227,9 +351,11 @@ def skill_phrase_matches(term: str, text: str) -> bool:
         None,
     )
     if matching_group is None:
-        return False
+        return _inflected_phrase_matches(term, text)
     folded_text = f" {_fold_phrase(text)} "
-    return any(f" {alias} " in folded_text for alias in matching_group)
+    return any(f" {alias} " in folded_text for alias in matching_group) or (
+        _inflected_phrase_matches(term, text)
+    )
 
 
 def _language_key(text: str) -> str | None:
@@ -282,7 +408,14 @@ def _matches_language_requirement(term: str, resume: dict[str, Any]) -> bool:
 
 
 def ats_term_matches(term: str, resume_text: str, resume: dict[str, Any]) -> bool:
-    """Match literal, bilingual equivalent, or sufficient language proficiency."""
+    """Match literal terms, bilingual equivalents, slash alternatives, or proficiency."""
+    slash_alternatives = re.findall(r"([\w.+#-]+)\s*/\s*([\w.+#-]+)", term)
+    if slash_alternatives and any(
+        skill_phrase_matches(part, resume_text)
+        for pair in slash_alternatives
+        for part in pair
+    ):
+        return True
     return skill_phrase_matches(term, resume_text) or _matches_language_requirement(
         term, resume
     )

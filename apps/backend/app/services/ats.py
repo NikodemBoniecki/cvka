@@ -300,8 +300,10 @@ def _generate_recommendations(
     role: str,
     missing_keywords: list[str],
     injectable_keywords: list[str],
+    language: str = "en",
 ) -> list[str]:
     tips: list[str] = []
+    polish = language.lower() == "pl"
     keyword_score = sub_scores["keyword_match"] or 0.0
     skills_score = sub_scores["skills_coverage"] or 0.0
     section_score = sub_scores["section_completeness"] or 0.0
@@ -309,45 +311,98 @@ def _generate_recommendations(
     date_score = sub_scores["date_consistency"]
 
     if title_score is not None and title_score < _TITLE_IN_HEADLINE:
-        tips.append(
-            f'Use the exact job title "{role}" in your resume headline. Recruiters '
-            "filter by title literally, so synonyms are missed. Edit the headline in "
-            "the Builder; tailoring does not change it."
-        )
+        if polish:
+            tips.append(
+                f'Użyj dokładnej nazwy stanowiska „{role}” w nagłówku CV. '
+                "Możesz zmienić ją w edytorze CV."
+            )
+        else:
+            tips.append(
+                f'Use the exact job title "{role}" in your resume headline. '
+                "You can change it in the Builder."
+            )
 
     if keyword_score < 60 and missing_keywords:
         top = ", ".join(missing_keywords[:5])
-        tips.append(f"Add these high-priority missing keywords: {top}.")
+        if polish:
+            tips.append(
+                "Uwzględnij te ważne słowa kluczowe, jeśli potwierdza je Twoje "
+                f"doświadczenie: {top}."
+            )
+        else:
+            tips.append(
+                "Include these important keywords when your experience supports "
+                f"them: {top}."
+            )
 
     if injectable_keywords:
         top_injectable = ", ".join(injectable_keywords[:5])
-        tips.append(
-            f"The following skills are in your master resume but not in this tailored version — consider adding them: {top_injectable}."
-        )
+        if polish:
+            tips.append(
+                "Te umiejętności są w CV źródłowym, ale nie ma ich w tej wersji; "
+                f"rozważ ich dodanie: {top_injectable}."
+            )
+        else:
+            tips.append(
+                "These skills are in your master resume but not this tailored "
+                f"version; consider adding them: {top_injectable}."
+            )
 
     if skills_score < 60:
-        tips.append(
-            "Expand your Skills section to include more of the tools and technologies listed in the job description."
-        )
+        if polish:
+            tips.append(
+                "W sekcji Umiejętności wymień kompetencje z oferty tylko wtedy, "
+                "gdy potwierdza je Twoje doświadczenie."
+            )
+        else:
+            tips.append(
+                "List job-related skills in your Skills section only when your "
+                "experience supports them."
+            )
 
     if section_score < 100:
-        tips.append(
-            "Make sure your resume shows contact details and visible Summary, Work Experience, Education, and Skills sections."
-        )
+        if polish:
+            tips.append(
+                "Uzupełnij dane kontaktowe i upewnij się, że CV zawiera widoczne "
+                "sekcje: Podsumowanie, Doświadczenie, Edukacja i Umiejętności."
+            )
+        else:
+            tips.append(
+                "Make sure your resume shows contact details and visible Summary, "
+                "Work Experience, Education, and Skills sections."
+            )
 
     if date_score is not None and date_score < 100:
-        tips.append(
-            'Write every date range in one format (e.g. "Jan 2020 - Mar 2023"). Mixed formats can make an ATS miscount your years of experience.'
-        )
+        if polish:
+            tips.append(
+                'Ujednolić zapis dat (np. „sty 2020 – mar 2023”). Różne formaty '
+                "mogą utrudniać systemom ATS odczyt stażu pracy."
+            )
+        else:
+            tips.append(
+                'Write every date range in one format (e.g. "Jan 2020 - Mar 2023"). '
+                "Mixed formats can make an ATS miscount your years of experience."
+            )
 
     if keyword_score >= 80 and skills_score >= 80:
-        tips.append(
-            "Strong keyword and skills alignment. Consider quantifying your achievements with metrics and numbers."
-        )
+        if polish:
+            tips.append(
+                "Dobre dopasowanie słów kluczowych i umiejętności. Jeśli znasz "
+                "konkretne wyniki, rozważ dodanie mierzalnych osiągnięć."
+            )
+        else:
+            tips.append(
+                "Strong keyword and skills alignment. Add measurable achievements "
+                "when you have reliable figures."
+            )
 
     if not tips:
         tips.append(
-            "Your resume is well-aligned with the job description. Review for any niche certifications or tools to add."
+            "CV jest dobrze dopasowane do oferty. Sprawdź, czy nie brakuje "
+            "potwierdzonych certyfikatów lub narzędzi."
+            if polish
+            else "Your resume is well-aligned with the job description. Review for "
+            "supported certifications or tools to add."
         )
 
     return tips
@@ -359,6 +414,7 @@ def compute_ats_score(
     keyword_match_percentage: float,
     missing_keywords: list[str],
     injectable_keywords: list[str],
+    language: str = "en",
 ) -> dict[str, Any]:
     """Compute the ATS score breakdown dict.
 
@@ -368,6 +424,7 @@ def compute_ats_score(
         keyword_match_percentage: Final keyword match % from refiner.calculate_keyword_match.
         missing_keywords: Keywords absent from the tailored resume (non-injectable).
         injectable_keywords: Keywords absent but present in the master resume.
+        language: Language code for user-facing recommendations.
 
     Returns:
         Dict with overall_score, sub_scores (unscorable components are None),
@@ -404,5 +461,6 @@ def compute_ats_score(
             str(job_keywords.get("role") or "").strip(),
             missing_keywords,
             injectable_keywords,
+            language,
         ),
     }

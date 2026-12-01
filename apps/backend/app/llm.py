@@ -671,12 +671,6 @@ def _capture_heavy_prompt_trace(
     if not settings.capture_heavy_prompt_traces:
         return
 
-    safe_trace_id = re.sub(r"[^a-zA-Z0-9._-]", "_", progress_id)[:100]
-    trace_dir = settings.sqlite_path.parent / "heavy_prompt_traces"
-    trace_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if os.name != "nt":
-        os.chmod(trace_dir, 0o700)
-
     messages = kwargs.get("messages")
     if config.provider == "chatgpt":
         from app.chatgpt_inference import build_request_body
@@ -707,6 +701,18 @@ def _capture_heavy_prompt_trace(
         "provider_request": provider_request,
         "model_output": _heavy_response_output(response),
     }
+    append_heavy_trace(progress_id, record)
+
+
+def append_heavy_trace(progress_id: str, record: dict[str, Any]) -> None:
+    """Append a model or pipeline decision to the same private JSONL trace."""
+    if not settings.capture_heavy_prompt_traces:
+        return
+    safe_trace_id = re.sub(r"[^a-zA-Z0-9._-]", "_", progress_id)[:100]
+    trace_dir = settings.sqlite_path.parent / "heavy_prompt_traces"
+    trace_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if os.name != "nt":
+        os.chmod(trace_dir, 0o700)
     trace_path = trace_dir / f"{safe_trace_id}.jsonl"
     serialized = json.dumps(record, ensure_ascii=False, default=str) + "\n"
     with _HEAVY_TRACE_LOCK:

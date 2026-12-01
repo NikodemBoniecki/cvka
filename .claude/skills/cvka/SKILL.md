@@ -140,10 +140,10 @@ The app's critique prompt uses this exact text (a test keeps the two in sync).
 - Start every bullet with a strong action verb in the past tense (present tense for a current role). Never open with "Responsible for", "Helped with", "Assisted in", "Involved in", "Participated in", "Worked on" or "Tasked with".
 - Lead with the action, not its purpose. In Polish, do not start a bullet with "Aby...", "Żeby...", "W celu..." or "Po to, by..."; put the action first and retain the purpose or result only when the source supports it.
 - Keep one grammatical voice throughout the resume, following the style used by most existing bullets. In Polish, both impersonal noun phrases ("Tworzenie raportów") and first-person past-tense verbs ("Tworzyłem raporty") are valid; do not mix them or convert a first-person source to impersonal phrasing.
-- Shape each bullet as Challenge, Action, Result: the situation, what the candidate did, and what changed because of it.
-- State the result. Keep every number in the source exactly. Never invent a number, percentage, amount, count or time saved, and never add size words ("significantly", "dramatically", "greatly") the source does not use.
-- When the source has no number, state the result through scope and outcome the source already gives: who used the work, what it replaced, what it made possible, how often it ran.
+- Build each bullet around the action and its object. Include a concrete result when the source provides one; a technical mechanism, operational standard, or concrete deliverable is itself a sufficient outcome when no further impact is stated.
+- Keep every number in the source exactly. Never invent a number, percentage, amount, count, time saved, or qualitative impact, and never add size words ("significantly", "dramatically", "greatly") the source does not use.
 - Keep every fact: each number, name, product, tool, skill and outcome in the original stays in the rewrite. Add none.
+- Do not append generic purpose or benefit clauses (such as "so users can make informed decisions") unless that specific result is supported by the source. Keep bullets dense and free of filler.
 - One idea per bullet, at most about 35 words. Avoid first-person pronouns in English ("I", "my"); this does not prohibit consistent Polish first-person verb forms used in the source.
 - No em dashes ("—") or double hyphens ("--"). Use a comma, a semicolon or a new sentence.
 - Avoid stock phrases such as "spearheaded", "leveraged", "orchestrated", "utilized", "synergy", "cutting-edge" and "results-driven".
@@ -153,10 +153,10 @@ The app's critique prompt uses this exact text (a test keeps the two in sync).
 
 These are the rules the app's own tailoring follows, and the validator enforces most of them.
 
-- Keep `personalInfo`, employers, job titles, locations, dates (`years`, copied exactly, months included), the number of entries and the number of bullets.
-- Never add a skill, tool, technology, certification, employer, metric or responsibility the source does not contain. Never raise seniority.
-- Rephrase existing bullets to use the job's wording where the source already shows that experience. Reorder skills by relevance, but never remove one.
-- Rewrite the summary for the role from facts already in the resume.
+- Keep `personalInfo`, employers, job titles, locations, dates (`years`, copied exactly, months included), and entry counts. Preserve each distinct supported responsibility, tool, result and number; combine bullets only when their facts remain intact.
+- In heavy mode, review the whole resume against the complete job description. Reframe relevant experience and transferable skills using the job's language wherever the source supports that connection, across any industry. Use the evidence-mapped skill plan to add plausible tools or methods only at the cited paths; it guides new claims, not which existing lines may be improved. Never infer a skill only because it is common in the target role or requested by the employer.
+- Rebuild a relevant bullet from its action and object so job language describes the work naturally. Keep the candidate's voice, avoid keyword tails, duplicated phrases and generic results. Reorder bullets by relevance and skills by priority, but never remove original skills.
+- Rewrite the summary around the candidate's real experience, strengths and relevant background. Keep it candidate-centered rather than repeating the target title or job description.
 - Write in the resume's language. No em dashes. Avoid stock phrases such as "spearheaded", "leveraged", "orchestrated", "utilized", "synergy", "cutting-edge" and "results-driven".
 - If the job needs something the user has not shown, say so; do not paper over it. `score.missing_keywords` lists what the resume does not support: report those to the user as gaps they can add in the editor if they really have them. A low score from honest gaps is the right result.
 - The `date_consistency` part of the score is low when the source mixes date formats (`Mar 2022 - Present` beside `2015 - 2019`). Keep the dates as written and tell the user they can make the formats match in their master resume.

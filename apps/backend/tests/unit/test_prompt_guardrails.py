@@ -5,11 +5,13 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from app.prompts.heavy import HEAVY_REWRITE_PROMPT
 from app.prompts.refinement import KEYWORD_INJECTION_PROMPT
 from app.prompts.templates import (
     COVER_LETTER_PROMPT,
     CRITICAL_TRUTHFULNESS_RULES,
     DIFF_IMPROVE_PROMPT,
+    DIFF_STRATEGY_INSTRUCTIONS,
     INTERVIEW_PREP_PROMPT,
 )
 from app.services.cover_letter import generate_cover_letter
@@ -26,7 +28,10 @@ class TestJdIncorporationIsDefault:
             "Choose only sections where the master resume provides relevant evidence"
             in KEYWORD_INJECTION_PROMPT
         )
-        assert "Do not force a keyword into every section" in KEYWORD_INJECTION_PROMPT
+        assert (
+            "do not force a keyword into every section"
+            in KEYWORD_INJECTION_PROMPT.lower()
+        )
 
     def test_cover_letter_reframes_in_jd_terminology(self):
         assert "terminology" in COVER_LETTER_PROMPT.lower()
@@ -121,15 +126,13 @@ class TestCoverLetterWritingApproach:
 class TestAntiFabricationClausesPresent:
     def test_diff_prompt_protects_hard_facts_and_allows_heavy_inference(self):
         assert (
-            "Keep personal identity and sensitive personal data, employer names, "
-            "employment dates/duration"
-        ) in DIFF_IMPROVE_PROMPT
-        assert "workExperience[i].title" in DIFF_IMPROVE_PROMPT
-        assert (
-            "Contextual tool inference is allowed only when a concrete task"
+            "Never change an employer, job title, date, project identity"
             in DIFF_IMPROVE_PROMPT
         )
-        assert '"workExperience[i].title"' in DIFF_IMPROVE_PROMPT
+        heavy = DIFF_STRATEGY_INSTRUCTIONS["heavy"]
+        assert "broad professional inference" in heavy
+        assert "Do not default to a light paraphrase" in heavy
+        assert "Rewrite the summary and relevant bullets substantially" in heavy
         assert (
             "Do not let a minimal-edit preference override the heavy rewrite strategy"
             in DIFF_IMPROVE_PROMPT
@@ -137,10 +140,9 @@ class TestAntiFabricationClausesPresent:
 
     def test_legacy_heavy_prompt_protects_hard_facts_and_allows_inference(self):
         rules = CRITICAL_TRUTHFULNESS_RULES["heavy"]
-        assert "Keep personal identity and sensitive personal data" in rules
-        assert "The candidate authorizes contextual inference" in rules
-        assert "Never create an employer, credential" in rules
-        assert "Professionalize a work title" in rules
+        assert "Keep employer names, job titles, employment dates" in rules
+        assert "Infer plausible responsibilities, methods, tools and skills" in rules
+        assert "Do not create employers, roles, projects, dates" in rules
 
     def test_keyword_injection_keeps_no_invent_clauses(self):
         assert (
@@ -170,6 +172,13 @@ class TestAntiFabricationClausesPresent:
         assert "talking_points" in INTERVIEW_PREP_PROMPT
 
 
+def test_heavy_mode_authorizes_contextual_inference_without_a_planner():
+    assert "Absence of an explicit term is not a veto" in HEAVY_REWRITE_PROMPT
+    assert "no planner or" in HEAVY_REWRITE_PROMPT
+    assert "Never contradict an explicit platform" in HEAVY_REWRITE_PROMPT
+    assert "formal qualifications" in HEAVY_REWRITE_PROMPT
+
+
 def test_heavy_mode_maps_requested_skills_to_matching_context_only():
     data = {
         "personalProjects": [
@@ -184,7 +193,6 @@ def test_heavy_mode_maps_requested_skills_to_matching_context_only():
             "context": "website/design",
         }
     ]
-
     assert (
         _contextual_skill_hints(
             {"personalProjects": [{"name": "CLI tool", "description": ["API tool"]}]},
@@ -227,13 +235,12 @@ def test_polish_reporting_context_suggests_excel_but_not_unrelated_data_tools():
         data,
         {"required_skills": ["MS Excel", "Power Query", "Power BI", "SQL"]},
     )
-
     assert hints == [
         {
             "skill": "MS Excel",
             "evidence_path": "workExperience[0].description[0]",
             "context": "office/admin/reporting, data/reporting",
-        },
+        }
     ]
 
 

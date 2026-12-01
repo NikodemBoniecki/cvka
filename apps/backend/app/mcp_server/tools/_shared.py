@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.ai_limits import MAX_SOURCE_CHARACTERS
 from app.config import settings
+from app.config_cache import get_content_language
 from app.database import DatabaseBusyError, ResumeNotFoundError, db
 from app.pdf import render_resume_pdf
 from app.routers.resumes import (
@@ -284,6 +285,7 @@ def keyword_score(
         keyword_match_percentage=match,
         missing_keywords=gaps.non_injectable_keywords,
         injectable_keywords=gaps.injectable_keywords,
+        language=get_content_language(),
     )
     return {"keyword_match_percentage": round(match, 1), **ats}
 
@@ -324,7 +326,9 @@ async def store_tailored_resume(
             "processing_status": "ready",
             "title": title,
         },
-        improvements=generate_improvements(job.get("job_keywords") or {}),
+        improvements=generate_improvements(
+            job.get("job_keywords") or {}, language=get_content_language()
+        ),
         ats_score=ats_record,
     )
     result = {**summary(tailored), "ats_score": ats_record}

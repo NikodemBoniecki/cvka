@@ -70,26 +70,12 @@ class TestGenerateResumeDiffs:
         )
 
         prompt = mock_llm.call_args.kwargs["prompt"]
-        assert "maximize truthful ATS match and recruiter clarity" in prompt
-        assert (
-            "Rewrite the summary and every existing work/project bullet substantially"
-            in prompt
-        )
-        assert "add a concise bullet to an existing role/project" in prompt
-        assert "Integrate each hard skill into the action and context" in prompt
-        assert "Figma" in prompt and "website" in prompt
-        assert "You may modernize a work title" in prompt
+        assert "Do not default to a light paraphrase" in prompt
+        assert "complete job description" in prompt
+        assert "REWRITE MECHANICS" in prompt
+        assert "broad professional inference" in prompt
+        assert "Never change an employer, job title, date, project identity" in prompt
         assert "Keep changes minimal and targeted" not in prompt
-        assert "Avoid keyword stuffing, detached lists" in prompt
-        assert "Microsoft Office or Excel" in prompt
-        assert "Linux, command line, or troubleshooting" in prompt
-        assert "Express soft skills through observable actions" in prompt
-        assert "basic/practical exposure" in prompt
-        assert (
-            "Keep personal identity and sensitive personal data, employer names, "
-            "employment dates/duration"
-        ) in prompt
-        assert "Keep all supported facts" not in prompt
 
     @patch("app.services.improver.complete_json", new_callable=AsyncMock)
     async def test_completion_pass_requires_only_the_missing_paths(
@@ -621,9 +607,10 @@ class TestSkillTargetPlanning:
         assert mock_llm.call_args.kwargs["schema_type"] == "skill_plan"
         assert mock_llm.call_args.kwargs["max_tokens"] == 4096
         prompt = mock_llm.call_args.kwargs["prompt"]
-        assert "Never invent a path" not in prompt
         assert "The path must point to an existing non-empty bullet" not in prompt
-        assert "integrating the target into the main sentence" in prompt
+        assert "AGGRESSIVE LOGICAL INFERENCE POLICY" in prompt
+        assert "HARD LOGICAL BOUNDARIES" in prompt
+        assert 'use "summary" as the sole evidence path' in prompt
         assert (
             "Preserve all concrete facts and outcomes from that source bullet"
             not in prompt

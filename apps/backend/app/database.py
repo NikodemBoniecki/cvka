@@ -823,6 +823,7 @@ class Database:
         now = _now()
         row = TailoringPreview(
             preview_id=str(uuid4()),
+            prompt_id=prompt_id,
             improvements=copy.deepcopy(improvements or []),
             source_data=copy.deepcopy(source_data),
             source_id=source_id,
@@ -879,6 +880,7 @@ class Database:
                 "expires_at": row.expires_at,
                 "improvements": copy.deepcopy(row.improvements or []),
                 "source_data": copy.deepcopy(row.source_data),
+                "prompt_id": row.prompt_id,
                 "result_resume_id": row.result_resume_id,
             }
 
@@ -957,6 +959,7 @@ class Database:
                 token=row.claim_token,
                 improvements=copy.deepcopy(row.improvements or []),
                 source_data=copy.deepcopy(row.source_data),
+                prompt_id=row.prompt_id,
             )
 
     async def release_preview_claim(self, claim: PreviewClaim) -> None:

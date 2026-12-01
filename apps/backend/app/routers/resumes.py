@@ -78,11 +78,19 @@ from app.schemas.refinement import RefinementConfig
 from app.schemas.writing import ApplyKeywordsRequest
 from app.schemas.writing_report import WritingReport
 from app.services.ats import compute_ats_score
+from app.services.ats_matching import ats_term_matches, skill_phrase_matches
 from app.services.bullet_selector import SELECTABLE_SECTIONS
 from app.services.cover_letter import (
     generate_cover_letter,
     generate_outreach_message,
     generate_resume_title,
+)
+from app.services.heavy_rewrite import (
+    assess_heavy,
+    heavy_writing_diagnostics,
+    preserve_heavy,
+    rewrite_heavy,
+    trace_heavy_decision,
 )
 from app.services.improver import (
     MONTH_PATTERN,
@@ -357,37 +365,55 @@ def _get_original_resume_data(resume: dict[str, Any]) -> dict[str, Any] | None:
     return original_data
 
 
-def _heavy_rewrite_required_paths(data: dict[str, Any]) -> list[str]:
-    """Return the summary and existing work/project bullets heavy mode must edit."""
+def _heavy_rewrite_required_paths(
+    data: dict[str, Any], skill_targets: list[dict[str, Any]] | None = None
+) -> list[str]:
+    """Return the summary and evidence-backed paths selected for heavy rewrite."""
     paths: list[str] = []
     summary = data.get("summary")
     if isinstance(summary, str) and summary.strip():
         paths.append("summary")
-    for section in ("workExperience", "personalProjects"):
-        entries = data.get(section)
-        if not isinstance(entries, list):
+    for target in skill_targets or []:
+        evidence_paths = target.get("evidence_paths", [])
+        if not isinstance(evidence_paths, list):
             continue
-        for entry_index, entry in enumerate(entries):
-            if not isinstance(entry, dict):
+        for path in evidence_paths:
+            if not isinstance(path, str) or path == "summary":
                 continue
-            rows = entry.get("description")
-            if not isinstance(rows, list):
+            match = re.fullmatch(
+                r"(workExperience|personalProjects)\[(\d+)\]\.description\[(\d+)\]",
+                path,
+            )
+            if not match:
                 continue
+            section, entry_index, row_index = match.groups()
+            entries = data.get(section)
+            if not isinstance(entries, list) or int(entry_index) >= len(entries):
+                continue
+            entry = entries[int(entry_index)]
+            rows = entry.get("description") if isinstance(entry, dict) else None
+            index = int(row_index)
+            if not isinstance(rows, list) or index >= len(rows):
+                continue
+            row = rows[index]
             styles = entry.get("descriptionStyles")
-            for row_index, row in enumerate(rows):
-                if not isinstance(row, str) or not row.strip():
+            if not isinstance(row, str) or not row.strip():
+                continue
+            if isinstance(styles, list) and index < len(styles):
+                if styles[index] == "plain":
                     continue
-                if isinstance(styles, list) and row_index < len(styles):
-                    if styles[row_index] == "plain":
-                        continue
-                paths.append(f"{section}[{entry_index}].description[{row_index}]")
-    return paths
+            paths.append(path)
+    return list(dict.fromkeys(paths))
 
 
 def _missing_heavy_rewrite_paths(
-    required_paths: list[str], applied_changes: list[Any]
+    required_paths: list[str],
+    applied_changes: list[Any],
+    *,
+    improved_data: dict[str, Any] | None = None,
+    skill_targets: list[dict[str, Any]] | None = None,
 ) -> list[str]:
-    """Find required lines the LLM did not actually replace with new text."""
+    """Find lines not rewritten or still missing their mapped Heavy target."""
     replaced = {
         change.path
         for change in applied_changes
@@ -401,14 +427,58 @@ def _missing_heavy_rewrite_paths(
         for change in applied_changes
         if change.action == "condense" and isinstance(change.path, str)
     }
-    return [
+    missing = {
         path
         for path in required_paths
         if path not in replaced
         and not any(
             path.startswith(f"{entry_path}[") for entry_path in condensed_entries
         )
-    ]
+    }
+
+    # A changed line is not complete if it still omits the skill the planner
+    # mapped to it. Otherwise a generic paraphrase can satisfy the completion
+    # check while leaving the actual keyword gap untouched.
+    if improved_data is not None:
+        targets_by_path: dict[str, list[tuple[str, str]]] = {}
+        for target in skill_targets or []:
+            skill = str(target.get("skill", "")).strip()
+            label = str(target.get("resume_label", skill)).strip() or skill
+            for path in target.get("evidence_paths", []):
+                if isinstance(path, str) and path in required_paths and skill:
+                    targets_by_path.setdefault(path, []).append((skill, label))
+
+        for path, targets in targets_by_path.items():
+            value: Any = improved_data.get("summary") if path == "summary" else None
+            match = re.fullmatch(
+                r"(workExperience|personalProjects)\[(\d+)\]\.description\[(\d+)\]",
+                path,
+            )
+            if match:
+                entries = improved_data.get(match.group(1), [])
+                entry_index, row_index = int(match.group(2)), int(match.group(3))
+                if isinstance(entries, list) and entry_index < len(entries):
+                    rows = entries[entry_index].get("description", [])
+                    if isinstance(rows, list) and row_index < len(rows):
+                        value = rows[row_index]
+            if not isinstance(value, str):
+                missing.add(path)
+                continue
+            for skill, label in targets:
+                covered_at_path = skill_phrase_matches(
+                    skill, value
+                ) or skill_phrase_matches(label, value)
+                language_covered_elsewhere = (
+                    path == "summary"
+                    and bool(re.search(r"\b(?:english|angielski\w*)\b", skill, re.I))
+                    and ats_term_matches(
+                        skill, _extract_all_text(improved_data), improved_data
+                    )
+                )
+                if not covered_at_path and not language_covered_elsewhere:
+                    missing.add(path)
+
+    return [path for path in required_paths if path in missing]
 
 
 async def _plan_skill_targets(
@@ -454,8 +524,15 @@ async def _plan_skill_targets(
                 [target.get("skill") for target in skill_targets],
             )
         if isinstance(rejected_targets, list) and rejected_targets:
+            reasons = [
+                f"{target.get('skill', 'target')}: {target.get('reason', 'unsupported evidence')}"
+                for target in rejected_targets
+                if isinstance(target, dict)
+            ]
             response_warnings.append(
-                f"{len(rejected_targets)} unsupported skill target(s) rejected"
+                "Unsupported skill targets were skipped: " + "; ".join(reasons)
+                if reasons
+                else f"{len(rejected_targets)} unsupported skill target(s) skipped"
             )
     except (AIOperationDeadlineExceeded, PromptSizeError):
         raise
@@ -486,8 +563,13 @@ async def _complete_heavy_rewrite(
     progress: dict[str, str] | None = None,
 ) -> tuple[dict[str, Any], list[Any], list[Any]]:
     """Rewrite any summary or work/project bullets a heavy pass left untouched."""
-    required_paths = _heavy_rewrite_required_paths(original_data)
-    missing_paths = _missing_heavy_rewrite_paths(required_paths, applied_changes)
+    required_paths = _heavy_rewrite_required_paths(original_data, skill_targets)
+    missing_paths = _missing_heavy_rewrite_paths(
+        required_paths,
+        applied_changes,
+        improved_data=improved_data,
+        skill_targets=skill_targets,
+    )
     if not missing_paths:
         return improved_data, applied_changes, rejected_changes
 
@@ -526,15 +608,20 @@ async def _complete_heavy_rewrite(
             logger.warning("Heavy rewrite completion pass failed: %s", e)
             response_warnings.append("Heavy rewrite completion pass failed")
 
-    still_missing = _missing_heavy_rewrite_paths(required_paths, applied_changes)
+    still_missing = _missing_heavy_rewrite_paths(
+        required_paths,
+        applied_changes,
+        improved_data=improved_data,
+        skill_targets=skill_targets,
+    )
     if still_missing:
         logger.warning(
-            "Heavy rewrite incomplete: %d required summary or bullet lines remain unchanged",
+            "Heavy rewrite incomplete: %d mapped skill target(s) remain absent from their evidence lines",
             len(still_missing),
         )
         response_warnings.append(
-            f"Heavy rewrite incomplete: {len(still_missing)} required "
-            "summary or bullet line(s) remain unchanged"
+            f"Heavy rewrite incomplete: {len(still_missing)} mapped skill target(s) "
+            "remain absent from their evidence lines"
         )
     return improved_data, applied_changes, rejected_changes
 
@@ -883,6 +970,7 @@ def _ats_score_model(
             keyword_match_percentage=final_match,
             missing_keywords=kw_analysis.non_injectable_keywords if kw_analysis else [],
             injectable_keywords=kw_analysis.injectable_keywords if kw_analysis else [],
+            language=get_content_language(),
         )
         return ATSScore(
             overall_score=ats_raw["overall_score"],
@@ -926,6 +1014,7 @@ def _validate_confirm_payload(
     improved_data: dict[str, Any],
     *,
     allow_appended_rows: bool = False,
+    allow_restructured_rows: bool = False,
 ) -> None:
     if not original_data:
         logger.warning(
@@ -957,7 +1046,10 @@ def _validate_confirm_payload(
     if mismatches:
         raise ValueError(f"personalInfo fields changed: {', '.join(mismatches)}")
     preservation_violations = validate_confirmed_resume(
-        original_data, improved_data, allow_appended_rows=allow_appended_rows
+        original_data,
+        improved_data,
+        allow_appended_rows=allow_appended_rows,
+        allow_restructured_rows=allow_restructured_rows,
     )
     if preservation_violations:
         raise ValueError(
@@ -1659,8 +1751,19 @@ async def _improve_preview_flow(
     # Rewriting must not add bullets to the entries whose bullet set was chosen.
     fixed_row_sections = SELECTABLE_SECTIONS if bullet_selection is not None else ()
 
-    # Diff-based improvement: generate targeted changes, apply with verification
-    if original_resume_data:
+    # Heavy is a full-document author; other modes retain verified diffs.
+    if original_resume_data and prompt_id == "heavy":
+        improved_data = await rewrite_heavy(
+            original_resume_data,
+            job["content"],
+            job_keywords,
+            language,
+            progress=progress,
+            warnings=response_warnings,
+            fixed_row_sections=fixed_row_sections,
+        )
+        allow_appended_rows = True
+    elif original_resume_data:
         skill_targets = await _plan_skill_targets(
             original_resume_data=original_resume_data,
             job_description=job["content"],
@@ -1686,7 +1789,15 @@ async def _improve_preview_flow(
         progress["stage"] = "apply_resume_diffs"
         improved_data, applied_changes, rejected_changes = apply_diffs(
             original=original_resume_data,
-            changes=diff_result.changes,
+            changes=(
+                [
+                    change
+                    for change in diff_result.changes
+                    if change.action != "add_skill"
+                ]
+                if prompt_id == "heavy"
+                else diff_result.changes
+            ),
             allowed_skill_targets=skill_targets,
             fixed_row_sections=fixed_row_sections,
             allow_bullet_reorder=prompt_id == "heavy",
@@ -1794,7 +1905,7 @@ async def _improve_preview_flow(
     try:
         # Get master resume for alignment validation
         master_data = await _grounding_master_data(resume)
-        if master_data:
+        if master_data and prompt_id != "heavy":
             initial_match = calculate_keyword_match(improved_data, job_keywords)
             refinement_attempted = True
             progress["stage"] = "refine_resume"
@@ -1823,15 +1934,18 @@ async def _improve_preview_flow(
         if refinement_attempted:
             response_warnings.append(REFINEMENT_FAILED_WARNING)
 
-    improved_data, writing = await _run_tailor_writing_loop(
-        improved_data, language, prompt_id, progress
-    )
+    writing = None
+    if prompt_id != "heavy":
+        improved_data, writing = await _run_tailor_writing_loop(
+            improved_data, language, prompt_id, progress
+        )
 
     if original_resume_data:
         improved_data = finalize_ai_resume(
             original_resume_data,
             improved_data,
             allow_appended_rows=allow_appended_rows,
+            allow_restructured_rows=prompt_id == "heavy",
             fixed_row_sections=fixed_row_sections,
         )
         response_warnings.extend(
@@ -1845,7 +1959,6 @@ async def _improve_preview_flow(
                 job_keywords,
             )
 
-    # Keep preview and saved queue results aligned with the ATS title signal.
     improved_data = _set_tailored_headline(improved_data, prompt_id, job_keywords)
 
     if (
@@ -1862,10 +1975,18 @@ async def _improve_preview_flow(
             if limit is not None and final_pages > limit:
                 response_warnings.append(PAGE_FIT_FINAL_OVER_WARNING)
 
+    if prompt_id == "heavy":
+        trace_heavy_decision(
+            "heavy_final",
+            resume=improved_data,
+            **heavy_writing_diagnostics(improved_data, language),
+            **assess_heavy(improved_data, job_keywords),
+        )
+
     progress["stage"] = "register_preview"
     improved_text = json.dumps(improved_data, indent=2)
     preview_hash = _hash_improved_data(improved_data)
-    improvements = generate_improvements(job_keywords)
+    improvements = generate_improvements(job_keywords, language=get_content_language())
     registered_preview = await db.register_preview(
         source_id=request.resume_id,
         job_id=request.job_id,
@@ -2092,8 +2213,11 @@ async def apply_keywords_endpoint(
             status_code=504, detail="Applying keywords timed out. Please try again."
         ) from e
     final = ResumeData.model_validate(
-        finalize_ai_resume(source, forced, allow_appended_rows=True)
+        preserve_heavy(source, forced)
+        if preview["prompt_id"] == "heavy"
+        else finalize_ai_resume(source, forced, allow_appended_rows=True)
     ).model_dump()
+    final = _set_tailored_headline(final, preview["prompt_id"] or "", job_keywords)
     placements = keyword_placements(current, final, keywords)
 
     # The replacement keeps the original preview's input fingerprints, so
@@ -2106,7 +2230,7 @@ async def apply_keywords_endpoint(
             payload_hash=_hash_improved_data(final),
             source_hash=preview["source_hash"],
             job_hash=preview["job_hash"],
-            prompt_id=request.prompt_id or _get_default_prompt_id(),
+            prompt_id=preview["prompt_id"],
             ttl_seconds=settings.preview_ttl_seconds,
             improvements=preview["improvements"],
             source_data=preview["source_data"],
@@ -2194,14 +2318,33 @@ async def improve_resume_confirm_endpoint(
                 raise ValueError(
                     "Original resume data is unavailable; process the source before preview"
                 )
+            heavy = claim.prompt_id == "heavy"
+            validation_source = copy.deepcopy(original)
+            if heavy:
+                role = (job.get("job_keywords") or {}).get("role")
+                if isinstance(role, str) and role.strip():
+                    validation_source["personalInfo"]["title"] = role.strip()
             canonical = ResumeData.model_validate(
-                finalize_ai_resume(original, improved_data, allow_appended_rows=True)
+                preserve_heavy(validation_source, improved_data)
+                if heavy
+                else finalize_ai_resume(
+                    original, improved_data, allow_appended_rows=True
+                )
             ).model_dump()
+            if heavy:
+                canonical["personalInfo"] = copy.deepcopy(
+                    validation_source["personalInfo"]
+                )
             if canonical != improved_data:
                 raise ValueError(
                     "Registered preview no longer satisfies preservation rules"
                 )
-            _validate_confirm_payload(original, improved_data, allow_appended_rows=True)
+            _validate_confirm_payload(
+                validation_source,
+                improved_data,
+                allow_appended_rows=True,
+                allow_restructured_rows=heavy,
+            )
         except ValueError as e:
             logger.warning("Resume confirm rejected: %s", e)
             raise HTTPException(
@@ -2423,8 +2566,18 @@ async def _execute_tailoring_pipeline_inner(
     response_warnings: list[str] = []
     allow_appended_rows = False
 
-    # Diff-based improvement: generate targeted changes, apply with verification
-    if original_resume_data:
+    # Heavy is a full-document author; other modes retain verified diffs.
+    if original_resume_data and effective_prompt_id == "heavy":
+        improved_data = await rewrite_heavy(
+            original_resume_data,
+            job["content"],
+            job_keywords,
+            language,
+            progress=progress,
+            warnings=response_warnings,
+        )
+        allow_appended_rows = True
+    elif original_resume_data:
         _set_pipeline_stage(progress, "plan_skill_targets")
         logger.info("Tailoring job=%s stage=plan_skill_targets started", job_id)
         skill_targets = await _plan_skill_targets(
@@ -2463,7 +2616,15 @@ async def _execute_tailoring_pipeline_inner(
         logger.info("Tailoring job=%s stage=apply_resume_diffs started", job_id)
         improved_data, applied_changes, rejected_changes = apply_diffs(
             original=original_resume_data,
-            changes=diff_result.changes,
+            changes=(
+                [
+                    change
+                    for change in diff_result.changes
+                    if change.action != "add_skill"
+                ]
+                if effective_prompt_id == "heavy"
+                else diff_result.changes
+            ),
             allowed_skill_targets=skill_targets,
             allow_bullet_reorder=effective_prompt_id == "heavy",
             allow_work_title_rewrite=effective_prompt_id == "heavy",
@@ -2572,7 +2733,7 @@ async def _execute_tailoring_pipeline_inner(
     try:
         _set_pipeline_stage(progress, "refine_resume")
         master_data = await _grounding_master_data(resume)
-        if master_data:
+        if master_data and effective_prompt_id != "heavy":
             initial_match = calculate_keyword_match(improved_data, job_keywords)
             refinement_attempted = True
             refinement_result = await refine_resume(
@@ -2599,9 +2760,10 @@ async def _execute_tailoring_pipeline_inner(
         if refinement_attempted:
             response_warnings.append(REFINEMENT_FAILED_WARNING)
 
-    improved_data, _writing = await _run_tailor_writing_loop(
-        improved_data, language, effective_prompt_id, progress=progress
-    )
+    if effective_prompt_id != "heavy":
+        improved_data, _writing = await _run_tailor_writing_loop(
+            improved_data, language, effective_prompt_id, progress=progress
+        )
 
     _set_pipeline_stage(progress, "finalize_resume")
     if original_resume_data:
@@ -2610,6 +2772,7 @@ async def _execute_tailoring_pipeline_inner(
             improved_data,
             allow_review_claims=effective_prompt_id == "heavy",
             allow_appended_rows=allow_appended_rows,
+            allow_restructured_rows=effective_prompt_id == "heavy",
         )
         response_warnings.extend(
             grounding_review_warnings(original_resume_data, improved_data)
@@ -2678,6 +2841,14 @@ async def _execute_tailoring_pipeline_inner(
             if final_pages is None or final_pages > max_pages:
                 response_warnings.append(PAGE_FIT_FINAL_OVER_WARNING)
 
+    if effective_prompt_id == "heavy":
+        trace_heavy_decision(
+            "heavy_final",
+            resume=improved_data,
+            **heavy_writing_diagnostics(improved_data, language),
+            **assess_heavy(improved_data, job_keywords),
+        )
+
     _set_pipeline_stage(progress, "calculate_diff")
     improved_text = json.dumps(improved_data, indent=2)
 
@@ -2688,7 +2859,7 @@ async def _execute_tailoring_pipeline_inner(
     if diff_error:
         response_warnings.append(DIFF_UNAVAILABLE_WARNING)
 
-    improvements = generate_improvements(job_keywords)
+    improvements = generate_improvements(job_keywords, language=get_content_language())
 
     _set_pipeline_stage(progress, "generate_auxiliary_messages")
     (
@@ -3502,6 +3673,7 @@ def _score_tailored_data(
         keyword_match_percentage=calculate_keyword_match(tailored_data, job_keywords),
         missing_keywords=gaps.non_injectable_keywords,
         injectable_keywords=gaps.injectable_keywords,
+        language=get_content_language(),
     )
     score = ATSScore(
         overall_score=raw["overall_score"],

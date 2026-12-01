@@ -26,6 +26,7 @@ class PreviewClaim:
     response: dict[str, Any] | None = None
     improvements: list[dict[str, Any]] | None = None
     source_data: dict[str, Any] | None = None
+    prompt_id: str | None = None
 
 
 def resume_fingerprint(

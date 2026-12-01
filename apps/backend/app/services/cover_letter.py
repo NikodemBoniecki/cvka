@@ -202,6 +202,12 @@ async def generate_resume_title(
         temperature=0.3,
     )
 
-    # Strip quotes and whitespace, truncate to 80 chars
+    # Strip quotes and whitespace, then keep the generated title within the
+    # prompt's limit without cutting through a word or legal company name.
     title = result.strip().strip("\"'")
-    return title[:80]
+    if len(title) > 60:
+        role = title.split("@", maxsplit=1)[0].strip()
+        title = role or title
+    if len(title) > 60:
+        title = title[:60].rsplit(" ", maxsplit=1)[0].rstrip(" @-–—")
+    return title

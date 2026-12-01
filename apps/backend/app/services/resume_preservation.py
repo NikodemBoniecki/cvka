@@ -263,6 +263,7 @@ def _merge_description_rows(
     allow_review_claims: bool,
     allow_appended_rows: bool,
     fixed_rows: bool = False,
+    allow_restructured_rows: bool = False,
 ) -> tuple[list[str], list[str]]:
     source_rows = source_entry.get("description")
     candidate_rows = candidate_entry.get("description")
@@ -274,6 +275,21 @@ def _merge_description_rows(
     )
     source_styles = source_entry.get("descriptionStyles")
     styles = source_styles if isinstance(source_styles, list) else []
+    if allow_restructured_rows and not fixed_rows:
+        if candidate_list and not _novel_numbers(source_text, " ".join(candidate_list)):
+            candidate_styles = candidate_entry.get("descriptionStyles")
+            styles = [
+                candidate_styles[i]
+                if isinstance(candidate_styles, list)
+                and i < len(candidate_styles)
+                and candidate_styles[i] in {"bullet", "plain"}
+                else "bullet"
+                for i in range(len(candidate_list))
+            ]
+            return candidate_list, styles
+        return list(source_rows), [
+            styles[i] if i < len(styles) else "bullet" for i in range(len(source_rows))
+        ]
     available = set(range(len(source_rows)))
     merged_rows: list[str] = []
     merged_styles: list[str] = []
@@ -333,11 +349,29 @@ def _description_contract_preserved(
     candidate_entry: dict[str, Any],
     *,
     allow_appended_rows: bool = False,
+    allow_restructured_rows: bool = False,
 ) -> bool:
     source_rows = source_entry.get("description")
     candidate_rows = candidate_entry.get("description")
     if not isinstance(source_rows, list):
         return True
+    if allow_restructured_rows:
+        return (
+            isinstance(candidate_rows, list)
+            and (bool(candidate_rows) or not source_rows)
+            and all(isinstance(row, str) and row.strip() for row in candidate_rows)
+            and (
+                "descriptionStyles" not in source_entry
+                or (
+                    isinstance(candidate_entry.get("descriptionStyles"), list)
+                    and len(candidate_entry["descriptionStyles"]) == len(candidate_rows)
+                    and all(
+                        style in {"bullet", "plain"}
+                        for style in candidate_entry["descriptionStyles"]
+                    )
+                )
+            )
+        )
     if not isinstance(candidate_rows, list) or len(candidate_rows) < len(source_rows):
         return False
     if not allow_appended_rows and len(candidate_rows) != len(source_rows):
@@ -379,6 +413,7 @@ def _merge_entries(
     allow_review_claims: bool,
     allow_appended_rows: bool,
     fixed_rows: bool = False,
+    allow_restructured_rows: bool = False,
 ) -> list[dict[str, Any]]:
     if not isinstance(source_entries, list):
         return []
@@ -417,6 +452,7 @@ def _merge_entries(
                 allow_review_claims=allow_review_claims,
                 allow_appended_rows=allow_appended_rows,
                 fixed_rows=fixed_rows,
+                allow_restructured_rows=allow_restructured_rows,
             )
             merged["description"] = rows
             if has_style_metadata:
@@ -541,6 +577,7 @@ def finalize_ai_resume(
     allow_review_claims: bool = True,
     allow_appended_rows: bool = False,
     fixed_row_sections: tuple[str, ...] = (),
+    allow_restructured_rows: bool = False,
 ) -> dict[str, Any]:
     """Return a non-mutating AI result that preserves the source contract.
 
@@ -573,6 +610,7 @@ def finalize_ai_resume(
             allow_appended_rows=allow_appended_rows
             and section not in fixed_row_sections,
             fixed_rows=section in fixed_row_sections,
+            allow_restructured_rows=allow_restructured_rows,
         )
     result["additional"] = _merge_additional(
         source.get("additional"), result.get("additional")
@@ -615,6 +653,7 @@ def _entry_bucket_violation(
     section: str,
     *,
     allow_appended_rows: bool,
+    allow_restructured_rows: bool = False,
 ) -> str | None:
     """Validate one identity bucket using the finalizer's content matching."""
     available = set(range(len(source_entries)))
@@ -635,6 +674,7 @@ def _entry_bucket_violation(
             source_entry,
             candidate_entry,
             allow_appended_rows=allow_appended_rows,
+            allow_restructured_rows=allow_restructured_rows,
         ):
             return "descriptions"
     return None
@@ -645,6 +685,7 @@ def validate_confirmed_resume(
     candidate: dict[str, Any],
     *,
     allow_appended_rows: bool = False,
+    allow_restructured_rows: bool = False,
 ) -> list[str]:
     """Return stable source-contract violation codes for a confirm payload."""
     violations: list[str] = []
@@ -670,6 +711,7 @@ def validate_confirmed_resume(
                 candidate_entries,
                 section,
                 allow_appended_rows=allow_appended_rows,
+                allow_restructured_rows=allow_restructured_rows,
             )
             if violation is not None:
                 violations.append(f"{section}.{violation}")

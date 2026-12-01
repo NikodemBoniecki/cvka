@@ -39,3 +39,28 @@ Open <http://localhost:3000>.
 - [CVKA source code and issue tracker](https://github.com/NikodemBoniecki/cvka)
 - [Apache 2.0 license](LICENSE)
 - [Third-party attribution](NOTICE)
+
+### Heavy rewrite behavior
+
+Heavy uses a complete resume draft instead of the diff/skill-plan pipeline. It can
+rewrite, combine, split and expand experience bullets and infer plausible methods,
+tools and transferable tasks from their context. Identity, employment dates,
+education and formal qualifications remain protected. Other strategies retain
+verified diffs. Explicit bullet-selection limits still constrain the selected rows.
+
+The backend generates up to three drafts within the request deadline. Each draft
+is preserved and scored with the same deterministic ATS calculation used by the
+app; missing keywords and writing findings feed the next revision. A draft cannot
+replace the current best if it adds hard writing findings. Otherwise, a higher
+score wins; a tie only wins when it reduces hard findings. An exact repeat stops
+the loop early. ATS phrase matching also tolerates constrained inflectional word
+endings in backend scoring and UI coverage. This is bounded optimization, not a
+guarantee of a perfect score or independent verification of inferred claims.
+Heavy skips the older master-only keyword injector and separate writing rewrite.
+
+With `CAPTURE_HEAVY_PROMPT_TRACES` enabled, private JSONL traces also contain
+`heavy_decision` events: baseline, accepted/rejected candidates, repaired paths,
+selection and final output/score (after page fitting), including hard finding rule
+and path details. Traces and resume data remain gitignored. Preview records persist
+their strategy so confirmation retains heavy restructuring; the nullable column
+is migrated automatically for SQLite/PostgreSQL.

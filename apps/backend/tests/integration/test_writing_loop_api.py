@@ -199,117 +199,64 @@ async def test_heavy_preview_completes_every_bullet_and_allows_job_inferred_skil
     sample_resume: dict[str, Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from app.services import heavy_rewrite
+
     monkeypatch.setattr(resumes_router, "get_content_language", lambda: "en")
-    source = copy.deepcopy(sample_resume)
-    source["personalProjects"][0]["name"] = "Portfolio Website"
-    source["personalProjects"][0]["description"][0] = (
-        "Designed and built a responsive portfolio website interface"
-    )
-    resume_id, job_id = await _master_and_job(source)
-
-    async def generate_diffs(**kwargs: Any) -> SimpleNamespace:
-        current = kwargs["original_resume_data"]
-        if kwargs.get("required_paths"):
-            changes = []
-            for path in kwargs["required_paths"]:
-                section, index_and_field = path.split("[", 1)
-                entry_index = int(index_and_field.split("]", 1)[0])
-                row_index = int(index_and_field.rsplit("[", 1)[1].rstrip("]"))
-                original = current[section][entry_index]["description"][row_index]
-                changes.append(
-                    ResumeChange(
-                        path=path,
-                        action="replace",
-                        original=original,
-                        value=f"{original}, reframed for the target role",
-                        reason="Completion pass rewrites this source bullet",
-                    )
-                )
-            return SimpleNamespace(changes=changes)
-        return SimpleNamespace(
-            changes=[
-                ResumeChange(
-                    path="summary",
-                    action="replace",
-                    original=current["summary"],
-                    value="Senior backend engineer with 6 years of experience, positioned for the target role.",
-                    reason="Repositioned for the role",
-                ),
-                ResumeChange(
-                    path="additional.technicalSkills",
-                    action="add_skill",
-                    original=None,
-                    value="Figma",
-                    reason="Required by the job and allowed as a heavy-mode inference",
-                ),
-            ]
-        )
-
-    async def identity_writing(data: dict[str, Any], **_: Any) -> SimpleNamespace:
-        return SimpleNamespace(data=data, report=None)
-
+    resume_id, job_id = await _master_and_job(sample_resume)
+    source = (await isolated_db.get_resume(resume_id))["processed_data"]
+    draft = copy.deepcopy(source)
+    draft["summary"] = "Builds Python APIs and designs workflows with Figma."
+    draft["additional"]["technicalSkills"].append("Figma")
+    for section in ("workExperience", "personalProjects"):
+        for entry in draft[section]:
+            entry["description"] = [" ".join(entry["description"])]
+    model = AsyncMock(return_value=draft)
+    monkeypatch.setattr(heavy_rewrite, "complete_json", model)
     with (
         patch(
             "app.routers.resumes.extract_job_keywords",
-            new_callable=AsyncMock,
-            return_value={"keywords": ["Figma"], "required_skills": ["Figma"]},
+            AsyncMock(
+                return_value={"role": "Product Engineer", "required_skills": ["Figma"]}
+            ),
         ),
+        patch("app.routers.resumes.generate_resume_diffs", AsyncMock()) as diffs,
+        patch("app.routers.resumes.generate_skill_target_plan", AsyncMock()) as planner,
         patch(
-            "app.routers.resumes.generate_skill_target_plan",
-            new_callable=AsyncMock,
-            return_value={
-                "target_skills": [
-                    {
-                        "skill": "Figma",
-                        "resume_label": "Figma",
-                        "category": "technical",
-                        "reason": "The portfolio website design work supports practical interface-design exposure",
-                        "evidence_paths": ["personalProjects[0].description[0]"],
-                        "evidence_bullet": (
-                            "Designed the responsive portfolio website interface using Figma"
-                        ),
-                    }
-                ],
-                "strategy_notes": "Figma inferred from the cited website interface task",
-            },
+            "app.routers.resumes._generate_auxiliary_messages",
+            AsyncMock(return_value=(None, None, None, None, [])),
         ),
-        patch(
-            "app.routers.resumes.generate_resume_diffs",
-            new_callable=AsyncMock,
-            side_effect=generate_diffs,
-        ) as diff_mock,
-        patch(
-            "app.routers.resumes.refine_resume",
-            new_callable=AsyncMock,
-            side_effect=RuntimeError("refinement disabled for test"),
-        ) as refine_mock,
-        patch("app.routers.resumes.run_writing_loop", side_effect=identity_writing),
     ):
         async with _client() as client:
             response = await client.post(
                 "/api/v1/resumes/improve/preview",
                 json={"resume_id": resume_id, "job_id": job_id, "prompt_id": "heavy"},
             )
-
-    assert response.status_code == 200, response.text
-    data = response.json()["data"]
-    result = data["resume_preview"]
-    assert result["summary"] != source["summary"]
-    assert "Figma" in result["additional"]["technicalSkills"]
-    assert (
-        refine_mock.await_args.kwargs["config"].enable_master_alignment_check is False
-    )
-    assert diff_mock.await_count == 3
-    assert len(diff_mock.await_args_list[1].kwargs["required_paths"]) == 4
-    assert len(diff_mock.await_args_list[2].kwargs["required_paths"]) == 3
-    for section in ("workExperience", "personalProjects"):
-        for source_entry, result_entry in zip(source[section], result[section]):
-            assert all(
-                before != after
-                for before, after in zip(
-                    source_entry["description"], result_entry["description"]
-                )
+            assert response.status_code == 200, response.text
+            data = response.json()["data"]
+            result = data["resume_preview"]
+            assert result["summary"] == draft["summary"]
+            assert "Figma" in result["additional"]["technicalSkills"]
+            assert len(result["workExperience"][0]["description"]) == 1
+            assert result["personalInfo"]["title"] == "Product Engineer"
+            confirm = await client.post(
+                "/api/v1/resumes/improve/confirm",
+                json={
+                    "resume_id": resume_id,
+                    "job_id": job_id,
+                    "preview_id": data["preview_id"],
+                    "improved_data": result,
+                    "improvements": data["improvements"],
+                },
             )
+            assert confirm.status_code == 200, confirm.text
+    stored = await isolated_db.get_resume(confirm.json()["data"]["resume_id"])
+    assert (
+        stored["processed_data"]["workExperience"][0]["description"]
+        == result["workExperience"][0]["description"]
+    )
+    assert model.await_count >= 2
+    diffs.assert_not_awaited()
+    planner.assert_not_awaited()
 
 
 async def test_heavy_queue_completes_every_required_rewrite(
@@ -317,6 +264,8 @@ async def test_heavy_queue_completes_every_required_rewrite(
     sample_resume: dict[str, Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from app.services import heavy_rewrite
+
     monkeypatch.setattr(resumes_router, "get_content_language", lambda: "en")
     source = copy.deepcopy(sample_resume)
     source["workExperience"][0]["description"][0] = (
@@ -332,124 +281,42 @@ async def test_heavy_queue_completes_every_required_rewrite(
     await isolated_db.create_queue_item(
         "heavy-queue-item",
         resume["resume_id"],
-        "Junior security operations role",
+        "Security operations",
         rate_limit_seconds=0,
         prompt_id="heavy",
     )
-
-    async def generate_diffs(**kwargs: Any) -> SimpleNamespace:
-        current = kwargs["original_resume_data"]
-        if not kwargs.get("required_paths"):
-            return SimpleNamespace(
-                changes=[
-                    ResumeChange(
-                        path="additional.technicalSkills",
-                        action="add_skill",
-                        original=None,
-                        value="Elastic SIEM",
-                        reason="Relevant target skill for the security role",
-                    )
-                ]
-            )
-        changes = []
-        for path in kwargs.get("required_paths", []):
-            if path == "summary":
-                original = current["summary"]
-            else:
-                section, remainder = path.split("[", 1)
-                entry_index, remainder = remainder.split("]", 1)
-                row_index = remainder.removeprefix(".description[").removesuffix("]")
-                original = current[section][int(entry_index)]["description"][
-                    int(row_index)
-                ]
-            changes.append(
-                ResumeChange(
-                    path=path,
-                    action="replace",
-                    original=original,
-                    value=f"{original}, reframed for the target role",
-                    reason="Complete the requested heavy rewrite",
-                )
-            )
-        return SimpleNamespace(changes=changes)
-
-    async def identity_writing(data: dict[str, Any], **_: Any) -> SimpleNamespace:
-        return SimpleNamespace(data=data, report=None)
-
+    draft = copy.deepcopy(source)
+    draft["summary"] = (
+        "Builds Python services and monitors infrastructure with Elastic SIEM."
+    )
+    draft["additional"]["technicalSkills"].append("Elastic SIEM")
+    draft["workExperience"][0]["description"] = [
+        " ".join(draft["workExperience"][0]["description"])
+    ]
+    monkeypatch.setattr(heavy_rewrite, "complete_json", AsyncMock(return_value=draft))
     with (
         patch(
             "app.routers.resumes.extract_job_keywords",
-            new_callable=AsyncMock,
-            return_value={
-                "keywords": ["Linux", "Elastic SIEM"],
-                "required_skills": ["Linux"],
-                "preferred_skills": ["Elastic SIEM"],
-            },
+            AsyncMock(return_value={"required_skills": ["Elastic SIEM"]}),
         ),
-        patch(
-            "app.routers.resumes.generate_skill_target_plan",
-            new_callable=AsyncMock,
-            return_value={
-                "target_skills": [
-                    {
-                        "skill": "Elastic SIEM",
-                        "resume_label": "Elastic SIEM",
-                        "category": "technical",
-                        "reason": "Security alert investigation in an IT context",
-                        "evidence_paths": ["workExperience[0].description[0]"],
-                        "evidence_bullet": (
-                            "Investigated Linux server alerts using Elastic SIEM and "
-                            "documented security issues"
-                        ),
-                    }
-                ],
-                "strategy_notes": "Focus on relevant infrastructure skills",
-            },
-        ),
-        patch(
-            "app.routers.resumes.generate_resume_diffs",
-            new_callable=AsyncMock,
-            side_effect=generate_diffs,
-        ) as diff_mock,
-        patch(
-            "app.routers.resumes.refine_resume",
-            new_callable=AsyncMock,
-            side_effect=RuntimeError("refinement disabled for test"),
-        ),
-        patch("app.routers.resumes.run_writing_loop", side_effect=identity_writing),
+        patch("app.routers.resumes.generate_resume_diffs", AsyncMock()) as diffs,
         patch(
             "app.routers.resumes._generate_auxiliary_messages",
-            new_callable=AsyncMock,
-            return_value=(None, None, None, None, []),
+            AsyncMock(return_value=(None, None, None, None, [])),
         ),
         patch(
             "app.routers.resumes.generate_resume_title",
-            new_callable=AsyncMock,
-            return_value="Junior Security Operations",
+            AsyncMock(return_value="Security operations"),
         ),
     ):
         await queue_worker.QueueManager().drain()
-
     item = await isolated_db.get_queue_item("heavy-queue-item")
     assert item is not None and item["status"] == "completed"
-    assert diff_mock.await_count == 3
-    assert any(
-        target["skill"] == "Elastic SIEM"
-        for target in diff_mock.await_args_list[0].kwargs["skill_targets"]
-    )
     result = await isolated_db.get_resume(item["tailored_resume_id"])
-    assert result is not None
-    tailored = result["processed_data"]
-    assert tailored["summary"] != source["summary"]
-    assert "Elastic SIEM" in tailored["additional"]["technicalSkills"]
-    for section in ("workExperience", "personalProjects"):
-        for source_entry, result_entry in zip(source[section], tailored[section]):
-            assert all(
-                before != after
-                for before, after in zip(
-                    source_entry["description"], result_entry["description"]
-                )
-            )
+    assert result["processed_data"]["summary"] == draft["summary"]
+    assert "Elastic SIEM" in result["processed_data"]["additional"]["technicalSkills"]
+    assert len(result["processed_data"]["workExperience"][0]["description"]) == 1
+    diffs.assert_not_awaited()
 
 
 async def test_heavy_mode_is_an_offered_prompt_option(isolated_db: Any) -> None:

@@ -8,10 +8,10 @@ tests/unit/test_writing_rubric_parity.py keeps the two in sync.
 WRITING_RUBRIC = """- Start every bullet with a strong action verb in the past tense (present tense for a current role). Never open with "Responsible for", "Helped with", "Assisted in", "Involved in", "Participated in", "Worked on" or "Tasked with".
 - Lead with the action, not its purpose. In Polish, do not start a bullet with "Aby...", "Żeby...", "W celu..." or "Po to, by..."; put the action first and retain the purpose or result only when the source supports it.
 - Keep one grammatical voice throughout the resume, following the style used by most existing bullets. In Polish, both impersonal noun phrases ("Tworzenie raportów") and first-person past-tense verbs ("Tworzyłem raporty") are valid; do not mix them or convert a first-person source to impersonal phrasing.
-- Shape each bullet as Challenge, Action, Result: the situation, what the candidate did, and what changed because of it.
-- State the result. Keep every number in the source exactly. Never invent a number, percentage, amount, count or time saved, and never add size words ("significantly", "dramatically", "greatly") the source does not use.
-- When the source has no number, state the result through scope and outcome the source already gives: who used the work, what it replaced, what it made possible, how often it ran.
+- Build each bullet around the action and its object. Include a concrete result when the source provides one; a technical mechanism, operational standard, or concrete deliverable is itself a sufficient outcome when no further impact is stated.
+- Keep every number in the source exactly. Never invent a number, percentage, amount, count, time saved, or qualitative impact, and never add size words ("significantly", "dramatically", "greatly") the source does not use.
 - Keep every fact: each number, name, product, tool, skill and outcome in the original stays in the rewrite. Add none.
+- Do not append generic purpose or benefit clauses (such as "so users can make informed decisions") unless that specific result is supported by the source. Keep bullets dense and free of filler.
 - One idea per bullet, at most about 35 words. Avoid first-person pronouns in English ("I", "my"); this does not prohibit consistent Polish first-person verb forms used in the source.
 - No em dashes ("—") or double hyphens ("--"). Use a comma, a semicolon or a new sentence.
 - Avoid stock phrases such as "spearheaded", "leveraged", "orchestrated", "utilized", "synergy", "cutting-edge" and "results-driven"."""
@@ -22,9 +22,11 @@ Rubric:
 {rubric}
 
 For each line, decide:
-- "no_outcome": true when the line states an activity but no result, outcome or scope at all (a number is NOT required; "used by the support team daily" is an outcome).
+- "no_outcome": true only when the line names an activity but gives no result, scope, technical mechanism, operational standard, or concrete deliverable. A stated tool or mechanism, such as configuring an endpoint or documenting a deployment, is enough; a number is NOT required.
 - "weak_opener": true when the line opens with a phrase that describes proximity to work instead of the work ("Responsible for", "Helped with", "Worked on", or the same idea in {output_language}).
 - "note": one short, specific suggestion in {output_language}, at most 20 words. Suggest asking the candidate for a number only as a question, never a made-up figure.
+
+Do not flag a line merely because it lacks an impact metric or a separate "what changed" clause when it already identifies its mechanism, standard, scope, or deliverable.
 
 List only lines that break the rubric. Copy each path exactly.
 
@@ -46,10 +48,11 @@ Rubric:
 Hard rules:
 1. Rewrite only the listed paths. Copy each path and its original text exactly.
 2. Every number, name, product, tool and skill in the original line must appear in your rewrite. Add no new ones.
-3. Never invent a metric. If the line has no number, state the outcome or scope the line already implies, or leave the result qualitative.
+3. Never invent a metric, impact, or result. A technical mechanism, operational standard, scope, or concrete deliverable is a sufficient outcome; do not add a generic purpose or benefit clause to make the line sound more complete.
 4. Write in {output_language}.
 5. Start each bullet with the action itself, not a purpose clause such as Polish "Aby...". Use the same grammatical voice as most existing bullets; Polish first-person past-tense verbs are valid when used consistently.
 6. The summary stays a summary: 2 to 4 sentences, no bullet points.
+7. Rebuild the sentence from its action and object. Keep it concise, direct, and free of appended keyword tails or soft explanatory clauses.
 {mode_rule}
 Context (the full resume, for tone and facts only):
 {resume}
@@ -64,7 +67,7 @@ Output this exact JSON:
   ]
 }}"""
 
-WRITING_HEAVY_MODE_RULE = "6. Heavy rewrite: you may restructure each line fully into Challenge, Action, Result, as long as rules 2 and 3 hold.\n"
+WRITING_HEAVY_MODE_RULE = "8. Heavy rewrite: rebuild the line fully around the action, its object, and the strongest supported mechanism, standard, deliverable, or result. Do not add a generic outcome clause.\n"
 
 KEYWORD_PLACEMENT_PROMPT = """Work the listed job keywords into this resume. The candidate confirmed each keyword is true for them. Output only JSON.
 

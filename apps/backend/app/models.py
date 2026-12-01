@@ -138,6 +138,8 @@ class TailoringPreview(Base):
     # Condensed source used by harness bullet selection; NULL = full source.
     source_data: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
+    prompt_id: Mapped[str | None] = mapped_column(String, nullable=True)
+
     preview_id: Mapped[str] = mapped_column(String, primary_key=True)
     source_id: Mapped[str] = mapped_column(String, index=True)
     job_id: Mapped[str] = mapped_column(String, index=True)

@@ -14,7 +14,7 @@ from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.schema import CreateColumn
 
-from app.models import Base, Improvement, QueueItem, Resume
+from app.models import Base, Improvement, QueueItem, Resume, TailoringPreview
 
 __all__ = [
     "Base",
@@ -124,6 +124,7 @@ def _init_postgres(engine: Engine, schema: str | None) -> None:
         _add_missing_column(conn, Improvement.__table__.c.forced_keywords, schema)
         _add_missing_column(conn, Resume.__table__.c.template_settings, schema)
         _add_missing_column(conn, QueueItem.__table__.c.source_url, schema)
+        _add_missing_column(conn, TailoringPreview.__table__.c.prompt_id, schema)
 
 
 def init_models_sync(engine: Engine, schema: str | None = None) -> None:
@@ -167,6 +168,7 @@ def init_models_sync(engine: Engine, schema: str | None = None) -> None:
         _add_missing_column(conn, Improvement.__table__.c.forced_keywords)
         _add_missing_column(conn, Resume.__table__.c.template_settings)
         _add_missing_column(conn, QueueItem.__table__.c.source_url)
+        _add_missing_column(conn, TailoringPreview.__table__.c.prompt_id)
 
         preview_columns = (
             conn.exec_driver_sql("PRAGMA table_info(tailoring_previews)")
