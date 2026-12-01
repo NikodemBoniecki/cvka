@@ -27,6 +27,28 @@ class TestApplyDiffsReplace:
         assert len(rejected) == 0
         assert result["summary"] == "Updated summary text."
 
+    def test_work_title_rewrite_is_limited_to_heavy_strategy(self, sample_resume):
+        original_title = sample_resume["workExperience"][0]["title"]
+        change = ResumeChange(
+            path="workExperience[0].title",
+            action="replace",
+            original=original_title,
+            value=f"Professional equivalent ({original_title})",
+            reason="Clarifies the documented role for ATS matching",
+        )
+
+        unchanged, applied, rejected = apply_diffs(sample_resume, [change])
+        assert unchanged["workExperience"][0]["title"] == original_title
+        assert applied == []
+        assert rejected == [change]
+
+        rewritten, applied, rejected = apply_diffs(
+            sample_resume, [change], allow_work_title_rewrite=True
+        )
+        assert rewritten["workExperience"][0]["title"] == change.value
+        assert applied == [change]
+        assert rejected == []
+
     def test_replace_description_bullet(self, sample_resume):
         original_bullet = sample_resume["workExperience"][0]["description"][1]
         changes = [

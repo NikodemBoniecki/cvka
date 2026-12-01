@@ -128,12 +128,14 @@ def _validate_skill_plan_result(result: dict[str, Any]) -> dict[str, Any]:
             skill = target.strip()
             resume_label = skill
             reason = ""
+            category = "technical"
         elif isinstance(target, dict):
             raw_skill = target.get("skill")
             raw_resume_label = target.get("resume_label", raw_skill)
             raw_reason = target.get("reason", "")
             raw_evidence_paths = target.get("evidence_paths", [])
             raw_evidence_bullet = target.get("evidence_bullet", "")
+            raw_category = target.get("category", "technical")
             if (
                 not isinstance(raw_skill, str)
                 or not isinstance(raw_resume_label, str)
@@ -141,6 +143,7 @@ def _validate_skill_plan_result(result: dict[str, Any]) -> dict[str, Any]:
                 or not isinstance(raw_evidence_paths, list)
                 or any(not isinstance(path, str) for path in raw_evidence_paths)
                 or not isinstance(raw_evidence_bullet, str)
+                or raw_category not in {"technical", "soft"}
             ):
                 raise ValueError(
                     "Skill targets require text skill, resume_label and reason fields"
@@ -148,6 +151,7 @@ def _validate_skill_plan_result(result: dict[str, Any]) -> dict[str, Any]:
             skill = raw_skill.strip()
             resume_label = raw_resume_label.strip()
             reason = raw_reason.strip()
+            category = raw_category
             evidence_paths = [
                 path.strip() for path in raw_evidence_paths if path.strip()
             ]
@@ -163,6 +167,7 @@ def _validate_skill_plan_result(result: dict[str, Any]) -> dict[str, Any]:
             {
                 "skill": skill,
                 "resume_label": resume_label or skill,
+                "category": category,
                 "reason": reason,
                 "evidence_paths": evidence_paths,
                 "evidence_bullet": evidence_bullet,
@@ -215,6 +220,7 @@ _PATH_SEGMENT_RE = re.compile(r"([a-zA-Z_]+)(?:\[(\d+)\])?")
 # Allowed path patterns — only these can be modified by diffs
 _ALLOWED_PATH_PATTERNS = [
     re.compile(r"^summary$"),
+    re.compile(r"^workExperience\[\d+\]\.title$"),
     re.compile(r"^workExperience\[\d+\]\.description(\[\d+\])?$"),
     re.compile(r"^personalProjects\[\d+\]\.description(\[\d+\])?$"),
     # Education description is a single string (Education.description: str | None),
@@ -263,6 +269,8 @@ def _is_path_allowed(path: str) -> bool:
 
 def _is_path_blocked(path: str) -> bool:
     """Check if a path matches any blocked pattern."""
+    if re.fullmatch(r"workExperience\[\d+\]\.title", path):
+        return False
     for prefix in _BLOCKED_PATH_PREFIXES:
         if (
             path == prefix
@@ -449,6 +457,7 @@ def apply_diffs(
     *,
     fixed_row_sections: tuple[str, ...] = (),
     allow_bullet_reorder: bool = False,
+    allow_work_title_rewrite: bool = False,
     require_skill_evidence: bool = False,
 ) -> tuple[dict[str, Any], list[ResumeChange], list[ResumeChange]]:
     """Apply verified diffs to original resume.
@@ -498,6 +507,14 @@ def apply_diffs(
         # Gate 2: Path must not be blocked
         if _is_path_blocked(path):
             logger.info("Diff rejected (blocked path): %s", path)
+            rejected.append(change)
+            continue
+
+        if (
+            re.fullmatch(r"workExperience\[\d+\]\.title", path)
+            and not allow_work_title_rewrite
+        ):
+            logger.info("Diff rejected (title changes require heavy rewrite): %s", path)
             rejected.append(change)
             continue
 
@@ -819,6 +836,8 @@ def _skill_targets_with_rewritten_evidence(
     for target in skill_targets:
         if not isinstance(target, dict):
             continue
+        if target.get("category", "technical") == "soft":
+            continue
         skill = str(target.get("skill", "")).strip()
         resume_label = str(target.get("resume_label", skill)).strip() or skill
         evidence_paths = target.get("evidence_paths", [])
@@ -858,11 +877,12 @@ def complete_heavy_skill_evidence(
     for target in skill_targets:
         skill = str(target.get("skill", "")).strip()
         resume_label = str(target.get("resume_label", skill)).strip() or skill
+        category = target.get("category", "technical")
         evidence_paths = target.get("evidence_paths", [])
         evidence_bullet = str(target.get("evidence_bullet", "")).strip()
         if not skill or not evidence_bullet:
             continue
-        if not (
+        if category != "soft" and not (
             skill_phrase_matches(skill, evidence_bullet)
             or skill_phrase_matches(resume_label, evidence_bullet)
         ):
@@ -925,7 +945,7 @@ def complete_heavy_skill_evidence(
                 reason=f"Naturally integrates {skill} into existing evidence",
             )
         )
-        if not any(
+        if category != "soft" and not any(
             skill_phrase_matches(skill, existing)
             or skill_phrase_matches(resume_label, existing)
             for existing in current_skills
@@ -981,6 +1001,8 @@ def verify_diff_result(
     result: dict[str, Any],
     applied_changes: list[ResumeChange],
     job_keywords: dict[str, Any],
+    *,
+    allow_work_title_rewrite: bool = False,
 ) -> list[str]:
     """Local quality checks on the diff result. Returns list of warnings.
 
@@ -1008,8 +1030,11 @@ def verify_diff_result(
             )
 
     # Check 3: Identity fields unchanged
+    work_identity_fields = ["company"]
+    if not allow_work_title_rewrite:
+        work_identity_fields.append("title")
     for key, id_fields in [
-        ("workExperience", ["company", "title"]),
+        ("workExperience", work_identity_fields),
         ("education", ["institution", "degree"]),
     ]:
         orig_entries = original.get(key, [])
@@ -1351,11 +1376,17 @@ def verify_skill_target_plan(
             reason = ""
             evidence_paths: list[str] = []
             evidence_bullet = ""
+            category = "technical"
         elif isinstance(target, dict):
             skill = str(target.get("skill", "")).strip()
             resume_label = str(target.get("resume_label", skill)).strip() or skill
             reason = str(target.get("reason", "")).strip()
             evidence_bullet = str(target.get("evidence_bullet", "")).strip()
+            category = (
+                target.get("category", "technical")
+                if target.get("category", "technical") in {"technical", "soft"}
+                else "technical"
+            )
             raw_evidence_paths = target.get("evidence_paths", [])
             evidence_paths = (
                 [path for path in raw_evidence_paths if isinstance(path, str)]
@@ -1397,25 +1428,6 @@ def verify_skill_target_plan(
                 verified_evidence_paths.append(path)
                 source_evidence_text.append(evidence)
 
-        if (
-            require_experience_evidence
-            and verified_evidence_paths
-            and not evidence_bullet
-            and not any(
-                skill_phrase_matches(skill, text)
-                or skill_phrase_matches(resume_label, text)
-                for text in source_evidence_text
-            )
-        ):
-            rejected.append(
-                {
-                    "skill": skill,
-                    "source": "missing_evidence_bullet",
-                    "reason": "No supporting rewrite or new bullet was supplied",
-                }
-            )
-            continue
-
         existing_skill = original_skills.get(skill_key) or next(
             (
                 value
@@ -1429,6 +1441,7 @@ def verify_skill_target_plan(
                 {
                     "skill": skill,
                     "resume_label": existing_skill,
+                    "category": category,
                     "source": "existing",
                     "reason": reason or "Already present in resume skills",
                     "evidence_paths": verified_evidence_paths,
@@ -1453,6 +1466,7 @@ def verify_skill_target_plan(
                 {
                     "skill": jd_skills[skill_key],
                     "resume_label": resume_label,
+                    "category": category,
                     "source": (
                         "jd_added_with_experience_evidence"
                         if require_experience_evidence
@@ -1472,6 +1486,7 @@ def verify_skill_target_plan(
                 {
                     "skill": skill,
                     "resume_label": resume_label,
+                    "category": category,
                     "source": "contextual_inference",
                     "reason": reason or "Plausibly inferred from the mapped entry",
                     "evidence_paths": verified_evidence_paths,
@@ -1483,6 +1498,7 @@ def verify_skill_target_plan(
                 {
                     "skill": skill,
                     "resume_label": resume_label,
+                    "category": category,
                     "source": "supported_by_resume",
                     "reason": reason or "Appears in the existing resume content",
                     "evidence_paths": verified_evidence_paths,
@@ -1494,6 +1510,7 @@ def verify_skill_target_plan(
                 {
                     "skill": skill,
                     "resume_label": resume_label,
+                    "category": category,
                     "source": "unsupported",
                     "reason": reason or "Not found in resume or job keywords",
                 }
@@ -1520,6 +1537,18 @@ async def generate_skill_target_plan(
     sanitized_jd = _sanitize_user_input(job_description)
     prompt = SKILL_TARGET_PLAN_PROMPT.format(
         output_language=output_language,
+        inference_policy=(
+            "The candidate authorizes practical inference for skills requested in the JD. "
+            "Use only skills in required_skills, preferred_skills, or JD keywords; map each "
+            "to an existing non-empty work/project bullet whose duties or project context "
+            "support it. A common tool is a hypothesis, not proof: phrase it as basic or "
+            "practical exposure unless the source supports more. Never infer a skill solely "
+            "from an employer name or broad industry label."
+        ),
+        contextual_hints=json.dumps(
+            _contextual_skill_hints(original_resume_data, job_keywords),
+            ensure_ascii=False,
+        ),
         existing_skills=json.dumps(existing_skills, ensure_ascii=False),
         job_keywords=_prepare_keywords_for_prompt(job_keywords),
         job_description=sanitized_jd,
@@ -1557,6 +1586,7 @@ def _prepare_skill_targets_for_prompt(
         if not skill:
             continue
         source = str(target.get("source", "unknown")).strip() or "unknown"
+        category = str(target.get("category", "technical")).strip() or "technical"
         reason = str(target.get("reason", "")).strip()
         suffix = f": {reason}" if reason else ""
         evidence_paths = target.get("evidence_paths", [])
@@ -1573,8 +1603,235 @@ def _prepare_skill_targets_for_prompt(
             if normalize_skill_key(resume_label) != normalize_skill_key(skill)
             else ""
         )
-        lines.append(f"- {skill}{label} ({source}){suffix}{evidence}{planned_bullet}")
+        lines.append(
+            f"- {skill}{label} [{category}] ({source}){suffix}{evidence}{planned_bullet}"
+        )
     return "\n".join(lines) if lines else "No verified skill targets."
+
+
+def _contextual_skill_hints(
+    resume_data: dict[str, Any], job_keywords: dict[str, Any]
+) -> list[dict[str, str]]:
+    """Suggest JD skills whose practical use is supported by a concrete entry."""
+    requested = [
+        value
+        for field in ("required_skills", "preferred_skills", "keywords")
+        for value in (job_keywords.get(field) or [])
+        if isinstance(value, str) and value.strip()
+    ]
+    contexts = {
+        "office/admin/reporting": (
+            "office",
+            "administr",
+            "schedule",
+            "coordinat",
+            "report",
+            "document",
+            "budget",
+            "event",
+            "biur",
+            "administrac",
+            "harmonogram",
+            "koordyn",
+            "raport",
+            "dokument",
+            "budzet",
+            "zestawien",
+            "arkusz",
+            "ewidencj",
+            "wprowadzanie danych",
+            "obieg dokument",
+        ),
+        "website/design": (
+            "website",
+            "web site",
+            "landing page",
+            "ui",
+            "ux",
+            "design",
+            "prototype",
+            "figma",
+            "frontend",
+            "front-end",
+            "stron internetow",
+            "strony internetow",
+            "witryn",
+            "projekt interfejs",
+            "projektowanie interfejs",
+            "makiet",
+        ),
+        "IT/systems/infrastructure": (
+            "technical support",
+            "system administr",
+            "system operacyj",
+            "server",
+            "network",
+            "linux",
+            "cybersecurity",
+            "devops",
+            "infrastructure",
+            "command line",
+            "troubleshoot",
+            "administracja system",
+            "administrowan",
+            "serwer",
+            "konfiguracj sieci",
+            "infrastruktur",
+            "linux",
+            "wiersz polecen",
+            "technical support",
+        ),
+        "data/reporting": (
+            "report",
+            "analysis of data",
+            "data analysis",
+            "dashboard",
+            "spreadsheet",
+            "excel",
+            "sql",
+            "power query",
+            "power bi",
+            "raport",
+            "zestawien",
+            "arkusz",
+            "excel",
+            "analiza danych",
+            "analizę danych",
+            "praca na zbiorach danych",
+            "zbiory danych",
+        ),
+        "data transformation": (
+            "power query",
+            "data transformation",
+            "data cleansing",
+            "data cleaning",
+            "etl",
+            "przeksztalcanie danych",
+            "czyszczenie danych",
+            "laczenie zbiorow danych",
+        ),
+        "bi/dashboard": (
+            "power bi",
+            "dashboard",
+            "data visualization",
+            "kpi dashboard",
+            "pulpit menedzerski",
+            "wizualizacja danych",
+            "kokpit zarzadc",
+        ),
+        "database/query": (
+            "sql",
+            "database query",
+            "relational database",
+            "baza danych",
+            "baz danych",
+            "zapytania sql",
+        ),
+        "automation": (
+            "automation",
+            "automate",
+            "workflow",
+            "ai tool",
+            "artificial intelligence",
+            "process improvement",
+            "automatyzac",
+            "automatyz",
+            "usprawnianie proces",
+            "obieg dokument",
+        ),
+        "security/siem": (
+            "cybersecurity",
+            "security operations",
+            "siem",
+            "incident response",
+            "security alert",
+            "cyberbezpieczen",
+            "bezpieczenstwo informatycz",
+            "incydent bezpieczen",
+            "alert bezpieczen",
+            "soc ",
+        ),
+    }
+    skill_context = {
+        "microsoft office": ("office/admin/reporting",),
+        "ms office": ("office/admin/reporting",),
+        "excel": ("office/admin/reporting", "data/reporting"),
+        "power query": ("data transformation",),
+        "power bi": ("bi/dashboard",),
+        "sql": ("database/query",),
+        "figma": ("website/design",),
+        "html": ("website/design",),
+        "css": ("website/design",),
+        "linux": ("IT/systems/infrastructure",),
+        "networking": ("IT/systems/infrastructure",),
+        "troubleshooting": ("IT/systems/infrastructure",),
+        "elastic siem": ("security/siem",),
+        "power automate": ("automation",),
+        "ai agents": ("automation",),
+        "automation": ("automation",),
+    }
+    hints: list[dict[str, str]] = []
+    for section in ("workExperience", "personalProjects"):
+        entries = resume_data.get(section)
+        if not isinstance(entries, list):
+            continue
+        for index, entry in enumerate(entries):
+            if not isinstance(entry, dict):
+                continue
+            description = entry.get("description", [])
+            rows = description if isinstance(description, list) else [description]
+            for row_index, row in enumerate(rows):
+                if not isinstance(row, str) or not row.strip():
+                    continue
+                context = " ".join(
+                    str(value)
+                    for value in [entry.get("title", ""), entry.get("name", ""), row]
+                ).casefold()
+                categories = [
+                    label
+                    for label, terms in contexts.items()
+                    if any(term in context for term in terms)
+                ]
+                if categories:
+                    for skill in requested:
+                        normalized = normalize_skill_key(skill)
+                        relevant_categories = next(
+                            (
+                                labels
+                                for term, labels in skill_context.items()
+                                if term in normalized
+                            ),
+                            (),
+                        )
+                        supported = [
+                            category
+                            for category in categories
+                            if category in relevant_categories
+                        ]
+                        if supported:
+                            hints.append(
+                                {
+                                    "skill": skill,
+                                    "evidence_path": (
+                                        f"{section}[{index}].description[{row_index}]"
+                                    ),
+                                    "context": ", ".join(supported),
+                                }
+                            )
+    deduplicated: dict[tuple[str, str], dict[str, str]] = {}
+    for hint in hints:
+        key = (
+            normalize_skill_key(hint["skill"]),
+            hint["evidence_path"],
+        )
+        existing = deduplicated.get(key)
+        if existing is None:
+            deduplicated[key] = hint
+            continue
+        contexts_for_path = set(existing["context"].split(", "))
+        contexts_for_path.update(hint["context"].split(", "))
+        existing["context"] = ", ".join(sorted(contexts_for_path))
+    return list(deduplicated.values())
 
 
 async def improve_resume(

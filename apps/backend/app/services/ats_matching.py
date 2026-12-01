@@ -40,6 +40,43 @@ _PROFICIENCY_LEVELS: tuple[tuple[re.Pattern[str], str], ...] = (
 # Polish label even when an extractor or ATS query uses English.
 _SKILL_EQUIVALENTS: tuple[tuple[str, ...], ...] = (
     (
+        "work organization",
+        "work organisation",
+        "organization of work",
+        "organisation of work",
+        "good work organization",
+        "good work organisation",
+        "organizacja pracy",
+        "dobra organizacja pracy",
+    ),
+    (
+        "analytical thinking",
+        "logical thinking",
+        "logical and analytical thinking",
+        "analytical approach",
+        "logical and analytical approach",
+        "analityczne myślenie",
+        "logiczne myślenie",
+        "logiczne i analityczne myślenie",
+        "analityczne podejście",
+        "logiczne i analityczne podejście",
+    ),
+    (
+        "microsoft 365",
+        "office 365",
+        "microsoft office 365",
+        "office suite 365",
+        "pakiet microsoft 365",
+        "pakiet office 365",
+        "pakietu 365 office",
+        "obsługa pakietu 365 office",
+        # Office 365 / Microsoft 365 includes Excel. This alias recognizes
+        # suite exposure for ATS matching, without implying advanced proficiency.
+        "excel",
+        "microsoft excel",
+        "arkusz kalkulacyjny excel",
+    ),
+    (
         "basic programming in any language",
         "basic programming skills in any programming language",
         "basic programming skills",

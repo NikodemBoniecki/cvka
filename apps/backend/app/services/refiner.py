@@ -234,11 +234,8 @@ def analyze_keyword_gaps(
     tailored_text = _extract_all_text(tailored).lower()
     master_text = _extract_all_text(master).lower()
 
-    # Get all keywords from JD
-    all_jd_keywords: set[str] = set()
-    all_jd_keywords.update(jd_keywords.get("required_skills", []))
-    all_jd_keywords.update(jd_keywords.get("preferred_skills", []))
-    all_jd_keywords.update(jd_keywords.get("keywords", []))
+    # Use the same concise term inventory as JD Match and the ATS score card.
+    all_jd_keywords = job_keyword_terms(jd_keywords)
 
     # Find missing keywords
     missing: list[str] = []
@@ -767,12 +764,43 @@ def fix_alignment_violations(
 
 
 def job_keyword_terms(jd_keywords: dict[str, Any]) -> list[str]:
-    """Distinct JD terms that keyword match is scored on, in posting order."""
+    """Return concise, ATS-matchable JD terms without repeated prose requirements.
+
+    The extractor returns both short ``keywords`` and full-sentence
+    ``required_skills``/``preferred_skills``. Scoring every sentence as a single
+    exact phrase makes a resume miss even when it contains the underlying tool
+    or competency. Prefer the extractor's concise terms, retaining only short
+    skill labels that add a distinct signal. Older keyword payloads without a
+    concise list keep their original behavior.
+    """
     terms: dict[str, None] = {}
-    for field in ("required_skills", "preferred_skills", "keywords"):
-        for term in jd_keywords.get(field) or []:
-            if isinstance(term, str):
-                terms.setdefault(term, None)
+    keywords = [
+        value.strip()
+        for value in (jd_keywords.get("keywords") or [])
+        if isinstance(value, str) and value.strip()
+    ]
+    if not keywords:
+        for field in ("required_skills", "preferred_skills"):
+            for term in jd_keywords.get(field) or []:
+                if isinstance(term, str) and term.strip():
+                    terms.setdefault(term.strip(), None)
+        return list(terms)
+
+    for field in ("required_skills", "preferred_skills"):
+        for value in jd_keywords.get(field) or []:
+            if not isinstance(value, str) or not value.strip():
+                continue
+            term = value.strip()
+            # Long requirement sentences are already represented by concise
+            # keywords. Keep a compact skill only when it adds a distinct term.
+            if len(term.split()) > 4:
+                continue
+            if any(keyword_in_text(keyword, term) for keyword in keywords):
+                continue
+            terms.setdefault(term, None)
+
+    for term in keywords:
+        terms.setdefault(term, None)
     return list(terms)
 
 

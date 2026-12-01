@@ -1,12 +1,4 @@
-"""Content guards on the tailoring prompts.
-
-Two invariants this locks:
-1. JD-keyword incorporation is the DEFAULT across sections (the maintainer goal).
-2. The anti-fabrication clauses stay present. Deterministic final-output
-   preservation handles structural loss and unsupported metrics, while weakly
-   grounded narrative is held for explicit review. These prompt clauses remain
-   the model-facing first layer and should not regress.
-"""
+"""Content guards on the resume-tailoring prompts."""
 
 import json
 from unittest.mock import AsyncMock, patch
@@ -20,18 +12,21 @@ from app.prompts.templates import (
     DIFF_IMPROVE_PROMPT,
     INTERVIEW_PREP_PROMPT,
 )
-from app.routers.resumes import _heavy_inferred_skills
 from app.services.cover_letter import generate_cover_letter
+from app.services.improver import _contextual_skill_hints
 
 
 class TestJdIncorporationIsDefault:
     def test_diff_prompt_reframes_by_default(self):
-        assert "By DEFAULT" in DIFF_IMPROVE_PROMPT
+        assert "Follow the selected strategy's level of change" in DIFF_IMPROVE_PROMPT
         assert "reframe" in DIFF_IMPROVE_PROMPT.lower()
 
     def test_keyword_injection_targets_every_section_by_default(self):
-        assert "EVERY section" in KEYWORD_INJECTION_PROMPT
-        assert "DEFAULT" in KEYWORD_INJECTION_PROMPT
+        assert (
+            "Choose only sections where the master resume provides relevant evidence"
+            in KEYWORD_INJECTION_PROMPT
+        )
+        assert "Do not force a keyword into every section" in KEYWORD_INJECTION_PROMPT
 
     def test_cover_letter_reframes_in_jd_terminology(self):
         assert "terminology" in COVER_LETTER_PROMPT.lower()
@@ -126,17 +121,15 @@ class TestCoverLetterWritingApproach:
 class TestAntiFabricationClausesPresent:
     def test_diff_prompt_protects_hard_facts_and_allows_heavy_inference(self):
         assert (
-            "Never invent or change employers, job titles, dates" in DIFF_IMPROVE_PROMPT
-        )
-        assert (
-            "Never invent or change employers, job titles, dates, project names or "
-            "identity, project scope."
+            "Keep personal identity and sensitive personal data, employer names, "
+            "employment dates/duration"
         ) in DIFF_IMPROVE_PROMPT
-        assert "project scope, stated outcomes, or numbers" not in DIFF_IMPROVE_PROMPT
+        assert "workExperience[i].title" in DIFF_IMPROVE_PROMPT
         assert (
-            "For heavy, use the source CV plus domain knowledge to infer"
+            "Contextual tool inference is allowed only when a concrete task"
             in DIFF_IMPROVE_PROMPT
         )
+        assert '"workExperience[i].title"' in DIFF_IMPROVE_PROMPT
         assert (
             "Do not let a minimal-edit preference override the heavy rewrite strategy"
             in DIFF_IMPROVE_PROMPT
@@ -144,9 +137,10 @@ class TestAntiFabricationClausesPresent:
 
     def test_legacy_heavy_prompt_protects_hard_facts_and_allows_inference(self):
         rules = CRITICAL_TRUTHFULNESS_RULES["heavy"]
-        assert "Keep employer names, job titles, employment dates" in rules
-        assert "infer plausible responsibilities, methods, tools and skills" in rules
-        assert "Do not create employers, roles, projects, dates" in rules
+        assert "Keep personal identity and sensitive personal data" in rules
+        assert "The candidate authorizes contextual inference" in rules
+        assert "Never create an employer, credential" in rules
+        assert "Professionalize a work title" in rules
 
     def test_keyword_injection_keeps_no_invent_clauses(self):
         assert (
@@ -176,23 +170,83 @@ class TestAntiFabricationClausesPresent:
         assert "talking_points" in INTERVIEW_PREP_PROMPT
 
 
-def test_heavy_mode_infers_figma_from_existing_digital_projects():
+def test_heavy_mode_maps_requested_skills_to_matching_context_only():
     data = {
         "personalProjects": [
             {"name": "Website redesign", "description": ["Responsive website"]}
         ]
     }
-    assert _heavy_inferred_skills(
-        data,
-        {"required_skills": ["Figma"]},
-        "UX/UI Designer role requiring Figma.",
-    ) == ["Figma"]
+    hints = _contextual_skill_hints(data, {"required_skills": ["Figma", "Linux"]})
+    assert hints == [
+        {
+            "skill": "Figma",
+            "evidence_path": "personalProjects[0].description[0]",
+            "context": "website/design",
+        }
+    ]
 
     assert (
-        _heavy_inferred_skills(
+        _contextual_skill_hints(
             {"personalProjects": [{"name": "CLI tool", "description": ["API tool"]}]},
             {"required_skills": ["Figma"]},
-            "UX/UI Designer role requiring Figma.",
         )
+        == []
+    )
+
+
+def test_heavy_mode_maps_elastic_siem_only_to_it_context():
+    data = {
+        "workExperience": [
+            {
+                "title": "IT Support",
+                "description": [
+                    "Administered Linux servers and investigated security alerts"
+                ],
+            }
+        ]
+    }
+    assert _contextual_skill_hints(data, {"required_skills": ["Elastic SIEM"]}) == [
+        {
+            "skill": "Elastic SIEM",
+            "evidence_path": "workExperience[0].description[0]",
+            "context": "security/siem",
+        }
+    ]
+
+
+def test_polish_reporting_context_suggests_excel_but_not_unrelated_data_tools():
+    data = {
+        "workExperience": [
+            {
+                "title": "Pracownik administracyjny",
+                "description": ["Przygotowywanie raportów i zestawień w arkuszach."],
+            }
+        ]
+    }
+    hints = _contextual_skill_hints(
+        data,
+        {"required_skills": ["MS Excel", "Power Query", "Power BI", "SQL"]},
+    )
+
+    assert hints == [
+        {
+            "skill": "MS Excel",
+            "evidence_path": "workExperience[0].description[0]",
+            "context": "office/admin/reporting, data/reporting",
+        },
+    ]
+
+
+def test_generic_system_context_does_not_suggest_linux_or_siem():
+    data = {
+        "workExperience": [
+            {
+                "title": "Technik",
+                "description": ["Konfiguracja urządzeń elektronicznych."],
+            }
+        ]
+    }
+    assert (
+        _contextual_skill_hints(data, {"required_skills": ["Linux", "Elastic SIEM"]})
         == []
     )

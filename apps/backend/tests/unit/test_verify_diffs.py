@@ -26,6 +26,34 @@ class TestVerifyNoWarnings:
         )
         assert len(warnings) == 0
 
+    def test_heavy_title_normalization_is_not_reported_as_identity_corruption(
+        self, sample_resume, sample_job_keywords
+    ):
+        result = copy.deepcopy(sample_resume)
+        old_title = result["workExperience"][0]["title"]
+        result["workExperience"][0]["title"] = f"Professional equivalent ({old_title})"
+        applied = [
+            ResumeChange(
+                path="workExperience[0].title",
+                action="replace",
+                original=old_title,
+                value=result["workExperience"][0]["title"],
+                reason="Clarifies the documented role",
+            )
+        ]
+
+        warnings = verify_diff_result(
+            sample_resume,
+            result,
+            applied,
+            sample_job_keywords,
+            allow_work_title_rewrite=True,
+        )
+
+        assert not any(
+            "identity field changed" in warning.lower() for warning in warnings
+        )
+
 
 class TestVerifyEmptyChanges:
     """Check 1: No changes applied."""

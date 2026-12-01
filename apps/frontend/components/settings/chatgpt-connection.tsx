@@ -165,16 +165,31 @@ export function ChatGptConnection({
     setOutcomeDismissed(true);
     try {
       await switchChatGptAccount();
+    } catch {
+      // The reset failed, so keep the current connection state and let the
+      // user retry without claiming that the account was disconnected.
+      setError(t('settings.chatgpt.switchAccountFailed'));
+      setWorking(false);
+      return;
+    }
+
+    // Reset succeeded even if starting OAuth fails. Reflect that immediately
+    // and leave the normal sign-in action available for a retry.
+    setStatus(DISCONNECTED);
+    setModels([]);
+    setModelsFailed(false);
+    onConnectionChange?.();
+    try {
       const url = await startChatGptLogin();
       window.location.assign(url);
     } catch {
       setStatus(DISCONNECTED);
       setModels([]);
       setModelsFailed(false);
-      setError(t('settings.chatgpt.switchAccountFailed'));
+      setError(t('settings.chatgpt.signInFailed'));
       setWorking(false);
     }
-  }, [t]);
+  }, [onConnectionChange, t]);
 
   const returnMessage = outcome ? RETURN_MESSAGE[outcome] : null;
   const showPlanDeclined = status?.plan_declined && outcome !== 'plan_declined';

@@ -200,8 +200,12 @@ async def test_heavy_preview_completes_every_bullet_and_allows_job_inferred_skil
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(resumes_router, "get_content_language", lambda: "en")
-    resume_id, job_id = await _master_and_job(sample_resume)
     source = copy.deepcopy(sample_resume)
+    source["personalProjects"][0]["name"] = "Portfolio Website"
+    source["personalProjects"][0]["description"][0] = (
+        "Designed and built a responsive portfolio website interface"
+    )
+    resume_id, job_id = await _master_and_job(source)
 
     async def generate_diffs(**kwargs: Any) -> SimpleNamespace:
         current = kwargs["original_resume_data"]
@@ -253,11 +257,21 @@ async def test_heavy_preview_completes_every_bullet_and_allows_job_inferred_skil
         patch(
             "app.routers.resumes.generate_skill_target_plan",
             new_callable=AsyncMock,
-            return_value={"target_skills": [], "strategy_notes": ""},
-        ),
-        patch(
-            "app.routers.resumes.verify_skill_target_plan",
-            return_value={"accepted": [], "rejected": []},
+            return_value={
+                "target_skills": [
+                    {
+                        "skill": "Figma",
+                        "resume_label": "Figma",
+                        "category": "technical",
+                        "reason": "The portfolio website design work supports practical interface-design exposure",
+                        "evidence_paths": ["personalProjects[0].description[0]"],
+                        "evidence_bullet": (
+                            "Designed the responsive portfolio website interface using Figma"
+                        ),
+                    }
+                ],
+                "strategy_notes": "Figma inferred from the cited website interface task",
+            },
         ),
         patch(
             "app.routers.resumes.generate_resume_diffs",
@@ -285,8 +299,9 @@ async def test_heavy_preview_completes_every_bullet_and_allows_job_inferred_skil
     assert (
         refine_mock.await_args.kwargs["config"].enable_master_alignment_check is False
     )
-    assert diff_mock.await_count == 2
-    assert len(diff_mock.await_args_list[1].kwargs["required_paths"]) == 7
+    assert diff_mock.await_count == 3
+    assert len(diff_mock.await_args_list[1].kwargs["required_paths"]) == 4
+    assert len(diff_mock.await_args_list[2].kwargs["required_paths"]) == 3
     for section in ("workExperience", "personalProjects"):
         for source_entry, result_entry in zip(source[section], result[section]):
             assert all(
@@ -304,6 +319,9 @@ async def test_heavy_queue_completes_every_required_rewrite(
 ) -> None:
     monkeypatch.setattr(resumes_router, "get_content_language", lambda: "en")
     source = copy.deepcopy(sample_resume)
+    source["workExperience"][0]["description"][0] = (
+        "Investigated Linux server alerts and documented security issues"
+    )
     resume = await isolated_db.create_resume(
         content=json.dumps(source),
         content_type="json",
@@ -373,22 +391,19 @@ async def test_heavy_queue_completes_every_required_rewrite(
             new_callable=AsyncMock,
             return_value={
                 "target_skills": [
-                    {"skill": "Elastic SIEM", "reason": "Relevant to the project"}
-                ],
-                "strategy_notes": "Focus on relevant infrastructure skills",
-            },
-        ),
-        patch(
-            "app.routers.resumes.verify_skill_target_plan",
-            return_value={
-                "accepted": [
                     {
                         "skill": "Elastic SIEM",
-                        "source": "jd_added",
-                        "reason": "Relevant to the project",
+                        "resume_label": "Elastic SIEM",
+                        "category": "technical",
+                        "reason": "Security alert investigation in an IT context",
+                        "evidence_paths": ["workExperience[0].description[0]"],
+                        "evidence_bullet": (
+                            "Investigated Linux server alerts using Elastic SIEM and "
+                            "documented security issues"
+                        ),
                     }
                 ],
-                "rejected": [],
+                "strategy_notes": "Focus on relevant infrastructure skills",
             },
         ),
         patch(
@@ -417,7 +432,7 @@ async def test_heavy_queue_completes_every_required_rewrite(
 
     item = await isolated_db.get_queue_item("heavy-queue-item")
     assert item is not None and item["status"] == "completed"
-    assert diff_mock.await_count == 2
+    assert diff_mock.await_count == 3
     assert any(
         target["skill"] == "Elastic SIEM"
         for target in diff_mock.await_args_list[0].kwargs["skill_targets"]

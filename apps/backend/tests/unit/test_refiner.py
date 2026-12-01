@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.schemas.refinement import AlignmentViolation, RefinementConfig
+from app.services.ats_matching import skill_phrase_matches
 from app.services.refiner import (
     analyze_keyword_gaps,
     calculate_keyword_match,
@@ -31,6 +32,15 @@ def test_retained_keywords_use_cjk_substrings_and_latin_term_boundaries() -> Non
         )
         == 1
     )
+
+
+def test_office_365_exposure_matches_excel_but_not_specialized_data_tools() -> None:
+    stated_skill = "obsługa pakietu 365 office"
+
+    assert skill_phrase_matches("MS Excel", stated_skill)
+    assert not skill_phrase_matches("Power Query", stated_skill)
+    assert not skill_phrase_matches("Power BI", stated_skill)
+    assert not skill_phrase_matches("SQL", stated_skill)
 
 
 async def test_refinement_stats_count_retained_cjk_keyword(
@@ -640,6 +650,33 @@ class TestCalculateKeywordMatch:
         # Exact duplicates collapse; case variants and posting order are kept.
         assert terms == ["Python", "Kubernetes", "python", "Terraform"]
         assert calculate_keyword_match(resume, keywords) == 3 / len(terms) * 100
+
+    def test_long_requirements_use_concise_terms_and_polish_equivalents(self) -> None:
+        resume = {
+            "summary": "Wykorzystywałem logiczne i analityczne podejście do pracy.",
+            "additional": {
+                "technicalSkills": ["Organizacja pracy", "Obsługa pakietu 365 office"]
+            },
+        }
+        keywords = {
+            "required_skills": [
+                "dobra organizacja pracy",
+                "logiczne i analityczne myślenie",
+                "bardzo dobra znajomość MS Excel w dużych zbiorach danych",
+            ],
+            "preferred_skills": ["znajomość Microsoft 365"],
+            "keywords": ["MS Excel", "Microsoft 365"],
+        }
+
+        terms = job_keyword_terms(keywords)
+
+        assert terms == [
+            "dobra organizacja pracy",
+            "logiczne i analityczne myślenie",
+            "MS Excel",
+            "Microsoft 365",
+        ]
+        assert calculate_keyword_match(resume, keywords) == 100.0
 
 
 class TestPreserveDescriptionStyles:

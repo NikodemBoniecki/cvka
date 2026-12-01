@@ -1690,6 +1690,7 @@ async def _improve_preview_flow(
             allowed_skill_targets=skill_targets,
             fixed_row_sections=fixed_row_sections,
             allow_bullet_reorder=prompt_id == "heavy",
+            allow_work_title_rewrite=prompt_id == "heavy",
             require_skill_evidence=prompt_id == "heavy",
         )
 
@@ -1736,6 +1737,7 @@ async def _improve_preview_flow(
             result=improved_data,
             applied_changes=applied_changes,
             job_keywords=job_keywords,
+            allow_work_title_rewrite=prompt_id == "heavy",
         )
         response_warnings.extend(diff_warnings)
 
@@ -1842,6 +1844,9 @@ async def _improve_preview_flow(
                 improved_data,
                 job_keywords,
             )
+
+    # Keep preview and saved queue results aligned with the ATS title signal.
+    improved_data = _set_tailored_headline(improved_data, prompt_id, job_keywords)
 
     if (
         bullet_selection is not None
@@ -2461,6 +2466,7 @@ async def _execute_tailoring_pipeline_inner(
             changes=diff_result.changes,
             allowed_skill_targets=skill_targets,
             allow_bullet_reorder=effective_prompt_id == "heavy",
+            allow_work_title_rewrite=effective_prompt_id == "heavy",
             require_skill_evidence=effective_prompt_id == "heavy",
         )
         logger.info(
@@ -2516,6 +2522,7 @@ async def _execute_tailoring_pipeline_inner(
             result=improved_data,
             applied_changes=applied_changes,
             job_keywords=job_keywords,
+            allow_work_title_rewrite=effective_prompt_id == "heavy",
         )
         response_warnings.extend(diff_warnings)
 

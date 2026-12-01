@@ -145,7 +145,14 @@ class TestCompleteLogin:
     async def test_new_registration_exchanges_the_code_with_pkce_and_saves_tokens(
         self, openai_auth: respx.MockRouter
     ) -> None:
+        chatgpt_auth.save_record(
+            {
+                "ext_agent_host_id": "urn:uuid:host",
+                "account_switch_pending": True,
+            }
+        )
         params = _start(8123)
+        assert params["prompt"] == "select_account"
         verifier = chatgpt_auth._pending_logins[params["state"]].code_verifier
         token = openai_auth.post(chatgpt_auth.TOKEN_URL).mock(
             return_value=fakes.token_response(nonce=params["nonce"])
@@ -161,6 +168,7 @@ class TestCompleteLogin:
         )
 
         assert outcome == "connected"
+        assert "account_switch_pending" not in chatgpt_auth.load_record()
         sent = fakes.form(token.calls.last.request)
         assert sent == {
             "grant_type": "authorization_code",
@@ -249,8 +257,15 @@ class TestAccountSwitch:
 
         assert result is True
         assert revoked == [("refresh", "oaiapp_old")]
-        assert chatgpt_auth.load_record() == {"ext_agent_host_id": "urn:uuid:host"}
-        assert chatgpt_auth._pending_logins == {}
+        assert chatgpt_auth.load_record() == {
+            "ext_agent_host_id": "urn:uuid:host",
+            "account_switch_pending": True,
+        }
+        switch_login = _query(chatgpt_auth.start_login(8000))
+        assert switch_login["prompt"] == "select_account"
+        assert "login_hint" not in switch_login
+        assert "old-state" not in chatgpt_auth._pending_logins
+        assert switch_login["state"] in chatgpt_auth._pending_logins
 
 
 # ---------------------------------------------------------------------------

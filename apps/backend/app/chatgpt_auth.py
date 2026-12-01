@@ -271,6 +271,10 @@ def start_login(port: int) -> str:
             params["prompt"] = "consent"
     else:
         params["agent_name_hint"] = AGENT_NAME
+        if record.get("account_switch_pending"):
+            # Do not let the browser silently reuse its current OpenAI session
+            # when the user explicitly asked to connect a different account.
+            params["prompt"] = "select_account"
 
     _prune_pending_logins()
     _pending_logins[state] = PendingLogin(
@@ -516,6 +520,7 @@ async def complete_login(query: Mapping[str, str]) -> str:
             raise ChatGPTLoginError("error", "signed in as a different ChatGPT account")
         for field in _TOKEN_FIELDS:
             record.pop(field, None)
+        record.pop("account_switch_pending", None)
         record.update(
             {
                 "issuer": ISSUER,
@@ -693,9 +698,9 @@ async def reset_account() -> bool:
             revoked = await _revoke(refresh_token, str(client_id))
         host_id = record.get("ext_agent_host_id")
         if isinstance(host_id, str) and host_id:
-            save_record({"ext_agent_host_id": host_id})
+            save_record({"ext_agent_host_id": host_id, "account_switch_pending": True})
         else:
-            save_record({})
+            save_record({"account_switch_pending": True})
         _pending_logins.clear()
     return revoked
 

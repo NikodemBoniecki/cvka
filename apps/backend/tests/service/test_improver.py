@@ -8,6 +8,7 @@ import pytest
 
 from app.llm import FALLBACK_MAX_TOKENS, LLMConfig
 from app.services.improver import (
+    complete_heavy_skill_evidence,
     extract_job_keywords,
     generate_resume_diffs,
     generate_skill_target_plan,
@@ -69,35 +70,26 @@ class TestGenerateResumeDiffs:
         )
 
         prompt = mock_llm.call_args.kwargs["prompt"]
-        assert "Infer plausible responsibilities, methods, tools and skills" in prompt
+        assert "maximize truthful ATS match and recruiter clarity" in prompt
         assert (
-            "rewrite the summary and every existing work and project bullet" in prompt
-        )
-        assert "add bullets when they clarify relevant work" in prompt
-        assert "add it to technicalSkills" in prompt
-        assert "infer Figma from relevant website or app design work" in prompt
-        assert (
-            "Never invent or change employers, job titles, dates, project names"
+            "Rewrite the summary and every existing work/project bullet substantially"
             in prompt
         )
+        assert "add a concise bullet to an existing role/project" in prompt
+        assert "Integrate each hard skill into the action and context" in prompt
+        assert "Figma" in prompt and "website" in prompt
+        assert "You may modernize a work title" in prompt
         assert "Keep changes minimal and targeted" not in prompt
+        assert "Avoid keyword stuffing, detached lists" in prompt
+        assert "Microsoft Office or Excel" in prompt
+        assert "Linux, command line, or troubleshooting" in prompt
+        assert "Express soft skills through observable actions" in prompt
+        assert "basic/practical exposure" in prompt
         assert (
-            "if it makes logical sense, you may create new bullets or append a keyword list, "
-            "parenthetical phrase, or separate clause at the end of a bullet"
+            "Keep personal identity and sensitive personal data, employer names, "
+            "employment dates/duration"
         ) in prompt
-        assert "do not create new bullets or append a keyword list" not in prompt
-        assert "include basic Google Analytics and Hotjar exposure" not in prompt
-        assert "include practical AI agent design/automation exposure" not in prompt
-        assert "never invent outcomes, metrics, dates or employers" in prompt
-        assert "employers, projects or scope" not in prompt
-        assert (
-            "Never invent or change employers, job titles, dates, project names or "
-            "identity, project scope."
-        ) in prompt
-        assert "project scope, stated outcomes, or numbers" not in prompt
-        assert (
-            "Follow the selected strategy for inferred responsibilities" not in prompt
-        )
+        assert "Keep all supported facts" not in prompt
 
     @patch("app.services.improver.complete_json", new_callable=AsyncMock)
     async def test_completion_pass_requires_only_the_missing_paths(
@@ -195,6 +187,92 @@ class TestGenerateResumeDiffs:
         assert "Allowed skill targets" in prompt
         assert "Kubernetes" in prompt
         assert "add_skill" in prompt
+
+
+def test_heavy_plan_accepts_jd_skill_with_context_path_without_prebuilt_rewrite():
+    resume = {
+        "additional": {"technicalSkills": []},
+        "workExperience": [
+            {
+                "title": "IT Support Specialist",
+                "description": [
+                    "Administered Linux servers and investigated security alerts"
+                ],
+            }
+        ],
+        "personalProjects": [],
+    }
+    result = verify_skill_target_plan(
+        {
+            "target_skills": [
+                {
+                    "skill": "Elastic SIEM",
+                    "resume_label": "Elastic SIEM",
+                    "reason": "Security alert investigation in an IT role",
+                    "evidence_paths": ["workExperience[0].description[0]"],
+                    "evidence_bullet": "",
+                }
+            ]
+        },
+        resume,
+        {"required_skills": ["Elastic SIEM"], "preferred_skills": [], "keywords": []},
+        job_description="IT security role requiring Elastic SIEM",
+        require_experience_evidence=True,
+    )
+    assert result["accepted"][0]["skill"] == "Elastic SIEM"
+    assert result["accepted"][0]["evidence_paths"] == [
+        "workExperience[0].description[0]"
+    ]
+
+
+def test_soft_skill_is_shown_in_evidence_but_not_technical_skills():
+    resume = {
+        "additional": {"technicalSkills": ["Excel"]},
+        "workExperience": [
+            {
+                "title": "Office Administrator",
+                "description": ["Coordinated requests across three departments"],
+            }
+        ],
+        "personalProjects": [],
+    }
+    plan = verify_skill_target_plan(
+        {
+            "target_skills": [
+                {
+                    "skill": "stakeholder management",
+                    "resume_label": "stakeholder management",
+                    "category": "soft",
+                    "reason": "Coordinated requests across multiple departments",
+                    "evidence_paths": ["workExperience[0].description[0]"],
+                    "evidence_bullet": (
+                        "Coordinated cross-department requests and maintained "
+                        "stakeholder communication"
+                    ),
+                }
+            ]
+        },
+        resume,
+        {
+            "required_skills": ["stakeholder management"],
+            "preferred_skills": [],
+            "keywords": [],
+        },
+        job_description="Role requiring stakeholder management",
+        require_experience_evidence=True,
+    )
+
+    tailored, applied, rejected = complete_heavy_skill_evidence(
+        resume, plan["accepted"]
+    )
+
+    assert plan["accepted"][0]["category"] == "soft"
+    assert tailored["workExperience"][0]["description"][0] == (
+        "Coordinated cross-department requests and maintained stakeholder communication"
+    )
+    assert tailored["additional"]["technicalSkills"] == ["Excel"]
+    assert len(applied) == 1
+    assert rejected == []
 
     @patch("app.services.improver.complete_json", new_callable=AsyncMock)
     async def test_handles_empty_changes(
@@ -545,7 +623,7 @@ class TestSkillTargetPlanning:
         prompt = mock_llm.call_args.kwargs["prompt"]
         assert "Never invent a path" not in prompt
         assert "The path must point to an existing non-empty bullet" not in prompt
-        assert "with the skill naturally integrated into its main sentence" in prompt
+        assert "integrating the target into the main sentence" in prompt
         assert (
             "Preserve all concrete facts and outcomes from that source bullet"
             not in prompt
