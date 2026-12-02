@@ -282,7 +282,7 @@ export default function TailorPage() {
       incrementResumes();
     }
     setImprovedData(confirmed);
-    router.push(newResumeId ? `/resumes/${newResumeId}` : '/builder');
+    router.push(newResumeId ? `/builder?id=${encodeURIComponent(newResumeId)}` : '/builder');
   };
 
   const offerFreshPreview = (failure: unknown): boolean => {

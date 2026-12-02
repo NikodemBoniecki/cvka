@@ -495,6 +495,22 @@
           "description": "双栏布局，细体姓名、窄左栏与浅灰色标题"
         }
       },
+      "backgroundTitle": "简历背景",
+      "backgroundThemes": {
+        "plain": "白纸",
+        "grid": "方格",
+        "linen": "亚麻",
+        "contour": "等高线",
+        "ink": "墨线",
+        "sage": "鼠尾草",
+        "lagoon": "潟湖",
+        "lavender": "薰衣草",
+        "peach": "蜜桃",
+        "rose": "玫瑰",
+        "palm": "棕榈日落"
+      },
+      "customAccentColor": "自定义强调色",
+      "customTextColor": "自定义文字颜色",
       "accentColor": "强调色",
       "accentColors": {
         "blue": "蓝色",

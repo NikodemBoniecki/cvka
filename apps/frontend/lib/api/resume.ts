@@ -85,6 +85,9 @@ export interface PageFitSettings {
   compactMode: boolean;
   showContactIcons: boolean;
   accentColor: string;
+  customAccentColor?: string;
+  customTextColor?: string;
+  backgroundTheme?: TemplateSettings['backgroundTheme'];
   lang?: string;
 }
 
@@ -123,6 +126,9 @@ export function toPageFitSettings(settings: TemplateSettings, locale?: string): 
     compactMode: settings.compactMode,
     showContactIcons: settings.showContactIcons,
     accentColor: settings.accentColor,
+    ...(settings.customAccentColor ? { customAccentColor: settings.customAccentColor } : {}),
+    ...(settings.customTextColor ? { customTextColor: settings.customTextColor } : {}),
+    ...(settings.backgroundTheme ? { backgroundTheme: settings.backgroundTheme } : {}),
     ...(locale ? { lang: locale } : {}),
   };
 }
@@ -370,6 +376,9 @@ export function getResumePdfUrl(
     params.set('compactMode', String(settings.compactMode));
     params.set('showContactIcons', String(settings.showContactIcons));
     params.set('accentColor', settings.accentColor);
+    if (settings.customAccentColor) params.set('customAccentColor', settings.customAccentColor);
+    if (settings.customTextColor) params.set('customTextColor', settings.customTextColor);
+    if (settings.backgroundTheme) params.set('backgroundTheme', settings.backgroundTheme);
   } else {
     params.set('template', 'swiss-single');
     params.set('pageSize', 'A4');

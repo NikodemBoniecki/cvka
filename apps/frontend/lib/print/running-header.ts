@@ -18,7 +18,10 @@ export function cssString(value: string): string {
 }
 
 /** The `@page` rules for the running header. `name` may be empty. */
-export function runningHeaderCss(name: string | null | undefined): string {
+export function runningHeaderCss(
+  name: string | null | undefined,
+  paintFirstPageMargin = false
+): string {
   const trimmed = (name ?? '').replace(/\s+/g, ' ').trim();
   const prefix = trimmed ? `${cssString(`${trimmed} · `)} ` : '';
   return [
@@ -32,7 +35,9 @@ export function runningHeaderCss(name: string | null | undefined): string {
     '  }',
     '}',
     '@page :first {',
-    '  @top-right { content: none; }',
+    paintFirstPageMargin
+      ? '  @top-right { content: ""; }'
+      : '  @top-right { content: none; }',
     '}',
   ].join('\n');
 }

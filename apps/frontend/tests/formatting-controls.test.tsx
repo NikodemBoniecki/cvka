@@ -61,6 +61,34 @@ describe('FormattingControls', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('allows custom accent and text colors on the default layout', () => {
+    const onChange = renderControls();
+    fireEvent.change(screen.getByLabelText('builder.formatting.customAccentColor'), {
+      target: { value: '#145d63' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ customAccentColor: '#145d63' })
+    );
+    fireEvent.change(screen.getByLabelText('builder.formatting.customTextColor'), {
+      target: { value: '#24212e' },
+    });
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ customTextColor: '#24212e' })
+    );
+  });
+
+  it('offers white and colored backgrounds without changing the layout', () => {
+    const onChange = renderControls();
+    const group = screen.getByRole('radiogroup', { name: 'builder.formatting.backgroundTitle' });
+    expect(group.querySelectorAll('[role="radio"]')).toHaveLength(11);
+    expect(screen.getByRole('radio', { name: 'builder.formatting.backgroundThemes.plain' }))
+      .toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('radio', { name: 'builder.formatting.backgroundThemes.palm' }));
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ template: 'swiss-single', backgroundTheme: 'palm' })
+    );
+  });
+
   it('picks the Vivid single-column template from the tiles', () => {
     const onChange = renderControls();
     fireEvent.click(

@@ -495,6 +495,22 @@
           "description": "Two-column layout with a hairline name, a narrow left column and light gray headings"
         }
       },
+      "backgroundTitle": "Page background",
+      "backgroundThemes": {
+        "plain": "White paper",
+        "grid": "Graph paper",
+        "linen": "Linen",
+        "contour": "Contours",
+        "ink": "Ink lines",
+        "sage": "Sage",
+        "lagoon": "Lagoon",
+        "lavender": "Lavender",
+        "peach": "Peach",
+        "rose": "Rose",
+        "palm": "Palm Sunset"
+      },
+      "customAccentColor": "Custom accent",
+      "customTextColor": "Custom text color",
       "accentColor": "Accent Color",
       "accentColors": {
         "blue": "Blue",

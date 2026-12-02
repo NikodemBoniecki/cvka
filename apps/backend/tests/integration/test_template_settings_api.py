@@ -23,6 +23,11 @@ VIVID: dict[str, Any] = {
     "compactMode": True,
     "showContactIcons": True,
     "accentColor": "orange",
+    "customAccentColor": "#145d63",
+    "customTextColor": "#24212e",
+    "backgroundTheme": "palm",
+    "photo": None,
+    "gdprConsent": "current",
     "session": "tab-1",
     "revision": 3,
 }

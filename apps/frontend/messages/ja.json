@@ -495,6 +495,22 @@
           "description": "細字の名前、狭い左カラム、薄いグレーの見出しを備えた2カラムレイアウト"
         }
       },
+      "backgroundTitle": "履歴書の背景",
+      "backgroundThemes": {
+        "plain": "白紙",
+        "grid": "方眼",
+        "linen": "リネン",
+        "contour": "等高線",
+        "ink": "インクの線",
+        "sage": "セージ",
+        "lagoon": "ラグーン",
+        "lavender": "ラベンダー",
+        "peach": "ピーチ",
+        "rose": "ローズ",
+        "palm": "夕暮れのヤシ"
+      },
+      "customAccentColor": "カスタムアクセント色",
+      "customTextColor": "カスタム文字色",
       "accentColor": "アクセントカラー",
       "accentColors": {
         "blue": "青",

@@ -30,6 +30,15 @@
   padding: var(--margin-top) var(--margin-right) var(--margin-bottom) var(--margin-left);
 }
 
+.resume-body[data-resume-background] {
+  background-color: transparent !important;
+}
+
+/* All layouts expose the same section-heading marker to the print renderer. */
+.resume-body[data-custom-accent] [data-resume-section-title] {
+  color: var(--resume-custom-heading);
+}
+
 .resume-body[data-photo-position='left'] [data-resume-header] {
   padding-left: calc(var(--resume-photo-width, 0px) + var(--item-gap));
   min-height: calc(var(--resume-photo-height, 0px) + var(--item-gap));
