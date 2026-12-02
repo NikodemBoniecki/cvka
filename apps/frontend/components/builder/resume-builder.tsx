@@ -20,6 +20,14 @@ import { StatusIndicator } from '@/components/ui/status-indicator';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Alert } from '@/components/ui/alert';
 import { ConfirmDialog, type ConfirmDialogProps } from '@/components/ui/confirm-dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { toast } from '@/components/ui/toaster';
 import {
   DownloadSimple,
@@ -91,6 +99,50 @@ type TabId =
   | 'ats-check'
   | 'writing';
 type JobContextStatus = 'idle' | 'loading' | 'available' | 'missing';
+
+const toComparableText = (resume: ResumeData | null): string => {
+  if (!resume) return '';
+  const lines: string[] = [];
+  const info = resume.personalInfo;
+  if (info)
+    lines.push(
+      info.name ?? '',
+      info.title ?? '',
+      info.email ?? '',
+      info.phone ?? '',
+      info.location ?? '',
+      ''
+    );
+  if (resume.summary) lines.push('PODSUMOWANIE', resume.summary, '');
+  for (const [heading, entries] of [
+    ['DOŚWIADCZENIE', resume.workExperience],
+    ['EDUKACJA', resume.education],
+    ['PROJEKTY', resume.personalProjects],
+  ] as const) {
+    if (!entries?.length) continue;
+    lines.push(heading);
+    for (const entry of entries) {
+      lines.push(
+        ...Object.values(entry).flatMap((value) =>
+          typeof value === 'string'
+            ? [value]
+            : Array.isArray(value)
+              ? value.filter((item): item is string => typeof item === 'string')
+              : []
+        )
+      );
+    }
+    lines.push('');
+  }
+  const additional = resume.additional;
+  if (additional) {
+    lines.push('UMIEJĘTNOŚCI');
+    for (const value of Object.values(additional)) {
+      if (Array.isArray(value)) lines.push(...value);
+    }
+  }
+  return lines.join('\n');
+};
 
 const TAB_IDS: TabId[] = [
   'resume',
@@ -281,10 +333,37 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   const formattingSessionRef = useRef<string | null>(null);
   const formattingRevisionRef = useRef(0);
   const { improvedData } = useResumePreview();
+  const [isCompareOpen, setIsCompareOpen] = useState(false);
+  const [originalCompareData, setOriginalCompareData] = useState<ResumeData | null>(null);
+  const originalCompareRef = useRef<HTMLDivElement>(null);
+  const updatedCompareRef = useRef<HTMLDivElement>(null);
   const improvedPreview = improvedData?.data?.resume_preview;
   const improvedCoverLetter = improvedData?.data?.cover_letter;
   const improvedOutreach = improvedData?.data?.outreach_message;
   const improvedInterviewPrep = improvedData?.data?.interview_prep ?? null;
+
+  useEffect(() => {
+    if (!isCompareOpen || !originalCompareRef.current || !updatedCompareRef.current) return;
+    const originalText = (originalCompareRef.current.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const walker = document.createTreeWalker(updatedCompareRef.current, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+    for (const node of nodes) {
+      const value = node.nodeValue?.trim();
+      const parent = node.parentElement;
+      if (
+        !value ||
+        !parent ||
+        parent.closest('mark, script, style') ||
+        originalText.includes(value)
+      )
+        continue;
+      const mark = document.createElement('mark');
+      mark.className = 'bg-diff-highlight text-black';
+      mark.textContent = node.nodeValue;
+      node.replaceWith(mark);
+    }
+  }, [isCompareOpen, originalCompareData, resumeData]);
   const searchParams = useSearchParams();
   const router = useRouter();
   const resumeId = searchParams.get('id');
@@ -530,6 +609,19 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
           }
           // Track if this is a tailored resume (has parent_id)
           setIsTailoredResume(Boolean(data.parent_id));
+          if (data.parent_id) {
+            try {
+              const parent = await fetchResume(data.parent_id);
+              if (!cancelled && isResumeDataShape(parent.processed_resume)) {
+                setOriginalCompareData(parent.processed_resume as ResumeData);
+              }
+            } catch (error) {
+              console.error('Failed to load source resume for comparison:', error);
+              if (!cancelled) setOriginalCompareData(null);
+            }
+          } else if (!cancelled) {
+            setOriginalCompareData(null);
+          }
           // Store resume title for downloads
           setResumeTitle(data.title ?? null);
           const savedTemplateSettings = data.template_settings;
@@ -1792,6 +1884,11 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
             {/* Resume tab actions */}
             {activeTab === 'resume' && (
               <>
+                {isTailoredResume && originalCompareData && (
+                  <Button variant="outline" size="sm" onClick={() => setIsCompareOpen(true)}>
+                    Porównaj CV
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   size="sm"
@@ -2325,6 +2422,47 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
         variant={notificationDialog?.variant ?? 'default'}
         onConfirm={() => setNotificationDialog(null)}
       />
+
+      {/* AI Regenerate Wizard */}
+      <Dialog open={isCompareOpen} onOpenChange={setIsCompareOpen}>
+        <DialogContent size="xl">
+          <DialogHeader>
+            <DialogTitle>Porównaj CV</DialogTitle>
+          </DialogHeader>
+          <DialogBody>
+            <div className="grid h-[72vh] min-h-[32rem] gap-3 md:grid-cols-2">
+              <section className="flex min-h-0 min-w-0 flex-col border border-ink">
+                <h3 className="shrink-0 border-b border-ink px-3 py-2 font-mono text-xs font-bold uppercase">
+                  Poprzednia wersja
+                </h3>
+                <div ref={originalCompareRef} className="min-h-0 flex-1">
+                  {originalCompareData && (
+                    <PaginatedPreview
+                      resumeData={originalCompareData}
+                      settings={templateSettings}
+                    />
+                  )}
+                </div>
+              </section>
+              <section className="flex min-h-0 min-w-0 flex-col border border-ink">
+                <h3 className="shrink-0 border-b border-ink px-3 py-2 font-mono text-xs font-bold uppercase">
+                  Nowa wersja{' '}
+                  <span
+                    className="ml-2 inline-block size-3 bg-diff-highlight align-middle"
+                    aria-hidden="true"
+                  />
+                </h3>
+                <div ref={updatedCompareRef} className="min-h-0 flex-1">
+                  <PaginatedPreview resumeData={resumeData} settings={templateSettings} />
+                </div>
+              </section>
+            </div>
+          </DialogBody>
+          <DialogFooter>
+            <Button onClick={() => setIsCompareOpen(false)}>Zamknij</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* AI Regenerate Wizard */}
       <RegenerateWizard
