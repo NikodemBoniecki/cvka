@@ -8,11 +8,14 @@ import {
   type BodyFontFamily,
   type AccentColor,
   DEFAULT_TEMPLATE_SETTINGS,
+  normalizeThemeColor,
+  parseBackgroundTheme,
 } from '@/lib/types/template-settings';
 import { API_BASE } from '@/lib/api/client';
 import { translate } from '@/lib/i18n/server';
 import { resolveLocale } from '@/lib/i18n/locale';
 import { withLocalizedDefaultSections } from '@/lib/utils/section-helpers';
+import { ResumeBackdrop } from '@/components/resume/resume-backdrop';
 import { runningHeaderCss } from '@/lib/print/running-header';
 
 type PageProps = {
@@ -34,6 +37,9 @@ type PageProps = {
     compactMode?: string;
     showContactIcons?: string;
     accentColor?: string;
+    customAccentColor?: string;
+    customTextColor?: string;
+    backgroundTheme?: string;
     lang?: string;
     draft?: string;
   }>;
@@ -275,6 +281,15 @@ export default async function PrintResumePage({ params, searchParams }: PageProp
       DEFAULT_TEMPLATE_SETTINGS.showContactIcons
     ),
     accentColor: parseAccentColor(resolvedSearchParams?.accentColor),
+    customAccentColor: normalizeThemeColor(
+      resolvedSearchParams?.customAccentColor ?? savedTemplateSettings?.customAccentColor
+    ),
+    customTextColor: normalizeThemeColor(
+      resolvedSearchParams?.customTextColor ?? savedTemplateSettings?.customTextColor
+    ),
+    backgroundTheme: parseBackgroundTheme(
+      resolvedSearchParams?.backgroundTheme ?? savedTemplateSettings?.backgroundTheme
+    ),
     photo: savedTemplateSettings?.photo ?? null,
     gdprConsent: savedTemplateSettings?.gdprConsent ?? 'current',
   };
@@ -292,10 +307,14 @@ export default async function PrintResumePage({ params, searchParams }: PageProp
     // `lang` also drives Chromium's own font fallback during PDF render, which
     // matters for the CJK faces (L-08).
     <div className="resume-print bg-resume-page" lang={locale}>
+      <ResumeBackdrop theme={settings.backgroundTheme} printPage={settings} />
       {/* "Name · 2 / 3" on pages 2+; the CSS string is fully escaped. */}
       <style
         dangerouslySetInnerHTML={{
-          __html: runningHeaderCss(localizedResumeData.personalInfo?.name),
+          __html: runningHeaderCss(
+            localizedResumeData.personalInfo?.name,
+            Boolean(settings.backgroundTheme && settings.backgroundTheme !== 'plain')
+          ),
         }}
       />
       <Resume

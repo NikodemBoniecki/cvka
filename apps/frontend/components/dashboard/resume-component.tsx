@@ -17,6 +17,7 @@ import {
   type TemplateType,
   DEFAULT_TEMPLATE_SETTINGS,
   RESUME_PHOTO_DIMENSIONS,
+  normalizeThemeColor,
   settingsToCssVars,
 } from '@/lib/types/template-settings';
 import baseStyles from '@/components/resume/styles/_base.module.css';
@@ -231,6 +232,10 @@ const Resume: React.FC<ResumeProps> = ({
     <div
       className={`${baseStyles['resume-body']} relative bg-resume-page text-black w-full mx-auto resume-template-${mergedSettings.template}`}
       data-photo-position={mergedSettings.photo?.position}
+      data-resume-background={
+        mergedSettings.backgroundTheme && mergedSettings.backgroundTheme !== 'plain' ? '' : undefined
+      }
+      data-custom-accent={normalizeThemeColor(mergedSettings.customAccentColor) ? '' : undefined}
       style={
         {
           ...cssVars,

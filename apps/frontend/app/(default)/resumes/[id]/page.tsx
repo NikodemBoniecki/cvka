@@ -12,6 +12,7 @@ import { StatusIndicator } from '@/components/ui/status-indicator';
 import { toast } from '@/components/ui/toaster';
 import { DefaultBadge } from '@/components/common/default-badge';
 import Resume, { type ResumeData } from '@/components/dashboard/resume-component';
+import { ResumeBackdrop } from '@/components/resume/resume-backdrop';
 import { PaginatedPreview } from '@/components/preview';
 import {
   fetchResume,
@@ -700,10 +701,15 @@ export default function ResumeViewerPage() {
           {/* Browser printing shows only .resume-print (globals.css), so print this copy
               instead of the paginated preview and its controls. */}
           <div className="resume-print hidden print:block">
+            <ResumeBackdrop theme={templateSettings.backgroundTheme} printPage={templateSettings} />
             <Resume
               resumeData={localizedResumeData || resumeData}
               template={templateSettings.template}
-              settings={templateSettings}
+              settings={
+                templateSettings.backgroundTheme && templateSettings.backgroundTheme !== 'plain'
+                  ? { ...templateSettings, margins: { top: 0, right: 0, bottom: 0, left: 0 } }
+                  : templateSettings
+              }
               additionalSectionLabels={{
                 technicalSkills: t('resume.additionalLabels.technicalSkills'),
                 languages: t('resume.additionalLabels.languages'),

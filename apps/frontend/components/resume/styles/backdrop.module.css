@@ -1,0 +1,127 @@
+.backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background-color: var(--backdrop-color, #fff);
+  background-image: var(--backdrop-image, none);
+  background-size: var(--backdrop-preview-size, auto);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.print {
+  position: fixed;
+}
+
+@media print {
+  .print {
+    background-size: var(--backdrop-print-size, var(--backdrop-full-size));
+    background-position: var(--backdrop-print-position);
+  }
+}
+
+.backdrop[data-background-theme='grid'],
+:global(html):has(.print[data-background-theme='grid']) {
+  --backdrop-image:
+    linear-gradient(90deg, #51748a12 1px, transparent 1px),
+    linear-gradient(#51748a12 1px, transparent 1px);
+  --backdrop-preview-size: 7mm 7mm;
+  --backdrop-print-size: 7mm 7mm, 7mm 7mm;
+}
+
+.backdrop[data-background-theme='linen'],
+:global(html):has(.print[data-background-theme='linen']) {
+  --backdrop-image:
+    repeating-linear-gradient(45deg, #987a5010 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(-45deg, #987a5009 0 1px, transparent 1px 5px);
+}
+
+.backdrop[data-background-theme='contour'],
+:global(html):has(.print[data-background-theme='contour']) {
+  --backdrop-image:
+    repeating-radial-gradient(ellipse at 108% -6%, transparent 0 14px, #4a807c22 15px 16px, transparent 17px 25px),
+    linear-gradient(160deg, #eaf5f1, #fff 42%);
+}
+
+.backdrop[data-background-theme='ink'],
+:global(html):has(.print[data-background-theme='ink']) {
+  --backdrop-image:
+    linear-gradient(160deg, #ffe9dc 0 1.8%, #fff 1.9% 96%, #e8d8ee 96.1%),
+    radial-gradient(#4b3b5f25 1px, transparent 1px);
+  --backdrop-preview-size: 100% 100%, 12px 12px;
+  --backdrop-print-size: var(--backdrop-page-size), 12px 12px;
+}
+
+.backdrop[data-background-theme='sage'],
+:global(html):has(.print[data-background-theme='sage']) {
+  --backdrop-color: #eef5eb;
+  --backdrop-image:
+    radial-gradient(ellipse at 100% 0, #9fbda56b 0, transparent 35%),
+    repeating-linear-gradient(140deg, #38835b12 0 1px, transparent 1px 19px);
+}
+
+.backdrop[data-background-theme='lagoon'],
+:global(html):has(.print[data-background-theme='lagoon']) {
+  --backdrop-color: #eaf8fb;
+  --backdrop-image:
+    repeating-radial-gradient(ellipse at 105% 105%, #168ba323 0 2px, transparent 3px 22px),
+    linear-gradient(150deg, #b5dee9, transparent 34%, transparent 69%, #cdedf0);
+}
+
+.backdrop[data-background-theme='lavender'],
+:global(html):has(.print[data-background-theme='lavender']) {
+  --backdrop-color: #f5efff;
+  --backdrop-image:
+    radial-gradient(circle at 95% 5%, #c4aae87d 0 8%, transparent 8.2%),
+    radial-gradient(circle at 98% 5%, transparent 0 12%, #a784ca45 12.2% 12.7%, transparent 13%),
+    radial-gradient(circle at -5% 95%, #d2bef5ab, transparent 39%);
+}
+
+.backdrop[data-background-theme='peach'],
+:global(html):has(.print[data-background-theme='peach']) {
+  --backdrop-color: #fff1e5;
+  --backdrop-image:
+    linear-gradient(145deg, #f8bc956e 0 17%, transparent 17.2%),
+    linear-gradient(145deg, transparent 0 77%, #f6a67c49 77.2% 86%, #ffd1aa9c 86.2%);
+}
+
+.backdrop[data-background-theme='rose'],
+:global(html):has(.print[data-background-theme='rose']) {
+  --backdrop-color: #fff0f5;
+  --backdrop-image:
+    radial-gradient(circle at 96% 0, #e39db26b, transparent 32%),
+    radial-gradient(#b34b6828 1.3px, transparent 1.3px),
+    linear-gradient(155deg, transparent 52%, #ffdae7);
+  --backdrop-preview-size: 100% 100%, 14px 14px, 100% 100%;
+  --backdrop-print-size: var(--backdrop-page-size), 14px 14px, var(--backdrop-page-size);
+}
+
+.backdrop[data-background-theme='palm'],
+:global(html):has(.print[data-background-theme='palm']) {
+  --backdrop-color: #fff0eb;
+  --backdrop-edge-color: #f1afcd;
+  --backdrop-image:
+    radial-gradient(circle at 94% 7%, #ffab769e 0 6%, #ffab7600 13%),
+    linear-gradient(150deg, #efacd2 0%, #ffc7a6 23%, #fff3e6 52%, #eac6f7 80%, #a995df 100%);
+}
+
+.backdrop[data-background-theme='palm']::after {
+  content: '';
+  position: absolute;
+  width: 23%;
+  aspect-ratio: 1;
+  right: 2%;
+  bottom: 1%;
+  background: #593769;
+  opacity: 0.21;
+  clip-path: polygon(
+    44% 100%, 49% 62%, 55% 40%, 53% 34%, 46% 35%, 35% 45%,
+    33% 38%, 18% 52%, 24% 40%, 8% 50%, 14% 40%, 28% 30%, 43% 29%,
+    28% 25%, 16% 28%, 20% 22%, 4% 25%, 12% 18%, 30% 17%, 47% 25%,
+    37% 14%, 25% 7%, 34% 7%, 48% 15%, 55% 25%, 57% 13%, 67% 5%,
+    79% 4%, 68% 12%, 63% 23%, 76% 18%, 90% 20%, 99% 26%, 87% 24%,
+    91% 30%, 77% 26%, 66% 30%, 79% 34%, 94% 45%, 97% 54%, 85% 47%,
+    86% 54%, 73% 44%, 74% 51%, 63% 37%, 60% 48%, 54% 66%, 51% 100%
+  );
+}

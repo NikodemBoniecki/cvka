@@ -17,6 +17,26 @@ export type TemplateType =
   | 'modern-deedy'
   | 'deedy';
 
+export const BACKGROUND_THEMES = ['plain', 'grid', 'linen', 'contour', 'ink', 'sage', 'lagoon', 'lavender', 'peach', 'rose', 'palm'] as const;
+export type BackgroundTheme = (typeof BACKGROUND_THEMES)[number];
+
+export const TEMPLATE_BACKGROUNDS: Record<TemplateType, BackgroundTheme> = {
+  'swiss-single': 'plain',
+  'swiss-two-column': 'grid',
+  modern: 'lagoon',
+  'modern-two-column': 'sage',
+  latex: 'linen',
+  clean: 'contour',
+  vivid: 'rose',
+  'vivid-single': 'peach',
+  'modern-deedy': 'lavender',
+  deedy: 'ink',
+};
+
+export function parseBackgroundTheme(value: string | null | undefined): BackgroundTheme | undefined {
+  return BACKGROUND_THEMES.find((theme) => theme === value);
+}
+
 const TWO_COLUMN_TEMPLATES: ReadonlySet<TemplateType> = new Set([
   'swiss-two-column',
   'modern-two-column',
@@ -85,7 +105,10 @@ export interface TemplateSettings {
   fontSize: FontSizeSettings;
   compactMode: boolean; // Apply tighter spacing across the board
   showContactIcons: boolean; // Show icons next to contact info
-  accentColor: AccentColor; // Accent color for Modern template
+  accentColor: AccentColor;
+  customAccentColor?: string | null;
+  customTextColor?: string | null;
+  backgroundTheme?: BackgroundTheme | null;
   photo?: ResumePhotoSettings | null;
   gdprConsent?: ResumeGdprConsent;
   // On saved settings: which builder session saved them, and its save number.
@@ -250,6 +273,8 @@ export function settingsToCssVars(
 
   // Get accent colors for Modern template
   const accentColors = ACCENT_COLOR_MAP[s.accentColor];
+  const customAccent = normalizeThemeColor(s.customAccentColor);
+  const customText = normalizeThemeColor(s.customTextColor);
 
   // Modern Deedy's signature face is Lato: its "sans-serif" choice resolves to the
   // self-hosted --font-lato (app/layout.tsx), with the regular sans stack as fallback.
@@ -279,9 +304,24 @@ export function settingsToCssVars(
     '--margin-left': `${marginLeft}mm`,
     '--margin-right': `${marginRight}mm`,
     // Accent colors for Modern template
-    '--resume-accent-primary': accentColors.primary,
-    '--resume-accent-light': accentColors.light,
+    '--resume-accent-primary': customAccent ?? accentColors.primary,
+    '--resume-accent-light': customAccent
+      ? 'color-mix(in srgb, var(--resume-accent-primary) 16%, white)'
+      : accentColors.light,
+    ...(customAccent ? { '--resume-custom-heading': customAccent } : {}),
+    ...(customText
+      ? {
+          '--resume-text-primary': customText,
+          '--resume-text-body': customText,
+          '--resume-text-secondary': customText,
+          '--resume-text-tertiary': customText,
+        }
+      : {}),
   } as React.CSSProperties;
+}
+
+export function normalizeThemeColor(value: string | null | undefined): string | undefined {
+  return value && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : undefined;
 }
 
 /**

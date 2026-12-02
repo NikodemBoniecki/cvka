@@ -465,6 +465,22 @@
           "description": "가는 글씨의 이름, 좁은 왼쪽 열, 연한 회색 제목이 있는 2단 레이아웃"
         }
       },
+      "backgroundTitle": "이력서 배경",
+      "backgroundThemes": {
+        "plain": "흰 종이",
+        "grid": "격자",
+        "linen": "리넨",
+        "contour": "등고선",
+        "ink": "잉크 선",
+        "sage": "세이지",
+        "lagoon": "라군",
+        "lavender": "라벤더",
+        "peach": "복숭아",
+        "rose": "장미",
+        "palm": "노을과 야자수"
+      },
+      "customAccentColor": "사용자 지정 강조 색상",
+      "customTextColor": "사용자 지정 글자 색상",
       "accentColor": "강조 색상",
       "accentColors": {
         "blue": "파랑",

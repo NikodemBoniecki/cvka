@@ -37,9 +37,13 @@ import {
   COMPACT_MULTIPLIER,
   COMPACT_LINE_HEIGHT_MULTIPLIER,
   TEMPLATE_OPTIONS,
+  BACKGROUND_THEMES,
+  TEMPLATE_BACKGROUNDS,
+  type BackgroundTheme,
   PAGE_SIZE_INFO,
   ACCENT_COLOR_MAP,
 } from '@/lib/types/template-settings';
+import { ResumeBackdrop } from '@/components/resume/resume-backdrop';
 import { TemplateThumbnail } from './template-selector';
 import { useTranslations } from '@/lib/i18n';
 
@@ -124,6 +128,14 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
   const [isPhotoProcessing, setIsPhotoProcessing] = useState(false);
   const [cropOpen, setCropOpen] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const latestSettings = useRef(settings);
+  const photoRequest = useRef<symbol | null>(null);
+  React.useEffect(() => () => {
+    photoRequest.current = null;
+  }, []);
+  React.useEffect(() => {
+    latestSettings.current = settings;
+  }, [settings]);
   const contentId = useId();
   const compactMultiplier = settings.compactMode ? COMPACT_MULTIPLIER : 1;
   const sectionGapRem =
@@ -139,7 +151,14 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
   const handleTemplateChange = (template: TemplateType) => {
     // Single-typeface templates (latex/clean) seed their signature fonts on selection
     // so they match their reference look by default; both font controls stay live.
-    onChange(applyTemplatePreset(settings, template));
+    onChange({
+      ...applyTemplatePreset(settings, template),
+      backgroundTheme:
+        settings.backgroundTheme == null ||
+        settings.backgroundTheme === TEMPLATE_BACKGROUNDS[settings.template]
+          ? TEMPLATE_BACKGROUNDS[template]
+          : settings.backgroundTheme,
+    });
   };
 
   const handlePageSizeChange = (pageSize: PageSize) => {
@@ -190,7 +209,7 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
   };
 
   const handleAccentColorChange = (accentColor: AccentColor) => {
-    onChange({ ...settings, accentColor });
+    onChange({ ...settings, accentColor, customAccentColor: null });
   };
 
   const handlePhotoUpload = async (file?: File) => {
@@ -204,10 +223,14 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
       if (photoInputRef.current) photoInputRef.current.value = '';
       return;
     }
+    const request = Symbol();
+    photoRequest.current = request;
     setIsPhotoProcessing(true);
     try {
       const webp = await convertPhotoToWebp(file);
       const dataUrl = await blobToDataUrl(webp);
+      if (photoRequest.current !== request) return;
+      const settings = latestSettings.current;
       onChange({
         ...settings,
         photo: {
@@ -220,11 +243,15 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
         },
       });
     } catch (error) {
+      if (photoRequest.current !== request) return;
       console.error('Failed to convert resume photo to WebP:', error);
       setPhotoError(t('builder.formatting.photo.processingFailed'));
     } finally {
-      setIsPhotoProcessing(false);
-      if (photoInputRef.current) photoInputRef.current.value = '';
+      if (photoRequest.current === request) {
+        photoRequest.current = null;
+        setIsPhotoProcessing(false);
+        if (photoInputRef.current) photoInputRef.current.value = '';
+      }
     }
   };
 
@@ -351,6 +378,34 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
             />
           </div>
 
+          <fieldset>
+            <legend
+              id={`${contentId}-background`}
+              className="mb-3 font-mono text-xs font-bold uppercase tracking-wider text-ink-soft"
+            >
+              {t('builder.formatting.backgroundTitle')}
+            </legend>
+            <SegmentedControl
+              size="sm"
+              variant="outline"
+              aria-labelledby={`${contentId}-background`}
+              className="gap-2"
+              value={settings.backgroundTheme ?? 'plain'}
+              onChange={(backgroundTheme: BackgroundTheme) => onChange({ ...settings, backgroundTheme })}
+              items={BACKGROUND_THEMES.map((theme) => ({
+                value: theme,
+                label: (
+                  <span className="flex items-center gap-2">
+                    <span aria-hidden="true" className="relative block size-6 shrink-0 border border-steel bg-white">
+                      <ResumeBackdrop theme={theme} />
+                    </span>
+                    {t(`builder.formatting.backgroundThemes.${theme}`)}
+                  </span>
+                ),
+              }))}
+            />
+          </fieldset>
+
           {/* Accent Color Selection - Visible for Modern templates */}
           {(settings.template === 'modern' ||
             settings.template === 'modern-two-column' ||
@@ -384,6 +439,159 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
               />
             </div>
           )}
+
+          <div className="flex flex-wrap gap-4">
+            {(['customAccentColor', 'customTextColor'] as const).map((field) => (
+              <div key={field} className="flex flex-wrap items-end gap-2">
+                <label className="grid gap-2 text-sm font-bold">
+                  {t(`builder.formatting.${field}`)}
+                  <input
+                    type="color"
+                    className="h-9 w-16 cursor-pointer border border-ink bg-canvas p-1"
+                    value={
+                      settings[field] ??
+                      (field === 'customAccentColor'
+                        ? ACCENT_COLOR_MAP[settings.accentColor].primary
+                        : '#1f2937')
+                    }
+                    onChange={(event) =>
+                      onChange({ ...settings, [field]: event.currentTarget.value })
+                    }
+                  />
+                </label>
+                {settings[field] && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={`${t('common.reset')} · ${t(`builder.formatting.${field}`)}`}
+                    onClick={() => onChange({ ...settings, [field]: null })}
+                  >
+                    {t('common.reset')}
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Resume photo */}
+          <section className="space-y-4 border-t border-paper pt-4">
+            <div>
+              <h4 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft">
+                {t('builder.formatting.photo.title')}
+              </h4>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                aria-label={t('builder.formatting.photo.upload')}
+                disabled={isPhotoProcessing}
+                onChange={(event) => void handlePhotoUpload(event.target.files?.[0])}
+              />
+              <div className="flex items-center gap-3">
+                {settings.photo?.dataUrl && (
+                  <button
+                    type="button"
+                    aria-label={t('builder.formatting.photo.crop')}
+                    onClick={() => setCropOpen(true)}
+                    className="group relative w-[72px] shrink-0 overflow-hidden border border-ink"
+                    style={{
+                      aspectRatio: `${RESUME_PHOTO_DIMENSIONS[settings.photo.size].width} / ${RESUME_PHOTO_DIMENSIONS[settings.photo.size].height}`,
+                    }}
+                  >
+                    <Image
+                      src={settings.photo.dataUrl}
+                      alt={t('builder.formatting.photo.previewAlt')}
+                      width={Math.round(
+                        (72 * RESUME_PHOTO_DIMENSIONS[settings.photo.size].width) /
+                          RESUME_PHOTO_DIMENSIONS[settings.photo.size].height
+                      )}
+                      height={72}
+                      unoptimized
+                      draggable={false}
+                      className="pointer-events-none h-full w-full object-cover"
+                      style={{
+                        transform: `scale(${settings.photo.zoom ?? 1}) translate(${-(settings.photo.cropX ?? 0)}%, ${-(settings.photo.cropY ?? 0)}%)`,
+                      }}
+                    />
+                    <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-1 py-0.5 text-center text-[10px] text-paper opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                      {t('builder.formatting.photo.crop')}
+                    </span>
+                  </button>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={isPhotoProcessing}
+                    onClick={() => photoInputRef.current?.click()}
+                  >
+                    {t(
+                      isPhotoProcessing
+                        ? 'builder.formatting.photo.processing'
+                        : settings.photo
+                          ? 'builder.formatting.photo.change'
+                          : 'builder.formatting.photo.upload'
+                    )}
+                  </Button>
+                  {settings.photo && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onChange({ ...settings, photo: null })}
+                    >
+                      {t('builder.formatting.photo.remove')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <p className="mt-2 text-xs text-ink-soft">{t('builder.formatting.photo.help')}</p>
+              {photoError && <p className="mt-2 text-sm text-destructive">{photoError}</p>}
+              {settings.photo && (
+                <div className="mt-4 space-y-3">
+                  <div>
+                    <p
+                      id={`${contentId}-photo-position`}
+                      className="font-mono text-xs uppercase text-ink-soft"
+                    >
+                      {t('builder.formatting.photo.position')}
+                    </p>
+                    <SegmentedControl
+                      size="sm"
+                      className="mt-2 grid grid-cols-2"
+                      aria-labelledby={`${contentId}-photo-position`}
+                      value={settings.photo.position}
+                      onChange={(position: ResumePhotoPosition) => updatePhoto({ position })}
+                      items={(['left', 'right'] as ResumePhotoPosition[]).map((position) => ({
+                        value: position,
+                        label: t(`builder.formatting.photo.positions.${position}`),
+                      }))}
+                    />
+                  </div>
+                  <div>
+                    <p
+                      id={`${contentId}-photo-size`}
+                      className="font-mono text-xs uppercase text-ink-soft"
+                    >
+                      {t('builder.formatting.photo.size')}
+                    </p>
+                    <SegmentedControl
+                      size="sm"
+                      className="mt-2 grid grid-cols-3"
+                      aria-labelledby={`${contentId}-photo-size`}
+                      value={settings.photo.size}
+                      onChange={(size: ResumePhotoSize) => updatePhoto({ size })}
+                      items={(['small', 'medium', 'large'] as ResumePhotoSize[]).map((size) => ({
+                        value: size,
+                        label: t(`builder.formatting.photo.sizes.${size}`),
+                      }))}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
 
           {/* Page Size Selection */}
           <div>
@@ -530,125 +738,6 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
               </div>
             </div>
           </div>
-
-          {/* Options Section */}
-          <section className="space-y-4 border-t border-paper pt-4">
-            <div>
-              <h4 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft">
-                {t('builder.formatting.photo.title')}
-              </h4>
-              <input
-                ref={photoInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="sr-only"
-                aria-label={t('builder.formatting.photo.upload')}
-                disabled={isPhotoProcessing}
-                onChange={(event) => void handlePhotoUpload(event.target.files?.[0])}
-              />
-              <div className="flex items-center gap-3">
-                {settings.photo?.dataUrl && (
-                  <button
-                    type="button"
-                    aria-label={t('builder.formatting.photo.crop')}
-                    onClick={() => setCropOpen(true)}
-                    className="group relative w-[72px] shrink-0 overflow-hidden border border-ink"
-                    style={{
-                      aspectRatio: `${RESUME_PHOTO_DIMENSIONS[settings.photo.size].width} / ${RESUME_PHOTO_DIMENSIONS[settings.photo.size].height}`,
-                    }}
-                  >
-                    <Image
-                      src={settings.photo.dataUrl}
-                      alt={t('builder.formatting.photo.previewAlt')}
-                      width={Math.round(
-                        (72 * RESUME_PHOTO_DIMENSIONS[settings.photo.size].width) /
-                          RESUME_PHOTO_DIMENSIONS[settings.photo.size].height
-                      )}
-                      height={72}
-                      unoptimized
-                      draggable={false}
-                      className="pointer-events-none h-full w-full object-cover"
-                      style={{
-                        transform: `scale(${settings.photo.zoom ?? 1}) translate(${-(settings.photo.cropX ?? 0)}%, ${-(settings.photo.cropY ?? 0)}%)`,
-                      }}
-                    />
-                    <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-1 py-0.5 text-center text-[10px] text-paper opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                      {t('builder.formatting.photo.crop')}
-                    </span>
-                  </button>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={isPhotoProcessing}
-                    onClick={() => photoInputRef.current?.click()}
-                  >
-                    {t(
-                      isPhotoProcessing
-                        ? 'builder.formatting.photo.processing'
-                        : settings.photo
-                          ? 'builder.formatting.photo.change'
-                          : 'builder.formatting.photo.upload'
-                    )}
-                  </Button>
-                  {settings.photo && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onChange({ ...settings, photo: null })}
-                    >
-                      {t('builder.formatting.photo.remove')}
-                    </Button>
-                  )}
-                </div>
-              </div>
-              <p className="mt-2 text-xs text-ink-soft">{t('builder.formatting.photo.help')}</p>
-              {photoError && <p className="mt-2 text-sm text-destructive">{photoError}</p>}
-              {settings.photo && (
-                <div className="mt-4 space-y-3">
-                  <div>
-                    <p
-                      id={`${contentId}-photo-position`}
-                      className="font-mono text-xs uppercase text-ink-soft"
-                    >
-                      {t('builder.formatting.photo.position')}
-                    </p>
-                    <SegmentedControl
-                      size="sm"
-                      className="mt-2 grid grid-cols-2"
-                      aria-labelledby={`${contentId}-photo-position`}
-                      value={settings.photo.position}
-                      onChange={(position: ResumePhotoPosition) => updatePhoto({ position })}
-                      items={(['left', 'right'] as ResumePhotoPosition[]).map((position) => ({
-                        value: position,
-                        label: t(`builder.formatting.photo.positions.${position}`),
-                      }))}
-                    />
-                  </div>
-                  <div>
-                    <p
-                      id={`${contentId}-photo-size`}
-                      className="font-mono text-xs uppercase text-ink-soft"
-                    >
-                      {t('builder.formatting.photo.size')}
-                    </p>
-                    <SegmentedControl
-                      size="sm"
-                      className="mt-2 grid grid-cols-3"
-                      aria-labelledby={`${contentId}-photo-size`}
-                      value={settings.photo.size}
-                      onChange={(size: ResumePhotoSize) => updatePhoto({ size })}
-                      items={(['small', 'medium', 'large'] as ResumePhotoSize[]).map((size) => ({
-                        value: size,
-                        label: t(`builder.formatting.photo.sizes.${size}`),
-                      }))}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
 
           <section className="space-y-3 border-t border-paper pt-4">
             <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-ink-soft">

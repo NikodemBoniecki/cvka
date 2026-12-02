@@ -275,6 +275,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     settings: TemplateSettings;
     order: { session: string; revision: number };
   } | null>(null);
+  const formattingSaveRef = useRef<Promise<boolean> | null>(null);
   const formattingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // This builder session's id and save counter (see updateResumeTemplateSettings).
   const formattingSessionRef = useRef<string | null>(null);
@@ -711,24 +712,32 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     formattingTimerRef.current = null;
     const pending = pendingFormattingRef.current;
     pendingFormattingRef.current = null;
-    if (!pending) return true;
-    try {
-      await updateResumeTemplateSettings(pending.resumeId, pending.settings, pending.order);
-      setFormattingSaveFailed(false);
-      return true;
-    } catch (error) {
-      // Keep a failed settings save retryable. A newer edit made while this
-      // request was in flight already owns the queue and must not be replaced.
-      if (
-        documentIsActiveRef.current &&
-        formattingRevisionRef.current <= pending.order.revision &&
-        !pendingFormattingRef.current
-      ) {
-        pendingFormattingRef.current = pending;
+    if (!pending) return formattingSaveRef.current ?? true;
+    const save = (async () => {
+      try {
+        await updateResumeTemplateSettings(pending.resumeId, pending.settings, pending.order);
+        setFormattingSaveFailed(false);
+        return true;
+      } catch (error) {
+        // Keep a failed settings save retryable. A newer edit made while this
+        // request was in flight already owns the queue and must not be replaced.
+        if (
+          documentIsActiveRef.current &&
+          formattingRevisionRef.current <= pending.order.revision &&
+          !pendingFormattingRef.current
+        ) {
+          pendingFormattingRef.current = pending;
+        }
+        console.error('Failed to save resume formatting:', error);
+        setFormattingSaveFailed(true);
+        return false;
       }
-      console.error('Failed to save resume formatting:', error);
-      setFormattingSaveFailed(true);
-      return false;
+    })();
+    formattingSaveRef.current = save;
+    try {
+      return await save;
+    } finally {
+      if (formattingSaveRef.current === save) formattingSaveRef.current = null;
     }
   }, []);
 
@@ -1930,6 +1939,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                 ) : (
                   <>
                     <FormattingControls
+                      key={resumeId}
                       settings={templateSettings}
                       onChange={handleSettingsChange}
                     />

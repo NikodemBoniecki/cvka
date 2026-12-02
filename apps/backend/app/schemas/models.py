@@ -736,6 +736,21 @@ class ResumePhotoSettings(BaseModel):
         return value
 
 
+BackgroundTheme = Literal[
+    "plain",
+    "grid",
+    "linen",
+    "contour",
+    "ink",
+    "sage",
+    "lagoon",
+    "lavender",
+    "peach",
+    "rose",
+    "palm",
+]
+
+
 class TemplateSettings(BaseModel):
     """A resume's saved formatting.
 
@@ -750,6 +765,9 @@ class TemplateSettings(BaseModel):
     compactMode: bool = False
     showContactIcons: bool = False
     accentColor: Literal["blue", "green", "orange", "red"] = "blue"
+    customAccentColor: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
+    customTextColor: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
+    backgroundTheme: BackgroundTheme | None = None
     photo: ResumePhotoSettings | None = None
     gdprConsent: Literal["none", "current", "current_future"] = "current"
     # Orders saves from one builder session (a tab): `revision` counts up per session.
@@ -786,6 +804,9 @@ class PageFitSettings(BaseModel):
     compactMode: bool = False
     showContactIcons: bool = False
     accentColor: Literal["blue", "green", "orange", "red"] = "blue"
+    customAccentColor: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
+    customTextColor: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
+    backgroundTheme: BackgroundTheme | None = None
     lang: str | None = Field(None, pattern=r"^[a-z]{2}(-[A-Z]{2})?$")
     # Academic CV mode: no page cap. Page fit and verification report the page count
     # but never trim to a limit or raise an over-limit warning. Not a print setting,

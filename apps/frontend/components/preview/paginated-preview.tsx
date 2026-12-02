@@ -220,6 +220,7 @@ export function PaginatedPreview({ resumeData, settings }: PaginatedPreviewProps
               )}
               <PageContainer
                 pageSize={settings.pageSize}
+                backgroundTheme={settings.backgroundTheme}
                 margins={settings.margins}
                 pageNumber={page.pageNumber}
                 totalPages={pages.length}

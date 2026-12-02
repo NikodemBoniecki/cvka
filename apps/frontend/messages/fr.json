@@ -495,6 +495,22 @@
           "description": "Mise en page deux colonnes avec nom en trait fin, colonne gauche étroite et titres gris clair"
         }
       },
+      "backgroundTitle": "Fond du CV",
+      "backgroundThemes": {
+        "plain": "Papier blanc",
+        "grid": "Quadrillage",
+        "linen": "Lin",
+        "contour": "Contours",
+        "ink": "Lignes d’encre",
+        "sage": "Sauge",
+        "lagoon": "Lagon",
+        "lavender": "Lavande",
+        "peach": "Pêche",
+        "rose": "Rose",
+        "palm": "Palmier au soleil couchant"
+      },
+      "customAccentColor": "Accent personnalisé",
+      "customTextColor": "Couleur du texte personnalisée",
       "accentColor": "Couleur d'accentuation",
       "accentColors": {
         "blue": "Bleu",

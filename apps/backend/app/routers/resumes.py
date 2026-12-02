@@ -47,6 +47,7 @@ from app.schemas import (
     ATSScore,
     ATSScoreRecord,
     ATSSubScores,
+    BackgroundTheme,
     DuplicateResumeResponse,
     GenerateContentResponse,
     GenerateInterviewPrepResponse,
@@ -2843,6 +2844,9 @@ async def _execute_tailoring_pipeline_inner(
                 "compactMode": saved_settings.get("compactMode", False),
                 "showContactIcons": saved_settings.get("showContactIcons", False),
                 "accentColor": saved_settings.get("accentColor", "blue"),
+                "customAccentColor": saved_settings.get("customAccentColor"),
+                "customTextColor": saved_settings.get("customTextColor"),
+                "backgroundTheme": saved_settings.get("backgroundTheme"),
                 "lang": language,
             }
         )
@@ -3114,6 +3118,9 @@ async def download_resume_pdf(
     compactMode: bool = Query(False),
     showContactIcons: bool = Query(False),
     accentColor: str = Query("blue", pattern="^(blue|green|orange|red)$"),
+    customAccentColor: str | None = Query(None, pattern=r"^#[0-9a-fA-F]{6}$"),
+    customTextColor: str | None = Query(None, pattern=r"^#[0-9a-fA-F]{6}$"),
+    backgroundTheme: BackgroundTheme | None = Query(None),
     lang: str | None = Query(None, pattern="^[a-z]{2}(-[A-Z]{2})?$"),
 ) -> Response:
     """Generate a PDF for a resume using headless Chromium.
@@ -3160,6 +3167,9 @@ async def download_resume_pdf(
         compactMode=compactMode,
         showContactIcons=showContactIcons,
         accentColor=accentColor,
+        customAccentColor=customAccentColor,
+        customTextColor=customTextColor,
+        backgroundTheme=backgroundTheme,
         lang=lang,
     )
     url = resume_print_url(resume_id, fit)
