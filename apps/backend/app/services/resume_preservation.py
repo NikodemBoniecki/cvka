@@ -264,6 +264,7 @@ def _merge_description_rows(
     allow_appended_rows: bool,
     fixed_rows: bool = False,
     allow_restructured_rows: bool = False,
+    allow_novel_claims: bool = False,
 ) -> tuple[list[str], list[str]]:
     source_rows = source_entry.get("description")
     candidate_rows = candidate_entry.get("description")
@@ -276,7 +277,10 @@ def _merge_description_rows(
     source_styles = source_entry.get("descriptionStyles")
     styles = source_styles if isinstance(source_styles, list) else []
     if allow_restructured_rows and not fixed_rows:
-        if candidate_list and not _novel_numbers(source_text, " ".join(candidate_list)):
+        if candidate_list and (
+            allow_novel_claims
+            or not _novel_numbers(source_text, " ".join(candidate_list))
+        ):
             candidate_styles = candidate_entry.get("descriptionStyles")
             styles = [
                 candidate_styles[i]
@@ -304,7 +308,10 @@ def _merge_description_rows(
         candidate_row = raw_candidate
         requires_restore = (
             not candidate_row.strip()
-            or _novel_numbers(source_text, candidate_row)
+            or (
+                not allow_novel_claims
+                and _novel_numbers(source_text, candidate_row)
+            )
             or (not allow_review_claims and score < _GROUNDING_REVIEW_THRESHOLD)
         )
         if not candidate_row.strip() and candidate_index in available:
@@ -335,7 +342,10 @@ def _merge_description_rows(
                 candidate_row, source_rows, set(range(len(source_rows)))
             )
             grounded = match is not None and match[1] >= _GROUNDING_REVIEW_THRESHOLD
-            if _novel_numbers(source_text, candidate_row) or (
+            if (
+                not allow_novel_claims
+                and _novel_numbers(source_text, candidate_row)
+            ) or (
                 not allow_review_claims and not grounded
             ):
                 continue
@@ -414,6 +424,8 @@ def _merge_entries(
     allow_appended_rows: bool,
     fixed_rows: bool = False,
     allow_restructured_rows: bool = False,
+    allow_novel_claims: bool = False,
+    allow_entry_identity_rewrite: bool = False,
 ) -> list[dict[str, Any]]:
     if not isinstance(source_entries, list):
         return []
@@ -437,7 +449,15 @@ def _merge_entries(
         available.remove(source_index)
         source_entry = source_dicts[source_index]
         merged = copy.deepcopy(candidate_entry)
-        for field in _PROTECTED_FIELDS[section]:
+        protected_fields = _PROTECTED_FIELDS[section]
+        if allow_entry_identity_rewrite and section in {
+            "workExperience",
+            "personalProjects",
+        }:
+            protected_fields = tuple(
+                field for field in protected_fields if field in {"id", "condensed"}
+            )
+        for field in protected_fields:
             if field in source_entry:
                 merged[field] = copy.deepcopy(source_entry[field])
             else:
@@ -453,6 +473,8 @@ def _merge_entries(
                 allow_appended_rows=allow_appended_rows,
                 fixed_rows=fixed_rows,
                 allow_restructured_rows=allow_restructured_rows,
+                allow_novel_claims=allow_novel_claims
+                and section in {"workExperience", "personalProjects"},
             )
             merged["description"] = rows
             if has_style_metadata:
@@ -468,8 +490,13 @@ def _merge_entries(
                 or not candidate_description.strip()
             ):
                 merged["description"] = copy.deepcopy(source_description)
-            elif isinstance(source_description, str) and _novel_numbers(
-                source_description, candidate_description
+            elif (
+                isinstance(source_description, str)
+                and not (
+                    allow_novel_claims
+                    and section in {"workExperience", "personalProjects"}
+                )
+                and _novel_numbers(source_description, candidate_description)
             ):
                 merged["description"] = source_description
             elif (
@@ -486,7 +513,9 @@ def _merge_entries(
     return result
 
 
-def _merge_additional(source: Any, candidate: Any) -> dict[str, list[str]]:
+def _merge_additional(
+    source: Any, candidate: Any, *, allow_skill_rewrite: bool = False
+) -> dict[str, list[str]]:
     source_dict = source if isinstance(source, dict) else {}
     candidate_dict = candidate if isinstance(candidate, dict) else {}
     result: dict[str, list[str]] = {}
@@ -497,6 +526,9 @@ def _merge_additional(source: Any, candidate: Any) -> dict[str, list[str]]:
         candidate_items = [
             item for item in candidate_dict.get(field, []) if isinstance(item, str)
         ]
+        if field == "technicalSkills" and allow_skill_rewrite:
+            result[field] = candidate_items
+            continue
         if field != "technicalSkills":
             remaining_source_items = Counter(_normalized(item) for item in source_items)
             preserved_candidate_items: list[str] = []
@@ -578,12 +610,17 @@ def finalize_ai_resume(
     allow_appended_rows: bool = False,
     fixed_row_sections: tuple[str, ...] = (),
     allow_restructured_rows: bool = False,
+    allow_novel_claims: bool = False,
+    allow_entry_identity_rewrite: bool = False,
+    allow_skill_rewrite: bool = False,
 ) -> dict[str, Any]:
-    """Return a non-mutating AI result that preserves the source contract.
+    """Return a non-mutating AI result that preserves the requested source contract.
 
     Weakly grounded rewrites remain when ``allow_review_claims`` is true so a
-    preview can present them for explicit confirmation. Definite new metrics,
-    extra rows, missing sections and identity drift are always repaired.
+    preview can present them for explicit confirmation. ``allow_novel_claims``
+    applies to the summary and work/project descriptions;
+    ``allow_entry_identity_rewrite`` applies only to work and project entries.
+    Education and custom sections retain their normal preservation rules.
     Entries in ``fixed_row_sections`` never keep appended rows, and a multi-line
     rewrite of one of their rows stays one row.
     """
@@ -594,7 +631,10 @@ def finalize_ai_resume(
     if isinstance(source_summary, str):
         if not isinstance(candidate_summary, str) or not candidate_summary.strip():
             result["summary"] = source_summary
-        elif _novel_numbers(source_summary, candidate_summary) or (
+        elif (
+            not allow_novel_claims
+            and _novel_numbers(source_summary, candidate_summary)
+        ) or (
             not allow_review_claims
             and _similarity(source_summary, candidate_summary)
             < _GROUNDING_REVIEW_THRESHOLD
@@ -611,9 +651,13 @@ def finalize_ai_resume(
             and section not in fixed_row_sections,
             fixed_rows=section in fixed_row_sections,
             allow_restructured_rows=allow_restructured_rows,
+            allow_novel_claims=allow_novel_claims,
+            allow_entry_identity_rewrite=allow_entry_identity_rewrite,
         )
     result["additional"] = _merge_additional(
-        source.get("additional"), result.get("additional")
+        source.get("additional"),
+        result.get("additional"),
+        allow_skill_rewrite=allow_skill_rewrite,
     )
     result["customSections"] = _merge_custom_sections(
         source.get("customSections"),

@@ -12,6 +12,7 @@ from app.prompts.templates import (
     CRITICAL_TRUTHFULNESS_RULES,
     DIFF_IMPROVE_PROMPT,
     DIFF_STRATEGY_INSTRUCTIONS,
+    EXTRACT_KEYWORDS_PROMPT,
     INTERVIEW_PREP_PROMPT,
 )
 from app.services.cover_letter import generate_cover_letter
@@ -141,8 +142,8 @@ class TestAntiFabricationClausesPresent:
     def test_legacy_heavy_prompt_protects_hard_facts_and_allows_inference(self):
         rules = CRITICAL_TRUTHFULNESS_RULES["heavy"]
         assert "Keep employer names, job titles, employment dates" in rules
-        assert "Infer plausible responsibilities, methods, tools and skills" in rules
-        assert "Do not create employers, roles, projects, dates" in rules
+        assert "infer matching responsibilities, methods, tools and outcomes" in rules
+        assert "Do not invent numerical results" in rules
 
     def test_keyword_injection_keeps_no_invent_clauses(self):
         assert (
@@ -173,10 +174,19 @@ class TestAntiFabricationClausesPresent:
 
 
 def test_heavy_mode_authorizes_contextual_inference_without_a_planner():
-    assert "Absence of an explicit term is not a veto" in HEAVY_REWRITE_PROMPT
-    assert "no planner or" in HEAVY_REWRITE_PROMPT
-    assert "Never contradict an explicit platform" in HEAVY_REWRITE_PROMPT
-    assert "formal qualifications" in HEAVY_REWRITE_PROMPT
+    assert "even\n   when those words or activities are absent" in HEAVY_REWRITE_PROMPT
+    assert "The source bullet wording is disposable" in HEAVY_REWRITE_PROMPT
+    assert "EVERY bullet in EVERY `workExperience`" in HEAVY_REWRITE_PROMPT
+    assert "For EVERY item in `required_skills`" in HEAVY_REWRITE_PROMPT
+    assert "Do not hide a requirement only in the summary" in HEAVY_REWRITE_PROMPT
+    assert "employer names, job titles, employment dates" in HEAVY_REWRITE_PROMPT
+    assert "These identity facts are the only" in HEAVY_REWRITE_PROMPT
+
+
+def test_keyword_extraction_requests_atomic_skill_labels():
+    assert "one concise, atomic" in EXTRACT_KEYWORDS_PROMPT
+    assert "not a full sentence" in EXTRACT_KEYWORDS_PROMPT
+    assert "key_responsibilities" in EXTRACT_KEYWORDS_PROMPT
 
 
 def test_heavy_mode_maps_requested_skills_to_matching_context_only():

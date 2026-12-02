@@ -210,6 +210,7 @@ async def test_heavy_preview_completes_every_bullet_and_allows_job_inferred_skil
     for section in ("workExperience", "personalProjects"):
         for entry in draft[section]:
             entry["description"] = [" ".join(entry["description"])]
+    draft["workExperience"][0]["description"][0] += " with 99% completion"
     model = AsyncMock(return_value=draft)
     monkeypatch.setattr(heavy_rewrite, "complete_json", model)
     with (
@@ -237,6 +238,7 @@ async def test_heavy_preview_completes_every_bullet_and_allows_job_inferred_skil
             assert result["summary"] == draft["summary"]
             assert "Figma" in result["additional"]["technicalSkills"]
             assert len(result["workExperience"][0]["description"]) == 1
+            assert "99% completion" in result["workExperience"][0]["description"][0]
             assert result["personalInfo"]["title"] == "Product Engineer"
             confirm = await client.post(
                 "/api/v1/resumes/improve/confirm",

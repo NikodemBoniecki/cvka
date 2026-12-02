@@ -42,24 +42,26 @@ Open <http://localhost:3000>.
 
 ### Heavy rewrite behavior
 
-Heavy uses a complete resume draft instead of the diff/skill-plan pipeline. It can
-rewrite, combine, split and expand experience bullets and infer plausible methods,
-tools and transferable tasks from their context. Identity, employment dates,
-education and formal qualifications remain protected. Other strategies retain
-verified diffs. Explicit bullet-selection limits still constrain the selected rows.
+Heavy uses a complete resume draft instead of the diff/skill-plan pipeline. It
+reauthors the profile, skills, and bullets in every existing experience and project
+entry for the target role. Contact details, employer and project identity,
+employment dates, education, certifications, languages, and awards stay fixed.
+Heavy can expand selected work/project bullet sets, so page-fit settings are
+checked after the rewrite instead of locking the selected bullet count.
 
-The backend generates up to three drafts within the request deadline. Each draft
-is preserved and scored with the same deterministic ATS calculation used by the
-app; missing keywords and writing findings feed the next revision. A draft cannot
-replace the current best if it adds hard writing findings. Otherwise, a higher
-score wins; a tie only wins when it reduces hard findings. An exact repeat stops
-the loop early. ATS phrase matching also tolerates constrained inflectional word
-endings in backend scoring and UI coverage. This is bounded optimization, not a
-guarantee of a perfect score or independent verification of inferred claims.
-Heavy skips the older master-only keyword injector and separate writing rewrite.
+The backend generates up to three drafts within the request deadline. The first
+draft receives no duplicate copy of the source as a previous draft. Every valid
+revision replaces the previous one; ATS scores, keyword coverage, and writing
+findings provide feedback and trace diagnostics but never reject a draft. The
+prompt asks for concrete target-role duties and outcomes in each bullet, rather
+than minor paraphrases or keyword lists. The source sent to the model has blank
+narrative fields, so the model fills each existing entry from the job requirements
+without anchoring on old bullet wording. Job extraction asks for concise, atomic
+skill labels rather than full requirement sentences. Heavy skips the older
+master-only keyword injector and separate writing rewrite.
 
 With `CAPTURE_HEAVY_PROMPT_TRACES` enabled, private JSONL traces also contain
-`heavy_decision` events: baseline, accepted/rejected candidates, repaired paths,
+`heavy_decision` events: baseline, accepted candidates, repaired paths,
 selection and final output/score (after page fitting), including hard finding rule
 and path details. Traces and resume data remain gitignored. Preview records persist
 their strategy so confirmation retains heavy restructuring; the nullable column

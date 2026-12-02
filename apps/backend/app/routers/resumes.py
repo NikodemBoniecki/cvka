@@ -745,12 +745,13 @@ def _restore_original_dates(
 def _preserve_original_skills(
     original_data: dict[str, Any] | None,
     improved_data: dict[str, Any],
+    *,
+    preserve_technical_skills: bool = True,
 ) -> dict[str, Any]:
-    """Restore any skills, certs, languages, or awards dropped by the LLM.
+    """Restore protected skills, certs, languages, or awards dropped by the LLM.
 
-    This is a hard safety net: regardless of what the LLM returns, no
-    original item from these lists is ever lost.  Dropped items are
-    appended at the end of the improved list.
+    Heavy can opt out of restoring technical skills while keeping the other
+    original lists. Dropped protected items are appended to the improved list.
     """
     if not original_data:
         return improved_data
@@ -762,12 +763,9 @@ def _preserve_original_skills(
         return result
     result_additional = result.setdefault("additional", {})
 
-    list_fields = [
-        "technicalSkills",
-        "certificationsTraining",
-        "languages",
-        "awards",
-    ]
+    list_fields = ["certificationsTraining", "languages", "awards"]
+    if preserve_technical_skills:
+        list_fields.insert(0, "technicalSkills")
     for field in list_fields:
         orig_items = orig_additional.get(field, [])
         if not isinstance(orig_items, list) or not orig_items:
@@ -1748,8 +1746,12 @@ async def _improve_preview_flow(
         source_content = json.dumps(original_resume_data, ensure_ascii=False)
         bullet_selection = selection.summary
         response_warnings.extend(selection.warnings)
-    # Rewriting must not add bullets to the entries whose bullet set was chosen.
-    fixed_row_sections = SELECTABLE_SECTIONS if bullet_selection is not None else ()
+    # Non-heavy modes keep the selector's row count; Heavy may add targeted bullets.
+    fixed_row_sections = (
+        SELECTABLE_SECTIONS
+        if bullet_selection is not None and prompt_id != "heavy"
+        else ()
+    )
 
     # Heavy is a full-document author; other modes retain verified diffs.
     if original_resume_data and prompt_id == "heavy":
@@ -1890,11 +1892,18 @@ async def _improve_preview_flow(
     )
     response_warnings.extend(preserve_warnings)
 
-    improved_data = _restore_original_dates(original_resume_data, improved_data)
-    original_markdown = _get_original_markdown(resume)
-    if original_markdown:
-        improved_data = restore_dates_from_markdown(improved_data, original_markdown)
-    improved_data = _preserve_original_skills(original_resume_data, improved_data)
+    if prompt_id != "heavy":
+        improved_data = _restore_original_dates(original_resume_data, improved_data)
+        original_markdown = _get_original_markdown(resume)
+        if original_markdown:
+            improved_data = restore_dates_from_markdown(
+                improved_data, original_markdown
+            )
+    improved_data = _preserve_original_skills(
+        original_resume_data,
+        improved_data,
+        preserve_technical_skills=prompt_id != "heavy",
+    )
     improved_data = _protect_custom_sections(original_resume_data, improved_data)
 
     # Multi-pass refinement: keyword injection, AI phrase removal, alignment validation
@@ -1946,6 +1955,8 @@ async def _improve_preview_flow(
             improved_data,
             allow_appended_rows=allow_appended_rows,
             allow_restructured_rows=prompt_id == "heavy",
+            allow_novel_claims=prompt_id == "heavy",
+            allow_skill_rewrite=prompt_id == "heavy",
             fixed_row_sections=fixed_row_sections,
         )
         response_warnings.extend(
@@ -2718,11 +2729,18 @@ async def _execute_tailoring_pipeline_inner(
     )
     response_warnings.extend(preserve_warnings)
 
-    improved_data = _restore_original_dates(original_resume_data, improved_data)
-    original_markdown = _get_original_markdown(resume)
-    if original_markdown:
-        improved_data = restore_dates_from_markdown(improved_data, original_markdown)
-    improved_data = _preserve_original_skills(original_resume_data, improved_data)
+    if effective_prompt_id != "heavy":
+        improved_data = _restore_original_dates(original_resume_data, improved_data)
+        original_markdown = _get_original_markdown(resume)
+        if original_markdown:
+            improved_data = restore_dates_from_markdown(
+                improved_data, original_markdown
+            )
+    improved_data = _preserve_original_skills(
+        original_resume_data,
+        improved_data,
+        preserve_technical_skills=effective_prompt_id != "heavy",
+    )
     improved_data = _protect_custom_sections(original_resume_data, improved_data)
 
     # Multi-pass refinement: keyword injection, AI phrase removal, alignment validation
@@ -2773,6 +2791,8 @@ async def _execute_tailoring_pipeline_inner(
             allow_review_claims=effective_prompt_id == "heavy",
             allow_appended_rows=allow_appended_rows,
             allow_restructured_rows=effective_prompt_id == "heavy",
+            allow_novel_claims=effective_prompt_id == "heavy",
+            allow_skill_rewrite=effective_prompt_id == "heavy",
         )
         response_warnings.extend(
             grounding_review_warnings(original_resume_data, improved_data)

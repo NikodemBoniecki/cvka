@@ -210,6 +210,13 @@ Keep requirements in the language used by the job description. Do not translate
 Polish phrases into English. Put only genuine candidate competencies in
 required_skills and preferred_skills; do not treat job types, benefits, or
 employer-provided opportunities such as internships or mentorship as skills.
+Write each required_skills and preferred_skills item as one concise, atomic
+skill or qualification label (usually one to four words), not a full sentence
+or a phrase beginning "ability to" or "experience with". Split compound
+requirements into distinct skills when they can be assessed separately; keep
+explicit proficiency levels such as a language level. Put actions expected on
+the job in key_responsibilities. Keep keywords as short, searchable terms from
+the posting. Do not invent requirements or weaken their meaning.
 
 Job description:
 {job_description}"""
@@ -243,14 +250,12 @@ CRITICAL_TRUTHFULNESS_RULES = {
     "full": _build_truthfulness_rules(
         "You may expand existing bullet points or add new ones that elaborate on existing work, but DO NOT invent entirely new responsibilities"
     ),
-    "heavy": """CRITICAL FACTS TO PRESERVE:
-1. Keep employer names, job titles, employment dates and education credentials exactly as provided.
-2. Keep project names, project type, scope, stated outcomes and every stated number true and unchanged.
-3. Do not create employers, roles, projects, dates, credentials or numeric achievements.
-4. The candidate authorizes broad professional inference. Infer plausible responsibilities, methods, tools and skills from the described action, deliverable, workflow and working context. The exact tool name need not appear in the source; absence of an explicit term is not a veto. Infer likely companion tools and transferable tasks where they logically follow, but do not assume a tool only because it is common in the target job.
-5. Connect inferred skills to the strongest relevant evidence and state practical capabilities directly. Rewrite relevant descriptions substantially. Add supported inferred technical skills to technicalSkills; do not leave the skills list frozen. Never turn transferable experience into a false past job or contradict an explicit platform, project, role or chronology.
-6. State supported exposure at a practical level. Write descriptive skills and responsibilities in {output_language}; preserve official product, technology and certification names. Use natural language for the CV's market and language, and never add awkward translations or keyword lists just for scoring. Never put job types, benefits, or employer-provided opportunities such as internships or mentorship in technicalSkills. Do not claim seniority or advanced expertise without support, and never invent outcomes, metrics, dates, employers, projects, responsibilities or project scope. The user reviews this draft before saving it.
-7. Preserve all original skills, certifications, languages and awards; prioritize relevant skills first when the layout allows. Do not remove original skill rows.
+    "heavy": """HEAVY TARGETING RULES:
+1. Treat the profile, experience, project and technical-skill fields as editable draft material. Maximize alignment to the target role.
+2. Rewrite relevant bullets in every existing role and project. Add bullets under the closest relevant entry when an offer requirement is not covered. Do not leave tailoring only in the summary or skills list.
+3. Use the job's terminology directly, infer matching responsibilities, methods, tools and outcomes, and update technicalSkills to match.
+4. Keep employer names, job titles, employment dates, project names and IDs, contact details, education, certifications, languages and awards unchanged. Keep every existing work and project entry. Do not invent numerical results.
+5. Write all generated content in {output_language}, using natural localized wording and official product names. The user reviews this draft before saving it.
 """,
 }
 
@@ -351,25 +356,29 @@ Output in this JSON format:
 
 IMPROVE_RESUME_PROMPT_HEAVY = """Rewrite this resume for the job. Output ONLY the JSON object, no other text.
 
-{critical_truthfulness_rules}
+Treat the profile summary, experience, projects, and technical skills as editable
+draft fields rather than verified facts. Prioritize job match. Review every
+requirement and responsibility. Rewrite the relevant bullets in each role and
+project; add new bullets under the closest existing entry when needed to cover
+the offer. Use the job's terminology directly and update the technical skills
+list to match. Do not leave all tailoring in the summary or skills list. Keep
+contact details, education, certifications, languages, and awards unchanged.
 
 IMPORTANT: Generate ALL text content (summary, descriptions, skills) in {output_language}.
 Do NOT include personalInfo in your output - it will be preserved from the original resume.
 
 Rules:
 - Tailor the full resume, not only the summary or first job keywords. Review every work and project entry against the complete job description, then rewrite relevant evidence across the resume while leaving unrelated experience in its original voice.
-- Lead each bullet with the action and object. Include the strongest supported result, scope, method, or deliverable; do not force a result onto a line that has none.
+- Lead each bullet with the action and object. Include a clear result, scope, method, or deliverable that reinforces the target role.
 - In Polish, lead with the completed action rather than a purpose clause beginning "Aby...", "Żeby..." or "W celu..."; use the grammatical voice used by most existing bullets.
-- Rewrite the summary as a concise, candidate-centered positioning statement. Use only supported identity, experience, strengths and relevant background. Do NOT start it by copying the exact target job title; the target title belongs in the headline.
+- Rewrite the summary as a concise, job-targeted positioning statement. Do NOT start it by copying the exact target job title; the target title belongs in the headline.
 - You may reorder bullets within a role so the strongest evidence for this job comes first.
-- Rebuild relevant experience using clear wording from the job description. Use the candidate's broad authorization to infer plausible methods, companion tools and transferable responsibilities from context even when their exact names are absent. Do not default to a light paraphrase; make the role connection explicit in the work itself.
-- Infer plausible methods, companion tools and transferable skills from the described action, deliverable and workflow context. Missing exact names do not block a logical inference. Connect the inference to the work and list technical skills at a practical level. Do not create a false past job or contradict an explicit constraint.
-- Preserve each distinct supported responsibility, tool, result and number. Never invent outcomes, metrics, scope, seniority, dates, employers, projects or credentials.
+- Rebuild relevant experience using clear wording from the job description. Infer responsibilities, methods, companion tools, outcomes and transferable skills when they strengthen the match. Do not default to a light paraphrase; make the role connection explicit in the work itself.
+- Connect matching skills to experience and project bullets, then list them in technicalSkills. Missing exact names do not block a rewrite.
 - Write generic skill labels in {output_language}; keep official product and technology names unchanged. Do not put job types, benefits, or opportunities offered by the employer in technicalSkills.
-- Keep proper nouns (names, company names, locations) unchanged.
+- Keep contact details, education, certifications, languages, and awards unchanged.
 - Preserve descriptionStyles arrays and keep them aligned one-to-one with description arrays
 - For customSections: preserve exact structure, item count, titles, subtitles, and years. If an item's description is an empty array [] in the original, keep it empty []. Do NOT generate descriptions for items that had none.
-- Copy the "years" field values EXACTLY as they appear in the original resume (including any month prefixes like "Jan 2020 - Present"). Do not shorten, reformat, or drop months.
 - Keep the candidate's existing voice and language natural throughout. Avoid repeated job-description phrases, generic filler, inflated claims and signs of keyword stuffing.
 - Do NOT use em dash ("—") anywhere in the writing/output, even if it exists, remove it
 
@@ -652,6 +661,9 @@ Return ONLY a JSON object. Do not rewrite, merge, reorder, or invent bullets.
 Rules:
 1. Score every listed bullet from 0 (irrelevant) to 100 (directly proves a core requirement).
 2. Reward concrete evidence of required skills, key responsibilities, and measurable impact.
+   A copied job phrase, interest statement, negated claim, or bare skill list is
+   not evidence of performed work. Give these low scores even when they contain
+   exact job keywords. Recognize natural inflections and equivalent wording.
 3. Copy each bullet's path string exactly.
 4. Never score bullets that are not listed.
 
