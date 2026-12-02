@@ -344,36 +344,25 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
 
   useEffect(() => {
     if (!isCompareOpen || !originalCompareRef.current || !updatedCompareRef.current) return;
-    const updatedRoot = updatedCompareRef.current;
-    const highlightChanges = () => {
-      const originalText = (originalCompareRef.current?.textContent ?? '')
-        .replace(/\s+/g, ' ')
-        .trim();
-      const walker = document.createTreeWalker(updatedRoot, NodeFilter.SHOW_TEXT);
-      const nodes: Text[] = [];
-      while (walker.nextNode()) nodes.push(walker.currentNode as Text);
-      for (const node of nodes) {
-        const value = node.nodeValue?.trim();
-        const parent = node.parentElement;
-        if (
-          !value ||
-          !parent ||
-          parent.closest('mark, script, style') ||
-          originalText.includes(value)
-        )
-          continue;
-        const mark = document.createElement('mark');
-        mark.className = 'bg-diff-highlight text-black';
-        mark.textContent = node.nodeValue;
-        node.replaceWith(mark);
-      }
-    };
-
-    // The preview mounts a placeholder page before pagination adds the rest.
-    highlightChanges();
-    const observer = new MutationObserver(highlightChanges);
-    observer.observe(updatedRoot, { childList: true, subtree: true });
-    return () => observer.disconnect();
+    const originalText = (originalCompareRef.current.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const walker = document.createTreeWalker(updatedCompareRef.current, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+    for (const node of nodes) {
+      const value = node.nodeValue?.trim();
+      const parent = node.parentElement;
+      if (
+        !value ||
+        !parent ||
+        parent.closest('mark, script, style') ||
+        originalText.includes(value)
+      )
+        continue;
+      const mark = document.createElement('mark');
+      mark.className = 'bg-diff-highlight text-black';
+      mark.textContent = node.nodeValue;
+      node.replaceWith(mark);
+    }
   }, [isCompareOpen, originalCompareData, resumeData]);
   const searchParams = useSearchParams();
   const router = useRouter();
