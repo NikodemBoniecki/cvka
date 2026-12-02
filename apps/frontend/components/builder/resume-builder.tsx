@@ -24,7 +24,6 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -54,6 +53,7 @@ import {
   generateOutreachMessage,
   generateInterviewPrep,
   fetchJobDescription,
+  type ResumeJobDescription,
   updateResumeTemplateSettings,
 } from '@/lib/api/resume';
 import { JDComparisonView } from './jd-comparison-view';
@@ -68,6 +68,7 @@ import { withLocalizedDefaultSections } from '@/lib/utils/section-helpers';
 import { useLanguage } from '@/lib/context/language-context';
 import { buildResumeFilename, downloadBlobAsFile, openUrlInNewTab } from '@/lib/utils/download';
 import { normalizeResumeForRender, normalizeResumeForSave } from '@/lib/utils/resume-normalization';
+import { getOfferSections, getResumeChanges } from './resume-comparison';
 import {
   buildResumeDraft,
   getResumeDraftStorageKey,
@@ -99,50 +100,6 @@ type TabId =
   | 'ats-check'
   | 'writing';
 type JobContextStatus = 'idle' | 'loading' | 'available' | 'missing';
-
-const toComparableText = (resume: ResumeData | null): string => {
-  if (!resume) return '';
-  const lines: string[] = [];
-  const info = resume.personalInfo;
-  if (info)
-    lines.push(
-      info.name ?? '',
-      info.title ?? '',
-      info.email ?? '',
-      info.phone ?? '',
-      info.location ?? '',
-      ''
-    );
-  if (resume.summary) lines.push('PODSUMOWANIE', resume.summary, '');
-  for (const [heading, entries] of [
-    ['DOŚWIADCZENIE', resume.workExperience],
-    ['EDUKACJA', resume.education],
-    ['PROJEKTY', resume.personalProjects],
-  ] as const) {
-    if (!entries?.length) continue;
-    lines.push(heading);
-    for (const entry of entries) {
-      lines.push(
-        ...Object.values(entry).flatMap((value) =>
-          typeof value === 'string'
-            ? [value]
-            : Array.isArray(value)
-              ? value.filter((item): item is string => typeof item === 'string')
-              : []
-        )
-      );
-    }
-    lines.push('');
-  }
-  const additional = resume.additional;
-  if (additional) {
-    lines.push('UMIEJĘTNOŚCI');
-    for (const value of Object.values(additional)) {
-      if (Array.isArray(value)) lines.push(...value);
-    }
-  }
-  return lines.join('\n');
-};
 
 const TAB_IDS: TabId[] = [
   'resume',
@@ -344,25 +301,73 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
 
   useEffect(() => {
     if (!isCompareOpen || !originalCompareRef.current || !updatedCompareRef.current) return;
-    const originalText = (originalCompareRef.current.textContent ?? '').replace(/\s+/g, ' ').trim();
-    const walker = document.createTreeWalker(updatedCompareRef.current, NodeFilter.SHOW_TEXT);
-    const nodes: Text[] = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
-    for (const node of nodes) {
-      const value = node.nodeValue?.trim();
-      const parent = node.parentElement;
-      if (
-        !value ||
-        !parent ||
-        parent.closest('mark, script, style') ||
-        originalText.includes(value)
-      )
-        continue;
-      const mark = document.createElement('mark');
-      mark.className = 'bg-diff-highlight text-black';
-      mark.textContent = node.nodeValue;
-      node.replaceWith(mark);
-    }
+    let frame = 0;
+    const highlightChanges = () => {
+      const markDifferences = (source: HTMLElement, reference: HTMLElement, className: string) => {
+        const referenceTexts = new Set<string>();
+        const referenceWalker = document.createTreeWalker(reference, NodeFilter.SHOW_TEXT);
+        while (referenceWalker.nextNode()) {
+          const node = referenceWalker.currentNode as Text;
+          const value = node.nodeValue?.replace(/\s+/g, ' ').trim();
+          if (value && !node.parentElement?.closest('mark, script, style')) {
+            referenceTexts.add(value);
+          }
+        }
+
+        const sourceWalker = document.createTreeWalker(source, NodeFilter.SHOW_TEXT);
+        const nodes: Text[] = [];
+        while (sourceWalker.nextNode()) nodes.push(sourceWalker.currentNode as Text);
+        for (const node of nodes) {
+          const value = node.nodeValue?.replace(/\s+/g, ' ').trim();
+          const parent = node.parentElement;
+          if (
+            !value ||
+            !parent ||
+            parent.closest('mark, script, style') ||
+            referenceTexts.has(value)
+          )
+            continue;
+          const mark = document.createElement('mark');
+          mark.className = className;
+          mark.textContent = node.nodeValue;
+          node.replaceWith(mark);
+        }
+      };
+
+      markDifferences(
+        originalCompareRef.current!,
+        updatedCompareRef.current!,
+        'bg-diff-highlight text-black line-through'
+      );
+      markDifferences(
+        updatedCompareRef.current!,
+        originalCompareRef.current!,
+        'bg-diff-highlight text-black'
+      );
+    };
+    const scheduleHighlight = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(highlightChanges);
+    };
+
+    // Pagination adds later-page content after the dialog opens. Observe both
+    // previews so those pages receive the same diff treatment as page one.
+    const observer = new MutationObserver(scheduleHighlight);
+    observer.observe(originalCompareRef.current, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    observer.observe(updatedCompareRef.current, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    scheduleHighlight();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [isCompareOpen, originalCompareData, resumeData]);
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -450,11 +455,16 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
 
   // JD comparison state
   const [jobDescription, setJobDescription] = useState<string | null>(null);
+  const [comparisonOffer, setComparisonOffer] = useState<ResumeJobDescription | null>(null);
   // The job's saved keywords (null when it has none) and company, for JD Match.
   const [jobKeywords, setJobKeywords] = useState<string[] | null>(null);
   const [jobCompany, setJobCompany] = useState<string | null>(null);
   const [jobForcedKeywords, setJobForcedKeywords] = useState<string[]>([]);
   const [jobContextStatus, setJobContextStatus] = useState<JobContextStatus>('idle');
+  const resumeChanges = useMemo(
+    () => (originalCompareData ? getResumeChanges(originalCompareData, resumeData) : []),
+    [originalCompareData, resumeData]
+  );
 
   // AI Regenerate wizard
   const regenerateWizard = useRegenerateWizard({
@@ -752,11 +762,13 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     const loadJobDescription = async () => {
       if (isTailoredResume && resumeId) {
         setJobDescription(null);
+        setComparisonOffer(null);
         setJobContextStatus('loading');
         try {
           const data = await fetchJobDescription(resumeId);
           if (!cancelled) {
             setJobDescription(data.content);
+            setComparisonOffer(data);
             setJobKeywords(data.keywords);
             setJobCompany(data.company);
             setJobForcedKeywords(data.forced_keywords ?? []);
@@ -773,6 +785,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
       } else {
         // Clear job description when switching to non-tailored resume
         setJobDescription(null);
+        setComparisonOffer(null);
         setJobContextStatus('idle');
       }
     };
@@ -2425,42 +2438,138 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
 
       {/* AI Regenerate Wizard */}
       <Dialog open={isCompareOpen} onOpenChange={setIsCompareOpen}>
-        <DialogContent size="xl">
-          <DialogHeader>
+        <DialogContent
+          size="xl"
+          className="!fixed !inset-0 !h-screen !max-h-none !w-screen !max-w-none !translate-x-0 !translate-y-0 !border-0 !p-0"
+        >
+          <DialogHeader className="sr-only">
             <DialogTitle>Porównaj CV</DialogTitle>
           </DialogHeader>
-          <DialogBody>
-            <div className="grid h-[72vh] min-h-[32rem] gap-3 md:grid-cols-2">
+          <DialogBody className="!min-h-0 !overflow-hidden !p-2">
+            <div className="grid h-full min-h-0 grid-cols-1 grid-rows-4 gap-2 sm:grid-cols-2 sm:grid-rows-2">
               <section className="flex min-h-0 min-w-0 flex-col border border-ink">
                 <h3 className="shrink-0 border-b border-ink px-3 py-2 font-mono text-xs font-bold uppercase">
-                  Poprzednia wersja
+                  CV źródłowe
                 </h3>
                 <div ref={originalCompareRef} className="min-h-0 flex-1">
                   {originalCompareData && (
                     <PaginatedPreview
                       resumeData={originalCompareData}
                       settings={templateSettings}
+                      showControls={false}
                     />
                   )}
                 </div>
               </section>
               <section className="flex min-h-0 min-w-0 flex-col border border-ink">
                 <h3 className="shrink-0 border-b border-ink px-3 py-2 font-mono text-xs font-bold uppercase">
-                  Nowa wersja{' '}
+                  CV po zmianach{' '}
                   <span
                     className="ml-2 inline-block size-3 bg-diff-highlight align-middle"
                     aria-hidden="true"
                   />
                 </h3>
                 <div ref={updatedCompareRef} className="min-h-0 flex-1">
-                  <PaginatedPreview resumeData={resumeData} settings={templateSettings} />
+                  <PaginatedPreview
+                    resumeData={resumeData}
+                    settings={templateSettings}
+                    showControls={false}
+                  />
+                </div>
+              </section>
+              <section className="flex min-h-0 min-w-0 flex-col border border-ink">
+                <h3 className="shrink-0 border-b border-ink px-3 py-2 font-mono text-xs font-bold uppercase">
+                  Oferta pracy
+                </h3>
+                <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4">
+                  {comparisonOffer ? (
+                    <>
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink-soft pb-3">
+                        <p className="font-serif text-lg font-semibold">
+                          {[comparisonOffer.role, comparisonOffer.company]
+                            .filter(Boolean)
+                            .join(' · ') || 'Oferta użyta do dopasowania'}
+                        </p>
+                        {comparisonOffer.source_url && (
+                          <a
+                            href={comparisonOffer.source_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-mono text-xs underline underline-offset-4"
+                          >
+                            Otwórz ofertę
+                          </a>
+                        )}
+                      </div>
+                      {getOfferSections(comparisonOffer).map((section) => (
+                        <article key={section.title}>
+                          <h4 className="mb-2 font-mono text-xs font-bold uppercase">
+                            {section.title}
+                          </h4>
+                          {section.points.length ? (
+                            <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-ink-soft marker:text-primary">
+                              {section.points.map((point, index) => (
+                                <li key={`${index}-${point}`} className="break-words">
+                                  {point}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="text-sm text-ink-soft">
+                              Brak treści tej sekcji w zapisanej ofercie.
+                            </p>
+                          )}
+                        </article>
+                      ))}
+                    </>
+                  ) : (
+                    <p className="text-sm text-ink-soft">
+                      {jobContextStatus === 'loading'
+                        ? 'Wczytuję zapisaną ofertę…'
+                        : 'Nie znaleziono zapisanej oferty dla tego CV.'}
+                    </p>
+                  )}
+                </div>
+              </section>
+              <section className="flex min-h-0 min-w-0 flex-col border border-ink">
+                <h3 className="shrink-0 border-b border-ink px-3 py-2 font-mono text-xs font-bold uppercase">
+                  Rejestr zmian <span className="ml-2 tabular-nums">{resumeChanges.length}</span>
+                </h3>
+                <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4">
+                  {resumeChanges.length ? (
+                    resumeChanges.map((change, index) => (
+                      <article
+                        key={`${change.section}-${change.item}-${change.field}-${index}`}
+                        className="border-b border-ink-soft pb-3 last:border-0"
+                      >
+                        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[0.6875rem] uppercase">
+                          <span className="font-bold">{change.section}</span>
+                          <span className="text-ink-soft">{change.item}</span>
+                          <span className="text-ink-soft">{change.field}</span>
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <p className="min-w-0 whitespace-pre-wrap break-words border-l-2 border-ink-soft pl-2 text-sm text-ink-soft">
+                            <span className="mb-1 block font-mono text-[0.625rem] uppercase">
+                              Było
+                            </span>
+                            {change.before || '—'}
+                          </p>
+                          <p className="min-w-0 whitespace-pre-wrap break-words border-l-2 border-primary pl-2 text-sm text-ink">
+                            <span className="mb-1 block font-mono text-[0.625rem] uppercase">
+                              {change.kind === 'removed' ? 'Usunięto' : 'Jest'}
+                            </span>
+                            {change.after || '—'}
+                          </p>
+                        </div>
+                      </article>
+                    ))
+                  ) : (
+                    <p className="text-sm text-ink-soft">Nie znaleziono zmian między wersjami.</p>
+                  )}
                 </div>
               </section>
             </div>
           </DialogBody>
-          <DialogFooter>
-            <Button onClick={() => setIsCompareOpen(false)}>Zamknij</Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 

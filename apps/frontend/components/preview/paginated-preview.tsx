@@ -20,6 +20,7 @@ import { useLanguage } from '@/lib/context/language-context';
 interface PaginatedPreviewProps {
   resumeData: ResumeData;
   settings: TemplateSettings;
+  showControls?: boolean;
 }
 
 const MIN_ZOOM = 0.4;
@@ -32,7 +33,11 @@ const ZOOM_STEP = 0.1;
  * PaginatedPreview shows a WYSIWYG preview of the resume with actual page dimensions,
  * margin guides, and automatic pagination.
  */
-export function PaginatedPreview({ resumeData, settings }: PaginatedPreviewProps) {
+export function PaginatedPreview({
+  resumeData,
+  settings,
+  showControls = true,
+}: PaginatedPreviewProps) {
   const { t } = useTranslations();
   // Orders the CJK font fallback so the preview matches the generated PDF.
   const { contentLanguage } = useLanguage();
@@ -121,62 +126,64 @@ export function PaginatedPreview({ resumeData, settings }: PaginatedPreviewProps
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Controls bar */}
-      <div className="flex items-center justify-between px-4 py-2 border-b border-steel bg-panel shrink-0">
-        <div className="flex items-center gap-2">
-          {/* Zoom controls */}
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={handleZoomOut}
-            disabled={zoom <= MIN_ZOOM}
-            className="hover:bg-panel-hover"
-            aria-label={t('preview.zoomOut')}
-            title={t('preview.zoomOut')}
-          >
-            <MagnifyingGlassMinus aria-hidden="true" />
-          </Button>
-          <span className="font-mono text-xs w-12 text-center text-ink-soft tabular-nums">
-            {Math.round(zoom * 100)}%
-          </span>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={handleZoomIn}
-            disabled={zoom >= MAX_ZOOM}
-            className="hover:bg-panel-hover"
-            aria-label={t('preview.zoomIn')}
-            title={t('preview.zoomIn')}
-          >
-            <MagnifyingGlassPlus aria-hidden="true" />
-          </Button>
+      {showControls && (
+        <div className="flex items-center justify-between px-4 py-2 border-b border-steel bg-panel shrink-0">
+          <div className="flex items-center gap-2">
+            {/* Zoom controls */}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={handleZoomOut}
+              disabled={zoom <= MIN_ZOOM}
+              className="hover:bg-panel-hover"
+              aria-label={t('preview.zoomOut')}
+              title={t('preview.zoomOut')}
+            >
+              <MagnifyingGlassMinus aria-hidden="true" />
+            </Button>
+            <span className="font-mono text-xs w-12 text-center text-ink-soft tabular-nums">
+              {Math.round(zoom * 100)}%
+            </span>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={handleZoomIn}
+              disabled={zoom >= MAX_ZOOM}
+              className="hover:bg-panel-hover"
+              aria-label={t('preview.zoomIn')}
+              title={t('preview.zoomIn')}
+            >
+              <MagnifyingGlassPlus aria-hidden="true" />
+            </Button>
 
-          <div aria-hidden="true" className="w-px h-4 bg-steel mx-2" />
+            <div aria-hidden="true" className="w-px h-4 bg-steel mx-2" />
 
-          {/* Margin toggle */}
-          <Button
-            variant={showMargins ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={toggleMargins}
-            aria-pressed={showMargins}
-            className="hover:bg-panel-hover"
-          >
-            {showMargins ? <Eye aria-hidden="true" /> : <EyeSlash aria-hidden="true" />}
-            <span className="font-mono text-xs uppercase">{t('preview.margins')}</span>
-          </Button>
+            {/* Margin toggle */}
+            <Button
+              variant={showMargins ? 'secondary' : 'ghost'}
+              size="sm"
+              onClick={toggleMargins}
+              aria-pressed={showMargins}
+              className="hover:bg-panel-hover"
+            >
+              {showMargins ? <Eye aria-hidden="true" /> : <EyeSlash aria-hidden="true" />}
+              <span className="font-mono text-xs uppercase">{t('preview.margins')}</span>
+            </Button>
+          </div>
+
+          {/* Page count */}
+          <div className="flex items-center gap-2 text-ink-soft">
+            <FileText aria-hidden="true" className="size-4" />
+            <span className="font-mono text-xs uppercase tabular-nums">
+              {isCalculating
+                ? t('preview.calculating')
+                : pages.length === 1
+                  ? t('preview.pageCountSingular', { count: pages.length })
+                  : t('preview.pageCountPlural', { count: pages.length })}
+            </span>
+          </div>
         </div>
-
-        {/* Page count */}
-        <div className="flex items-center gap-2 text-ink-soft">
-          <FileText aria-hidden="true" className="size-4" />
-          <span className="font-mono text-xs uppercase tabular-nums">
-            {isCalculating
-              ? t('preview.calculating')
-              : pages.length === 1
-                ? t('preview.pageCountSingular', { count: pages.length })
-                : t('preview.pageCountPlural', { count: pages.length })}
-          </span>
-        </div>
-      </div>
+      )}
 
       {/* Scrollable preview area */}
       <div ref={containerRef} className="flex-1 overflow-auto bg-panel-hover p-6">
