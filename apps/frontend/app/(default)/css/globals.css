@@ -31,6 +31,7 @@
   --sw-warning-tint: #000000;
   --sw-destructive-tint: #000000;
   --sw-highlight: #ff751f;
+  --sw-diff-highlight: #ffff00;
   --sw-overlay: rgb(0 0 0 / 0.5); /* dialog backdrop */
 }
 
@@ -60,6 +61,7 @@
   --color-warning-tint: var(--sw-warning-tint);
   --color-destructive-tint: var(--sw-destructive-tint);
   --color-highlight: var(--sw-highlight);
+  --color-diff-highlight: var(--sw-diff-highlight);
   --color-overlay: var(--sw-overlay);
 
   /* Hard offset shadows — never blurred. Roles (spec §4.3, owner amendment 2026-10-10):
