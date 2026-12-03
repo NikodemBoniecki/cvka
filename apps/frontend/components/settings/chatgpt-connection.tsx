@@ -246,7 +246,7 @@ export function ChatGptConnection({
               {t('settings.chatgpt.disconnect')}
             </Button>
           )}
-          {connected && (
+          {status !== null && (
             <Button type="button" variant="outline" onClick={changeAccount} disabled={working}>
               {working ? (
                 <SpinnerGap aria-hidden="true" className="animate-spin" />

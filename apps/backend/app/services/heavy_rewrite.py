@@ -1,13 +1,12 @@
-"""Full-document heavy rewriting with diagnostics that never veto valid drafts."""
+"""Grounded Heavy rewriting with factual audit and diagnostics."""
 
-import asyncio
 import copy
 import json
 import logging
+from functools import partial
 from typing import Any
 
-from app.ai_budget import AIOperationDeadlineExceeded, remaining_timeout
-from app.ai_limits import PromptSizeError
+from app.config_cache import load_config
 from app.heavy_timing import current_heavy_timing_context
 from app.llm import (
     append_heavy_trace,
@@ -16,13 +15,17 @@ from app.llm import (
     get_model_name,
     get_safe_max_tokens,
 )
-from app.prompts import get_language_name
 from app.prompts.heavy import HEAVY_REWRITE_PROMPT
+from app.prompts.templates import LANGUAGE_NAMES
 from app.services.ats import compute_ats_score
 from app.services.ats_matching import ats_term_matches
-from app.services.bullet_scoring import score_bullets
-from app.services.bullet_selector import bullet_path
-from app.services.improver import _sanitize_user_input, _validate_resume_result
+from app.services.heavy_grounding import (
+    analyze_heavy_offer,
+    audit_heavy,
+    fact_base,
+    validate_heavy_resume,
+)
+from app.services.improver import _sanitize_user_input
 from app.services.refiner import (
     _extract_all_text,
     calculate_keyword_match,
@@ -37,8 +40,14 @@ logger = logging.getLogger(__name__)
 def _experience_project_bullets(data: dict[str, Any]) -> list[tuple[str, str]]:
     """Return rendered work and project bullets with stable feedback paths."""
     bullets: list[tuple[str, str]] = []
-    for section in ("workExperience", "personalProjects"):
-        entries = data.get(section)
+    sections: list[tuple[str, Any]] = [
+        (section, data.get(section))
+        for section in ("workExperience", "personalProjects")
+    ]
+    for key, custom in (data.get("customSections") or {}).items():
+        if isinstance(custom, dict) and custom.get("sectionType") == "itemList":
+            sections.append((f"customSections.{key}.items", custom.get("items")))
+    for section, entries in sections:
         if not isinstance(entries, list):
             continue
         for entry_index, entry in enumerate(entries):
@@ -62,23 +71,6 @@ def _experience_project_bullets(data: dict[str, Any]) -> list[tuple[str, str]]:
                         (f"{section}[{entry_index}].description[{row_index}]", row)
                     )
     return bullets
-
-
-def _experience_projects_changed(before: dict[str, Any], after: dict[str, Any]) -> bool:
-    """Return whether any work or project description changed."""
-
-    def descriptions(data: dict[str, Any], section: str) -> list[Any]:
-        entries = data.get(section)
-        if not isinstance(entries, list):
-            return []
-        return [
-            entry.get("description") for entry in entries if isinstance(entry, dict)
-        ]
-
-    return any(
-        descriptions(before, section) != descriptions(after, section)
-        for section in ("workExperience", "personalProjects")
-    )
 
 
 def assess_heavy(data: dict[str, Any], keywords: dict[str, Any]) -> dict[str, Any]:
@@ -162,65 +154,6 @@ def heavy_bullet_revision_diagnostics(
     }
 
 
-def heavy_identity_template(source: dict[str, Any]) -> dict[str, Any]:
-    """Keep the source schema and identity while removing narrative anchors."""
-    template = copy.deepcopy(source)
-    template["summary"] = ""
-    for section in ("workExperience", "personalProjects"):
-        for entry in template.get(section, []):
-            if isinstance(entry, dict):
-                entry["description"] = []
-                if "descriptionStyles" in entry:
-                    entry["descriptionStyles"] = []
-    additional = template.get("additional")
-    if isinstance(additional, dict):
-        additional["technicalSkills"] = []
-    return template
-
-
-async def heavy_relevance_diagnostics(
-    data: dict[str, Any],
-    job_description: str,
-    job_keywords: dict[str, Any],
-    assessment: dict[str, Any],
-) -> dict[str, Any]:
-    """Score whether rendered bullets show concrete job evidence, not just terms."""
-    bullets = _experience_project_bullets(data)
-    if not bullets:
-        return {
-            "relevant_bullet_count": 0,
-            "semantic_bullet_score": 0.0,
-            "low_relevance_bullet_paths": [],
-            "relevance_source": "none",
-        }
-    try:
-        relevance_budget = remaining_timeout() - 30
-        if relevance_budget < 5:
-            raise TimeoutError("reserve finalization time")
-        async with asyncio.timeout(min(20, relevance_budget)):
-            scores, source = await score_bullets(data, job_description, job_keywords)
-    except (AIOperationDeadlineExceeded, PromptSizeError, TimeoutError):
-        scores, source = {}, "keyword_fallback"
-    if source == "keyword_fallback":
-        return {
-            "relevant_bullet_count": assessment["matched_bullet_count"],
-            "semantic_bullet_score": assessment["experience_bullet_coverage"],
-            "low_relevance_bullet_paths": assessment["unmatched_bullet_paths"],
-            "relevance_source": source,
-        }
-    by_path = {bullet_path(*key): score for key, score in scores.items()}
-    relevant = [path for path, _ in bullets if by_path.get(path, 0) >= 50]
-    low = [path for path, _ in bullets if by_path.get(path, 0) < 50]
-    return {
-        "relevant_bullet_count": len(relevant),
-        "semantic_bullet_score": round(
-            sum(by_path.get(path, 0) for path, _ in bullets) / len(bullets), 1
-        ),
-        "low_relevance_bullet_paths": low,
-        "relevance_source": source,
-    }
-
-
 def trace_heavy_decision(stage: str, **details: Any) -> None:
     """Record decisions without exposing document text in ordinary server logs."""
     logger.info(
@@ -256,8 +189,9 @@ def preserve_heavy(
         allow_review_claims=True,
         allow_appended_rows=True,
         allow_restructured_rows=True,
-        allow_novel_claims=True,
+        allow_novel_claims=False,
         allow_skill_rewrite=True,
+        allow_headline_rewrite=True,
         fixed_row_sections=fixed_row_sections,
     )
     # Formal qualifications are not inferred by a narrative rewrite.
@@ -269,19 +203,111 @@ def preserve_heavy(
     return result
 
 
-def changed_paths(before: Any, after: Any, path: str = "") -> list[str]:
-    """Return audit paths for repairs, without logging personal values."""
-    if isinstance(before, dict) and isinstance(after, dict):
-        return [
-            p
-            for key in sorted(before.keys() | after.keys())
-            for p in changed_paths(
-                before.get(key), after.get(key), f"{path}.{key}".lstrip(".")
-            )
+def include_supported_ats_skills(
+    candidate: dict[str, Any], plan: dict[str, Any]
+) -> dict[str, Any]:
+    """Offer only vetted professional skill terms to the independent critic."""
+    result = copy.deepcopy(candidate)
+    additional = result.setdefault("additional", {})
+    skills = additional.setdefault("technicalSkills", [])
+    professional_terms = plan.get("professional_skill_terms")
+    if professional_terms is None:
+        professional_terms = [
+            bridge.get("offer_phrase")
+            for bridge in plan.get("semantic_bridges", [])
+            if isinstance(bridge, dict)
+            and bridge.get("offer_phrase")
+            in plan.get("conceptual_and_transferable", [])
         ]
-    if before != after:
-        return [path]
-    return []
+    prioritized = [
+        phrase
+        for phrase in professional_terms
+        if isinstance(phrase, str) and 1 <= len(phrase.split()) <= 4
+    ]
+    known: set[str] = set()
+    ordered: list[str] = []
+    for skill in [*prioritized, *skills]:
+        if isinstance(skill, str) and skill.casefold() not in known:
+            ordered.append(skill)
+            known.add(skill.casefold())
+    additional["technicalSkills"] = ordered[:20]
+    return result
+
+
+async def _expand_underedited_heavy_entries(
+    *,
+    source: dict[str, Any],
+    candidate: dict[str, Any],
+    facts: dict[str, Any],
+    plan: dict[str, Any],
+    job_description: str,
+    strength: str,
+    config: Any,
+    force: bool = False,
+) -> dict[str, Any]:
+    """Use one targeted pass when relevant experience or projects barely changed."""
+    diag = heavy_bullet_revision_diagnostics(source, candidate)
+    source_bullets = _experience_project_bullets(source)
+    candidate_bullets = _experience_project_bullets(candidate)
+    if not source_bullets:
+        return candidate
+    unchanged_ratio = len(diag["unchanged_bullet_paths"]) / max(
+        len(candidate_bullets), 1
+    )
+    work_text = "\n".join(text for _, text in candidate_bullets)
+    missing_supported_terms = [
+        bridge["offer_phrase"]
+        for bridge in plan.get("semantic_bridges", [])
+        if isinstance(bridge, dict)
+        and isinstance(bridge.get("offer_phrase"), str)
+        and not ats_term_matches(bridge["offer_phrase"], work_text, {})
+    ]
+    needs_expansion = (
+        force
+        or unchanged_ratio > 0.25
+        or (strength == "strong" and len(candidate_bullets) <= len(source_bullets))
+        or bool(missing_supported_terms)
+    )
+    if not needs_expansion:
+        return candidate
+
+    trace_heavy_decision(
+        "heavy_targeted_expansion",
+        unchanged_bullet_paths=diag["unchanged_bullet_paths"],
+        overlong_bullet_paths=diag["overlong_bullet_paths"],
+        missing_supported_terms=missing_supported_terms,
+        strength=strength,
+    )
+    expansion_prompt = (
+        f"TARGET_LANGUAGE: {plan['target_language']}\n"
+        f"STRENGTH: {strength}\n"
+        "You left too many workExperience and personalProjects bullets unchanged or brief.\n"
+        f"UNCHANGED_PATHS: {json.dumps(diag['unchanged_bullet_paths'], ensure_ascii=False)}\n"
+        f"MISSING_SUPPORTED_TERMS: {json.dumps(missing_supported_terms, ensure_ascii=False)}\n"
+        "Rewrite and decompose relevant entries so the strongest entries have 4-6 "
+        "distinct, ATS-aligned bullets when verified facts support that many. "
+        "Preserve all source identities, dates and sections. Use only facts from "
+        "FACT_BASE, and never imply a tool was used in a specific role solely "
+        "because it appears elsewhere in the CV. Return the full CV JSON.\n\n"
+        "Place each supported missing term, exact or grammatically inflected, in at least one "
+        "relevant experience or project bullet backed by its quoted evidence. Do not place "
+        "it only in summary or skills. Never use em or en dashes inside bullet prose.\n\n"
+        f"FACT_BASE:\n{json.dumps(facts, ensure_ascii=False)}\n\n"
+        f"ATS_PLAN:\n{json.dumps(plan, ensure_ascii=False)}\n\n"
+        f"JOB_OFFER:\n{job_description}\n\n"
+        f"CURRENT_DRAFT:\n{json.dumps(candidate, ensure_ascii=False)}"
+    )
+    refined = await complete_json(
+        prompt=expansion_prompt,
+        system_prompt=(
+            "Deeply rewrite relevant experience and project bullets using only "
+            "confirmed facts. Return resume JSON."
+        ),
+        max_tokens=get_safe_max_tokens(get_model_name(config), config=config),
+        response_validator=partial(validate_heavy_resume, fallback=candidate),
+        operation_name="heavy_targeted_expansion",
+    )
+    return validate_heavy_resume(refined, candidate)
 
 
 async def rewrite_heavy(
@@ -290,128 +316,109 @@ async def rewrite_heavy(
     job_keywords: dict[str, Any],
     language: str,
     *,
+    answers: list[dict[str, str]] | None = None,
+    strength: str = "safe",
     fixed_row_sections: tuple[str, ...] = (),
     progress: dict[str, str] | None = None,
     warnings: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Generate and revise up to three drafts; return the latest valid candidate."""
-    best = copy.deepcopy(source)
-    role = job_keywords.get("role")
-    if isinstance(role, str) and role.strip():
-        best.setdefault("personalInfo", {})["title"] = role.strip()
-    best_assessment = assess_heavy(best, job_keywords)
-    best_writing = heavy_writing_diagnostics(best, language)
-    best_hard = best_writing["hard_writing_findings"]
-    feedback: dict[str, Any] = {
-        "instruction": "Write a complete new draft with substantially new work and project narratives.",
-        **best_assessment,
-        **best_writing,
-        **heavy_bullet_revision_diagnostics(source, best),
-    }
+    """Write once from source evidence, then independently audit before release."""
+    plan = await analyze_heavy_offer(
+        source,
+        job_description,
+        language,
+        answers,
+        scored_terms=job_keyword_terms(job_keywords),
+    )
+    approved_ids = set(plan.get("confirmed_answer_ids", []))
+    approved_answers = [
+        {**answer, "_plan_verified": "true"}
+        for answer in answers or []
+        if answer.get("id") in approved_ids
+    ]
+    facts = fact_base(source, approved_answers)
+    if plan["clean_role_title"]:
+        job_keywords["clean_role_title"] = plan["clean_role_title"]
+    job_keywords["semantic_bridges"] = plan.get("semantic_bridges", [])
+    if progress is not None:
+        progress["stage"] = "heavy_generate"
     config = get_llm_config()
-    trace_heavy_decision("heavy_baseline", **best_assessment, **best_writing)
-    successful_drafts = 0
-    for attempt in range(1, 4):
-        if attempt > 1 and remaining_timeout() < 30:
-            trace_heavy_decision(
-                "heavy_budget", decision="stopped", reason="reserve_finalization_time"
-            )
-            break
-        stage = "heavy_generate" if attempt == 1 else "heavy_optimize"
-        if progress is not None:
-            progress["stage"] = stage
-        prompt = HEAVY_REWRITE_PROMPT.format(
-            language=get_language_name(language),
-            row_rule=(
-                "the selected bullet count in each work/project entry; replace their contents completely."
-                if fixed_row_sections
-                else "the strongest presentation for each entry."
-            ),
-            feedback=json.dumps(feedback, ensure_ascii=False),
+    output_language = (
+        language if "content_language" in load_config() else plan["target_language"]
+    )
+    plan["target_language"] = LANGUAGE_NAMES.get(output_language, output_language)
+    prompt = HEAVY_REWRITE_PROMPT.format(
+        target_language=plan["target_language"],
+        fact_base=json.dumps(facts, ensure_ascii=False),
+        ats_plan=json.dumps(plan, ensure_ascii=False),
+        strength=strength,
+        job_description=_sanitize_user_input(job_description),
+        source=json.dumps(source, ensure_ascii=False),
+    )
+    raw = await complete_json(
+        prompt=prompt,
+        system_prompt="Write a job-relevant resume using only confirmed candidate facts. Return resume JSON.",
+        max_tokens=get_safe_max_tokens(get_model_name(config), config=config),
+        response_validator=partial(validate_heavy_resume, fallback=source),
+        operation_name="heavy_grounded_rewrite",
+    )
+    candidate = validate_heavy_resume(raw, source)
+    candidate = await _expand_underedited_heavy_entries(
+        source=source,
+        candidate=candidate,
+        facts=facts,
+        plan=plan,
+        job_description=_sanitize_user_input(job_description),
+        strength=strength,
+        config=config,
+    )
+    candidate = include_supported_ats_skills(candidate, plan)
+    if progress is not None:
+        progress["stage"] = "heavy_fact_check"
+    checked, violations = await audit_heavy(
+        source,
+        candidate,
+        approved_answers,
+        plan,
+        fixed_row_sections=fixed_row_sections,
+    )
+    before_audit = heavy_bullet_revision_diagnostics(source, candidate)
+    after_audit = heavy_bullet_revision_diagnostics(source, checked)
+    before_coverage = assess_heavy(candidate, job_keywords)
+    after_coverage = assess_heavy(checked, job_keywords)
+    audit_regressed = len(after_audit["unchanged_bullet_paths"]) > len(
+        before_audit["unchanged_bullet_paths"]
+    ) or len(after_coverage["missing_in_experience_and_projects"]) > len(
+        before_coverage["missing_in_experience_and_projects"]
+    )
+    if audit_regressed:
+        repaired = await _expand_underedited_heavy_entries(
+            source=source,
+            candidate=checked,
+            facts=facts,
+            plan=plan,
             job_description=_sanitize_user_input(job_description),
-            job_keywords=json.dumps(job_keywords, ensure_ascii=False),
-            source=json.dumps(heavy_identity_template(source), ensure_ascii=False),
-            draft=(
-                "None (first draft: author all work and project bullets from scratch)."
-                if attempt == 1
-                else json.dumps(best, ensure_ascii=False)
-            ),
+            strength=strength,
+            config=config,
+            force=True,
         )
-        try:
-            async with asyncio.timeout(max(1, remaining_timeout() - 10)):
-                raw = await complete_json(
-                    prompt=prompt,
-                    system_prompt=(
-                        "You reauthor complete resumes for a target job. Keep only the "
-                        "candidate's identity facts fixed; rewrite all work and project "
-                        "narratives around the job requirements. Return only resume JSON."
-                    ),
-                    max_tokens=get_safe_max_tokens(
-                        get_model_name(config), config=config
-                    ),
-                    response_validator=_validate_resume_result,
-                    operation_name="heavy_full_rewrite",
-                )
-            candidate = preserve_heavy(
-                source, _validate_resume_result(raw), fixed_row_sections
-            )
-        except PromptSizeError:
-            raise
-        except (AIOperationDeadlineExceeded, TimeoutError):
-            if successful_drafts:
-                trace_heavy_decision(
-                    stage, decision="stopped", reason="revision_timeout"
-                )
-                break
-            raise
-        except Exception as exc:
-            logger.warning("Heavy draft %d failed (%s)", attempt, type(exc).__name__)
-            trace_heavy_decision(
-                stage, attempt=attempt, decision="rejected", reason=type(exc).__name__
-            )
-            if warnings is not None:
-                warnings.append(
-                    "Heavy rewrite draft failed; retained the best valid version."
-                )
-            continue
-        successful_drafts += 1
-        # Match the headline used by the final UI scorer before recording diagnostics.
-        title = job_keywords.get("role")
-        if isinstance(title, str) and title.strip():
-            candidate.setdefault("personalInfo", {})["title"] = title.strip()
-        assessment = assess_heavy(candidate, job_keywords)
-        candidate_writing = heavy_writing_diagnostics(candidate, language)
-        hard = candidate_writing["hard_writing_findings"]
-        trace_heavy_decision(
-            stage,
-            attempt=attempt,
-            decision="accepted",
-            reason="latest_valid_draft",
-            previous=best_assessment,
-            candidate=assessment,
-            previous_hard_writing_findings=best_hard,
-            hard_writing_findings=hard,
-            hard_writing_details=candidate_writing["hard_writing_details"],
-            same_as_best=candidate == best,
-            repaired_paths=changed_paths(raw, candidate),
+        repaired = include_supported_ats_skills(repaired, plan)
+        if progress is not None:
+            progress["stage"] = "heavy_fact_check"
+        checked, repair_violations = await audit_heavy(
+            source,
+            repaired,
+            approved_answers,
+            plan,
+            fixed_row_sections=fixed_row_sections,
         )
-        best, best_assessment, best_hard, best_writing = (
-            candidate,
-            assessment,
-            hard,
-            candidate_writing,
-        )
-        feedback = {
-            **best_assessment,
-            **candidate_writing,
-            **heavy_bullet_revision_diagnostics(source, best),
-            "instruction": (
-                "Keep strong job evidence already present. Revise bullets that miss job "
-                "requirements, exactly repeat the source, or become overloaded. "
-                "Distribute missing requirements across coherent work and project tasks."
-            ),
-        }
-    if not successful_drafts:
-        raise ValueError("No valid heavy rewrite draft was generated")
-    trace_heavy_decision("heavy_selected", **best_assessment, **best_writing)
-    return best
+        violations.extend(repair_violations)
+    if warnings is not None and violations:
+        warnings.append(f"Fact check corrected {len(violations)} unsupported claim(s).")
+    trace_heavy_decision(
+        "heavy_selected",
+        corrections=len(violations),
+        violations=violations,
+        **assess_heavy(checked, job_keywords),
+    )
+    return checked

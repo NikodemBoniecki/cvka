@@ -194,7 +194,7 @@ async def test_light_nudge_critiques_without_rewriting(
     ]
 
 
-async def test_heavy_preview_completes_every_bullet_and_allows_job_inferred_skills(
+async def test_heavy_preview_uses_grounded_writer_and_preserves_rewritten_bullets(
     isolated_db: Any,
     sample_resume: dict[str, Any],
     monkeypatch: pytest.MonkeyPatch,
@@ -205,19 +205,36 @@ async def test_heavy_preview_completes_every_bullet_and_allows_job_inferred_skil
     resume_id, job_id = await _master_and_job(sample_resume)
     source = (await isolated_db.get_resume(resume_id))["processed_data"]
     draft = copy.deepcopy(source)
-    draft["summary"] = "Builds Python APIs and designs workflows with Figma."
-    draft["additional"]["technicalSkills"].append("Figma")
-    for section in ("workExperience", "personalProjects"):
-        for entry in draft[section]:
-            entry["description"] = [" ".join(entry["description"])]
-    draft["workExperience"][0]["description"][0] += " with 99% completion"
+    draft["personalInfo"]["title"] = "Product Engineer"
+    draft["summary"] = "Builds Python APIs and improves backend workflows."
+    draft["workExperience"][0]["description"][0] = (
+        "Delivered: " + source["workExperience"][0]["description"][0]
+    )
     model = AsyncMock(return_value=draft)
     monkeypatch.setattr(heavy_rewrite, "complete_json", model)
+    monkeypatch.setattr(
+        heavy_rewrite,
+        "analyze_heavy_offer",
+        AsyncMock(
+            return_value={
+                "target_language": "en",
+                "clean_role_title": "Product Engineer",
+                "verifiable_requirements": [],
+                "conceptual_and_transferable": [],
+                "semantic_bridges": [],
+                "professional_skill_terms": [],
+                "confirmed_answer_ids": [],
+            }
+        ),
+    )
+    monkeypatch.setattr(
+        heavy_rewrite, "audit_heavy", AsyncMock(return_value=(draft, []))
+    )
     with (
         patch(
             "app.routers.resumes.extract_job_keywords",
             AsyncMock(
-                return_value={"role": "Product Engineer", "required_skills": ["Figma"]}
+                return_value={"role": "Product Engineer", "required_skills": ["Python"]}
             ),
         ),
         patch("app.routers.resumes.generate_resume_diffs", AsyncMock()) as diffs,
@@ -236,9 +253,10 @@ async def test_heavy_preview_completes_every_bullet_and_allows_job_inferred_skil
             data = response.json()["data"]
             result = data["resume_preview"]
             assert result["summary"] == draft["summary"]
-            assert "Figma" in result["additional"]["technicalSkills"]
-            assert len(result["workExperience"][0]["description"]) == 1
-            assert "99% completion" in result["workExperience"][0]["description"][0]
+            assert "Python" in result["additional"]["technicalSkills"]
+            assert result["workExperience"][0]["description"][0].startswith(
+                "Delivered: "
+            )
             assert result["personalInfo"]["title"] == "Product Engineer"
             confirm = await client.post(
                 "/api/v1/resumes/improve/confirm",
@@ -288,14 +306,29 @@ async def test_heavy_queue_completes_every_required_rewrite(
         prompt_id="heavy",
     )
     draft = copy.deepcopy(source)
-    draft["summary"] = (
-        "Builds Python services and monitors infrastructure with Elastic SIEM."
+    draft["summary"] = "Builds Python services and monitors infrastructure."
+    draft["workExperience"][0]["description"][0] = (
+        "Documented security issues while investigating Linux server alerts"
     )
-    draft["additional"]["technicalSkills"].append("Elastic SIEM")
-    draft["workExperience"][0]["description"] = [
-        " ".join(draft["workExperience"][0]["description"])
-    ]
     monkeypatch.setattr(heavy_rewrite, "complete_json", AsyncMock(return_value=draft))
+    monkeypatch.setattr(
+        heavy_rewrite,
+        "analyze_heavy_offer",
+        AsyncMock(
+            return_value={
+                "target_language": "en",
+                "clean_role_title": "Security operations",
+                "verifiable_requirements": ["Elastic SIEM"],
+                "conceptual_and_transferable": [],
+                "semantic_bridges": [],
+                "professional_skill_terms": [],
+                "confirmed_answer_ids": [],
+            }
+        ),
+    )
+    monkeypatch.setattr(
+        heavy_rewrite, "audit_heavy", AsyncMock(return_value=(draft, []))
+    )
     with (
         patch(
             "app.routers.resumes.extract_job_keywords",
@@ -316,8 +349,13 @@ async def test_heavy_queue_completes_every_required_rewrite(
     assert item is not None and item["status"] == "completed"
     result = await isolated_db.get_resume(item["tailored_resume_id"])
     assert result["processed_data"]["summary"] == draft["summary"]
-    assert "Elastic SIEM" in result["processed_data"]["additional"]["technicalSkills"]
-    assert len(result["processed_data"]["workExperience"][0]["description"]) == 1
+    assert (
+        "Elastic SIEM" not in result["processed_data"]["additional"]["technicalSkills"]
+    )
+    assert (
+        result["processed_data"]["workExperience"][0]["description"][0]
+        == draft["workExperience"][0]["description"][0]
+    )
     diffs.assert_not_awaited()
 
 

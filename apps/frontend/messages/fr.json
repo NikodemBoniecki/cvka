@@ -618,6 +618,7 @@
       "coverLetterSaveSuccess": "Lettre de motivation enregistrée",
       "outreachSaveSuccess": "Message de contact enregistré",
       "downloadSuccess": "CV téléchargé",
+      "photoReview": "Review the photo before sharing your resume.",
       "reloadFailed": "Modifications appliquées, mais impossible de recharger le CV. Veuillez actualiser la page.",
       "downloadNotAvailable": "Le téléchargement n'est disponible que pour les CV enregistrés.",
       "downloadFailed": "Impossible de télécharger le CV. Veuillez réessayer.",
@@ -831,6 +832,12 @@
     "jobDescriptionPlaceholder": "Collez la fiche de poste ici...",
     "promptLabel": "Intensité de personnalisation",
     "promptDescription": "Choisissez dans quelle mesure aligner votre CV sur la fiche de poste.",
+    "heavyStrengthLabel": "Heavy tailoring strength",
+    "heavySafe": "Safe tailoring (recommended)",
+    "heavyStrong": "Stronger ATS tailoring",
+    "heavyQuestionsTitle": "Confirm missing details",
+    "heavyQuestionsHelp": "Answer only what you can verify. Leave any question blank to skip it.",
+    "heavyContinue": "Generate with confirmed facts",
     "promptOptions": {
       "nudge": {
         "label": "Ajustement léger",
@@ -846,7 +853,7 @@
       },
       "heavy": {
         "label": "Réécriture complète",
-        "description": "Réécrit chaque puce et le résumé. Des changements plus importants augmentent le risque d'hallucination : relisez chaque ligne."
+        "description": "Grounded rewriting of real work, with factual review before saving."
       }
     },
     "length": {
@@ -953,7 +960,7 @@
       "finalOver": "Pourrait dépasser la limite de pages après réécriture",
       "notRechecked": "Respect de la limite de pages non revérifié après la réécriture"
     },
-    "heavyWarning": "La réécriture complète fait des changements plus importants, elle risque donc davantage d'affirmer quelque chose que vous n'avez pas fait. Vérifiez chaque ligne avant d'enregistrer.",
+    "heavyWarning": "These lines were reframed for the job using confirmed facts. Make sure you can explain them in an interview.",
     "progress": {
       "title": "Travail sur votre CV",
       "elapsed": "{seconds} s",

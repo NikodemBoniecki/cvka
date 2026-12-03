@@ -617,6 +617,7 @@
       "coverLetterSaveSuccess": "Cover letter saved",
       "outreachSaveSuccess": "Outreach message saved",
       "downloadSuccess": "Resume downloaded",
+      "photoReview": "Review the photo before sharing your resume.",
       "reloadFailed": "Applied changes, but failed to reload the resume. Please refresh the page.",
       "downloadNotAvailable": "Download is only available for saved resumes.",
       "downloadFailed": "Failed to download resume. Please try again.",
@@ -830,6 +831,12 @@
     "jobDescriptionPlaceholder": "Paste the job description here...",
     "promptLabel": "Tailoring intensity",
     "promptDescription": "Choose how strongly to align your resume to the job description.",
+    "heavyStrengthLabel": "Heavy tailoring strength",
+    "heavySafe": "Safe tailoring (recommended)",
+    "heavyStrong": "Stronger ATS tailoring",
+    "heavyQuestionsTitle": "Confirm missing details",
+    "heavyQuestionsHelp": "Answer only what you can verify. Leave any question blank to skip it.",
+    "heavyContinue": "Generate with confirmed facts",
     "promptOptions": {
       "nudge": {
         "label": "Light nudge",
@@ -845,7 +852,7 @@
       },
       "heavy": {
         "label": "Heavy rewrite",
-        "description": "Rewrites every bullet and the summary. Bigger edits carry a higher risk of hallucination, so review every line."
+        "description": "Grounded rewriting of real work, with factual review before saving."
       }
     },
     "length": {
@@ -952,7 +959,7 @@
       "finalOver": "May run over the page limit after rewriting",
       "notRechecked": "Page fit not re-checked after rewriting"
     },
-    "heavyWarning": "Heavy rewrite makes bigger changes, so it is more likely to state something you did not do. Check every line before you save.",
+    "heavyWarning": "These lines were reframed for the job using confirmed facts. Make sure you can explain them in an interview.",
     "progress": {
       "title": "Working on your resume",
       "elapsed": "{seconds}s",

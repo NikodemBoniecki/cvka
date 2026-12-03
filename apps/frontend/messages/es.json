@@ -618,6 +618,7 @@
       "coverLetterSaveSuccess": "Carta de presentación guardada",
       "outreachSaveSuccess": "Mensaje de contacto guardado",
       "downloadSuccess": "Currículum descargado",
+      "photoReview": "Review the photo before sharing your resume.",
       "reloadFailed": "Se aplicaron los cambios, pero no se pudo recargar el currículum. Actualiza la página.",
       "downloadNotAvailable": "La descarga solo está disponible para currículums guardados.",
       "downloadFailed": "No se pudo descargar el currículum. Por favor, inténtalo de nuevo.",
@@ -831,6 +832,12 @@
     "jobDescriptionPlaceholder": "Pega la descripción del trabajo aquí...",
     "promptLabel": "Intensidad de ajuste",
     "promptDescription": "Elige qué tanto alinear tu currículum con la descripción del puesto.",
+    "heavyStrengthLabel": "Heavy tailoring strength",
+    "heavySafe": "Safe tailoring (recommended)",
+    "heavyStrong": "Stronger ATS tailoring",
+    "heavyQuestionsTitle": "Confirm missing details",
+    "heavyQuestionsHelp": "Answer only what you can verify. Leave any question blank to skip it.",
+    "heavyContinue": "Generate with confirmed facts",
     "promptOptions": {
       "nudge": {
         "label": "Ajuste leve",
@@ -846,7 +853,7 @@
       },
       "heavy": {
         "label": "Reescritura profunda",
-        "description": "Reescribe cada viñeta y el resumen. Los cambios grandes aumentan el riesgo de alucinaciones, así que revisa cada línea."
+        "description": "Grounded rewriting of real work, with factual review before saving."
       }
     },
     "length": {
@@ -953,7 +960,7 @@
       "finalOver": "Podría superar el límite de páginas tras la reescritura",
       "notRechecked": "Ajuste al límite de páginas no verificado tras la reescritura"
     },
-    "heavyWarning": "La reescritura profunda hace cambios más grandes, así que es más probable que afirme algo que no hiciste. Revisa cada línea antes de guardar.",
+    "heavyWarning": "These lines were reframed for the job using confirmed facts. Make sure you can explain them in an interview.",
     "progress": {
       "title": "Trabajando en tu currículum",
       "elapsed": "{seconds} s",

@@ -86,6 +86,10 @@ from app.services.cover_letter import (
     generate_outreach_message,
     generate_resume_title,
 )
+from app.services.heavy_grounding import (
+    analyze_heavy_offer,
+    source_fingerprint,
+)
 from app.services.heavy_rewrite import (
     assess_heavy,
     heavy_writing_diagnostics,
@@ -121,6 +125,7 @@ from app.services.parser import (
     parse_resume_to_json,
     restore_dates_from_markdown,
 )
+from app.services.pdf_metadata import prepare_pdf_resume
 from app.services.progress import progress_events, tracked_progress
 from app.services.refiner import (
     _extract_all_text,
@@ -868,6 +873,8 @@ def _protect_custom_sections(
 def _preserve_personal_info(
     original_data: dict[str, Any] | None,
     improved_data: dict[str, Any],
+    *,
+    allow_headline_rewrite: bool = False,
 ) -> tuple[dict[str, Any], list[str]]:
     """Preserve personal info from original, return warnings if unable.
 
@@ -888,35 +895,25 @@ def _preserve_personal_info(
 
     # SVC-001: Use deep copy to prevent any mutation of original data
     result = copy.deepcopy(improved_data)
+    headline = (
+        result.get("personalInfo", {}).get("title")
+        if isinstance(result.get("personalInfo"), dict)
+        else None
+    )
     result["personalInfo"] = copy.deepcopy(original_info)
+    if allow_headline_rewrite and isinstance(headline, str) and headline.strip():
+        result["personalInfo"]["title"] = headline
     return result, warnings
 
 
 def _set_tailored_headline(
     resume_data: dict[str, Any], prompt_id: str, job_keywords: dict[str, Any]
 ) -> dict[str, Any]:
-    """Set the heavy-mode headline and avoid repeating it at summary opening."""
-    role = job_keywords.get("role")
-    personal_info = resume_data.get("personalInfo")
-    if (
-        prompt_id == "heavy"
-        and isinstance(role, str)
-        and role.strip()
-        and isinstance(personal_info, dict)
-    ):
-        personal_info["title"] = role.strip()
-        summary = resume_data.get("summary")
-        if isinstance(summary, str):
-            role_prefix = role.strip()
-            actual_prefix = summary[: len(role_prefix)]
-            if " ".join(actual_prefix.casefold().split()) == " ".join(
-                role_prefix.casefold().split()
-            ):
-                remainder = summary[len(role_prefix) :]
-                if not remainder or not remainder[0].isalnum():
-                    remainder = re.sub(r"^[\s,;:|.!?–—-]+", "", remainder)
-                    if remainder:
-                        resume_data["summary"] = remainder[0].upper() + remainder[1:]
+    """Keep the audited Heavy headline and fill it from the cleaned role if absent."""
+    if prompt_id == "heavy":
+        info = resume_data.get("personalInfo")
+        if isinstance(info, dict) and not str(info.get("title") or "").strip():
+            info["title"] = str(job_keywords.get("clean_role_title") or "")
     return resume_data
 
 
@@ -1014,6 +1011,7 @@ def _validate_confirm_payload(
     *,
     allow_appended_rows: bool = False,
     allow_restructured_rows: bool = False,
+    allow_headline_rewrite: bool = False,
 ) -> None:
     if not original_data:
         logger.warning(
@@ -1039,7 +1037,8 @@ def _validate_confirm_payload(
     mismatches = [
         field
         for field in sorted(fields)
-        if _normalize_personal_info_value(original_info.get(field))
+        if not (allow_headline_rewrite and field == "title")
+        and _normalize_personal_info_value(original_info.get(field))
         != _normalize_personal_info_value(improved_info.get(field))
     ]
     if mismatches:
@@ -1624,6 +1623,37 @@ async def get_render_draft(token: str) -> dict[str, Any]:
     return {"data": {"processed_resume": data}}
 
 
+@router.post("/improve/heavy/prepare")
+async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
+    """Return questions grounded in this exact resume and job version."""
+    resume = await db.get_resume(request.resume_id)
+    job = await db.get_job(request.job_id)
+    if not resume or not job:
+        raise HTTPException(status_code=404, detail="Resume or job not found")
+    _validate_ai_sources(resume, job)
+    source = _get_original_resume_data(resume)
+    if not source:
+        raise HTTPException(status_code=409, detail="Resume has no structured data")
+    keywords = await extract_job_keywords(job["content"])
+    plan = await analyze_heavy_offer(
+        source,
+        job["content"],
+        get_content_language(),
+        scored_terms=job_keyword_terms(keywords),
+    )
+    if plan["clean_role_title"]:
+        keywords["clean_role_title"] = plan["clean_role_title"]
+    keywords["semantic_bridges"] = plan.get("semantic_bridges", [])
+    await _cache_job_keywords(
+        request.job_id, _hash_job_content(job["content"]), keywords
+    )
+    return {
+        "fingerprint": source_fingerprint(source, job["content"]),
+        "questions": plan["clarifying_questions"],
+        "ats_plan": plan,
+    }
+
+
 @router.post("/improve/preview", response_model=ImproveResumeResponse)
 async def improve_resume_preview_endpoint(
     request: ImproveResumeRequest,
@@ -1723,6 +1753,22 @@ async def _improve_preview_flow(
         await _cache_job_keywords(request.job_id, content_hash, job_keywords)
     progress["stage"] = "load_original_resume"
     original_resume_data = _get_original_resume_data(resume)
+    if prompt_id == "heavy" and request.heavy_answers:
+        if (
+            not original_resume_data
+            or request.heavy_source_fingerprint
+            != source_fingerprint(original_resume_data, job["content"])
+        ):
+            raise PreviewConflictError(
+                "Resume or offer changed after questions were prepared"
+            )
+        if any(
+            answer.get("id") not in {"q1", "q2", "q3", "q4"}
+            or not isinstance(answer.get("keyword"), str)
+            or answer["keyword"].casefold() not in job["content"].casefold()
+            for answer in request.heavy_answers
+        ):
+            raise PreviewConflictError("Unknown clarification answer")
     # Collect warnings throughout the process
     response_warnings: list[str] = []
     allow_appended_rows = False
@@ -1761,10 +1807,13 @@ async def _improve_preview_flow(
             job["content"],
             job_keywords,
             language,
+            answers=request.heavy_answers,
+            strength=request.heavy_strength,
             progress=progress,
             warnings=response_warnings,
             fixed_row_sections=fixed_row_sections,
         )
+        await _cache_job_keywords(request.job_id, content_hash, job_keywords)
         allow_appended_rows = True
     elif original_resume_data:
         skill_targets = await _plan_skill_targets(
@@ -1890,6 +1939,7 @@ async def _improve_preview_flow(
     improved_data, preserve_warnings = _preserve_personal_info(
         original_resume_data,
         improved_data,
+        allow_headline_rewrite=prompt_id == "heavy",
     )
     response_warnings.extend(preserve_warnings)
 
@@ -1912,6 +1962,7 @@ async def _improve_preview_flow(
     refinement_result = None
     refinement_attempted = False
     refinement_successful = False
+    master_data = None
     try:
         # Get master resume for alignment validation
         master_data = await _grounding_master_data(resume)
@@ -1954,10 +2005,12 @@ async def _improve_preview_flow(
         improved_data = finalize_ai_resume(
             original_resume_data,
             improved_data,
+            allow_review_claims=True,
             allow_appended_rows=allow_appended_rows,
             allow_restructured_rows=prompt_id == "heavy",
-            allow_novel_claims=prompt_id == "heavy",
+            allow_novel_claims=False,
             allow_skill_rewrite=prompt_id == "heavy",
+            allow_headline_rewrite=prompt_id == "heavy",
             fixed_row_sections=fixed_row_sections,
         )
         response_warnings.extend(
@@ -2049,11 +2102,16 @@ async def _improve_preview_flow(
             diff_summary=diff_summary,
             detailed_changes=detailed_changes,
             refinement_stats=refinement_stats,
-            ats_score=_build_ats_score(
+            ats_score=_ats_score_model(
                 improved_data,
                 job_keywords,
-                refinement_result,
-                refinement_successful,
+                refinement_result.keyword_analysis
+                if refinement_successful and refinement_result is not None
+                else analyze_keyword_gaps(
+                    job_keywords,
+                    improved_data,
+                    master_data or original_resume_data or improved_data,
+                ),
             ),
             bullet_selection=bullet_selection,
             writing=finalized_writing_report(
@@ -2332,10 +2390,6 @@ async def improve_resume_confirm_endpoint(
                 )
             heavy = claim.prompt_id == "heavy"
             validation_source = copy.deepcopy(original)
-            if heavy:
-                role = (job.get("job_keywords") or {}).get("role")
-                if isinstance(role, str) and role.strip():
-                    validation_source["personalInfo"]["title"] = role.strip()
             canonical = ResumeData.model_validate(
                 preserve_heavy(validation_source, improved_data)
                 if heavy
@@ -2343,10 +2397,6 @@ async def improve_resume_confirm_endpoint(
                     original, improved_data, allow_appended_rows=True
                 )
             ).model_dump()
-            if heavy:
-                canonical["personalInfo"] = copy.deepcopy(
-                    validation_source["personalInfo"]
-                )
             if canonical != improved_data:
                 raise ValueError(
                     "Registered preview no longer satisfies preservation rules"
@@ -2356,6 +2406,7 @@ async def improve_resume_confirm_endpoint(
                 improved_data,
                 allow_appended_rows=True,
                 allow_restructured_rows=heavy,
+                allow_headline_rewrite=heavy,
             )
         except ValueError as e:
             logger.warning("Resume confirm rejected: %s", e)
@@ -2588,6 +2639,12 @@ async def _execute_tailoring_pipeline_inner(
             progress=progress,
             warnings=response_warnings,
         )
+        job = (
+            await _cache_job_keywords(
+                job_id, _hash_job_content(job["content"]), job_keywords
+            )
+            or job
+        )
         allow_appended_rows = True
     elif original_resume_data:
         _set_pipeline_stage(progress, "plan_skill_targets")
@@ -2727,6 +2784,7 @@ async def _execute_tailoring_pipeline_inner(
     improved_data, preserve_warnings = _preserve_personal_info(
         original_resume_data,
         improved_data,
+        allow_headline_rewrite=effective_prompt_id == "heavy",
     )
     response_warnings.extend(preserve_warnings)
 
@@ -2792,8 +2850,9 @@ async def _execute_tailoring_pipeline_inner(
             allow_review_claims=effective_prompt_id == "heavy",
             allow_appended_rows=allow_appended_rows,
             allow_restructured_rows=effective_prompt_id == "heavy",
-            allow_novel_claims=effective_prompt_id == "heavy",
+            allow_novel_claims=False,
             allow_skill_rewrite=effective_prompt_id == "heavy",
+            allow_headline_rewrite=effective_prompt_id == "heavy",
         )
         response_warnings.extend(
             grounding_review_warnings(original_resume_data, improved_data)
@@ -3172,6 +3231,15 @@ async def download_resume_pdf(
         backgroundTheme=backgroundTheme,
         lang=lang,
     )
+    processed = resume.get("processed_data")
+    if not isinstance(processed, dict):
+        raise HTTPException(status_code=409, detail=UNPARSED_RESUME_PDF_DETAIL)
+    _, link_issues = prepare_pdf_resume(processed)
+    if link_issues:
+        raise HTTPException(
+            status_code=409,
+            detail="Check the malformed profile link in: " + ", ".join(link_issues),
+        )
     url = resume_print_url(resume_id, fit)
 
     # Use the exact margins provided; compact mode only affects spacing.
@@ -3189,6 +3257,10 @@ async def download_resume_pdf(
         raise HTTPException(status_code=503, detail=str(e))
 
     headers = {"Content-Disposition": f'attachment; filename="resume_{resume_id}.pdf"'}
+    if (resume.get("template_settings") or {}).get("photo"):
+        headers["X-CVKA-Review-Warnings"] = (
+            "Review the photo before sharing this resume"
+        )
     return Response(content=pdf_bytes, media_type="application/pdf", headers=headers)
 
 

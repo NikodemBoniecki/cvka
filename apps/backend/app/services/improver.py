@@ -72,6 +72,8 @@ def _validate_string_list_field(
 def _validate_keyword_result(result: dict[str, Any]) -> dict[str, Any]:
     """Validate keyword fields consumed by tailoring while allowing sparse output."""
     validated = dict(result)
+    if not isinstance(result.get("clean_role_title", ""), str):
+        validated["clean_role_title"] = ""
     for field in ("required_skills", "preferred_skills", "keywords"):
         validated[field] = _validate_string_list_field(result, field)
     for field in (
@@ -81,6 +83,27 @@ def _validate_keyword_result(result: dict[str, Any]) -> dict[str, Any]:
     ):
         if field in result:
             validated[field] = _validate_string_list_field(result, field)
+    # Model output sometimes duplicates a year-qualified industry requirement as
+    # a skill. It belongs to experience, not to the skills denominator.
+    experience = validated.get("experience_requirements", [])
+    for field in ("required_skills", "preferred_skills"):
+        retained = []
+        for skill in validated[field]:
+            industry = re.sub(
+                r"^(?:doświadczenie\s+w|experience\s+in)\s+",
+                "",
+                skill,
+                flags=re.I,
+            )
+            repeated_year_requirement = industry != skill and any(
+                re.search(r"\b\d+\s*(?:rok|lata|lat|years?|yrs?)\b", item, re.I)
+                and industry.casefold() in item.casefold()
+                for item in experience
+            )
+            if repeated_year_requirement:
+                continue
+            retained.append(skill)
+        validated[field] = retained
     return validated
 
 
@@ -940,9 +963,13 @@ def complete_heavy_skill_evidence(
         evidence_bullet = str(target.get("evidence_bullet", "")).strip()
         if not skill:
             continue
-        evidence_bullet_is_valid = category == "soft" or not evidence_bullet or (
-            skill_phrase_matches(skill, evidence_bullet)
-            or skill_phrase_matches(resume_label, evidence_bullet)
+        evidence_bullet_is_valid = (
+            category == "soft"
+            or not evidence_bullet
+            or (
+                skill_phrase_matches(skill, evidence_bullet)
+                or skill_phrase_matches(resume_label, evidence_bullet)
+            )
         )
         if not isinstance(evidence_paths, list):
             continue
@@ -1045,10 +1072,14 @@ def complete_heavy_skill_evidence(
                 r"\b(?:programming|programowania)\b", skill, re.IGNORECASE
             )
         )
-        if category != "soft" and not is_language_target and not any(
-            skill_phrase_matches(skill, existing)
-            or skill_phrase_matches(resume_label, existing)
-            for existing in current_skills
+        if (
+            category != "soft"
+            and not is_language_target
+            and not any(
+                skill_phrase_matches(skill, existing)
+                or skill_phrase_matches(resume_label, existing)
+                for existing in current_skills
+            )
         ):
             changes.append(
                 ResumeChange(

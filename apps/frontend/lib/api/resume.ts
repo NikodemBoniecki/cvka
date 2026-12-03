@@ -260,6 +260,27 @@ export async function improveResume(
   });
 }
 
+export interface HeavyQuestion {
+  id: string;
+  keyword: string;
+  question: string;
+}
+
+export interface HeavyPreparation {
+  fingerprint: string;
+  questions: HeavyQuestion[];
+}
+
+export async function prepareHeavy(resumeId: string, jobId: string): Promise<HeavyPreparation> {
+  const response = await apiPost('/resumes/improve/heavy/prepare', {
+    resume_id: resumeId,
+    job_id: jobId,
+    prompt_id: 'heavy',
+  });
+  if (!response.ok) throw new Error(`Heavy preparation failed with status ${response.status}`);
+  return (await response.json()) as HeavyPreparation;
+}
+
 /** Previews the resume improvement without saving */
 export async function previewImproveResume(
   resumeId: string,
@@ -271,12 +292,20 @@ export async function previewImproveResume(
     maxPages?: number;
     /** Id to follow the live stages with subscribeToProgress. */
     progressId?: string;
+    heavyAnswers?: Array<{ id: string; keyword: string; answer: string }>;
+    heavySourceFingerprint?: string;
+    heavyStrength?: 'safe' | 'strong';
   }
 ): Promise<ImprovedResult> {
   return postImprove('/resumes/improve/preview', {
     resume_id: resumeId,
     job_id: jobId,
     prompt_id: promptId ?? null,
+    ...(options?.heavyAnswers ? { heavy_answers: options.heavyAnswers } : {}),
+    ...(options?.heavyStrength ? { heavy_strength: options.heavyStrength } : {}),
+    ...(options?.heavySourceFingerprint
+      ? { heavy_source_fingerprint: options.heavySourceFingerprint }
+      : {}),
     ...(options?.progressId ? { progress_id: options.progressId } : {}),
     ...(options?.maxBulletsPerEntry !== undefined
       ? { max_bullets_per_entry: options.maxBulletsPerEntry }
@@ -399,7 +428,8 @@ export async function downloadResumePdf(
   const res = await apiFetch(url);
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`Failed to download resume (status ${res.status}): ${text}`);
+    const detail = parseErrorDetail(text);
+    throw new Error(detail ?? `Failed to download resume (status ${res.status}): ${text}`);
   }
   return await res.blob();
 }

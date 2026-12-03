@@ -28,7 +28,7 @@ from app.schemas.refinement import (
     RefinementConfig,
     RefinementResult,
 )
-from app.services.ats_matching import ats_term_matches
+from app.services.ats_matching import ats_term_matches, ats_term_matches_with_bridges
 from app.services.resume_preservation import finalize_ai_resume
 from app.services.text_match import keyword_in_text, normalize_skill_key
 
@@ -243,7 +243,9 @@ def analyze_keyword_gaps(
     non_injectable: list[str] = []
 
     for keyword in all_jd_keywords:
-        if not ats_term_matches(keyword, tailored_text, tailored):
+        if not ats_term_matches_with_bridges(
+            keyword, tailored_text, tailored, jd_keywords
+        ):
             missing.append(keyword)
             if ats_term_matches(keyword, master_text, master):
                 injectable.append(keyword)
@@ -827,7 +829,11 @@ def calculate_keyword_match(
         return 0.0
 
     # SVC-010: Use word boundary matching instead of substring
-    matched = sum(1 for kw in all_keywords if ats_term_matches(kw, resume_text, resume))
+    matched = sum(
+        1
+        for kw in all_keywords
+        if ats_term_matches_with_bridges(kw, resume_text, resume, jd_keywords)
+    )
     return (matched / len(all_keywords)) * 100
 
 

@@ -308,10 +308,7 @@ def _merge_description_rows(
         candidate_row = raw_candidate
         requires_restore = (
             not candidate_row.strip()
-            or (
-                not allow_novel_claims
-                and _novel_numbers(source_text, candidate_row)
-            )
+            or (not allow_novel_claims and _novel_numbers(source_text, candidate_row))
             or (not allow_review_claims and score < _GROUNDING_REVIEW_THRESHOLD)
         )
         if not candidate_row.strip() and candidate_index in available:
@@ -343,11 +340,8 @@ def _merge_description_rows(
             )
             grounded = match is not None and match[1] >= _GROUNDING_REVIEW_THRESHOLD
             if (
-                not allow_novel_claims
-                and _novel_numbers(source_text, candidate_row)
-            ) or (
-                not allow_review_claims and not grounded
-            ):
+                not allow_novel_claims and _novel_numbers(source_text, candidate_row)
+            ) or (not allow_review_claims and not grounded):
                 continue
             merged_rows.append(candidate_row)
             merged_styles.append("bullet")
@@ -573,6 +567,7 @@ def _merge_custom_sections(
     *,
     allow_review_claims: bool,
     allow_appended_rows: bool,
+    allow_restructured_rows: bool = False,
 ) -> dict[str, Any]:
     if not isinstance(source, dict):
         return {}
@@ -597,6 +592,7 @@ def _merge_custom_sections(
             "customItems",
             allow_review_claims=allow_review_claims,
             allow_appended_rows=allow_appended_rows,
+            allow_restructured_rows=allow_restructured_rows,
         )
         result[key] = merged_section
     return result
@@ -613,6 +609,7 @@ def finalize_ai_resume(
     allow_novel_claims: bool = False,
     allow_entry_identity_rewrite: bool = False,
     allow_skill_rewrite: bool = False,
+    allow_headline_rewrite: bool = False,
 ) -> dict[str, Any]:
     """Return a non-mutating AI result that preserves the requested source contract.
 
@@ -625,15 +622,21 @@ def finalize_ai_resume(
     rewrite of one of their rows stays one row.
     """
     result = copy.deepcopy(candidate) if isinstance(candidate, dict) else {}
+    headline = (
+        result.get("personalInfo", {}).get("title")
+        if isinstance(result.get("personalInfo"), dict)
+        else None
+    )
     result["personalInfo"] = copy.deepcopy(source.get("personalInfo", {}))
+    if allow_headline_rewrite and isinstance(headline, str) and headline.strip():
+        result["personalInfo"]["title"] = headline
     source_summary = source.get("summary")
     candidate_summary = result.get("summary")
     if isinstance(source_summary, str):
         if not isinstance(candidate_summary, str) or not candidate_summary.strip():
             result["summary"] = source_summary
         elif (
-            not allow_novel_claims
-            and _novel_numbers(source_summary, candidate_summary)
+            not allow_novel_claims and _novel_numbers(source_summary, candidate_summary)
         ) or (
             not allow_review_claims
             and _similarity(source_summary, candidate_summary)
@@ -664,6 +667,7 @@ def finalize_ai_resume(
         result.get("customSections"),
         allow_review_claims=allow_review_claims,
         allow_appended_rows=allow_appended_rows,
+        allow_restructured_rows=allow_restructured_rows,
     )
     if "sectionMeta" in source:
         result["sectionMeta"] = copy.deepcopy(source["sectionMeta"])

@@ -18,6 +18,8 @@ import type { ResumeData } from '@/components/dashboard/resume-component';
 import {
   uploadJobDescriptions,
   previewImproveResume,
+  prepareHeavy,
+  type HeavyPreparation,
   confirmImproveResume,
   applyKeywords,
   fetchResumeList,
@@ -78,6 +80,11 @@ export default function TailorPage() {
   const previewSourceIdRef = useRef<string | null>(null);
   const [promptOptions, setPromptOptions] = useState<PromptOption[]>([]);
   const [selectedPromptId, setSelectedPromptId] = useState('keywords');
+  const [heavyStrength, setHeavyStrength] = useState<'safe' | 'strong'>('safe');
+  const [heavyPreparation, setHeavyPreparation] = useState<
+    (HeavyPreparation & { resumeId: string; jobId: string }) | null
+  >(null);
+  const [heavyAnswers, setHeavyAnswers] = useState<Record<string, string>>({});
   const [promptLoading, setPromptLoading] = useState(false);
   const hasUserSelectedPrompt = useRef(false);
   const missingDiffConfirmInFlight = useRef(false);
@@ -312,7 +319,12 @@ export default function TailorPage() {
     return null;
   };
 
-  const runGenerate = async (resumeId: string, description: string, token: number) => {
+  const runGenerate = async (
+    resumeId: string,
+    description: string,
+    token: number,
+    prepared?: HeavyPreparation & { resumeId: string; jobId: string }
+  ) => {
     setAtsResult(null);
     setWritingResult(null);
     setWritingResume(null);
@@ -327,9 +339,18 @@ export default function TailorPage() {
       // 1. Upload Job Description
       // The API expects an array of strings
       previewSourceIdRef.current = resumeId;
-      const jobId = await uploadJobDescriptions([description], resumeId);
+      const jobId = prepared?.jobId ?? (await uploadJobDescriptions([description], resumeId));
       if (!isCurrent(token)) return;
-      incrementJobs(); // Update cached counter
+      if (!prepared) incrementJobs();
+      if (selectedPromptId === 'heavy' && !prepared) {
+        const preparation = await prepareHeavy(resumeId, jobId);
+        if (!isCurrent(token)) return;
+        if (preparation.questions.length > 0) {
+          setHeavyPreparation({ ...preparation, resumeId, jobId });
+          setHeavyAnswers({});
+          return;
+        }
+      }
 
       // 2. Preview Resume
       // Fit pages the way the source resume is formatted.
@@ -339,6 +360,19 @@ export default function TailorPage() {
       const result = await previewImproveResume(resumeId, jobId, selectedPromptId, {
         ...buildPreviewLengthOptions(tailorLength, toPageFitSettings(templateSettings, locale)),
         progressId,
+        ...(selectedPromptId === 'heavy' ? { heavyStrength } : {}),
+        ...(prepared
+          ? {
+              heavyAnswers: prepared.questions
+                .filter((question) => heavyAnswers[question.id]?.trim())
+                .map((question) => ({
+                  id: question.id,
+                  keyword: question.keyword,
+                  answer: heavyAnswers[question.id].trim(),
+                })),
+              heavySourceFingerprint: prepared.fingerprint,
+            }
+          : {}),
       });
       if (!isCurrent(token)) return;
 
@@ -369,6 +403,24 @@ export default function TailorPage() {
     } finally {
       stopProgress();
       if (isCurrent(token)) setIsGenerating(false);
+    }
+  };
+
+  const handleHeavyContinue = async () => {
+    if (!heavyPreparation || isLoading) return;
+    const token = begin();
+    if (token === null) return;
+    setIsLoading(true);
+    setError(null);
+    startTimer();
+    try {
+      await runGenerate(heavyPreparation.resumeId, jobDescription.trim(), token, heavyPreparation);
+      if (isCurrent(token)) setHeavyPreparation(null);
+    } finally {
+      if (isCurrent(token)) {
+        setIsLoading(false);
+        stopTimer();
+      }
     }
   };
 
@@ -437,6 +489,7 @@ export default function TailorPage() {
       setError(validationError);
       return;
     }
+    setHeavyPreparation(null);
     const resumeId = masterResumeId;
     const token = begin();
     if (token === null) return;
@@ -652,7 +705,10 @@ export default function TailorPage() {
                 description={t('tailor.selectResumeDescription')}
                 options={masters.map((m) => ({ id: m.resume_id, label: masterLabel(m) }))}
                 value={masterResumeId ?? ''}
-                onChange={setMasterResumeId}
+                onChange={(value) => {
+                  setMasterResumeId(value);
+                  setHeavyPreparation(null);
+                }}
                 disabled={isLoading || promptLoading || showDiffModal}
               />
             ) : (
@@ -702,6 +758,7 @@ export default function TailorPage() {
               onChange={(value) => {
                 hasUserSelectedPrompt.current = true;
                 setSelectedPromptId(value);
+                setHeavyPreparation(null);
               }}
               label={t('tailor.promptLabel')}
               description={t('tailor.promptDescription')}
@@ -710,7 +767,19 @@ export default function TailorPage() {
           </div>
 
           <FadePresence show={selectedPromptId === 'heavy'}>
-            <Alert tone="warning">{t('tailor.heavyWarning')}</Alert>
+            <div className="space-y-3">
+              <Alert tone="warning">{t('tailor.heavyWarning')}</Alert>
+              <Dropdown
+                label={t('tailor.heavyStrengthLabel')}
+                options={[
+                  { id: 'safe', label: t('tailor.heavySafe') },
+                  { id: 'strong', label: t('tailor.heavyStrong') },
+                ]}
+                value={heavyStrength}
+                onChange={(value) => setHeavyStrength(value as 'safe' | 'strong')}
+                disabled={isLoading}
+              />
+            </div>
           </FadePresence>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -755,7 +824,10 @@ export default function TailorPage() {
                 placeholder={t('tailor.jobDescriptionPlaceholder')}
                 className="min-h-48 resize-none p-4 pb-8"
                 value={jobDescription}
-                onChange={(e) => setJobDescription(e.target.value)}
+                onChange={(e) => {
+                  setJobDescription(e.target.value);
+                  setHeavyPreparation(null);
+                }}
                 onKeyDown={handleTextareaKeyDown}
                 disabled={isLoading}
               />
@@ -772,6 +844,36 @@ export default function TailorPage() {
             <Alert tone="error">{error}</Alert>
           </FadePresence>
 
+          {heavyPreparation && selectedPromptId === 'heavy' && (
+            <section
+              className="space-y-4 border-2 border-ink p-4"
+              aria-label={t('tailor.heavyQuestionsTitle')}
+            >
+              <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
+              <p className="text-sm text-ink-soft">{t('tailor.heavyQuestionsHelp')}</p>
+              {heavyPreparation.questions.map((question) => (
+                <div key={question.id} className="space-y-2">
+                  <Label htmlFor={`heavy-${question.id}`}>{question.question}</Label>
+                  <Textarea
+                    id={`heavy-${question.id}`}
+                    value={heavyAnswers[question.id] ?? ''}
+                    onChange={(event) =>
+                      setHeavyAnswers((current) => ({
+                        ...current,
+                        [question.id]: event.target.value,
+                      }))
+                    }
+                    onKeyDown={handleTextareaKeyDown}
+                    disabled={isLoading}
+                  />
+                </div>
+              ))}
+              <Button onClick={handleHeavyContinue} disabled={isLoading}>
+                {t('tailor.heavyContinue')}
+              </Button>
+            </section>
+          )}
+
           <Button
             size="lg"
             onClick={agentMode ? () => setShowAgentPrompt(true) : handleGenerate}
@@ -780,7 +882,8 @@ export default function TailorPage() {
               statusLoading ||
               !jobDescription.trim() ||
               !(isLlmConfigured || agentMode) ||
-              !masterResumeId
+              !masterResumeId ||
+              Boolean(heavyPreparation)
             }
             className="w-full"
           >

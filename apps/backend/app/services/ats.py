@@ -22,7 +22,7 @@ import logging
 import re
 from typing import Any
 
-from app.services.ats_matching import ats_term_matches
+from app.services.ats_matching import ats_term_matches_with_bridges
 from app.services.ats_parse.roundtrip import CONDENSED_ORDER
 from app.services.text_match import keyword_in_text
 
@@ -166,8 +166,8 @@ def _compute_skills_coverage(
             continue
         skill_lower = skill.lower()
         # Direct skill list match or whole-word text match (resume_text is pre-lowercased)
-        if skill_lower in resume_skills_lower or ats_term_matches(
-            skill, resume_text, content
+        if skill_lower in resume_skills_lower or ats_term_matches_with_bridges(
+            skill, resume_text, content, job_keywords
         ):
             matched += 1
 
@@ -184,7 +184,7 @@ def compute_title_match(
     headline (synonyms such as "Product Lead" for "Product Manager" do not
     match recruiter title searches). Returns None when the posting has no title.
     """
-    role = job_keywords.get("role")
+    role = job_keywords.get("clean_role_title") or job_keywords.get("role")
     if not isinstance(role, str) or not role.strip():
         return None
 
@@ -199,6 +199,7 @@ def compute_title_match(
     # Job titles often add a specialization after a dash; the core role still
     # gives the same recruiter-facing title signal (e.g. Product Designer).
     core_role = re.split(r"\s+[-–—|:]\s+", role, maxsplit=1)[0].strip()
+    core_role = re.sub(r"\([^)]*\)", "", core_role).strip()
     title_terms = list(dict.fromkeys(term for term in (role, core_role) if term))
     if any(keyword_in_text(term, headline.lower()) for term in title_terms):
         return _TITLE_IN_HEADLINE
@@ -209,6 +210,8 @@ def compute_title_match(
     if not role_tokens:
         return 0.0
     overlap = len(role_tokens & _title_tokens(headline)) / len(role_tokens)
+    if overlap >= 0.75:
+        return _TITLE_IN_HEADLINE
     return round(overlap * _TITLE_OVERLAP_MAX, 1)
 
 
@@ -313,7 +316,7 @@ def _generate_recommendations(
     if title_score is not None and title_score < _TITLE_IN_HEADLINE:
         if polish:
             tips.append(
-                f'Użyj dokładnej nazwy stanowiska „{role}” w nagłówku CV. '
+                f"Użyj dokładnej nazwy stanowiska „{role}” w nagłówku CV. "
                 "Możesz zmienić ją w edytorze CV."
             )
         else:
@@ -375,7 +378,7 @@ def _generate_recommendations(
     if date_score is not None and date_score < 100:
         if polish:
             tips.append(
-                'Ujednolić zapis dat (np. „sty 2020 – mar 2023”). Różne formaty '
+                "Ujednolić zapis dat (np. „sty 2020 – mar 2023”). Różne formaty "
                 "mogą utrudniać systemom ATS odczyt stażu pracy."
             )
         else:
@@ -458,7 +461,9 @@ def compute_ats_score(
         "injectable_keywords": injectable_keywords[:10],
         "recommendations": _generate_recommendations(
             sub_scores,
-            str(job_keywords.get("role") or "").strip(),
+            str(
+                job_keywords.get("clean_role_title") or job_keywords.get("role") or ""
+            ).strip(),
             missing_keywords,
             injectable_keywords,
             language,

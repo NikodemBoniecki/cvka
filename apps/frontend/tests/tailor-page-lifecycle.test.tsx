@@ -6,6 +6,8 @@ import TailorPage from '@/app/(default)/tailor/page';
 const api = vi.hoisted(() => ({
   upload: vi.fn(),
   preview: vi.fn(),
+  prepare: vi.fn(),
+  prompt: 'keywords',
   confirm: vi.fn(),
   list: vi.fn(),
   push: vi.fn(),
@@ -22,12 +24,13 @@ vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t }) }));
 vi.mock('@/lib/api/resume', () => ({
   uploadJobDescriptions: api.upload,
   previewImproveResume: api.preview,
+  prepareHeavy: api.prepare,
   confirmImproveResume: api.confirm,
   fetchResumeList: api.list,
   toPageFitSettings: () => ({}),
 }));
 vi.mock('@/lib/api/config', () => ({
-  fetchPromptConfig: async () => ({ prompt_options: [], default_prompt_id: 'keywords' }),
+  fetchPromptConfig: async () => ({ prompt_options: [], default_prompt_id: api.prompt }),
 }));
 vi.mock('@/components/common/resume_previewer_context', () => ({
   useResumePreview: () => ({ setImprovedData: api.setPreview }),
@@ -109,6 +112,8 @@ beforeEach(() => {
     },
   ]);
   api.upload.mockResolvedValue('job');
+  api.prompt = 'keywords';
+  api.prepare.mockResolvedValue({ fingerprint: 'x'.repeat(64), questions: [] });
   api.preview.mockResolvedValue(preview);
   api.confirm.mockResolvedValue(confirmed);
 });
@@ -121,6 +126,29 @@ async function generate() {
 }
 
 describe('actual tailor page transaction boundaries', () => {
+  it('asks before Heavy generation and treats skipped answers as unconfirmed', async () => {
+    api.prompt = 'heavy';
+    api.prepare.mockResolvedValue({
+      fingerprint: 'x'.repeat(64),
+      questions: [{ id: 'skill_0', keyword: 'SAP', question: 'Have you used SAP?' }],
+    });
+    render(<TailorPage />);
+    await act(async () => {});
+    await generate();
+    expect(api.preview).not.toHaveBeenCalled();
+    expect(screen.getByText('Have you used SAP?')).toBeVisible();
+    await act(async () => screen.getByRole('button', { name: 'tailor.heavyContinue' }).click());
+    expect(api.preview).toHaveBeenCalledWith(
+      'master',
+      'job',
+      'heavy',
+      expect.objectContaining({
+        heavyAnswers: [],
+        heavySourceFingerprint: 'x'.repeat(64),
+      })
+    );
+  });
+
   it('clears the missing-diff confirmation state after successful save', async () => {
     api.preview.mockResolvedValue({ ...preview, data: { ...preview.data, diff_summary: null } });
     render(<TailorPage />);

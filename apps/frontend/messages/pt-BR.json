@@ -618,6 +618,7 @@
       "coverLetterSaveSuccess": "Carta de apresentação salva",
       "outreachSaveSuccess": "Mensagem de contato salva",
       "downloadSuccess": "Currículo baixado",
+      "photoReview": "Review the photo before sharing your resume.",
       "reloadFailed": "As alterações foram aplicadas, mas não foi possível recarregar o currículo. Atualize a página.",
       "downloadNotAvailable": "Download só está disponível para currículos salvos.",
       "downloadFailed": "Falha ao baixar currículo. Por favor, tente novamente.",
@@ -831,6 +832,12 @@
     "jobDescriptionPlaceholder": "Cole a descrição da vaga aqui...",
     "promptLabel": "Intensidade de personalização",
     "promptDescription": "Escolha o quanto alinhar seu currículo à descrição da vaga.",
+    "heavyStrengthLabel": "Heavy tailoring strength",
+    "heavySafe": "Safe tailoring (recommended)",
+    "heavyStrong": "Stronger ATS tailoring",
+    "heavyQuestionsTitle": "Confirm missing details",
+    "heavyQuestionsHelp": "Answer only what you can verify. Leave any question blank to skip it.",
+    "heavyContinue": "Generate with confirmed facts",
     "promptOptions": {
       "nudge": {
         "label": "Ajuste leve",
@@ -846,7 +853,7 @@
       },
       "heavy": {
         "label": "Reescrita completa",
-        "description": "Reescreve cada tópico e o resumo. Mudanças maiores aumentam o risco de alucinação, então revise cada linha."
+        "description": "Grounded rewriting of real work, with factual review before saving."
       }
     },
     "length": {
@@ -953,7 +960,7 @@
       "finalOver": "Pode passar do limite de páginas após a reescrita",
       "notRechecked": "Ajuste ao limite de páginas não verificado após a reescrita"
     },
-    "heavyWarning": "A reescrita completa faz mudanças maiores, então tem mais chance de afirmar algo que você não fez. Confira cada linha antes de salvar.",
+    "heavyWarning": "These lines were reframed for the job using confirmed facts. Make sure you can explain them in an interview.",
     "progress": {
       "title": "Trabalhando no seu currículo",
       "elapsed": "{seconds} s",

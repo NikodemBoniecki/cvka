@@ -131,9 +131,9 @@ class TestAntiFabricationClausesPresent:
             in DIFF_IMPROVE_PROMPT
         )
         heavy = DIFF_STRATEGY_INSTRUCTIONS["heavy"]
-        assert "broad professional inference" in heavy
-        assert "Do not default to a light paraphrase" in heavy
-        assert "Rewrite the summary and relevant bullets substantially" in heavy
+        assert "Do not infer named tools" in heavy
+        assert "project domain" in heavy
+        assert "Missing requirements may remain missing" in heavy
         assert (
             "Do not let a minimal-edit preference override the heavy rewrite strategy"
             in DIFF_IMPROVE_PROMPT
@@ -141,9 +141,9 @@ class TestAntiFabricationClausesPresent:
 
     def test_legacy_heavy_prompt_protects_hard_facts_and_allows_inference(self):
         rules = CRITICAL_TRUTHFULNESS_RULES["heavy"]
-        assert "Keep employer names, job titles, employment dates" in rules
-        assert "infer matching responsibilities, methods, tools and outcomes" in rules
-        assert "Do not invent numerical results" in rules
+        assert "actual employers, job titles, dates" in rules
+        assert "do not infer tools" in rules
+        assert "thin internship" in rules
 
     def test_keyword_injection_keeps_no_invent_clauses(self):
         assert (
@@ -173,14 +173,17 @@ class TestAntiFabricationClausesPresent:
         assert "talking_points" in INTERVIEW_PREP_PROMPT
 
 
-def test_heavy_mode_authorizes_contextual_inference_without_a_planner():
-    assert "even\n   when those words or activities are absent" in HEAVY_REWRITE_PROMPT
-    assert "The source bullet wording is disposable" in HEAVY_REWRITE_PROMPT
-    assert "EVERY bullet in EVERY `workExperience`" in HEAVY_REWRITE_PROMPT
-    assert "For EVERY item in `required_skills`" in HEAVY_REWRITE_PROMPT
-    assert "Do not hide a requirement only in the summary" in HEAVY_REWRITE_PROMPT
-    assert "employer names, job titles, employment dates" in HEAVY_REWRITE_PROMPT
-    assert "These identity facts are the only" in HEAVY_REWRITE_PROMPT
+def test_heavy_mode_requires_confirmed_facts():
+    assert "the complete, verified truth about the candidate" in HEAVY_REWRITE_PROMPT
+    assert "semantic_bridges" in HEAVY_REWRITE_PROMPT
+    assert (
+        "Never invent a missing section, company, credential, metric, or tool"
+        in HEAVY_REWRITE_PROMPT
+    )
+    assert (
+        "Bullet counts are targets only when distinct evidence supports them"
+        in HEAVY_REWRITE_PROMPT
+    )
 
 
 def test_keyword_extraction_requests_atomic_skill_labels():

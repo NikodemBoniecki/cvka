@@ -143,6 +143,7 @@ _SKILL_EQUIVALENTS: tuple[tuple[str, ...], ...] = (
         "communication skills",
         "interpersonal skills",
         "umiejętności komunikacyjne",
+        "komunikacja",
         "zdolności komunikacyjne",
         "umiejętności interpersonalne",
     ),
@@ -157,6 +158,7 @@ _SKILL_EQUIVALENTS: tuple[tuple[str, ...], ...] = (
     (
         "troubleshooting",
         "problem solving",
+        "rozwiązywanie problemów",
         "problem-solving",
         "diagnosing and resolving technical problems",
         "diagnozowanie i rozwiązywanie problemów",
@@ -408,7 +410,23 @@ def _matches_language_requirement(term: str, resume: dict[str, Any]) -> bool:
 
 
 def ats_term_matches(term: str, resume_text: str, resume: dict[str, Any]) -> bool:
-    """Match literal terms, bilingual equivalents, slash alternatives, or proficiency."""
+    """Match literal terms, bilingual equivalents, alternatives, or proficiency."""
+    word_alternatives = re.split(r"\s+(?:lub|or)\s+", term, flags=re.I)
+    if len(word_alternatives) > 1:
+        variants = [
+            re.sub(
+                r"^(?:doświadczenie\s+w|experience\s+(?:in|with))\s+",
+                "",
+                alternative.strip(),
+                flags=re.I,
+            )
+            for alternative in word_alternatives
+        ]
+        if any(
+            len(variant) >= 2 and skill_phrase_matches(variant, resume_text)
+            for variant in variants
+        ):
+            return True
     slash_alternatives = re.findall(r"([\w.+#-]+)\s*/\s*([\w.+#-]+)", term)
     if slash_alternatives and any(
         skill_phrase_matches(part, resume_text)
@@ -419,3 +437,28 @@ def ats_term_matches(term: str, resume_text: str, resume: dict[str, Any]) -> boo
     return skill_phrase_matches(term, resume_text) or _matches_language_requirement(
         term, resume
     )
+
+
+def ats_term_matches_with_bridges(
+    term: str,
+    resume_text: str,
+    resume: dict[str, Any],
+    job_keywords: dict[str, Any],
+) -> bool:
+    """Count a semantic match only when its quoted source action is still visible."""
+    if ats_term_matches(term, resume_text, resume):
+        return True
+    for bridge in job_keywords.get("semantic_bridges") or []:
+        if not isinstance(bridge, dict):
+            continue
+        phrase = bridge.get("offer_phrase")
+        evidence = bridge.get("verified_cv_evidence")
+        if (
+            isinstance(phrase, str)
+            and phrase.casefold() == term.casefold()
+            and isinstance(evidence, str)
+            and evidence.strip()
+            and keyword_in_text(evidence, resume_text)
+        ):
+            return True
+    return False

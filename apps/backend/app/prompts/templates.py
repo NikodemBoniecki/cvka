@@ -162,6 +162,8 @@ IMPROVE_SCHEMA_EXAMPLE = """{
 
 PARSE_RESUME_PROMPT = """Parse this resume into JSON. Output ONLY the JSON object, no other text.
 
+Extract only facts explicitly present in the resume. Never infer or invent a tool, role, employer, project domain, duty, date, metric or qualification. Preserve uncertainty when the source is unclear.
+
 Map content to standard sections when possible. For non-standard sections (like Publications, Volunteer Work, Research, Hobbies), add them to customSections with an appropriate type.
 
 Example output format:
@@ -180,8 +182,10 @@ Rules:
 - Use snake_case for custom section keys (e.g., "volunteer_work", "publications")
 - Preserve the original section name as a descriptive key
 - Normalize date separators: "2020-2021" → "2020 - 2021", "Current"/"Ongoing" → "Present". Do NOT discard months.
-- For ambiguous dates like "3 years experience", infer approximate years from context or use "~YYYY"
+- For ambiguous dates like "3 years experience", keep the wording or leave the date field empty; never infer approximate years
 - Flag overlapping dates (concurrent roles) by preserving both, don't merge
+- Keep each project as the actual thing described by the candidate; do not infer a different business domain or purpose
+- Keep internships and short practical experience at their stated level; never promote them to full-time corporate roles
 - Copy every skill, tool, framework, programming language and technology the resume lists into additional.technicalSkills, one item each, keeping the original wording. Split comma-separated lists into separate items. Never summarize, merge, shorten or drop skills, however long the list is. Spoken languages (English, Hindi, ...) go in additional.languages, not technicalSkills.
 
 Resume to parse:
@@ -193,6 +197,7 @@ Example format:
 {{
   "company": "Acme Corp",
   "role": "Senior Backend Engineer",
+  "clean_role_title": "Senior Backend Engineer",
   "required_skills": ["Python", "AWS"],
   "preferred_skills": ["Kubernetes"],
   "experience_requirements": ["5+ years"],
@@ -206,10 +211,15 @@ Example format:
 Extract numeric years (e.g., "5+ years" → 5) and infer seniority level.
 Set "company" to the hiring company name and "role" to the job title exactly as
 written in the posting; use an empty string for either if it is not stated.
+Also set "clean_role_title" to the core role after semantically removing
+recruiting metadata such as gender, location, shift and contract tags. Keep
+the role's real seniority and specialization. Use an empty string if no role is stated.
 Keep requirements in the language used by the job description. Do not translate
 Polish phrases into English. Put only genuine candidate competencies in
 required_skills and preferred_skills; do not treat job types, benefits, or
 employer-provided opportunities such as internships or mentorship as skills.
+Put tenure and industry experience requirements in experience_requirements only;
+do not duplicate a phrase such as "Doświadczenie w bankowości lub IT" as a skill.
 Write each required_skills and preferred_skills item as one concise, atomic
 skill or qualification label (usually one to four words), not a full sentence
 or a phrase beginning "ability to" or "experience with". Split compound
@@ -251,11 +261,11 @@ CRITICAL_TRUTHFULNESS_RULES = {
         "You may expand existing bullet points or add new ones that elaborate on existing work, but DO NOT invent entirely new responsibilities"
     ),
     "heavy": """HEAVY TARGETING RULES:
-1. Treat the profile, experience, project and technical-skill fields as editable draft material. Maximize alignment to the target role.
-2. Rewrite relevant bullets in every existing role and project. Add bullets under the closest relevant entry when an offer requirement is not covered. Do not leave tailoring only in the summary or skills list.
-3. Use the job's terminology directly, infer matching responsibilities, methods, tools and outcomes, and update technicalSkills to match.
-4. Keep employer names, job titles, employment dates, project names and IDs, contact details, education, certifications, languages and awards unchanged. Keep every existing work and project entry. Do not invent numerical results.
-5. Write all generated content in {output_language}, using natural localized wording and official product names. The user reviews this draft before saving it.
+1. Keep the candidate's actual employers, job titles, dates, project domains, tasks, tools, results and experience level.
+2. Reframe real work for the offer, but do not infer tools, responsibilities or outcomes from job requirements. Missing requirements may remain missing.
+3. Preserve the first two core tasks of every role and project. Never transform a thin internship into a full-time corporate role.
+4. Use only confirmed skills; keep skill labels to one to four words and omit organizational requirements.
+5. Create a natural headline without copying HR gender markers or the posting title verbatim.
 """,
 }
 
@@ -591,7 +601,7 @@ DIFF_STRATEGY_INSTRUCTIONS = {
     "nudge": "Make minimal edits. Only rephrase where there is a clear match. Do not add new bullet points.",
     "keywords": "Weave in relevant keywords where evidence already exists. You may rephrase bullets but do not add new ones.",
     "full": "Make targeted adjustments. You may rephrase bullets, add verified JD skills, and add new bullets that elaborate on existing work, but do not invent new responsibilities.",
-    "heavy": "Heavy rewrite. Maximize truthful job alignment for any candidate, industry, and job. Review the complete job description against every work and project entry. Rewrite the summary and relevant bullets substantially; use broad professional inference for plausible tools, methods, workflows, and transferable responsibilities even when exact names are absent. Do not default to a light paraphrase or let a shortlist of planner targets limit edits. Integrate supported or logically inferred capabilities into the actual work and skills list. Preserve employer, title, dates, project identity, hard outcomes, and numbers. Do not invent credentials, formal qualifications, or numerical results. Keep descriptive claims calibrated to the source and never turn transferable experience into a false past job. Preserve all original skills and formal qualifications. Reorder or condense overlapping bullets when useful while preserving distinct evidence. Leave unrelated facts intact. Keep the candidate-centered summary concise and use the exact target title in the headline.",
+    "heavy": "Heavy rewrite grounded in the original resume. Rewrite for clarity and job relevance while preserving the original role, project domain, principal tasks, tools and experience level. Do not infer named tools, procedures, outcomes or responsibilities from the job offer. Missing requirements may remain missing. Keep skill labels short and the headline natural; never copy the posting title verbatim.",
 }
 
 # Appended to the strategy rule when the harness already chose the bullets (bullet selection).

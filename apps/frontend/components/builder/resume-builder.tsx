@@ -1452,6 +1452,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
         showNotification(t('builder.alerts.formattingSaveFailed'), 'danger');
         return;
       }
+      if (templateSettings.photo) showNotification(t('builder.alerts.photoReview'), 'warning');
       setIsDownloading(true);
       const blob = await downloadResumePdf(resumeId, templateSettings, uiLanguage);
       const company = getCompanyFromTitle(resumeTitle);

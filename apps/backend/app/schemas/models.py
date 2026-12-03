@@ -828,6 +828,9 @@ class ImproveResumeRequest(BaseModel):
     resume_id: str
     job_id: str
     prompt_id: str | None = None
+    heavy_strength: Literal["safe", "strong"] = "safe"
+    heavy_answers: list[dict[str, str]] = Field(default_factory=list, max_length=4)
+    heavy_source_fingerprint: str | None = Field(None, min_length=64, max_length=64)
     max_bullets_per_entry: int | None = Field(None, ge=1, le=10)
     page_fit: PageFitSettings | None = None
     # Page budget for page_fit; ignored without page_fit.

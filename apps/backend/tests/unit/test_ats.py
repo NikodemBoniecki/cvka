@@ -7,11 +7,13 @@ import pytest
 
 from app.services.ats import (
     WEIGHTS,
+    _compute_skills_coverage,
     compute_ats_score,
     compute_date_consistency,
     compute_section_completeness,
     compute_title_match,
 )
+from app.services.refiner import calculate_keyword_match
 
 BASE_RESUME: dict[str, Any] = {
     "personalInfo": {
@@ -45,7 +47,42 @@ def _resume(**overrides: Any) -> dict[str, Any]:
     return data
 
 
+def test_alternative_industry_requirement_counts_either_branch() -> None:
+    resume = _resume(
+        summary="Completed IT projects and a computer science degree.",
+        additional={"technicalSkills": []},
+    )
+    job = {
+        "required_skills": [
+            "MS Office",
+            "Jira",
+            "Confluence",
+            "Doświadczenie w bankowości lub IT",
+        ],
+        "preferred_skills": [],
+    }
+    assert _compute_skills_coverage(resume, job) == 25.0
+    resume["summary"] = "Pracowałem w bankowości."
+    assert _compute_skills_coverage(resume, job) == 25.0
+    resume["summary"] = "Completed retail projects."
+    assert _compute_skills_coverage(resume, job) == 0.0
+
+
 class TestTitleMatch:
+    def test_clean_role_with_verified_profile_scores_full(self) -> None:
+        resume = _resume(
+            personalInfo={
+                **BASE_RESUME["personalInfo"],
+                "title": "Senior Product Manager | Commercial leader",
+            }
+        )
+        job = {
+            **JOB,
+            "role": "Senior Product Manager (all genders) - Berlin",
+            "clean_role_title": "Senior Product Manager",
+        }
+        assert compute_title_match(resume, job) == 100.0
+
     def test_exact_title_in_headline_scores_full(self) -> None:
         assert compute_title_match(_resume(), JOB) == 100.0
 
@@ -105,6 +142,32 @@ class TestTitleMatch:
     @pytest.mark.parametrize("role", [None, "", "   "])
     def test_missing_job_title_is_not_scored(self, role: str | None) -> None:
         assert compute_title_match(_resume(), {**JOB, "role": role}) is None
+
+
+def test_semantic_bridge_counts_only_when_quoted_evidence_is_visible() -> None:
+    resume = _resume(
+        workExperience=[
+            {
+                "title": "Coordinator",
+                "company": "Acme",
+                "years": "2020 - 2022",
+                "description": ["Organized supplier schedules."],
+            }
+        ]
+    )
+    job = {
+        "required_skills": ["Quality assurance"],
+        "preferred_skills": [],
+        "semantic_bridges": [
+            {
+                "offer_phrase": "Quality assurance",
+                "verified_cv_evidence": "Organized supplier schedules.",
+            }
+        ],
+    }
+    assert calculate_keyword_match(resume, job) == 100.0
+    resume["workExperience"][0]["description"] = ["Prepared invoices."]
+    assert calculate_keyword_match(resume, job) == 0.0
 
 
 class TestDateConsistency:

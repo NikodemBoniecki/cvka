@@ -397,6 +397,7 @@ export default function ResumeViewerPage() {
     setIsDownloading(true);
     try {
       setDownloadError(null);
+      if (templateSettings.photo) toast.warning(t('builder.alerts.photoReview'));
       const blob = await downloadResumePdf(resumeId, templateSettings, uiLanguage);
       const filename = sanitizeFilename(resumeTitle, resumeId, 'resume');
       downloadBlobAsFile(blob, filename);
@@ -413,7 +414,11 @@ export default function ResumeViewerPage() {
         }
         return;
       }
-      setDownloadError(t('resumeViewer.errors.failedToDownload'));
+      setDownloadError(
+        err instanceof Error && err.message.includes('malformed profile link')
+          ? err.message
+          : t('resumeViewer.errors.failedToDownload')
+      );
     } finally {
       if (isCurrentDownload(token)) setIsDownloading(false);
     }

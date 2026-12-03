@@ -618,6 +618,7 @@
       "coverLetterSaveSuccess": "カバーレターを保存しました",
       "outreachSaveSuccess": "連絡メールを保存しました",
       "downloadSuccess": "履歴書をダウンロードしました",
+      "photoReview": "Review the photo before sharing your resume.",
       "reloadFailed": "変更は適用されましたが、履歴書の再読み込みに失敗しました。ページを更新してください。",
       "downloadNotAvailable": "保存済みの履歴書のみダウンロードできます。",
       "downloadFailed": "履歴書のダウンロードに失敗しました。もう一度お試しください。",
@@ -831,6 +832,12 @@
     "jobDescriptionPlaceholder": "求人内容をここに貼り付けてください...",
     "promptLabel": "調整の強さ",
     "promptDescription": "求人情報にどの程度合わせるかを選択してください。",
+    "heavyStrengthLabel": "Heavy tailoring strength",
+    "heavySafe": "Safe tailoring (recommended)",
+    "heavyStrong": "Stronger ATS tailoring",
+    "heavyQuestionsTitle": "Confirm missing details",
+    "heavyQuestionsHelp": "Answer only what you can verify. Leave any question blank to skip it.",
+    "heavyContinue": "Generate with confirmed facts",
     "promptOptions": {
       "nudge": {
         "label": "軽く調整",
@@ -846,7 +853,7 @@
       },
       "heavy": {
         "label": "大幅な書き直し",
-        "description": "すべての箇条書きと要約を書き直します。変更が大きいほど事実と異なる内容が入る可能性が高くなるため、すべての行を確認してください。"
+        "description": "Grounded rewriting of real work, with factual review before saving."
       }
     },
     "length": {
@@ -953,7 +960,7 @@
       "finalOver": "書き換え後にページ数の上限を超える可能性があります",
       "notRechecked": "書き換え後のページ数上限への収まりは再確認されていません"
     },
-    "heavyWarning": "大幅な書き直しは変更が大きいため、実際には行っていないことを書いてしまう可能性が高くなります。保存する前にすべての行を確認してください。",
+    "heavyWarning": "These lines were reframed for the job using confirmed facts. Make sure you can explain them in an interview.",
     "progress": {
       "title": "履歴書を作成中",
       "elapsed": "{seconds}秒",

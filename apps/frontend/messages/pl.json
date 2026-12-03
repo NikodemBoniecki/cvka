@@ -617,6 +617,7 @@
       "coverLetterSaveSuccess": "List motywacyjny został zapisany",
       "outreachSaveSuccess": "Wiadomość kontaktowa została zapisana",
       "downloadSuccess": "Życiorys pobrany",
+      "photoReview": "Sprawdź, czy zdjęcie ma formalny charakter przed wysłaniem CV.",
       "reloadFailed": "Zastosowano zmiany, ale nie udało się ponownie załadować CV. Odśwież stronę.",
       "downloadNotAvailable": "Pobieranie jest dostępne tylko w przypadku zapisanych życiorysów.",
       "downloadFailed": "Nie udało się pobrać CV. Spróbuj ponownie.",
@@ -830,6 +831,12 @@
     "jobDescriptionPlaceholder": "Wklej tutaj opis stanowiska…",
     "promptLabel": "Intensywność dopasowania",
     "promptDescription": "Wybierz, jak mocno dopasować CV do treści oferty.",
+    "heavyStrengthLabel": "Siła dopasowania heavy",
+    "heavySafe": "Bezpieczne dopasowanie (zalecane)",
+    "heavyStrong": "Mocniejsze profilowanie pod ATS",
+    "heavyQuestionsTitle": "Potwierdź brakujące informacje",
+    "heavyQuestionsHelp": "Odpowiedz tylko na pytania, które możesz potwierdzić. Puste odpowiedzi zostaną pominięte.",
+    "heavyContinue": "Generuj z potwierdzonych faktów",
     "promptOptions": {
       "nudge": {
         "label": "Lekkie dopasowanie",
@@ -845,7 +852,7 @@
       },
       "heavy": {
         "label": "Gruntowne przepisanie",
-        "description": "Przepisuje każdy punkt i podsumowanie. Duże zmiany zwiększają ryzyko nieścisłości — sprawdź każdą linijkę."
+        "description": "Przeformułowanie prawdziwych doświadczeń z kontrolą faktów przed zapisem."
       }
     },
     "length": {
@@ -952,7 +959,7 @@
       "finalOver": "Po przeredagowaniu CV może przekroczyć limit stron",
       "notRechecked": "Nie sprawdzono ponownie liczby stron po przeredagowaniu"
     },
-    "heavyWarning": "Gruntowne przepisanie wprowadza większe zmiany i może przypisać Ci coś, czego nie robiłeś(-aś). Sprawdź każdą linijkę przed zapisem.",
+    "heavyWarning": "Punkty przeformułowano pod ofertę na podstawie potwierdzonych faktów. Upewnij się, że potrafisz je omówić na rozmowie.",
     "progress": {
       "title": "Pracujemy nad Twoim CV",
       "elapsed": "{seconds} s",
