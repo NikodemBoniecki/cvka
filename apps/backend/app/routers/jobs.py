@@ -18,6 +18,7 @@ from app.schemas import (
     JobUrlImportRequest,
     JobUrlImportResponse,
 )
+from app.services.heavy_grounding import get_original_resume_data, source_fingerprint
 from app.services.job_import import (
     JobImportError,
     import_job_offer,
@@ -112,6 +113,8 @@ def _format_queue_item(item: dict) -> JobQueueItemResponse:
         source_url=item.get("source_url", "") or "",
         error=item.get("error"),
         rate_limit_seconds=float(item.get("rate_limit_seconds", 5.0)),
+        prompt_id=item.get("prompt_id"),
+        heavy_strength=item.get("heavy_strength", "safe"),
         created_at=item.get("created_at", ""),
         updated_at=item.get("updated_at", ""),
     )
@@ -151,6 +154,48 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
     if not resume:
         raise HTTPException(status_code=404, detail="Master resume not found")
 
+    heavy_answers: list[dict[str, str]] = []
+    if request.heavy_answers:
+        source = get_original_resume_data(resume)
+        if (
+            request.prompt_id != "heavy"
+            or not source
+            or request.heavy_source_fingerprint
+            != source_fingerprint(source, job_description)
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Resume or offer changed after questions were prepared",
+            )
+        for answer in request.heavy_answers:
+            keyword = answer.get("keyword", "").strip()
+            level = answer.get("level", "")
+            context = answer.get("context", "").strip()
+            if (
+                answer.get("id") not in {"q1", "q2", "q3", "q4"}
+                or not keyword
+                or keyword.casefold() not in job_description.casefold()
+                or level not in {"used", "basic"}
+                or len(context) > 240
+            ):
+                raise HTTPException(
+                    status_code=409, detail="Unknown clarification answer"
+                )
+            statement = (
+                f"I have used {keyword} in practice."
+                if level == "used"
+                else f"I have basic knowledge of {keyword}."
+            )
+            heavy_answers.append(
+                {
+                    "id": answer["id"],
+                    "keyword": keyword,
+                    "level": level,
+                    "context": context,
+                    "answer": f"{statement} {context}".strip(),
+                }
+            )
+
     # Extract metadata if not provided
     extracted = extract_job_details(job_description)
     role = (request.role or "").strip() or extracted.get("role", "")
@@ -165,6 +210,19 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
 
     item_id = str(uuid4())
 
+    if heavy_answers:
+        await db.save_confirmed_skills(
+            request.resume_id,
+            [
+                {
+                    "keyword": item["keyword"],
+                    "level": item["level"],
+                    "context": item["context"],
+                }
+                for item in heavy_answers
+            ],
+        )
+
     item = await db.create_queue_item(
         item_id=item_id,
         resume_id=request.resume_id,
@@ -175,6 +233,10 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
         source_url=source_url,
         rate_limit_seconds=request.rate_limit_seconds,
         prompt_id=request.prompt_id,
+        heavy_strength=(
+            request.heavy_strength if request.prompt_id == "heavy" else "safe"
+        ),
+        heavy_answers=heavy_answers,
     )
 
     queue_manager.notify()

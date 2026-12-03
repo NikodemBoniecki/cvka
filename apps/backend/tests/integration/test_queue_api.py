@@ -99,6 +99,91 @@ async def test_add_persists_detected_metadata_and_wakes_worker(
     enqueue.assert_called_once_with()
 
 
+async def test_heavy_strength_is_validated_and_persisted(
+    isolated_db: Database, enqueue: MagicMock, client: AsyncClient
+) -> None:
+    resume_id = await _master(isolated_db)
+    async with client:
+        invalid = await client.post(
+            "/api/v1/jobs/queue",
+            json={
+                "resume_id": resume_id,
+                "job_description": JOB_DESCRIPTION,
+                "prompt_id": "heavy",
+                "heavy_strength": "reckless",
+            },
+        )
+        strong = await client.post(
+            "/api/v1/jobs/queue",
+            json={
+                "resume_id": resume_id,
+                "job_description": JOB_DESCRIPTION,
+                "prompt_id": "heavy",
+                "heavy_strength": "strong",
+            },
+        )
+    assert invalid.status_code == 422
+    assert strong.status_code == 200, strong.text
+    assert strong.json()["heavy_strength"] == "strong"
+    stored = await isolated_db.get_queue_item(strong.json()["item_id"])
+    assert stored is not None and stored["heavy_strength"] == "strong"
+    enqueue.assert_called_once_with()
+
+
+async def test_heavy_answers_are_bound_to_source_saved_and_queued(
+    isolated_db: Database,
+    enqueue: MagicMock,
+    client: AsyncClient,
+    sample_resume: dict,
+) -> None:
+    from app.services.heavy_grounding import source_fingerprint
+    from tests.integration.test_ai_preservation_api import _seed
+
+    resume_id, _ = await _seed(isolated_db, sample_resume)
+    description = "IT Specialist: SAP and Python"
+    source = (await isolated_db.get_resume(resume_id))["processed_data"]
+    fingerprint = source_fingerprint(source, description)
+    payload = {
+        "resume_id": resume_id,
+        "job_description": description,
+        "prompt_id": "heavy",
+        "heavy_strength": "strong",
+        "heavy_source_fingerprint": fingerprint,
+        "heavy_answers": [
+            {
+                "id": "q1",
+                "keyword": "SAP",
+                "level": "used",
+                "context": "Daily reporting",
+            }
+        ],
+    }
+    async with client:
+        stale = await client.post(
+            "/api/v1/jobs/queue",
+            json={**payload, "heavy_source_fingerprint": "0" * 64},
+        )
+        accepted = await client.post("/api/v1/jobs/queue", json=payload)
+    assert stale.status_code == 409
+    assert accepted.status_code == 200, accepted.text
+    stored = await isolated_db.get_queue_item(accepted.json()["item_id"])
+    assert stored is not None
+    assert stored["heavy_answers"] == [
+        {
+            "id": "q1",
+            "keyword": "SAP",
+            "level": "used",
+            "context": "Daily reporting",
+            "answer": "I have used SAP in practice. Daily reporting",
+        }
+    ]
+    confirmed = (await isolated_db.get_resume(resume_id))["confirmed_skills"]
+    assert confirmed == [
+        {"keyword": "SAP", "level": "used", "context": "Daily reporting"}
+    ]
+    enqueue.assert_called_once_with()
+
+
 async def test_add_prefers_user_metadata_over_detection(
     isolated_db: Database, enqueue: MagicMock, client: AsyncClient
 ) -> None:

@@ -43,6 +43,26 @@ def _source() -> dict:
     }
 
 
+def test_basic_familiarity_does_not_authorize_role_use_or_unqualified_skill() -> None:
+    source = _source()
+    source["additional"]["technicalSkills"].append("Jira (basic)")
+    candidate = copy.deepcopy(source)
+    candidate["workExperience"][0]["description"] = [
+        "Installed systems and drivers with Jira."
+    ]
+    candidate["additional"]["technicalSkills"] = ["Jira"]
+    checked, issues = deterministic_audit(
+        source,
+        candidate,
+        [],
+        "IT Specialist",
+        {"verifiable_requirements": ["Jira"], "clean_role_title": "IT Specialist"},
+    )
+    assert "Jira" not in " ".join(checked["workExperience"][0]["description"])
+    assert checked["additional"]["technicalSkills"] == ["Jira (basic)"]
+    assert any("Jira" in issue for issue in issues)
+
+
 def test_thin_cv_questions_do_not_promote_offer_to_fact() -> None:
     source = _source()
     facts = fact_base(source)
@@ -531,6 +551,57 @@ async def test_offer_plan_bridges_use_the_exact_scored_term(
     assert validator({"conceptual_and_transferable": ["Installation"]}) == {
         "conceptual_and_transferable": ["Installation"]
     }
+
+
+async def test_offer_plan_only_asks_about_concrete_missing_requirements(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from app.services import heavy_grounding
+
+    monkeypatch.setattr(heavy_grounding, "get_llm_config", lambda: None)
+    monkeypatch.setattr(heavy_grounding, "get_model_name", lambda config: "test")
+    monkeypatch.setattr(
+        heavy_grounding, "get_safe_max_tokens", lambda *args, **kwargs: 8192
+    )
+    monkeypatch.setattr(
+        heavy_grounding,
+        "complete_json",
+        AsyncMock(
+            return_value={
+                "clean_role_title": "IT Specialist",
+                "verifiable_requirements": [
+                    "3 years of experience",
+                    "communication",
+                    "Jira",
+                ],
+                "clarifying_questions": [
+                    {
+                        "target_keyword": "3 years of experience",
+                        "question": "How many years?",
+                        "question_kind": "tool",
+                    },
+                    {
+                        "target_keyword": "communication",
+                        "question": "Can you communicate?",
+                        "question_kind": "tool",
+                    },
+                    {
+                        "target_keyword": "Jira",
+                        "question": "Have you used Jira?",
+                        "question_kind": "tool",
+                    },
+                ],
+            }
+        ),
+    )
+    plan = await heavy_grounding.analyze_heavy_offer(
+        _source(), "IT Specialist: 3 years of experience, communication, Jira", "en"
+    )
+    assert [question["keyword"] for question in plan["clarifying_questions"]] == [
+        "Jira"
+    ]
 
 
 async def test_missing_concept_bridge_gets_one_grounded_completion(

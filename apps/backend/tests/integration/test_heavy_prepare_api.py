@@ -2,6 +2,7 @@
 
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
@@ -46,6 +47,146 @@ async def test_prepare_returns_missing_skill_question_and_fingerprint(
     assert len(result["fingerprint"]) == 64
     assert any(question["keyword"] == "SAP" for question in result["questions"])
     assert all(len(question["id"]) > 0 for question in result["questions"])
+
+
+async def test_prepare_text_returns_queue_questions_without_saving_a_job(
+    isolated_db: object, sample_resume: dict
+) -> None:
+    resume_id, _ = await _seed(isolated_db, sample_resume)
+    description = "IT Specialist at Example: SAP and Python"
+    with (
+        patch(
+            "app.routers.resumes.extract_job_keywords",
+            new_callable=AsyncMock,
+            return_value={"required_skills": ["SAP"], "preferred_skills": []},
+        ),
+        patch(
+            "app.routers.resumes.analyze_heavy_offer",
+            new_callable=AsyncMock,
+            return_value={
+                "clarifying_questions": [
+                    {"id": "q1", "keyword": "SAP", "question": "Have you used SAP?"}
+                ]
+            },
+        ),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post(
+                "/api/v1/resumes/improve/heavy/prepare-text",
+                json={"resume_id": resume_id, "job_description": description},
+            )
+    assert response.status_code == 200, response.text
+    assert response.json()["questions"][0]["keyword"] == "SAP"
+    assert len(response.json()["fingerprint"]) == 64
+
+
+@pytest.mark.parametrize(
+    ("level", "expected_label"),
+    [("used", "SAP"), ("basic", "SAP (")],
+)
+async def test_confirmed_skill_is_saved_and_not_asked_again(
+    isolated_db: object, sample_resume: dict, level: str, expected_label: str
+) -> None:
+    import copy
+
+    from app.database import db
+    from app.schemas.models import ResumeData
+
+    resume_id, job_id = await _seed(isolated_db, sample_resume)
+    await db.update_job(job_id, {"content": "IT Specialist at Example: SAP"})
+    keywords = {
+        "role": "IT Specialist",
+        "required_skills": ["SAP"],
+        "preferred_skills": [],
+    }
+
+    async def plan(source: dict, *args: object, **kwargs: object) -> dict:
+        skills = source["additional"]["technicalSkills"]
+        return {
+            "clean_role_title": "IT Specialist",
+            "clarifying_questions": (
+                []
+                if any(str(skill).startswith(expected_label) for skill in skills)
+                else [{"id": "q1", "keyword": "SAP", "question": "Do you know SAP?"}]
+            ),
+        }
+
+    async def grounded(source: dict, *args: object, **kwargs: object) -> dict:
+        result = copy.deepcopy(source)
+        result["personalInfo"]["title"] = "IT Specialist"
+        return result
+
+    with (
+        patch(
+            "app.routers.resumes.extract_job_keywords",
+            new_callable=AsyncMock,
+            return_value=keywords,
+        ),
+        patch("app.routers.resumes.analyze_heavy_offer", side_effect=plan),
+        patch("app.routers.resumes.rewrite_heavy", side_effect=grounded),
+        patch(
+            "app.routers.resumes.generate_resume_title",
+            new_callable=AsyncMock,
+            return_value="Tailored resume",
+        ),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            prepare = await client.post(
+                "/api/v1/resumes/improve/heavy/prepare",
+                json={"resume_id": resume_id, "job_id": job_id, "prompt_id": "heavy"},
+            )
+            assert prepare.status_code == 200, prepare.text
+            assert len(prepare.json()["questions"]) == 1
+            preview = await client.post(
+                "/api/v1/resumes/improve/preview",
+                json={
+                    "resume_id": resume_id,
+                    "job_id": job_id,
+                    "prompt_id": "heavy",
+                    "heavy_source_fingerprint": prepare.json()["fingerprint"],
+                    "heavy_answers": [
+                        {
+                            "id": "q1",
+                            "keyword": "SAP",
+                            "level": level,
+                            "context": "",
+                            "answer": (
+                                "I have used SAP in practice."
+                                if level == "used"
+                                else "I have basic knowledge of SAP."
+                            ),
+                        }
+                    ],
+                },
+            )
+            assert preview.status_code == 200, preview.text
+            data = preview.json()["data"]
+            confirmed = await client.post(
+                "/api/v1/resumes/improve/confirm",
+                json={
+                    "resume_id": resume_id,
+                    "job_id": job_id,
+                    "preview_id": data["preview_id"],
+                    "improved_data": ResumeData.model_validate(
+                        data["resume_preview"]
+                    ).model_dump(),
+                    "improvements": data["improvements"],
+                },
+            )
+            assert confirmed.status_code == 200, confirmed.text
+            assert (await db.get_resume(resume_id))["confirmed_skills"] == [
+                {"keyword": "SAP", "level": level, "context": ""}
+            ]
+            again = await client.post(
+                "/api/v1/resumes/improve/heavy/prepare",
+                json={"resume_id": resume_id, "job_id": job_id, "prompt_id": "heavy"},
+            )
+            assert again.status_code == 200, again.text
+            assert again.json()["questions"] == []
 
 
 async def test_heavy_preview_and_confirm_keep_natural_headline(

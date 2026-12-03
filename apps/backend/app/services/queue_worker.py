@@ -327,6 +327,18 @@ class QueueManager:
                 job_id=job_id,
                 prompt_id=item.get("prompt_id"),
                 max_pages=3,
+                **(
+                    {
+                        "heavy_strength": item.get("heavy_strength") or "safe",
+                        **(
+                            {"heavy_answers": item["heavy_answers"]}
+                            if item.get("heavy_answers")
+                            else {}
+                        ),
+                    }
+                    if item.get("prompt_id") == "heavy"
+                    else {}
+                ),
             )
         return tailored_resume
 

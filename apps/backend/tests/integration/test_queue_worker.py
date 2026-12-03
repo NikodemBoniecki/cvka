@@ -101,6 +101,78 @@ async def test_drain_tailors_pending_items_oldest_first(
     assert cooldowns == [3.0]
 
 
+async def test_heavy_strength_survives_queue_and_reaches_pipeline(
+    isolated_db: Database,
+    stub_pipeline: Callable[[Pipeline], None],
+    cooldowns: list[float],
+) -> None:
+    received: list[str] = []
+
+    async def strong_pipeline(
+        *,
+        resume_id: str,
+        job_id: str,
+        prompt_id: str | None,
+        max_pages: int | None = None,
+        heavy_strength: str = "safe",
+    ) -> tuple:
+        del resume_id, job_id, max_pages
+        assert prompt_id == "heavy"
+        received.append(heavy_strength)
+        return ({"resume_id": "tailored-strong", "title": "Strong"}, {}, [], "", {})
+
+    stub_pipeline(strong_pipeline)
+    await isolated_db.create_queue_item(
+        "q-strong", "r1", "Heavy JD", prompt_id="heavy", heavy_strength="strong"
+    )
+    await isolated_db.update_queue_item("q-strong", {"status": "processing"})
+    await isolated_db.requeue_interrupted_queue_items()
+    await QueueManager().drain()
+    stored = await isolated_db.get_queue_item("q-strong")
+    assert stored is not None and stored["status"] == "completed"
+    assert stored["heavy_strength"] == "strong"
+    assert received == ["strong"]
+
+
+async def test_heavy_answers_survive_requeue_and_reach_pipeline(
+    isolated_db: Database,
+    stub_pipeline: Callable[[Pipeline], None],
+    cooldowns: list[float],
+) -> None:
+    received: list[dict[str, str]] = []
+
+    async def pipeline(
+        *,
+        resume_id: str,
+        job_id: str,
+        prompt_id: str | None,
+        max_pages: int | None = None,
+        heavy_strength: str = "safe",
+        heavy_answers: list[dict[str, str]] | None = None,
+    ) -> tuple:
+        del resume_id, job_id, max_pages, heavy_strength
+        assert prompt_id == "heavy"
+        received.extend(heavy_answers or [])
+        return ({"resume_id": "tailored", "title": "Tailored"}, {}, [], "", {})
+
+    stub_pipeline(pipeline)
+    answer = {
+        "id": "q1",
+        "keyword": "SAP",
+        "level": "used",
+        "context": "",
+        "answer": "I have used SAP in practice.",
+    }
+    await isolated_db.create_queue_item(
+        "q-answer", "r1", "SAP job", prompt_id="heavy", heavy_answers=[answer]
+    )
+    await isolated_db.update_queue_item("q-answer", {"status": "processing"})
+    await isolated_db.requeue_interrupted_queue_items()
+    await QueueManager().drain()
+    assert received == [answer]
+    assert (await isolated_db.get_queue_item("q-answer"))["status"] == "completed"
+
+
 async def test_failed_item_is_recorded_and_the_queue_moves_on(
     isolated_db: Database,
     stub_pipeline: Callable[[Pipeline], None],

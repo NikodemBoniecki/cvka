@@ -281,6 +281,19 @@ export async function prepareHeavy(resumeId: string, jobId: string): Promise<Hea
   return (await response.json()) as HeavyPreparation;
 }
 
+export async function prepareQueueHeavy(
+  resumeId: string,
+  jobDescription: string
+): Promise<HeavyPreparation> {
+  const response = await apiPost('/resumes/improve/heavy/prepare-text', {
+    resume_id: resumeId,
+    job_description: jobDescription,
+  });
+  if (!response.ok)
+    throw new Error(`Queue Heavy preparation failed with status ${response.status}`);
+  return (await response.json()) as HeavyPreparation;
+}
+
 /** Previews the resume improvement without saving */
 export async function previewImproveResume(
   resumeId: string,
@@ -292,7 +305,13 @@ export async function previewImproveResume(
     maxPages?: number;
     /** Id to follow the live stages with subscribeToProgress. */
     progressId?: string;
-    heavyAnswers?: Array<{ id: string; keyword: string; answer: string }>;
+    heavyAnswers?: Array<{
+      id: string;
+      keyword: string;
+      answer: string;
+      level?: 'used' | 'basic';
+      context?: string;
+    }>;
     heavySourceFingerprint?: string;
     heavyStrength?: 'safe' | 'strong';
   }
@@ -695,6 +714,8 @@ export interface QueueItem {
   /** Failure code when status is 'failed': not_found, too_large, timeout or failed. */
   error: string | null;
   rate_limit_seconds: number;
+  prompt_id?: string | null;
+  heavy_strength?: 'safe' | 'strong';
   created_at: string;
   updated_at: string;
 }
@@ -735,7 +756,10 @@ export async function addJobToQueue(
   company?: string,
   jobReqId?: string,
   promptId?: string,
-  sourceUrl?: string
+  sourceUrl?: string,
+  heavyStrength?: 'safe' | 'strong',
+  heavyAnswers?: Array<{ id: string; keyword: string; level: 'used' | 'basic'; context: string }>,
+  heavySourceFingerprint?: string
 ): Promise<QueueItem> {
   const res = await apiPost('/jobs/queue', {
     resume_id: resumeId,
@@ -746,6 +770,11 @@ export async function addJobToQueue(
     job_req_id: jobReqId || undefined,
     source_url: sourceUrl || undefined,
     prompt_id: promptId || undefined,
+    ...(promptId === 'heavy' ? { heavy_strength: heavyStrength ?? 'safe' } : {}),
+    ...(promptId === 'heavy' && heavyAnswers?.length ? { heavy_answers: heavyAnswers } : {}),
+    ...(promptId === 'heavy' && heavyAnswers?.length && heavySourceFingerprint
+      ? { heavy_source_fingerprint: heavySourceFingerprint }
+      : {}),
   });
   if (!res.ok) {
     const errorText = await res.text();

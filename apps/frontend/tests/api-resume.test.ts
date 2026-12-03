@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { generateInterviewPrep } from '@/lib/api/resume';
+import { addJobToQueue, generateInterviewPrep, prepareQueueHeavy } from '@/lib/api/resume';
 
 const interviewPrep = {
   role_fit_analysis: ['Backend API experience fits the role.'],
@@ -57,5 +57,60 @@ describe('resume API', () => {
     await expect(generateInterviewPrep('res-123')).rejects.toThrow(
       'Failed to generate interview preparation'
     );
+  });
+
+  it('posts the selected Heavy strength with a queued job', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+    await addJobToQueue(
+      'master',
+      'Offer',
+      5,
+      undefined,
+      undefined,
+      undefined,
+      'heavy',
+      undefined,
+      'strong'
+    );
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v1/jobs/queue');
+    expect(JSON.parse(init.body)).toMatchObject({
+      resume_id: 'master',
+      prompt_id: 'heavy',
+      heavy_strength: 'strong',
+    });
+  });
+
+  it('prepares queue questions for the unsaved offer', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ fingerprint: 'f'.repeat(64), questions: [] }), { status: 200 })
+    );
+    await expect(prepareQueueHeavy('master', 'Offer')).resolves.toMatchObject({ questions: [] });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/v1/resumes/improve/heavy/prepare-text');
+    expect(JSON.parse(init.body)).toEqual({ resume_id: 'master', job_description: 'Offer' });
+  });
+
+  it('posts selected Heavy answers and their fingerprint with the queued job', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
+    const answers = [{ id: 'q1', keyword: 'Jira', level: 'used' as const, context: '' }];
+    await addJobToQueue(
+      'master',
+      'Jira role',
+      5,
+      undefined,
+      undefined,
+      undefined,
+      'heavy',
+      undefined,
+      'strong',
+      answers,
+      'f'.repeat(64)
+    );
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(init.body)).toMatchObject({
+      heavy_answers: answers,
+      heavy_source_fingerprint: 'f'.repeat(64),
+    });
   });
 });

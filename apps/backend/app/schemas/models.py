@@ -1310,6 +1310,16 @@ class JobQueueAddRequest(BaseModel):
         default=5.0, ge=0, le=MAX_QUEUE_COOLDOWN_SECONDS, allow_inf_nan=False
     )
     prompt_id: str | None = None
+    heavy_strength: Literal["safe", "strong"] = "safe"
+    heavy_answers: list[dict[str, str]] = Field(default_factory=list, max_length=4)
+    heavy_source_fingerprint: str | None = Field(None, min_length=64, max_length=64)
+
+
+class HeavyPrepareTextRequest(BaseModel):
+    """Prepare Heavy questions for a job description before it is queued."""
+
+    resume_id: str
+    job_description: str
 
 
 class JobQueueItemResponse(BaseModel):
@@ -1328,6 +1338,8 @@ class JobQueueItemResponse(BaseModel):
     job_id: str | None = None
     error: str | None = None
     rate_limit_seconds: float
+    prompt_id: str | None = None
+    heavy_strength: Literal["safe", "strong"] = "safe"
     created_at: str
     updated_at: str
 

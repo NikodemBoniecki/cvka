@@ -74,7 +74,7 @@ from app.schemas import (
     UpdateTitleRequest,
     normalize_resume_data,
 )
-from app.schemas.models import ResumeTemplate
+from app.schemas.models import HeavyPrepareTextRequest, ResumeTemplate
 from app.schemas.refinement import RefinementConfig
 from app.schemas.writing import ApplyKeywordsRequest
 from app.schemas.writing_report import WritingReport
@@ -88,7 +88,9 @@ from app.services.cover_letter import (
 )
 from app.services.heavy_grounding import (
     analyze_heavy_offer,
+    get_original_resume_data,
     source_fingerprint,
+    source_with_confirmed_skills,
 )
 from app.services.heavy_rewrite import (
     assess_heavy,
@@ -362,13 +364,7 @@ def _validate_ai_sources(
 
 
 def _get_original_resume_data(resume: dict[str, Any]) -> dict[str, Any] | None:
-    original_data = resume.get("processed_data")
-    if not original_data and resume.get("content_type") == "json":
-        try:
-            original_data = json.loads(resume["content"])
-        except json.JSONDecodeError as e:
-            logger.warning("Skipping resume diff due to JSON parse failure: %s", e)
-    return original_data
+    return get_original_resume_data(resume)
 
 
 def _heavy_rewrite_required_paths(
@@ -1634,6 +1630,10 @@ async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
     source = _get_original_resume_data(resume)
     if not source:
         raise HTTPException(status_code=409, detail="Resume has no structured data")
+    fingerprint = source_fingerprint(source, job["content"])
+    source = source_with_confirmed_skills(
+        source, resume.get("confirmed_skills"), get_content_language()
+    )
     keywords = await extract_job_keywords(job["content"])
     plan = await analyze_heavy_offer(
         source,
@@ -1648,9 +1648,42 @@ async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
         request.job_id, _hash_job_content(job["content"]), keywords
     )
     return {
-        "fingerprint": source_fingerprint(source, job["content"]),
+        "fingerprint": fingerprint,
         "questions": plan["clarifying_questions"],
         "ats_plan": plan,
+    }
+
+
+@router.post("/improve/heavy/prepare-text")
+async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]:
+    """Prepare optional Heavy questions for a queue offer not yet saved as a job."""
+    from app.services.job_import import trim_pracuj_application_tail
+
+    require_source_size(request.job_description.strip(), MAX_JOB_CHARACTERS)
+    description = trim_pracuj_application_tail(request.job_description.strip())
+    if not description:
+        raise HTTPException(status_code=400, detail="Job description cannot be empty")
+    resume = await db.get_resume(request.resume_id)
+    if not resume:
+        raise HTTPException(status_code=404, detail="Resume not found")
+    _validate_ai_sources(resume)
+    source = _get_original_resume_data(resume)
+    if not source:
+        raise HTTPException(status_code=409, detail="Resume has no structured data")
+    fingerprint = source_fingerprint(source, description)
+    grounded_source = source_with_confirmed_skills(
+        source, resume.get("confirmed_skills"), get_content_language()
+    )
+    keywords = await extract_job_keywords(description)
+    plan = await analyze_heavy_offer(
+        grounded_source,
+        description,
+        get_content_language(),
+        scored_terms=job_keyword_terms(keywords),
+    )
+    return {
+        "fingerprint": fingerprint,
+        "questions": plan["clarifying_questions"],
     }
 
 
@@ -1766,9 +1799,28 @@ async def _improve_preview_flow(
             answer.get("id") not in {"q1", "q2", "q3", "q4"}
             or not isinstance(answer.get("keyword"), str)
             or answer["keyword"].casefold() not in job["content"].casefold()
+            or answer.get("level", "used") not in {"used", "basic"}
+            or len(answer.get("context", "")) > 240
             for answer in request.heavy_answers
         ):
             raise PreviewConflictError("Unknown clarification answer")
+    if prompt_id == "heavy" and original_resume_data:
+        selected_skills = [
+            {
+                "keyword": answer["keyword"],
+                "level": answer["level"],
+                "context": answer.get("context", ""),
+            }
+            for answer in request.heavy_answers
+            if answer.get("level") in {"used", "basic"} and answer.get("keyword")
+        ]
+        original_resume_data = source_with_confirmed_skills(
+            original_resume_data,
+            [*(resume.get("confirmed_skills") or []), *selected_skills],
+            language,
+        )
+    else:
+        selected_skills = []
     # Collect warnings throughout the process
     response_warnings: list[str] = []
     allow_appended_rows = False
@@ -1813,6 +1865,8 @@ async def _improve_preview_flow(
             warnings=response_warnings,
             fixed_row_sections=fixed_row_sections,
         )
+        if selected_skills:
+            await db.save_confirmed_skills(request.resume_id, selected_skills)
         await _cache_job_keywords(request.job_id, content_hash, job_keywords)
         allow_appended_rows = True
     elif original_resume_data:
@@ -2553,6 +2607,8 @@ async def execute_tailoring_pipeline(
     job_id: str,
     prompt_id: str | None = None,
     max_pages: int | None = None,
+    heavy_strength: str = "safe",
+    heavy_answers: list[dict[str, str]] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], str, dict[str, Any]]:
     """Run the tailoring pipeline and time heavy rewrites end to end."""
     effective_prompt_id = prompt_id or _get_default_prompt_id()
@@ -2572,6 +2628,8 @@ async def execute_tailoring_pipeline(
             job_id=job_id,
             prompt_id=effective_prompt_id,
             max_pages=max_pages,
+            heavy_strength=heavy_strength,
+            heavy_answers=heavy_answers,
             progress=progress,
         )
 
@@ -2587,6 +2645,8 @@ async def _execute_tailoring_pipeline_inner(
     prompt_id: str,
     max_pages: int | None = None,
     progress: dict[str, str] | None = None,
+    heavy_strength: str = "safe",
+    heavy_answers: list[dict[str, str]] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], str, dict[str, Any]]:
     """Core tailoring pipeline for a single resume and job description.
 
@@ -2631,11 +2691,16 @@ async def _execute_tailoring_pipeline_inner(
 
     # Heavy is a full-document author; other modes retain verified diffs.
     if original_resume_data and effective_prompt_id == "heavy":
+        original_resume_data = source_with_confirmed_skills(
+            original_resume_data, resume.get("confirmed_skills"), language
+        )
         improved_data = await rewrite_heavy(
             original_resume_data,
             job["content"],
             job_keywords,
             language,
+            strength=heavy_strength,
+            answers=heavy_answers,
             progress=progress,
             warnings=response_warnings,
         )

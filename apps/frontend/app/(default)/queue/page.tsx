@@ -7,12 +7,14 @@ import {
   fetchResumeList,
   fetchJobQueue,
   addJobToQueue,
+  prepareQueueHeavy,
   deleteQueueItem,
   clearQueueItems,
   importJobOfferUrl,
   parseJobMetadata,
   QueueItemInProgressError,
   type QueueItem,
+  type HeavyPreparation,
   type QueueItemStatus,
   type ResumeListItem,
 } from '@/lib/api/resume';
@@ -83,6 +85,13 @@ export default function QueuePage() {
   // Prompt options
   const [promptOptions, setPromptOptions] = useState<PromptOption[]>([]);
   const [selectedPromptId, setSelectedPromptId] = useState('keywords');
+  const [heavyStrength, setHeavyStrength] = useState<'safe' | 'strong'>('safe');
+  const [queueHeavyPreparation, setQueueHeavyPreparation] = useState<
+    (HeavyPreparation & { resumeId: string; jobDescription: string }) | null
+  >(null);
+  const [heavyAnswers, setHeavyAnswers] = useState<
+    Record<string, { level: 'used' | 'basic' | 'none'; context: string }>
+  >({});
   const [promptLoading, setPromptLoading] = useState(true);
   const hasUserSelectedPrompt = useRef(false);
 
@@ -298,7 +307,51 @@ export default function QueuePage() {
     }
   };
 
-  const handleAddToQueue = async () => {
+  const submitQueue = async (
+    trimmed: string,
+    preparation: typeof queueHeavyPreparation,
+    skipAnswers: boolean
+  ) => {
+    const answers =
+      preparation && !skipAnswers
+        ? preparation.questions
+            .filter((question) => ['used', 'basic'].includes(heavyAnswers[question.id]?.level))
+            .map((question) => ({
+              id: question.id,
+              keyword: question.keyword,
+              level: heavyAnswers[question.id].level as 'used' | 'basic',
+              context: heavyAnswers[question.id].context.trim(),
+            }))
+        : [];
+    const newItem = await addJobToQueue(
+      selectedResumeId,
+      trimmed,
+      rateLimitSeconds,
+      roleInput.trim() || undefined,
+      companyInput.trim() || undefined,
+      jobReqIdInput.trim() || undefined,
+      selectedPromptId,
+      jobSourceUrl || undefined,
+      selectedPromptId === 'heavy' ? heavyStrength : undefined,
+      answers.length ? answers : undefined,
+      answers.length ? preparation?.fingerprint : undefined
+    );
+    queueRequest.current++;
+    setQueueItems((prev) => [newItem, ...prev.filter((i) => i.item_id !== newItem.item_id)]);
+    setQueueHeavyPreparation(null);
+    setHeavyAnswers({});
+    setJobDescriptionInput('');
+    setJobUrlInput('');
+    setJobSourceUrl('');
+    userEdited.current.clear();
+    setRoleInput('');
+    setCompanyInput('');
+    setJobReqIdInput('');
+    setQueueSuccessMessage(t('queue.form.added'));
+    incrementJobs();
+  };
+
+  const handleAddToQueue = async (skipQuestions = false) => {
     if (!selectedResumeId) {
       setQueueError(t('queue.form.noMaster'));
       return;
@@ -315,27 +368,19 @@ export default function QueuePage() {
     setQueueSuccessMessage(null);
 
     try {
-      const newItem = await addJobToQueue(
-        selectedResumeId,
-        trimmed,
-        rateLimitSeconds,
-        roleInput.trim() || undefined,
-        companyInput.trim() || undefined,
-        jobReqIdInput.trim() || undefined,
-        selectedPromptId,
-        jobSourceUrl || undefined
-      );
-      queueRequest.current++;
-      setQueueItems((prev) => [newItem, ...prev.filter((i) => i.item_id !== newItem.item_id)]);
-      setJobDescriptionInput('');
-      setJobUrlInput('');
-      setJobSourceUrl('');
-      userEdited.current.clear();
-      setRoleInput('');
-      setCompanyInput('');
-      setJobReqIdInput('');
-      setQueueSuccessMessage(t('queue.form.added'));
-      incrementJobs();
+      if (selectedPromptId === 'heavy' && !skipQuestions) {
+        const prepared = await prepareQueueHeavy(selectedResumeId, trimmed);
+        if (prepared.questions.length) {
+          setQueueHeavyPreparation({
+            ...prepared,
+            resumeId: selectedResumeId,
+            jobDescription: trimmed,
+          });
+          setHeavyAnswers({});
+          return;
+        }
+      }
+      await submitQueue(trimmed, null, false);
     } catch (err) {
       console.error('Failed to add job to queue', err);
       setQueueError(t('queue.errors.addFailed'));
@@ -343,6 +388,39 @@ export default function QueuePage() {
       setIsAddingToQueue(false);
     }
   };
+
+  const handleHeavyContinue = async (skipAnswers: boolean) => {
+    const preparation = queueHeavyPreparation;
+    if (!preparation) return;
+    const trimmed = trimPracujApplicationTail(jobDescriptionInput.trim());
+    if (
+      preparation.resumeId !== selectedResumeId ||
+      preparation.jobDescription !== trimmed ||
+      selectedPromptId !== 'heavy'
+    ) {
+      setQueueHeavyPreparation(null);
+      setQueueError(t('queue.errors.addFailed'));
+      return;
+    }
+    setIsAddingToQueue(true);
+    setQueueError(null);
+    try {
+      await submitQueue(trimmed, preparation, skipAnswers);
+    } catch (err) {
+      console.error('Failed to add Heavy job to queue', err);
+      setQueueHeavyPreparation(null);
+      setQueueError(t('queue.errors.addFailed'));
+    } finally {
+      setIsAddingToQueue(false);
+    }
+  };
+
+  const activeQueueHeavyPreparation =
+    selectedPromptId === 'heavy' &&
+    queueHeavyPreparation?.resumeId === selectedResumeId &&
+    queueHeavyPreparation?.jobDescription === trimPracujApplicationTail(jobDescriptionInput.trim())
+      ? queueHeavyPreparation
+      : null;
 
   const handleDeleteItem = async (itemId: string) => {
     const resumeId = selectedResumeId;
@@ -462,6 +540,21 @@ export default function QueuePage() {
               description={t('tailor.promptDescription')}
               disabled={isAddingToQueue || isImportingUrl || promptLoading}
             />
+            {selectedPromptId === 'heavy' && (
+              <div className="space-y-3">
+                <Alert tone="warning">{t('tailor.heavyWarning')}</Alert>
+                <Dropdown
+                  label={t('tailor.heavyStrengthLabel')}
+                  options={[
+                    { id: 'safe', label: t('tailor.heavySafe') },
+                    { id: 'strong', label: t('tailor.heavyStrong') },
+                  ]}
+                  value={heavyStrength}
+                  onChange={(value) => setHeavyStrength(value as 'safe' | 'strong')}
+                  disabled={isAddingToQueue || isImportingUrl}
+                />
+              </div>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -581,11 +674,78 @@ export default function QueuePage() {
             <Alert tone="success">{queueSuccessMessage}</Alert>
           </FadePresence>
 
+          {activeQueueHeavyPreparation && (
+            <section
+              className="space-y-4 border-2 border-ink p-4"
+              aria-label={t('tailor.heavyQuestionsTitle')}
+            >
+              <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
+              <p className="text-sm text-ink-soft">{t('tailor.heavyQuestionsHelp')}</p>
+              {activeQueueHeavyPreparation.questions.map((question) => (
+                <div key={question.id} className="space-y-2 border border-ink p-3">
+                  <p className="text-sm font-medium">{question.question}</p>
+                  <div className="flex flex-wrap gap-3" role="group" aria-label={question.question}>
+                    {(['used', 'basic', 'none'] as const).map((level) => (
+                      <Button
+                        key={level}
+                        type="button"
+                        size="sm"
+                        variant={heavyAnswers[question.id]?.level === level ? 'default' : 'outline'}
+                        aria-pressed={heavyAnswers[question.id]?.level === level}
+                        onClick={() =>
+                          setHeavyAnswers((current) => ({
+                            ...current,
+                            [question.id]: { level, context: current[question.id]?.context ?? '' },
+                          }))
+                        }
+                        disabled={isAddingToQueue}
+                      >
+                        {t(
+                          `tailor.heavyChoice${level === 'used' ? 'Used' : level === 'basic' ? 'Basic' : 'None'}`
+                        )}
+                      </Button>
+                    ))}
+                  </div>
+                  {heavyAnswers[question.id]?.level &&
+                    heavyAnswers[question.id].level !== 'none' && (
+                      <Textarea
+                        aria-label={t('tailor.heavyContext')}
+                        placeholder={t('tailor.heavyContext')}
+                        className="min-h-12"
+                        maxLength={240}
+                        value={heavyAnswers[question.id]?.context ?? ''}
+                        onChange={(event) =>
+                          setHeavyAnswers((current) => ({
+                            ...current,
+                            [question.id]: { ...current[question.id], context: event.target.value },
+                          }))
+                        }
+                        onKeyDown={handleTextareaKeyDown}
+                        disabled={isAddingToQueue}
+                      />
+                    )}
+                </div>
+              ))}
+              <div className="flex flex-wrap gap-3">
+                <Button onClick={() => handleHeavyContinue(false)} disabled={isAddingToQueue}>
+                  {t('tailor.heavyContinue')}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => handleHeavyContinue(true)}
+                  disabled={isAddingToQueue}
+                >
+                  {t('tailor.heavySkip')}
+                </Button>
+              </div>
+            </section>
+          )}
+
           <Button
             size="lg"
             className="w-full"
-            onClick={agentMode ? () => setShowAgentPrompt(true) : handleAddToQueue}
-            disabled={formDisabled || !jobDescriptionInput.trim()}
+            onClick={agentMode ? () => setShowAgentPrompt(true) : () => handleAddToQueue()}
+            disabled={formDisabled || !jobDescriptionInput.trim() || !!activeQueueHeavyPreparation}
           >
             {isAddingToQueue ? (
               <>
@@ -605,6 +765,16 @@ export default function QueuePage() {
               t('queue.form.submit')
             )}
           </Button>
+          {selectedPromptId === 'heavy' && !activeQueueHeavyPreparation && !agentMode && (
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => handleAddToQueue(true)}
+              disabled={formDisabled || !jobDescriptionInput.trim()}
+            >
+              {t('tailor.heavySkip')}
+            </Button>
+          )}
           <AgentPromptDialog
             task={showAgentPrompt ? 'tailor' : null}
             resumeId={selectedResumeId}
@@ -734,6 +904,12 @@ function QueueRow({
       </div>
 
       <p className="truncate text-sm text-ink-soft">{item.job_description_snippet}</p>
+      {item.prompt_id === 'heavy' && (
+        <p className="font-mono text-xs text-steel">
+          {t('tailor.promptOptions.heavy.label')} /{' '}
+          {t(item.heavy_strength === 'strong' ? 'tailor.heavyStrong' : 'tailor.heavySafe')}
+        </p>
+      )}
 
       {item.status === 'failed' && (
         <p className="text-sm text-destructive">{t(`queue.errors.item.${failure}`)}</p>

@@ -835,7 +835,12 @@
     "heavySafe": "Bezpieczne dopasowanie (zalecane)",
     "heavyStrong": "Mocniejsze profilowanie pod ATS",
     "heavyQuestionsTitle": "Potwierdź brakujące informacje",
-    "heavyQuestionsHelp": "Odpowiedz tylko na pytania, które możesz potwierdzić. Puste odpowiedzi zostaną pominięte.",
+    "heavyQuestionsHelp": "Pytania są opcjonalne. Potwierdzone umiejętności zapiszemy przy bazowym CV na kolejne oferty.",
+    "heavyChoiceUsed": "Używałem(-am) w praktyce",
+    "heavyChoiceBasic": "Znam podstawy",
+    "heavyChoiceNone": "Nie znam",
+    "heavyContext": "Opcjonalnie: gdzie lub do czego używałeś(-aś) narzędzia",
+    "heavySkip": "Pomiń i generuj od razu",
     "heavyContinue": "Generuj z potwierdzonych faktów",
     "promptOptions": {
       "nudge": {

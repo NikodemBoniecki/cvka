@@ -54,6 +54,8 @@ class Resume(Base):
     )
     parent_id: Mapped[str | None] = mapped_column(String, nullable=True)
     processed_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Candidate attestations are separate from the CV text and survive tailoring.
+    confirmed_skills: Mapped[list | None] = mapped_column(JSON, nullable=True)
     processing_status: Mapped[str] = mapped_column(String, default="pending")
     processing_token: Mapped[str | None] = mapped_column(String, nullable=True)
     cover_letter: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -216,5 +218,9 @@ class QueueItem(Base):
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     rate_limit_seconds: Mapped[float] = mapped_column(Float, default=5.0)
     prompt_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    heavy_strength: Mapped[str] = mapped_column(
+        String, default="safe", server_default="safe", nullable=False
+    )
+    heavy_answers: Mapped[list | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
     updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)

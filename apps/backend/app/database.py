@@ -245,6 +245,7 @@ class Database:
             "is_default_master": row.is_default_master,
             "parent_id": row.parent_id,
             "processed_data": row.processed_data,
+            "confirmed_skills": row.confirmed_skills or [],
             "processing_status": row.processing_status,
             "cover_letter": row.cover_letter,
             "outreach_message": row.outreach_message,
@@ -319,6 +320,8 @@ class Database:
             "error": row.error,
             "rate_limit_seconds": row.rate_limit_seconds,
             "prompt_id": row.prompt_id,
+            "heavy_strength": row.heavy_strength,
+            "heavy_answers": row.heavy_answers or [],
             "created_at": row.created_at,
             "updated_at": row.updated_at,
         }
@@ -479,6 +482,40 @@ class Database:
                 .order_by(Resume.created_at)
             )
             return [self._resume_to_dict(row) for row in result.scalars().all()]
+
+    async def save_confirmed_skills(
+        self, resume_id: str, skills: list[dict[str, str]]
+    ) -> list[dict[str, str]]:
+        """Merge candidate attestations into the selected master track atomically."""
+        async with self._write_session() as session:
+            row = await session.get(Resume, resume_id)
+            if row is None:
+                raise ResumeNotFoundError(resume_id)
+            existing = {
+                str(item.get("keyword", "")).casefold(): item
+                for item in (row.confirmed_skills or [])
+                if isinstance(item, dict) and item.get("keyword")
+            }
+            for skill in skills:
+                keyword = skill["keyword"].strip()
+                if not keyword or skill["level"] not in {"used", "basic"}:
+                    continue
+                previous = existing.get(keyword.casefold())
+                if (
+                    previous
+                    and previous.get("level") == "used"
+                    and skill["level"] == "basic"
+                ):
+                    continue
+                existing[keyword.casefold()] = {
+                    "keyword": keyword,
+                    "level": skill["level"],
+                    "context": skill.get("context", "").strip(),
+                }
+            row.confirmed_skills = list(existing.values())
+            row.updated_at = _now()
+            await session.commit()
+            return row.confirmed_skills
 
     async def update_resume(
         self, resume_id: str, updates: dict[str, Any]
@@ -1581,6 +1618,8 @@ class Database:
         rate_limit_seconds: float = 5.0,
         prompt_id: str | None = None,
         source_url: str = "",
+        heavy_strength: str = "safe",
+        heavy_answers: list[dict[str, str]] | None = None,
     ) -> dict[str, Any]:
         """Persist one pending tailoring request."""
         now = _now()
@@ -1595,6 +1634,8 @@ class Database:
             status="pending",
             rate_limit_seconds=rate_limit_seconds,
             prompt_id=prompt_id,
+            heavy_strength=heavy_strength,
+            heavy_answers=heavy_answers or [],
             created_at=now,
             updated_at=now,
         )

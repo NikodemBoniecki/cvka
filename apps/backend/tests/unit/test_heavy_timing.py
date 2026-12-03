@@ -97,6 +97,7 @@ def test_heavy_llm_call_logs_trace_stage_and_duration(monkeypatch, caplog):
 def test_queue_pipeline_times_heavy_rewrite_only(monkeypatch, caplog):
     async def inner_pipeline(**kwargs):
         assert current_heavy_timing_context() == ("job-heavy", "load_resume")
+        assert kwargs["heavy_strength"] == "strong"
         kwargs["progress"]["stage"] = "generate_resume_diffs"
         assert current_heavy_timing_context() == (
             "job-heavy",
@@ -108,7 +109,11 @@ def test_queue_pipeline_times_heavy_rewrite_only(monkeypatch, caplog):
 
     async def run_heavy():
         return await resumes.execute_tailoring_pipeline(
-            "resume", "job-heavy", prompt_id="heavy", max_pages=3
+            "resume",
+            "job-heavy",
+            prompt_id="heavy",
+            max_pages=3,
+            heavy_strength="strong",
         )
 
     with caplog.at_level(logging.INFO):

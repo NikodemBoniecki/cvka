@@ -835,7 +835,12 @@
     "heavySafe": "Safe tailoring (recommended)",
     "heavyStrong": "Stronger ATS tailoring",
     "heavyQuestionsTitle": "Confirm missing details",
-    "heavyQuestionsHelp": "Answer only what you can verify. Leave any question blank to skip it.",
+    "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyChoiceUsed": "Used in practice",
+    "heavyChoiceBasic": "Know the basics",
+    "heavyChoiceNone": "Do not know",
+    "heavyContext": "Optional: where or how you used it",
+    "heavySkip": "Skip and generate now",
     "heavyContinue": "Generate with confirmed facts",
     "promptOptions": {
       "nudge": {

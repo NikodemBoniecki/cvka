@@ -123,7 +123,10 @@ def _init_postgres(engine: Engine, schema: str | None) -> None:
         _add_missing_column(conn, Improvement.__table__.c.ats_score, schema)
         _add_missing_column(conn, Improvement.__table__.c.forced_keywords, schema)
         _add_missing_column(conn, Resume.__table__.c.template_settings, schema)
+        _add_missing_column(conn, Resume.__table__.c.confirmed_skills, schema)
         _add_missing_column(conn, QueueItem.__table__.c.source_url, schema)
+        _add_missing_column(conn, QueueItem.__table__.c.heavy_strength, schema)
+        _add_missing_column(conn, QueueItem.__table__.c.heavy_answers, schema)
         _add_missing_column(conn, TailoringPreview.__table__.c.prompt_id, schema)
 
 
@@ -143,6 +146,8 @@ def init_models_sync(engine: Engine, schema: str | None = None) -> None:
             conn.exec_driver_sql("ALTER TABLE resumes ADD COLUMN interview_prep TEXT")
         if columns and "processing_token" not in existing_columns:
             conn.exec_driver_sql("ALTER TABLE resumes ADD COLUMN processing_token TEXT")
+        if columns and "confirmed_skills" not in existing_columns:
+            conn.exec_driver_sql("ALTER TABLE resumes ADD COLUMN confirmed_skills JSON")
 
         if columns and "is_master" in existing_columns:
             if "is_default_master" not in existing_columns:
@@ -168,6 +173,8 @@ def init_models_sync(engine: Engine, schema: str | None = None) -> None:
         _add_missing_column(conn, Improvement.__table__.c.forced_keywords)
         _add_missing_column(conn, Resume.__table__.c.template_settings)
         _add_missing_column(conn, QueueItem.__table__.c.source_url)
+        _add_missing_column(conn, QueueItem.__table__.c.heavy_strength)
+        _add_missing_column(conn, QueueItem.__table__.c.heavy_answers)
         _add_missing_column(conn, TailoringPreview.__table__.c.prompt_id)
 
         preview_columns = (

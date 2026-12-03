@@ -118,9 +118,11 @@ beforeEach(() => {
   api.confirm.mockResolvedValue(confirmed);
 });
 
-async function generate() {
+async function generate(
+  description = 'A software engineer role building useful tools with Python and SQL.'
+) {
   fireEvent.change(screen.getByRole('textbox'), {
-    target: { value: 'A software engineer role building useful tools with Python and SQL.' },
+    target: { value: description },
   });
   await act(async () => screen.getByRole('button', { name: 'tailor.generateTailored' }).click());
 }
@@ -137,6 +139,7 @@ describe('actual tailor page transaction boundaries', () => {
     await generate();
     expect(api.preview).not.toHaveBeenCalled();
     expect(screen.getByText('Have you used SAP?')).toBeVisible();
+    await act(async () => screen.getByRole('button', { name: 'tailor.heavyChoiceNone' }).click());
     await act(async () => screen.getByRole('button', { name: 'tailor.heavyContinue' }).click());
     expect(api.preview).toHaveBeenCalledWith(
       'master',
@@ -146,6 +149,46 @@ describe('actual tailor page transaction boundaries', () => {
         heavyAnswers: [],
         heavySourceFingerprint: 'x'.repeat(64),
       })
+    );
+  });
+
+  it('passes a quick basic-knowledge confirmation to the preview', async () => {
+    api.prompt = 'heavy';
+    api.prepare.mockResolvedValue({
+      fingerprint: 'x'.repeat(64),
+      questions: [{ id: 'q1', keyword: 'SAP', question: 'Have you used SAP?' }],
+    });
+    render(<TailorPage />);
+    await act(async () => {});
+    await generate('An IT specialist role using SAP to manage enterprise systems and workflows.');
+    await act(async () => screen.getByRole('button', { name: 'tailor.heavyChoiceBasic' }).click());
+    await act(async () => screen.getByRole('button', { name: 'tailor.heavyContinue' }).click());
+    expect(api.preview).toHaveBeenCalledWith(
+      'master',
+      'job',
+      'heavy',
+      expect.objectContaining({
+        heavyAnswers: [expect.objectContaining({ keyword: 'SAP', level: 'basic' })],
+      })
+    );
+  });
+
+  it('generates immediately when Heavy questions are skipped', async () => {
+    api.prompt = 'heavy';
+    api.prepare.mockResolvedValue({
+      fingerprint: 'x'.repeat(64),
+      questions: [{ id: 'q1', keyword: 'SAP', question: 'Have you used SAP?' }],
+    });
+    render(<TailorPage />);
+    await act(async () => {});
+    await generate('An IT specialist role using SAP to manage enterprise systems and workflows.');
+    await act(async () => screen.getByRole('button', { name: 'tailor.heavyChoiceUsed' }).click());
+    await act(async () => screen.getByRole('button', { name: 'tailor.heavySkip' }).click());
+    expect(api.preview).toHaveBeenCalledWith(
+      'master',
+      'job',
+      'heavy',
+      expect.objectContaining({ heavyAnswers: [] })
     );
   });
 

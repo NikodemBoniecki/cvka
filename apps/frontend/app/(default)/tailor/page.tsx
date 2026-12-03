@@ -84,7 +84,9 @@ export default function TailorPage() {
   const [heavyPreparation, setHeavyPreparation] = useState<
     (HeavyPreparation & { resumeId: string; jobId: string }) | null
   >(null);
-  const [heavyAnswers, setHeavyAnswers] = useState<Record<string, string>>({});
+  const [heavyAnswers, setHeavyAnswers] = useState<
+    Record<string, { level: 'used' | 'basic' | 'none'; context: string }>
+  >({});
   const [promptLoading, setPromptLoading] = useState(false);
   const hasUserSelectedPrompt = useRef(false);
   const missingDiffConfirmInFlight = useRef(false);
@@ -323,7 +325,8 @@ export default function TailorPage() {
     resumeId: string,
     description: string,
     token: number,
-    prepared?: HeavyPreparation & { resumeId: string; jobId: string }
+    prepared?: HeavyPreparation & { resumeId: string; jobId: string },
+    skipAnswers = false
   ) => {
     setAtsResult(null);
     setWritingResult(null);
@@ -364,11 +367,16 @@ export default function TailorPage() {
         ...(prepared
           ? {
               heavyAnswers: prepared.questions
-                .filter((question) => heavyAnswers[question.id]?.trim())
+                .filter(
+                  (question) =>
+                    !skipAnswers && ['used', 'basic'].includes(heavyAnswers[question.id]?.level)
+                )
                 .map((question) => ({
                   id: question.id,
                   keyword: question.keyword,
-                  answer: heavyAnswers[question.id].trim(),
+                  level: heavyAnswers[question.id].level as 'used' | 'basic',
+                  context: heavyAnswers[question.id].context.trim(),
+                  answer: `${heavyAnswers[question.id].level === 'used' ? 'I have used' : 'I have basic knowledge of'} ${question.keyword}${heavyAnswers[question.id].level === 'used' ? ' in practice' : ''}.${heavyAnswers[question.id].context.trim() ? ` ${heavyAnswers[question.id].context.trim()}` : ''}`,
                 })),
               heavySourceFingerprint: prepared.fingerprint,
             }
@@ -406,7 +414,7 @@ export default function TailorPage() {
     }
   };
 
-  const handleHeavyContinue = async () => {
+  const handleHeavyContinue = async (skipAnswers = false) => {
     if (!heavyPreparation || isLoading) return;
     const token = begin();
     if (token === null) return;
@@ -414,7 +422,13 @@ export default function TailorPage() {
     setError(null);
     startTimer();
     try {
-      await runGenerate(heavyPreparation.resumeId, jobDescription.trim(), token, heavyPreparation);
+      await runGenerate(
+        heavyPreparation.resumeId,
+        jobDescription.trim(),
+        token,
+        heavyPreparation,
+        skipAnswers
+      );
       if (isCurrent(token)) setHeavyPreparation(null);
     } finally {
       if (isCurrent(token)) {
@@ -852,25 +866,62 @@ export default function TailorPage() {
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
               <p className="text-sm text-ink-soft">{t('tailor.heavyQuestionsHelp')}</p>
               {heavyPreparation.questions.map((question) => (
-                <div key={question.id} className="space-y-2">
-                  <Label htmlFor={`heavy-${question.id}`}>{question.question}</Label>
-                  <Textarea
-                    id={`heavy-${question.id}`}
-                    value={heavyAnswers[question.id] ?? ''}
-                    onChange={(event) =>
-                      setHeavyAnswers((current) => ({
-                        ...current,
-                        [question.id]: event.target.value,
-                      }))
-                    }
-                    onKeyDown={handleTextareaKeyDown}
-                    disabled={isLoading}
-                  />
+                <div key={question.id} className="space-y-2 border border-ink p-3">
+                  <p className="text-sm font-medium">{question.question}</p>
+                  <div className="flex flex-wrap gap-3" role="group" aria-label={question.question}>
+                    {(['used', 'basic', 'none'] as const).map((level) => (
+                      <Button
+                        key={level}
+                        type="button"
+                        size="sm"
+                        variant={heavyAnswers[question.id]?.level === level ? 'default' : 'outline'}
+                        aria-pressed={heavyAnswers[question.id]?.level === level}
+                        onClick={() =>
+                          setHeavyAnswers((current) => ({
+                            ...current,
+                            [question.id]: { level, context: current[question.id]?.context ?? '' },
+                          }))
+                        }
+                        disabled={isLoading}
+                      >
+                        {t(
+                          `tailor.heavyChoice${level === 'used' ? 'Used' : level === 'basic' ? 'Basic' : 'None'}`
+                        )}
+                      </Button>
+                    ))}
+                  </div>
+                  {heavyAnswers[question.id]?.level &&
+                    heavyAnswers[question.id].level !== 'none' && (
+                      <Textarea
+                        aria-label={t('tailor.heavyContext')}
+                        placeholder={t('tailor.heavyContext')}
+                        className="min-h-12"
+                        maxLength={240}
+                        value={heavyAnswers[question.id]?.context ?? ''}
+                        onChange={(event) =>
+                          setHeavyAnswers((current) => ({
+                            ...current,
+                            [question.id]: { ...current[question.id], context: event.target.value },
+                          }))
+                        }
+                        onKeyDown={handleTextareaKeyDown}
+                        disabled={isLoading}
+                      />
+                    )}
                 </div>
               ))}
-              <Button onClick={handleHeavyContinue} disabled={isLoading}>
-                {t('tailor.heavyContinue')}
-              </Button>
+              <div className="flex flex-wrap gap-3">
+                <Button onClick={() => handleHeavyContinue(false)} disabled={isLoading}>
+                  {t('tailor.heavyContinue')}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => handleHeavyContinue(true)}
+                  disabled={isLoading}
+                >
+                  {t('tailor.heavySkip')}
+                </Button>
+              </div>
             </section>
           )}
 

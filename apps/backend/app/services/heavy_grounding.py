@@ -18,6 +18,54 @@ from app.services.text_match import keyword_in_text
 from app.services.writing_quality import scrub_em_dashes
 
 _HR_MARKER = re.compile(r"\s*\((?:m\s*/\s*w|k\s*/\s*m|f\s*/\s*m)[^)]*\)", re.I)
+_NON_CONCRETE_REQUIREMENT = re.compile(
+    r"\b(?:\d+\s*\+?\s*(?:lat|lata|rok|roku|years?|yrs?)|experience|doświadczeni\w*|"
+    r"staż\w*|seniority|komunikac\w*|communication|teamwork|praca zespołowa|"
+    r"leadership|przywództw\w*|motywac\w*|motivation|kreatywn\w*|"
+    r"creative|adaptability|elastycznoś\w*|samodzielnoś\w*|independence)\b",
+    re.I,
+)
+
+
+def source_with_confirmed_skills(
+    source: dict[str, Any], skills: list[dict[str, str]] | None, language: str = "en"
+) -> dict[str, Any]:
+    """Use stored candidate attestations as source facts without editing the master CV."""
+    enriched = copy.deepcopy(source)
+    technical = enriched.setdefault("additional", {}).setdefault("technicalSkills", [])
+    known = {str(skill).casefold() for skill in technical}
+    attested: dict[str, dict[str, str]] = {}
+    for item in skills or []:
+        keyword = str(item.get("keyword") or "").strip()
+        level = item.get("level")
+        if not keyword or level not in {"used", "basic"}:
+            continue
+        previous = attested.get(keyword.casefold())
+        if previous and previous.get("level") == "used" and level == "basic":
+            continue
+        attested[keyword.casefold()] = item
+    for item in attested.values():
+        keyword = str(item["keyword"]).strip()
+        level = item["level"]
+        if level == "basic" and keyword.casefold() in known:
+            continue
+        label = (
+            keyword
+            if level == "used"
+            else f"{keyword} ({'podstawy' if language == 'pl' else 'basic'})"
+        )
+        if label.casefold() not in known:
+            technical.append(label)
+            known.add(label.casefold())
+    return enriched
+
+
+def _is_clarifiable_requirement(row: dict[str, Any], keyword: str) -> bool:
+    """Restrict optional questions to named tools, standards and credentials."""
+    if _NON_CONCRETE_REQUIREMENT.search(keyword):
+        return False
+    kind = row.get("question_kind")
+    return kind in {None, "tool", "standard", "credential"}
 
 
 def _normalize_match_text(text: str) -> str:
@@ -88,6 +136,17 @@ def source_fingerprint(source: dict[str, Any], job: str) -> str:
     """Bind answers to a particular resume and offer version."""
     payload = json.dumps([source, job], sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def get_original_resume_data(resume: dict[str, Any]) -> dict[str, Any] | None:
+    """Use the edited structured master as the factual Heavy source."""
+    data = resume.get("processed_data")
+    if not data and resume.get("content_type") == "json":
+        try:
+            data = json.loads(resume["content"])
+        except (json.JSONDecodeError, KeyError, TypeError):
+            return None
+    return data if isinstance(data, dict) else None
 
 
 def validate_heavy_resume(value: Any, fallback: dict[str, Any]) -> dict[str, Any]:
@@ -335,8 +394,7 @@ async def analyze_heavy_offer(
             supported_keys = [
                 row.get("offer_phrase", "").casefold()
                 for row in rows
-                if isinstance(row, dict)
-                and isinstance(row.get("offer_phrase"), str)
+                if isinstance(row, dict) and isinstance(row.get("offer_phrase"), str)
             ]
             unsupported_keys = [
                 term.casefold() for term in unsupported if isinstance(term, str)
@@ -409,14 +467,23 @@ async def analyze_heavy_offer(
             if isinstance(term, str) and term.strip().casefold() in source_skills
         )
     )
-    questions = [
-        {"id": f"q{index + 1}", "keyword": keyword, "question": row["question"]}
-        for index, row in enumerate(raw.get("clarifying_questions") or [])
+    eligible_questions = [
+        row
+        for row in raw.get("clarifying_questions") or []
         if isinstance(row, dict)
         and isinstance(row.get("question"), str)
         and (keyword := row.get("target_keyword")) in hard
+        and _is_clarifiable_requirement(row, keyword)
         and keyword.casefold() not in evidence_text
-    ][:4]
+    ]
+    questions = [
+        {
+            "id": f"q{index + 1}",
+            "keyword": row["target_keyword"],
+            "question": row["question"],
+        }
+        for index, row in enumerate(eligible_questions[:4])
+    ]
     role_title = raw.get("clean_role_title")
     if not isinstance(role_title, str) or not role_title.strip():
         raise ValueError("Heavy ATS plan omitted the target role")
@@ -558,6 +625,8 @@ def _answers_for_entry(
     }
     matched: list[dict[str, str]] = []
     for answer in answers:
+        if answer.get("level") == "basic":
+            continue
         answer_id = str(answer.get("id") or "")
         answer_text = str(answer.get("answer") or "").casefold()
         keyword = str(
@@ -600,6 +669,17 @@ def deterministic_audit(
     approved_answers = confirmed_answers(answers)
     approved_source = " ".join(_source_texts(source))
     approved_global = " ".join(_source_texts(source) + _source_texts(approved_answers))
+    source_skills = [
+        skill
+        for skill in (source.get("additional") or {}).get("technicalSkills", [])
+        if isinstance(skill, str)
+    ]
+    basic_labels = {
+        match.group(1).casefold(): skill
+        for skill in source_skills
+        if (match := re.fullmatch(r"(.+?) \((?:basic|podstawy)\)", skill, re.I))
+        and match.group(1).casefold() not in {item.casefold() for item in source_skills}
+    }
     hard = plan.get("verifiable_requirements", []) if plan else []
     bridges = plan.get("semantic_bridges", []) if plan else []
     skills_to_drop = {
@@ -667,8 +747,11 @@ def deterministic_audit(
                     term
                     for term in hard
                     if keyword_in_text(term, row)
-                    and not keyword_in_text(term, approved_source)
                     and not keyword_in_text(term, approved_entry)
+                    and (
+                        term.casefold() in basic_labels
+                        or not keyword_in_text(term, approved_source)
+                    )
                 ]
                 if unsupported:
                     issues.append(
@@ -705,6 +788,8 @@ def deterministic_audit(
         if not isinstance(skill, str) or len(skill.split()) > 4:
             issues.append(f"invalid skill: {skill}")
             continue
+        if skill.casefold() in basic_labels:
+            skill = basic_labels[skill.casefold()]
         if (
             skill.casefold() in project_names
             or skill.casefold() in skills_to_drop

@@ -10,6 +10,8 @@ const addJob = vi.fn();
 const removeItem = vi.fn();
 const clearItems = vi.fn();
 const parseMetadata = vi.fn();
+const prepareQueueHeavy = vi.fn();
+const promptConfig = vi.fn();
 
 const translate = (key: string, params?: Record<string, string | number>) =>
   params ? `${key}:${Object.values(params).join(',')}` : key;
@@ -24,10 +26,7 @@ vi.mock('@/lib/context/status-cache', () => ({
   }),
 }));
 vi.mock('@/lib/api/config', () => ({
-  fetchPromptConfig: vi.fn().mockResolvedValue({
-    default_prompt_id: 'keywords',
-    prompt_options: [{ id: 'keywords' }, { id: 'nudge' }],
-  }),
+  fetchPromptConfig: (...args: unknown[]) => promptConfig(...args),
 }));
 vi.mock('@/lib/api/resume', () => ({
   fetchResumeList: (...args: unknown[]) => listResumes(...args),
@@ -36,6 +35,7 @@ vi.mock('@/lib/api/resume', () => ({
   deleteQueueItem: (...args: unknown[]) => removeItem(...args),
   clearQueueItems: (...args: unknown[]) => clearItems(...args),
   parseJobMetadata: (...args: unknown[]) => parseMetadata(...args),
+  prepareQueueHeavy: (...args: unknown[]) => prepareQueueHeavy(...args),
   QueueItemInProgressError: class QueueItemInProgressError extends Error {},
 }));
 
@@ -64,9 +64,22 @@ const item = (id: string, status: QueueItem['status'], extra: Partial<QueueItem>
 beforeEach(() => {
   vi.clearAllMocks();
   // Drop queued one-off results a failed test may leave behind.
-  for (const fn of [listResumes, fetchQueue, addJob, removeItem, clearItems, parseMetadata]) {
+  for (const fn of [
+    listResumes,
+    fetchQueue,
+    addJob,
+    removeItem,
+    clearItems,
+    parseMetadata,
+    prepareQueueHeavy,
+  ]) {
     fn.mockReset();
   }
+  promptConfig.mockReset();
+  promptConfig.mockResolvedValue({
+    default_prompt_id: 'keywords',
+    prompt_options: [{ id: 'keywords' }, { id: 'nudge' }],
+  });
   localStorage.clear();
   systemStatus.loading = false;
   listResumes.mockResolvedValue([
@@ -84,6 +97,7 @@ beforeEach(() => {
   ]);
   fetchQueue.mockResolvedValue([]);
   parseMetadata.mockResolvedValue({ role: '', company: '', job_req_id: '' });
+  prepareQueueHeavy.mockResolvedValue({ fingerprint: 'f'.repeat(64), questions: [] });
 });
 
 describe('queue page', () => {
@@ -135,13 +149,145 @@ describe('queue page', () => {
       'Staff Engineer',
       'Acme',
       'REQ-1',
-      'keywords'
+      'keywords',
+      undefined,
+      undefined,
+      undefined,
+      undefined
     );
     expect(await screen.findByText('queue.form.added')).toBeTruthy();
     expect(screen.getByText('new role')).toBeTruthy();
     expect(
       (screen.getByLabelText('queue.form.jobDescriptionLabel') as HTMLTextAreaElement).value
     ).toBe('');
+  });
+
+  it('offers Heavy strength only for Heavy and sends the strong choice', async () => {
+    promptConfig.mockResolvedValue({
+      default_prompt_id: 'keywords',
+      prompt_options: [{ id: 'keywords' }, { id: 'heavy' }],
+    });
+    addJob.mockResolvedValue(
+      item('strong', 'pending', {
+        prompt_id: 'heavy',
+        heavy_strength: 'strong',
+      })
+    );
+    render(<QueuePage />);
+    await screen.findByText('Backend track');
+    expect(screen.queryByText('tailor.heavyStrengthLabel')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /tailor\.promptLabel/ }));
+    fireEvent.click(screen.getByRole('option', { name: /tailor\.promptOptions\.heavy\.label/ }));
+    expect(screen.getByText('tailor.heavyStrengthLabel')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /tailor\.heavyStrengthLabel/ }));
+    fireEvent.click(screen.getByRole('option', { name: 'tailor.heavyStrong' }));
+    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
+      target: { value: JOB_DESCRIPTION },
+    });
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }))
+    );
+    expect(addJob).toHaveBeenCalledWith(
+      'm1',
+      JOB_DESCRIPTION,
+      5,
+      undefined,
+      undefined,
+      undefined,
+      'heavy',
+      undefined,
+      'strong',
+      undefined,
+      undefined
+    );
+    const queued = screen.getByText('strong role').closest('li')!;
+    expect(within(queued).getByText(/tailor\.heavyStrong/)).toBeTruthy();
+  });
+
+  it('asks optional Heavy questions before adding the job to the queue', async () => {
+    promptConfig.mockResolvedValue({
+      default_prompt_id: 'heavy',
+      prompt_options: [{ id: 'heavy' }],
+    });
+    prepareQueueHeavy.mockResolvedValue({
+      fingerprint: 'f'.repeat(64),
+      questions: [{ id: 'q1', keyword: 'Jira', question: 'Have you used Jira?' }],
+    });
+    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'heavy' }));
+    render(<QueuePage />);
+    await screen.findByText('Backend track');
+    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
+      target: { value: JOB_DESCRIPTION },
+    });
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }))
+    );
+    expect(prepareQueueHeavy).toHaveBeenCalledWith('m1', JOB_DESCRIPTION);
+    expect(addJob).not.toHaveBeenCalled();
+    expect(screen.getByText('Have you used Jira?')).toBeTruthy();
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavySkip' }))
+    );
+    expect(addJob).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the candidate skip Heavy questions without waiting for preparation', async () => {
+    promptConfig.mockResolvedValue({
+      default_prompt_id: 'heavy',
+      prompt_options: [{ id: 'heavy' }],
+    });
+    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'heavy' }));
+    render(<QueuePage />);
+    await screen.findByText('Backend track');
+    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
+      target: { value: JOB_DESCRIPTION },
+    });
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavySkip' }))
+    );
+    expect(prepareQueueHeavy).not.toHaveBeenCalled();
+    expect(addJob).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends confirmed Heavy answers with the preparation fingerprint', async () => {
+    promptConfig.mockResolvedValue({
+      default_prompt_id: 'heavy',
+      prompt_options: [{ id: 'heavy' }],
+    });
+    prepareQueueHeavy.mockResolvedValue({
+      fingerprint: 'f'.repeat(64),
+      questions: [{ id: 'q1', keyword: 'Python', question: 'Have you used Python?' }],
+    });
+    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'heavy' }));
+    render(<QueuePage />);
+    await screen.findByText('Backend track');
+    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
+      target: { value: JOB_DESCRIPTION },
+    });
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }))
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceUsed' }));
+    fireEvent.change(screen.getByLabelText('tailor.heavyContext'), {
+      target: { value: 'Daily scripts' },
+    });
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
+    );
+    expect(addJob).toHaveBeenCalledWith(
+      'm1',
+      JOB_DESCRIPTION,
+      5,
+      undefined,
+      undefined,
+      undefined,
+      'heavy',
+      undefined,
+      'safe',
+      [{ id: 'q1', keyword: 'Python', level: 'used', context: 'Daily scripts' }],
+      'f'.repeat(64)
+    );
   });
 
   it('refuses a description too short to tailor without calling the API', async () => {
