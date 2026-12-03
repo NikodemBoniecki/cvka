@@ -313,7 +313,6 @@ export async function previewImproveResume(
       context?: string;
     }>;
     heavySourceFingerprint?: string;
-    heavyStrength?: 'safe' | 'strong';
   }
 ): Promise<ImprovedResult> {
   return postImprove('/resumes/improve/preview', {
@@ -321,7 +320,6 @@ export async function previewImproveResume(
     job_id: jobId,
     prompt_id: promptId ?? null,
     ...(options?.heavyAnswers ? { heavy_answers: options.heavyAnswers } : {}),
-    ...(options?.heavyStrength ? { heavy_strength: options.heavyStrength } : {}),
     ...(options?.heavySourceFingerprint
       ? { heavy_source_fingerprint: options.heavySourceFingerprint }
       : {}),
@@ -757,7 +755,6 @@ export async function addJobToQueue(
   jobReqId?: string,
   promptId?: string,
   sourceUrl?: string,
-  heavyStrength?: 'safe' | 'strong',
   heavyAnswers?: Array<{ id: string; keyword: string; level: 'used' | 'basic'; context: string }>,
   heavySourceFingerprint?: string
 ): Promise<QueueItem> {
@@ -770,7 +767,6 @@ export async function addJobToQueue(
     job_req_id: jobReqId || undefined,
     source_url: sourceUrl || undefined,
     prompt_id: promptId || undefined,
-    ...(promptId === 'heavy' ? { heavy_strength: heavyStrength ?? 'safe' } : {}),
     ...(promptId === 'heavy' && heavyAnswers?.length ? { heavy_answers: heavyAnswers } : {}),
     ...(promptId === 'heavy' && heavyAnswers?.length && heavySourceFingerprint
       ? { heavy_source_fingerprint: heavySourceFingerprint }

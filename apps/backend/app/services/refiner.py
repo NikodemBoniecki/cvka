@@ -775,6 +775,27 @@ def job_keyword_terms(jd_keywords: dict[str, Any]) -> list[str]:
     skill labels that add a distinct signal. Older keyword payloads without a
     concise list keep their original behavior.
     """
+    categories = jd_keywords.get("requirement_categories")
+    if isinstance(categories, dict) and any(
+        categories.get(key)
+        for key in (
+            "hard_skills_and_tools",
+            "responsibilities_and_processes",
+            "behavioral_traits",
+        )
+    ):
+        return list(
+            dict.fromkeys(
+                term.strip()
+                for key in (
+                    "hard_skills_and_tools",
+                    "responsibilities_and_processes",
+                    "behavioral_traits",
+                )
+                for term in categories.get(key, [])
+                if isinstance(term, str) and term.strip()
+            )
+        )
     terms: dict[str, None] = {}
     keywords = [
         value.strip()

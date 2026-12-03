@@ -152,7 +152,6 @@ describe('queue page', () => {
       'keywords',
       undefined,
       undefined,
-      undefined,
       undefined
     );
     expect(await screen.findByText('queue.form.added')).toBeTruthy();
@@ -162,7 +161,7 @@ describe('queue page', () => {
     ).toBe('');
   });
 
-  it('offers Heavy strength only for Heavy and sends the strong choice', async () => {
+  it('queues Heavy without a strength choice', async () => {
     promptConfig.mockResolvedValue({
       default_prompt_id: 'keywords',
       prompt_options: [{ id: 'keywords' }, { id: 'heavy' }],
@@ -179,9 +178,7 @@ describe('queue page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /tailor\.promptLabel/ }));
     fireEvent.click(screen.getByRole('option', { name: /tailor\.promptOptions\.heavy\.label/ }));
-    expect(screen.getByText('tailor.heavyStrengthLabel')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /tailor\.heavyStrengthLabel/ }));
-    fireEvent.click(screen.getByRole('option', { name: 'tailor.heavyStrong' }));
+    expect(screen.queryByText('tailor.heavyStrengthLabel')).toBeNull();
     fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
       target: { value: JOB_DESCRIPTION },
     });
@@ -197,12 +194,12 @@ describe('queue page', () => {
       undefined,
       'heavy',
       undefined,
-      'strong',
       undefined,
       undefined
     );
     const queued = screen.getByText('strong role').closest('li')!;
-    expect(within(queued).getByText(/tailor\.heavyStrong/)).toBeTruthy();
+    expect(within(queued).getByText('tailor.promptOptions.heavy.label')).toBeTruthy();
+    expect(within(queued).queryByText(/tailor\.heavyStrong/)).toBeNull();
   });
 
   it('asks optional Heavy questions before adding the job to the queue', async () => {
@@ -284,7 +281,6 @@ describe('queue page', () => {
       undefined,
       'heavy',
       undefined,
-      'safe',
       [{ id: 'q1', keyword: 'Python', level: 'used', context: 'Daily scripts' }],
       'f'.repeat(64)
     );

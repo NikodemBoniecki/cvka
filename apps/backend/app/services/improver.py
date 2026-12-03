@@ -72,10 +72,37 @@ def _validate_string_list_field(
 def _validate_keyword_result(result: dict[str, Any]) -> dict[str, Any]:
     """Validate keyword fields consumed by tailoring while allowing sparse output."""
     validated = dict(result)
+    categories = result.get("requirement_categories")
+    if isinstance(categories, dict):
+        fields = (
+            "hard_skills_and_tools",
+            "responsibilities_and_processes",
+            "behavioral_traits",
+            "logistics_and_conditions",
+        )
+        seen: set[str] = set()
+        validated_categories: dict[str, list[str]] = {}
+        for field in fields:
+            values = _validate_string_list_field(categories, field)
+            validated_categories[field] = []
+            for value in values:
+                if value.casefold() not in seen:
+                    validated_categories[field].append(value)
+                    seen.add(value.casefold())
+        validated["requirement_categories"] = validated_categories
     if not isinstance(result.get("clean_role_title", ""), str):
         validated["clean_role_title"] = ""
     for field in ("required_skills", "preferred_skills", "keywords"):
         validated[field] = _validate_string_list_field(result, field)
+    if "requirement_categories" in validated:
+        excluded = {
+            value.casefold()
+            for value in validated["requirement_categories"]["logistics_and_conditions"]
+        }
+        for field in ("required_skills", "preferred_skills", "keywords"):
+            validated[field] = [
+                value for value in validated[field] if value.casefold() not in excluded
+            ]
     for field in (
         "experience_requirements",
         "education_requirements",

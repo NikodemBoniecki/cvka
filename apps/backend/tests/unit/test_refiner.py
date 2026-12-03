@@ -7,7 +7,10 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.schemas.refinement import AlignmentViolation, RefinementConfig
-from app.services.ats_matching import skill_phrase_matches
+from app.services.ats_matching import (
+    ats_term_matches_with_bridges,
+    skill_phrase_matches,
+)
 from app.services.refiner import (
     analyze_keyword_gaps,
     calculate_keyword_match,
@@ -41,6 +44,66 @@ def test_office_365_exposure_matches_excel_but_not_specialized_data_tools() -> N
     assert not skill_phrase_matches("Power Query", stated_skill)
     assert not skill_phrase_matches("Power BI", stated_skill)
     assert not skill_phrase_matches("SQL", stated_skill)
+
+
+def test_polish_inflection_and_grounded_bridge_match() -> None:
+    assert skill_phrase_matches("koordynowanie projektów", "Koordynowałem projekty")
+    resume = {
+        "workExperience": [
+            {"id": 7, "description": ["Prowadziłem dokumentację projektową i raporty."]}
+        ]
+    }
+    keywords = {
+        "semantic_bridges": [
+            {
+                "offer_phrase": "organizacja pracy",
+                "verified_cv_evidence": "Prowadziłem dokumentację projektu",
+                "section": "workExperience",
+                "entry_id": 7,
+            }
+        ]
+    }
+    assert ats_term_matches_with_bridges(
+        "organizacja pracy",
+        "Prowadziłem dokumentację projektową i raporty.",
+        resume,
+        keywords,
+    )
+    resume["workExperience"][0]["description"] = ["Obsługiwałem recepcję."]
+    assert not ats_term_matches_with_bridges(
+        "organizacja pracy", "Obsługiwałem recepcję.", resume, keywords
+    )
+
+
+def test_bridge_matching_tolerates_empty_and_custom_entry_descriptions() -> None:
+    resume = {
+        "education": [{"id": 4, "description": None}],
+        "customSections": {
+            "volunteering": {
+                "items": [
+                    {"id": 8, "description": ["Organizowałem lokalne wydarzenia."]}
+                ]
+            }
+        },
+    }
+    keywords = {
+        "semantic_bridges": [
+            {
+                "offer_phrase": "koordynacja wydarzeń",
+                "verified_cv_evidence": "Organizowałem wydarzenia",
+                "section": "education",
+                "entry_id": 4,
+            }
+        ]
+    }
+    assert not ats_term_matches_with_bridges(
+        "koordynacja wydarzeń", "", resume, keywords
+    )
+    keywords["semantic_bridges"][0]["section"] = "customSections.volunteering"
+    keywords["semantic_bridges"][0]["entry_id"] = 8
+    assert ats_term_matches_with_bridges(
+        "koordynacja wydarzeń", "Organizowałem lokalne wydarzenia.", resume, keywords
+    )
 
 
 async def test_refinement_stats_count_retained_cjk_keyword(

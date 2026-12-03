@@ -10,7 +10,9 @@ from app.services.heavy_grounding import (
     confirmed_answers,
     deterministic_audit,
     fact_base,
+    missing_heavy_questions,
     source_fingerprint,
+    source_with_confirmed_skills,
     validate_heavy_resume,
 )
 from app.services.pdf_metadata import prepare_pdf_resume
@@ -78,6 +80,43 @@ def test_thin_cv_questions_do_not_promote_offer_to_fact() -> None:
     assert source_fingerprint(source, "offer") != source_fingerprint(
         source, "changed offer"
     )
+
+
+def test_missing_questions_cover_every_hard_requirement_for_any_offer() -> None:
+    source = _source()
+    requirements = [
+        "React",
+        "Tool A",
+        "Tool B",
+        "Tool C",
+        "Tool D",
+        "Tool E",
+        "Tool F",
+        "Tool G",
+    ]
+    keywords = {
+        "required_skills": requirements,
+        "preferred_skills": ["Tool H"],
+        "requirement_categories": {
+            "hard_skills_and_tools": [*requirements, "Hard Only", "tool a"],
+            "responsibilities_and_processes": ["Coordinate projects"],
+            "behavioral_traits": ["Independent"],
+            "logistics_and_conditions": ["Weekend shifts"],
+        },
+    }
+    questions = missing_heavy_questions(source, keywords)
+    assert [question["keyword"] for question in questions] == requirements[1:] + [
+        "Tool H",
+        "Hard Only",
+    ]
+    assert [question["id"] for question in questions] == [f"q{i}" for i in range(1, 10)]
+    confirmed_source = source_with_confirmed_skills(
+        source, [{"keyword": "Tool F", "level": "used", "context": ""}]
+    )
+    assert "Tool F" not in [
+        question["keyword"]
+        for question in missing_heavy_questions(confirmed_source, keywords)
+    ]
 
 
 def test_audit_restores_unsupported_tool_in_its_entry() -> None:
@@ -209,6 +248,63 @@ async def test_independent_critic_output_still_passes_code_checks(
     )
     assert "SAP" not in checked["additional"]["technicalSkills"]
     assert violations
+
+
+async def test_empty_critic_violations_preserve_generated_json(
+    sample_resume: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import copy
+    from unittest.mock import AsyncMock
+
+    from app.services import heavy_grounding
+
+    candidate = copy.deepcopy(sample_resume)
+    candidate["workExperience"][0]["description"][0] = (
+        "Delivered documented Python services for customer requests."
+    )
+    critic_version = copy.deepcopy(candidate)
+    critic_version["workExperience"][0]["description"][0] = "Shortened service work."
+    monkeypatch.setattr(
+        heavy_grounding,
+        "complete_json",
+        AsyncMock(return_value={"resume": critic_version, "violations": []}),
+    )
+    monkeypatch.setattr(heavy_grounding, "get_llm_config", lambda: None)
+    monkeypatch.setattr(heavy_grounding, "get_model_name", lambda config: "test")
+    monkeypatch.setattr(
+        heavy_grounding, "get_safe_max_tokens", lambda *args, **kwargs: 8192
+    )
+    checked, violations = await heavy_grounding.audit_heavy(
+        sample_resume, candidate, [], {"clean_role_title": "Senior Backend Engineer"}
+    )
+    assert checked == candidate
+    assert violations == []
+
+
+def test_deterministic_audit_restores_immutable_entry_anchors(
+    sample_resume: dict,
+) -> None:
+    import copy
+
+    from app.services.heavy_grounding import deterministic_audit
+
+    candidate = copy.deepcopy(sample_resume)
+    candidate["workExperience"][0]["company"] = "Invented Corp"
+    candidate["workExperience"][0]["years"] = "2040 - 2042"
+    candidate["workExperience"][0]["description"][0] += " by 999%"
+    checked, issues = deterministic_audit(
+        sample_resume, candidate, [], "Senior Backend Engineer"
+    )
+    assert (
+        checked["workExperience"][0]["company"]
+        == sample_resume["workExperience"][0]["company"]
+    )
+    assert (
+        checked["workExperience"][0]["years"]
+        == sample_resume["workExperience"][0]["years"]
+    )
+    assert "999%" not in checked["workExperience"][0]["description"][0]
+    assert len(issues) >= 3
 
 
 async def test_critic_approved_synthesis_and_em_dash_cleanup(
@@ -604,7 +700,7 @@ async def test_offer_plan_only_asks_about_concrete_missing_requirements(
     ]
 
 
-async def test_missing_concept_bridge_gets_one_grounded_completion(
+async def test_grounded_bridge_is_kept_in_single_alignment_step(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from unittest.mock import AsyncMock
@@ -614,22 +710,17 @@ async def test_missing_concept_bridge_gets_one_grounded_completion(
     source = _source()
     source["workExperience"][0]["description"] = ["Prowadziłem dokumentację projektu."]
     model = AsyncMock(
-        side_effect=[
-            {
-                "clean_role_title": "Koordynator",
-                "conceptual_and_transferable": ["dokumentacja projektowa"],
-                "semantic_bridges": [],
-                "professional_skill_terms": [],
-            },
-            {
-                "semantic_bridges": [
-                    {
-                        "offer_phrase": "dokumentacja projektowa",
-                        "verified_cv_evidence": "dokumentację projektu",
-                    }
-                ]
-            },
-        ]
+        return_value={
+            "clean_role_title": "Koordynator",
+            "conceptual_and_transferable": ["dokumentacja projektowa"],
+            "semantic_bridges": [
+                {
+                    "requirement": "dokumentacja projektowa",
+                    "quote": "dokumentację projektu",
+                }
+            ],
+            "professional_skill_terms": ["dokumentacja projektowa"],
+        }
     )
     monkeypatch.setattr(heavy_grounding, "complete_json", model)
     monkeypatch.setattr(heavy_grounding, "get_llm_config", lambda: None)
@@ -643,8 +734,9 @@ async def test_missing_concept_bridge_gets_one_grounded_completion(
         "pl",
         scored_terms=["dokumentacja projektowa"],
     )
-    assert model.await_count == 2
-    assert model.await_args.kwargs["operation_name"] == "heavy_ats_bridge_completion"
+    assert model.await_count == 1
+    assert model.await_args.kwargs["operation_name"] == "heavy_ats_plan"
+    assert plan["semantic_bridges"][0]["offer_phrase"] == "dokumentacja projektowa"
     assert plan["semantic_bridges"][0]["section"] == "workExperience"
     assert plan["semantic_bridges"][0]["entry_id"] == 1
     assert "dokumentacja projektowa" in plan["professional_skill_terms"]

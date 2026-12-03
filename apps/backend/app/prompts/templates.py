@@ -204,9 +204,23 @@ Example format:
   "education_requirements": ["Bachelor's in CS"],
   "key_responsibilities": ["Lead team"],
   "keywords": ["microservices", "agile"],
+  "requirement_categories": {{
+    "hard_skills_and_tools": ["Python", "AWS", "Kubernetes"],
+    "responsibilities_and_processes": ["Lead team"],
+    "behavioral_traits": [],
+    "logistics_and_conditions": []
+  }},
   "experience_years": 5,
   "seniority_level": "senior"
 }}
+
+Also return "requirement_categories" with four mutually exclusive arrays:
+"hard_skills_and_tools" (named tools, languages, certifications and methods),
+"responsibilities_and_processes" (work activities), "behavioral_traits"
+(traits to demonstrate through actions), and "logistics_and_conditions"
+(shifts, weekends, availability and physical conditions). Classify each
+requirement once. Exclude logistics_and_conditions from the searchable keywords
+and skills lists used for ATS scoring.
 
 Extract numeric years (e.g., "5+ years" → 5) and infer seniority level.
 Set "company" to the hiring company name and "role" to the job title exactly as

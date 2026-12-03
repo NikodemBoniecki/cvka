@@ -85,6 +85,32 @@ def _source_resume() -> dict[str, Any]:
     }
 
 
+def test_heavy_summary_keeps_verified_tool_number_from_other_section() -> None:
+    source = _source_resume()
+    source["additional"]["technicalSkills"].append("Microsoft 365")
+    candidate = copy.deepcopy(source)
+    candidate["summary"] = "Tworzę usługi Python i korzystam z Microsoft 365."
+
+    ordinary = finalize_ai_resume(source, candidate, allow_review_claims=True)
+    heavy = finalize_ai_resume(
+        source,
+        candidate,
+        allow_review_claims=True,
+        allow_cross_section_summary_facts=True,
+    )
+    assert ordinary["summary"] == source["summary"]
+    assert heavy["summary"] == candidate["summary"]
+
+    candidate["summary"] = "Tworzę usługi Python i zwiększyłem wynik o 999%."
+    unsafe = finalize_ai_resume(
+        source,
+        candidate,
+        allow_review_claims=True,
+        allow_cross_section_summary_facts=True,
+    )
+    assert unsafe["summary"] == source["summary"]
+
+
 def test_final_writer_cannot_erase_populated_source_sections() -> None:
     source = _source_resume()
     partial = {

@@ -274,7 +274,7 @@ async def test_heavy_preview_uses_grounded_writer_and_preserves_rewritten_bullet
         stored["processed_data"]["workExperience"][0]["description"]
         == result["workExperience"][0]["description"]
     )
-    assert model.await_count >= 2
+    model.assert_awaited_once()
     diffs.assert_not_awaited()
     planner.assert_not_awaited()
 

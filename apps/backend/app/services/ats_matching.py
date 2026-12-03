@@ -295,6 +295,53 @@ def _token_variant_matches(query: str, candidate: str) -> bool:
     """Match a token with a small inflectional ending change, without a lexicon."""
     if query == candidate:
         return True
+    # Polish case and verb endings can change more than the final two letters.
+    # Require a substantial shared stem so short tool names remain literal.
+    polish_endings = (
+        "owaniami",
+        "owaniach",
+        "owaniem",
+        "owania",
+        "owanie",
+        "owaliśmy",
+        "owałam",
+        "owałem",
+        "owali",
+        "owała",
+        "ował",
+        "eniami",
+        "eniem",
+        "enia",
+        "enie",
+        "anych",
+        "aniem",
+        "ami",
+        "ach",
+        "ego",
+        "emu",
+        "owej",
+        "owym",
+        "enie",
+        "ami",
+        "ów",
+        "om",
+        "ie",
+        "em",
+        "ą",
+        "ę",
+        "y",
+        "a",
+        "u",
+    )
+
+    def polish_root(token: str) -> str:
+        for ending in polish_endings:
+            if token.endswith(ending) and len(token) - len(ending) >= 5:
+                return token[: -len(ending)]
+        return token
+
+    if polish_root(query) == polish_root(candidate) and len(query) >= 6:
+        return True
     common = 0
     for left, right in zip(query, candidate):
         if left != right:
@@ -453,12 +500,53 @@ def ats_term_matches_with_bridges(
             continue
         phrase = bridge.get("offer_phrase")
         evidence = bridge.get("verified_cv_evidence")
-        if (
+        if not (
             isinstance(phrase, str)
             and phrase.casefold() == term.casefold()
             and isinstance(evidence, str)
             and evidence.strip()
-            and keyword_in_text(evidence, resume_text)
+        ):
+            continue
+        section = bridge.get("section")
+        entry_id = bridge.get("entry_id")
+        entry_text = ""
+        if isinstance(section, str) and entry_id is not None:
+            if section.startswith("customSections."):
+                custom = (resume.get("customSections") or {}).get(
+                    section.partition(".")[2]
+                )
+                entries = custom.get("items") if isinstance(custom, dict) else None
+            else:
+                entries = resume.get(section)
+            if isinstance(entries, list):
+                texts: list[str] = []
+                for entry in entries:
+                    if not isinstance(entry, dict) or str(entry.get("id")) != str(
+                        entry_id
+                    ):
+                        continue
+                    description = entry.get("description")
+                    rows = (
+                        description if isinstance(description, list) else [description]
+                    )
+                    texts.extend(row for row in rows if isinstance(row, str))
+                entry_text = " ".join(texts)
+            elif not resume:
+                entry_text = resume_text
+        elif section == "summary":
+            entry_text = str(resume.get("summary") or "")
+        else:
+            entry_text = resume_text
+        if not entry_text:
+            continue
+        evidence_tokens = {
+            token for token in _fold_phrase(evidence).split() if len(token) >= 5
+        }
+        candidate_tokens = _fold_phrase(entry_text).split()
+        if keyword_in_text(evidence, entry_text) or any(
+            _token_variant_matches(source_token, candidate_token)
+            for source_token in evidence_tokens
+            for candidate_token in candidate_tokens
         ):
             return True
     return False

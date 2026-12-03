@@ -180,10 +180,7 @@ def test_heavy_mode_requires_confirmed_facts():
         "Never invent a missing section, company, credential, metric, or tool"
         in HEAVY_REWRITE_PROMPT
     )
-    assert (
-        "Bullet counts are targets only when distinct evidence supports them"
-        in HEAVY_REWRITE_PROMPT
-    )
+    assert "Never add filler to reach a target" in HEAVY_REWRITE_PROMPT
 
 
 def test_keyword_extraction_requests_atomic_skill_labels():

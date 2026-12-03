@@ -55,7 +55,7 @@ class TestGenerateResumeDiffs:
     """Tests for generate_resume_diffs() with mocked LLM."""
 
     @patch("app.services.improver.complete_json", new_callable=AsyncMock)
-    async def test_heavy_mode_infers_fit_and_allows_expansion(
+    async def test_heavy_diff_fallback_keeps_rewrite_and_fact_rules(
         self, mock_llm, sample_resume, sample_job_keywords, sample_job_description
     ):
         mock_llm.return_value = {"changes": [], "strategy_notes": "test"}
@@ -70,10 +70,12 @@ class TestGenerateResumeDiffs:
         )
 
         prompt = mock_llm.call_args.kwargs["prompt"]
-        assert "Do not default to a light paraphrase" in prompt
-        assert "complete job description" in prompt
+        assert (
+            "Do not let a minimal-edit preference override the heavy rewrite strategy"
+            in prompt
+        )
         assert "REWRITE MECHANICS" in prompt
-        assert "broad professional inference" in prompt
+        assert "Keep domain labels no more specific than the source evidence" in prompt
         assert "Never change an employer, job title, date, project identity" in prompt
         assert "Keep changes minimal and targeted" not in prompt
 

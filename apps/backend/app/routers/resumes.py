@@ -89,6 +89,7 @@ from app.services.cover_letter import (
 from app.services.heavy_grounding import (
     analyze_heavy_offer,
     get_original_resume_data,
+    missing_heavy_questions,
     source_fingerprint,
     source_with_confirmed_skills,
 )
@@ -1641,6 +1642,9 @@ async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
         get_content_language(),
         scored_terms=job_keyword_terms(keywords),
     )
+    plan["clarifying_questions"] = missing_heavy_questions(
+        source, keywords, get_content_language()
+    )
     if plan["clean_role_title"]:
         keywords["clean_role_title"] = plan["clean_role_title"]
     keywords["semantic_bridges"] = plan.get("semantic_bridges", [])
@@ -1680,6 +1684,9 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
         description,
         get_content_language(),
         scored_terms=job_keyword_terms(keywords),
+    )
+    plan["clarifying_questions"] = missing_heavy_questions(
+        grounded_source, keywords, get_content_language()
     )
     return {
         "fingerprint": fingerprint,
@@ -1796,9 +1803,9 @@ async def _improve_preview_flow(
                 "Resume or offer changed after questions were prepared"
             )
         if any(
-            answer.get("id") not in {"q1", "q2", "q3", "q4"}
+            not re.fullmatch(r"q[1-9]\d*", str(answer.get("id") or ""))
             or not isinstance(answer.get("keyword"), str)
-            or answer["keyword"].casefold() not in job["content"].casefold()
+            or not answer["keyword"].strip()
             or answer.get("level", "used") not in {"used", "basic"}
             or len(answer.get("context", "")) > 240
             for answer in request.heavy_answers
@@ -1861,6 +1868,7 @@ async def _improve_preview_flow(
             language,
             answers=request.heavy_answers,
             strength=request.heavy_strength,
+            target_pages=request.max_pages or 1,
             progress=progress,
             warnings=response_warnings,
             fixed_row_sections=fixed_row_sections,
@@ -2065,6 +2073,7 @@ async def _improve_preview_flow(
             allow_novel_claims=False,
             allow_skill_rewrite=prompt_id == "heavy",
             allow_headline_rewrite=prompt_id == "heavy",
+            allow_cross_section_summary_facts=prompt_id == "heavy",
             fixed_row_sections=fixed_row_sections,
         )
         response_warnings.extend(
@@ -2700,6 +2709,7 @@ async def _execute_tailoring_pipeline_inner(
             job_keywords,
             language,
             strength=heavy_strength,
+            target_pages=max_pages or 1,
             answers=heavy_answers,
             progress=progress,
             warnings=response_warnings,
@@ -2918,6 +2928,7 @@ async def _execute_tailoring_pipeline_inner(
             allow_novel_claims=False,
             allow_skill_rewrite=effective_prompt_id == "heavy",
             allow_headline_rewrite=effective_prompt_id == "heavy",
+            allow_cross_section_summary_facts=effective_prompt_id == "heavy",
         )
         response_warnings.extend(
             grounding_review_warnings(original_resume_data, improved_data)

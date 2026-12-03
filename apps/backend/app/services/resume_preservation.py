@@ -216,6 +216,33 @@ def _novel_numbers(source: str, candidate: str) -> bool:
     )
 
 
+def _summary_fact_text(source: dict[str, Any]) -> str:
+    """Collect source prose and qualifications usable in a tailored summary."""
+    values: list[str] = []
+
+    def collect(value: Any) -> None:
+        if isinstance(value, str):
+            values.append(value)
+        elif isinstance(value, list):
+            for item in value:
+                collect(item)
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                if key not in {"id", "years", "phone", "email", "website", "github"}:
+                    collect(item)
+
+    for section in (
+        "summary",
+        "workExperience",
+        "personalProjects",
+        "education",
+        "additional",
+        "customSections",
+    ):
+        collect(source.get(section))
+    return " ".join(values)
+
+
 def _normalized_candidate_rows(
     value: Any, *, one_row_per_item: bool = False
 ) -> list[str]:
@@ -610,6 +637,7 @@ def finalize_ai_resume(
     allow_entry_identity_rewrite: bool = False,
     allow_skill_rewrite: bool = False,
     allow_headline_rewrite: bool = False,
+    allow_cross_section_summary_facts: bool = False,
 ) -> dict[str, Any]:
     """Return a non-mutating AI result that preserves the requested source contract.
 
@@ -633,10 +661,16 @@ def finalize_ai_resume(
     source_summary = source.get("summary")
     candidate_summary = result.get("summary")
     if isinstance(source_summary, str):
+        summary_fact_text = (
+            _summary_fact_text(source)
+            if allow_cross_section_summary_facts
+            else source_summary
+        )
         if not isinstance(candidate_summary, str) or not candidate_summary.strip():
             result["summary"] = source_summary
         elif (
-            not allow_novel_claims and _novel_numbers(source_summary, candidate_summary)
+            not allow_novel_claims
+            and _novel_numbers(summary_fact_text, candidate_summary)
         ) or (
             not allow_review_claims
             and _similarity(source_summary, candidate_summary)

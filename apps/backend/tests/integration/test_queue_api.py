@@ -184,6 +184,37 @@ async def test_heavy_answers_are_bound_to_source_saved_and_queued(
     enqueue.assert_called_once_with()
 
 
+async def test_queue_accepts_more_than_four_confirmed_answers(
+    isolated_db: Database, enqueue: MagicMock, client: AsyncClient, sample_resume: dict
+) -> None:
+    from app.services.heavy_grounding import source_fingerprint
+    from tests.integration.test_ai_preservation_api import _seed
+
+    resume_id, _ = await _seed(isolated_db, sample_resume)
+    requirements = [f"Tool {index}" for index in range(1, 7)]
+    description = "Engineer: " + ", ".join(requirements)
+    source = (await isolated_db.get_resume(resume_id))["processed_data"]
+    async with client:
+        response = await client.post(
+            "/api/v1/jobs/queue",
+            json={
+                "resume_id": resume_id,
+                "job_description": description,
+                "prompt_id": "heavy",
+                "heavy_source_fingerprint": source_fingerprint(source, description),
+                "heavy_answers": [
+                    {"id": f"q{index}", "keyword": term, "level": "used", "context": ""}
+                    for index, term in enumerate(requirements, 1)
+                ],
+            },
+        )
+    assert response.status_code == 200, response.text
+    stored = await isolated_db.get_queue_item(response.json()["item_id"])
+    assert len(stored["heavy_answers"]) == 6
+    assert len((await isolated_db.get_resume(resume_id))["confirmed_skills"]) == 6
+    enqueue.assert_called_once_with()
+
+
 async def test_add_prefers_user_metadata_over_detection(
     isolated_db: Database, enqueue: MagicMock, client: AsyncClient
 ) -> None:

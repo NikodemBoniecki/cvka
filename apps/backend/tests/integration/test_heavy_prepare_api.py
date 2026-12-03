@@ -49,6 +49,54 @@ async def test_prepare_returns_missing_skill_question_and_fingerprint(
     assert all(len(question["id"]) > 0 for question in result["questions"])
 
 
+async def test_prepare_endpoints_return_all_missing_requirements(
+    isolated_db: object, sample_resume: dict
+) -> None:
+    resume_id, job_id = await _seed(isolated_db, sample_resume)
+    requirements = [f"Tool {index}" for index in range(1, 8)]
+    keywords = {
+        "required_skills": requirements,
+        "preferred_skills": [],
+        "requirement_categories": {
+            "hard_skills_and_tools": requirements,
+            "responsibilities_and_processes": [],
+            "behavioral_traits": [],
+            "logistics_and_conditions": [],
+        },
+    }
+    with (
+        patch(
+            "app.routers.resumes.extract_job_keywords",
+            new_callable=AsyncMock,
+            return_value=keywords,
+        ),
+        patch(
+            "app.routers.resumes.analyze_heavy_offer",
+            new_callable=AsyncMock,
+            return_value={"clean_role_title": "Engineer", "clarifying_questions": []},
+        ),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            prepared = await client.post(
+                "/api/v1/resumes/improve/heavy/prepare",
+                json={"resume_id": resume_id, "job_id": job_id, "prompt_id": "heavy"},
+            )
+            queued = await client.post(
+                "/api/v1/resumes/improve/heavy/prepare-text",
+                json={
+                    "resume_id": resume_id,
+                    "job_description": "Engineer needs seven tools",
+                },
+            )
+    assert prepared.status_code == 200, prepared.text
+    assert queued.status_code == 200, queued.text
+    for response in (prepared, queued):
+        assert [row["keyword"] for row in response.json()["questions"]] == requirements
+        assert response.json()["questions"][-1]["id"] == "q7"
+
+
 async def test_prepare_text_returns_queue_questions_without_saving_a_job(
     isolated_db: object, sample_resume: dict
 ) -> None:

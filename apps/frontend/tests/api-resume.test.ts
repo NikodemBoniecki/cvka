@@ -59,26 +59,16 @@ describe('resume API', () => {
     );
   });
 
-  it('posts the selected Heavy strength with a queued job', async () => {
+  it('queues Heavy without a strength setting', async () => {
     fetchMock.mockResolvedValue(new Response('{}', { status: 200 }));
-    await addJobToQueue(
-      'master',
-      'Offer',
-      5,
-      undefined,
-      undefined,
-      undefined,
-      'heavy',
-      undefined,
-      'strong'
-    );
+    await addJobToQueue('master', 'Offer', 5, undefined, undefined, undefined, 'heavy');
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('/api/v1/jobs/queue');
     expect(JSON.parse(init.body)).toMatchObject({
       resume_id: 'master',
       prompt_id: 'heavy',
-      heavy_strength: 'strong',
     });
+    expect(JSON.parse(init.body)).not.toHaveProperty('heavy_strength');
   });
 
   it('prepares queue questions for the unsaved offer', async () => {
@@ -103,7 +93,6 @@ describe('resume API', () => {
       undefined,
       'heavy',
       undefined,
-      'strong',
       answers,
       'f'.repeat(64)
     );

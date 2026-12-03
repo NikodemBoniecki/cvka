@@ -11,7 +11,7 @@ from typing import Any
 
 from app.llm import complete_json, get_llm_config, get_model_name, get_safe_max_tokens
 from app.prompts.heavy import HEAVY_ATS_PLAN_PROMPT, HEAVY_CRITIC_PROMPT
-from app.services.ats_matching import skill_phrase_matches
+from app.services.ats_matching import ats_term_matches, skill_phrase_matches
 from app.services.improver import _validate_resume_result
 from app.services.resume_preservation import finalize_ai_resume
 from app.services.text_match import keyword_in_text
@@ -58,6 +58,57 @@ def source_with_confirmed_skills(
             technical.append(label)
             known.add(label.casefold())
     return enriched
+
+
+def missing_heavy_questions(
+    source: dict[str, Any], keywords: dict[str, Any], language: str = "en"
+) -> list[dict[str, str]]:
+    """Ask about every offer skill without evidence anywhere in the current CV."""
+    categories = keywords.get("requirement_categories")
+    hard = (
+        categories.get("hard_skills_and_tools")
+        if isinstance(categories, dict)
+        else None
+    )
+    requirements = [
+        *(keywords.get("required_skills") or []),
+        *(keywords.get("preferred_skills") or []),
+        *(hard if isinstance(hard, list) else []),
+    ]
+    logistics = (
+        {
+            term.strip().casefold()
+            for term in (categories.get("logistics_and_conditions") or [])
+            if isinstance(term, str) and term.strip()
+        }
+        if isinstance(categories, dict)
+        else set()
+    )
+    source_texts = _source_texts(source)
+    seen: set[str] = set()
+    questions: list[dict[str, str]] = []
+    for requirement in requirements:
+        if not isinstance(requirement, str) or not requirement.strip():
+            continue
+        term = requirement.strip()
+        key = term.casefold()
+        if key in seen or key in logistics:
+            continue
+        seen.add(key)
+        if any(ats_term_matches(term, text, source) for text in source_texts):
+            continue
+        questions.append(
+            {
+                "id": f"q{len(questions) + 1}",
+                "keyword": term,
+                "question": (
+                    f"Czy możesz potwierdzić: {term}?"
+                    if language.startswith("pl")
+                    else f"Can you confirm: {term}?"
+                ),
+            }
+        )
+    return questions
 
 
 def _is_clarifiable_requirement(row: dict[str, Any], keyword: str) -> bool:
@@ -190,7 +241,35 @@ def fact_base(
         for section in entries.values()
         for entry in section
     )
+    anchors: dict[str, Any] = {
+        "entries": [
+            {"section": section, "id": entry.get("id"), **entry["identity"]}
+            for section, section_entries in entries.items()
+            for entry in section_entries
+        ],
+        "education": source.get("education", []),
+        "certifications": source.get("additional", {}).get(
+            "certificationsTraining", []
+        ),
+        "named_tools": source.get("additional", {}).get("technicalSkills", []),
+        "hard_numbers": list(
+            dict.fromkeys(
+                number
+                for text in _source_texts(source)
+                for number in re.findall(r"\b\d+(?:[.,]\d+)?\s*(?:%|[KkMm])?\b", text)
+            )
+        ),
+    }
+    actions = [
+        {"section": section, "entry_id": entry.get("id"), "fact": task}
+        for section, section_entries in entries.items()
+        for entry in section_entries
+        for task in entry["verified_tasks"]
+    ]
     return {
+        "immutable_anchors": anchors,
+        "verified_actions_and_facts": actions,
+        "editorial_freedom": "Paraphrase and compress verified actions while preserving anchors and scope.",
         "source_sections": source,
         "candidate_status": source.get("summary", ""),
         "thin_cv": thin,
@@ -212,6 +291,7 @@ async def analyze_heavy_offer(
     answers: list[dict[str, str]] | None = None,
     *,
     scored_terms: list[str] | None = None,
+    target_pages: int = 1,
 ) -> dict[str, Any]:
     """Plan offer vocabulary with literal source quotations as bridge evidence."""
     config = get_llm_config()
@@ -251,6 +331,7 @@ async def analyze_heavy_offer(
             ats_score_terms=json.dumps(
                 list(canonical_terms.values()), ensure_ascii=False
             ),
+            target_pages=target_pages,
             user_answers=json.dumps(answers or [], ensure_ascii=False),
         ),
         system_prompt="Classify requirements and quote candidate evidence exactly. Return JSON only.",
@@ -342,8 +423,8 @@ async def analyze_heavy_offer(
         for row in rows:
             if not isinstance(row, dict):
                 continue
-            phrase = row.get("offer_phrase")
-            evidence = row.get("verified_cv_evidence")
+            phrase = row.get("offer_phrase", row.get("requirement"))
+            evidence = row.get("verified_cv_evidence", row.get("quote"))
             if not isinstance(phrase, str) or not isinstance(evidence, str):
                 continue
             if phrase.strip().casefold() not in bridgeable_terms or (
@@ -372,87 +453,17 @@ async def analyze_heavy_offer(
             )
 
     accept_bridges(raw.get("semantic_bridges"))
-    missing_concepts = [
-        phrase
-        for phrase in conceptual
-        if not canonical_terms or phrase.casefold() in canonical_terms
-        if not any(
-            bridge["offer_phrase"].casefold() == phrase.casefold() for bridge in bridges
-        )
-    ]
-    if missing_concepts:
-        missing_keys = {phrase.casefold() for phrase in missing_concepts}
-
-        def validate_bridge_completion(value: Any) -> dict[str, Any]:
-            """Require an explicit decision for every previously skipped concept."""
-            if not isinstance(value, dict):
-                raise ValueError("Bridge completion must be an object")
-            rows = value.get("semantic_bridges")
-            unsupported = value.get("unsupported_concepts")
-            if not isinstance(rows, list) or not isinstance(unsupported, list):
-                raise ValueError("Bridge completion must classify every concept")
-            supported_keys = [
-                row.get("offer_phrase", "").casefold()
-                for row in rows
-                if isinstance(row, dict) and isinstance(row.get("offer_phrase"), str)
-            ]
-            unsupported_keys = [
-                term.casefold() for term in unsupported if isinstance(term, str)
-            ]
-            if (
-                len(supported_keys) != len(rows)
-                or len(unsupported_keys) != len(unsupported)
-                or len(supported_keys + unsupported_keys)
-                != len(set(supported_keys + unsupported_keys))
-                or set(supported_keys + unsupported_keys) != missing_keys
-            ):
-                raise ValueError("Bridge completion omitted or repeated a concept")
-            return value
-
-        supplement = await complete_json(
-            prompt=(
-                "Check EVERY MISSING_CONCEPT against FACT_BASE independently. "
-                "Return JSON with exactly two lists: "
-                '"semantic_bridges": [{"offer_phrase": "exact missing concept", '
-                '"verified_cv_evidence": "literal source quotation"}], '
-                '"unsupported_concepts": ["exact missing concept"]. '
-                "Each missing concept must appear exactly once in one of these lists. "
-                "Add a bridge when a real candidate action supports the concept, "
-                "including a confirmed semantic equivalent. "
-                "Never infer a tool or credential from a related activity.\n\n"
-                f"MISSING_CONCEPTS: {json.dumps(missing_concepts, ensure_ascii=False)}\n"
-                f"FACT_BASE: {json.dumps(planning_facts, ensure_ascii=False)}\n"
-            ),
-            system_prompt="Find literal candidate evidence for supported concepts only. Return JSON only.",
-            max_tokens=get_safe_max_tokens(get_model_name(config), config=config),
-            response_validator=validate_bridge_completion,
-            operation_name="heavy_ats_bridge_completion",
-        )
-        if isinstance(supplement, dict):
-            accept_bridges(supplement.get("semantic_bridges"))
-    bridge_terms = {
-        row["offer_phrase"].casefold(): row["offer_phrase"] for row in bridges
-    }
-    professional_candidates = [
-        *(raw.get("professional_skill_terms") or []),
-        *(
-            bridge["offer_phrase"]
-            for bridge in bridges
-            if bridge["offer_phrase"].casefold()
-            in {phrase.casefold() for phrase in conceptual}
-        ),
-    ]
+    verified_stems = _skill_word_stems(
+        " ".join(_source_texts(source) + _source_texts(approved_answers))
+    )
     professional_skill_terms = list(
         dict.fromkeys(
-            bridge_terms[term.strip().casefold()]
-            for term in professional_candidates
+            term.strip()
+            for term in (raw.get("professional_skill_terms") or [])
             if isinstance(term, str)
-            and term.strip().casefold() in bridge_terms
-            and (
-                term.strip().casefold() not in {phrase.casefold() for phrase in hard}
-                or any(keyword_in_text(term, text) for text in evidence_texts)
-            )
-            and 1 <= len(term.split()) <= 4
+            and 1 <= len(term.strip().split()) <= 4
+            and term.strip().casefold() not in {phrase.casefold() for phrase in hard}
+            and _skill_word_stems(term) & verified_stems
         )
     )
     source_skills = {
@@ -487,6 +498,22 @@ async def analyze_heavy_offer(
     role_title = raw.get("clean_role_title")
     if not isinstance(role_title, str) or not role_title.strip():
         raise ValueError("Heavy ATS plan omitted the target role")
+    valid_entries = {
+        (section, str(entry.get("id")))
+        for section, section_entries in _entry_sections(source)
+        for entry in section_entries
+    }
+    entry_budgets = [
+        {
+            "section": row["section"],
+            "entry_id": row["entry_id"],
+            "bullets": max(1, min(5, row["bullets"])),
+        }
+        for row in (raw.get("entry_budgets") or [])
+        if isinstance(row, dict)
+        and (row.get("section"), str(row.get("entry_id"))) in valid_entries
+        and isinstance(row.get("bullets"), int)
+    ]
     return {
         "target_language": str(raw.get("target_language") or language),
         "career_stage": (
@@ -506,6 +533,7 @@ async def analyze_heavy_offer(
         "verifiable_requirements": hard,
         "conceptual_and_transferable": conceptual,
         "semantic_bridges": bridges,
+        "entry_budgets": entry_budgets,
         "professional_skill_terms": professional_skill_terms,
         "skills_to_drop": skills_to_drop,
         "clarifying_questions": questions,
@@ -603,7 +631,7 @@ def _answers_for_entry(
     plan: dict[str, Any] | None = None,
     source: dict[str, Any] | None = None,
 ) -> list[dict[str, str]]:
-    """Make confirmed q1-q4 answers available while retaining their provenance."""
+    """Make confirmed checklist answers available while retaining their provenance."""
     entry_id = f"detail_{section}_{entry.get('id')}"
     names = [
         str(entry.get(key) or "").strip().casefold()
@@ -648,7 +676,7 @@ def _answers_for_entry(
         if answer_id == entry_id or names_this_entry:
             matched.append({**answer, "keyword": keyword})
         elif not answer_names_other_activity and (
-            answer_id in {"q1", "q2", "q3", "q4"} or answer_id.startswith("skill_")
+            re.fullmatch(r"q[1-9]\d*", answer_id) or answer_id.startswith("skill_")
         ):
             matched.append({**answer, "keyword": keyword})
     return matched
@@ -712,25 +740,48 @@ def deterministic_audit(
         if isinstance(term, str)
     }
     source_stems = _skill_word_stems(approved_global)
+    source_numbers = set(re.findall(r"\d+(?:[.,]\d+)?%?", approved_global))
     approved_skill_labels = {
         skill.casefold() for skill in critic_approved_skills or set()
     }
     for section, source_entries in _entry_sections(source):
         originals = {entry.get("id"): entry for entry in source_entries}
-        candidate_entries = (
-            (result.get("customSections") or {})
-            .get(section.partition(".")[2], {})
-            .get("items")
-            or []
-            if section.startswith("customSections.")
-            else result.get(section, [])
-        )
+        if section.startswith("customSections."):
+            section_key = section.partition(".")[2]
+            container = result.setdefault("customSections", {}).setdefault(
+                section_key, {}
+            )
+            candidate_entries = container.setdefault("items", [])
+        else:
+            candidate_entries = result.setdefault(section, [])
+        if not isinstance(candidate_entries, list):
+            candidate_entries = []
+            if section.startswith("customSections."):
+                container["items"] = candidate_entries
+            else:
+                result[section] = candidate_entries
+        unknown = [
+            entry.get("id")
+            for entry in candidate_entries
+            if isinstance(entry, dict) and entry.get("id") not in originals
+        ]
+        if unknown:
+            issues.append(f"{section}: unverified entries {unknown}")
+            candidate_entries[:] = [
+                entry
+                for entry in candidate_entries
+                if isinstance(entry, dict) and entry.get("id") in originals
+            ]
         for entry in candidate_entries:
             if not isinstance(entry, dict):
                 continue
             original = originals.get(entry.get("id"))
             if original is None:
                 continue
+            for key in ("company", "name", "title", "role", "years"):
+                if key in original and entry.get(key) != original[key]:
+                    issues.append(f"{section}[{entry.get('id')}].{key}: changed anchor")
+                    entry[key] = copy.deepcopy(original[key])
             approved_entry = " ".join(
                 _source_texts(original)
                 + _source_texts(
@@ -743,14 +794,26 @@ def deterministic_audit(
             for index, row in enumerate(rows):
                 if not isinstance(row, str):
                     continue
+                novel_numbers = (
+                    set(re.findall(r"\d+(?:[.,]\d+)?%?", row)) - source_numbers
+                )
+                if novel_numbers:
+                    issues.append(
+                        f"{section}[{entry.get('id')}].description[{index}]: novel number"
+                    )
+                    originals_rows = original.get("description") or []
+                    rows[index] = (
+                        originals_rows[index] if index < len(originals_rows) else ""
+                    )
+                    continue
                 unsupported = [
                     term
                     for term in hard
                     if keyword_in_text(term, row)
-                    and not keyword_in_text(term, approved_entry)
+                    and not skill_phrase_matches(term, approved_entry)
                     and (
                         term.casefold() in basic_labels
-                        or not keyword_in_text(term, approved_source)
+                        or not skill_phrase_matches(term, approved_source)
                     )
                 ]
                 if unsupported:
@@ -780,6 +843,24 @@ def deterministic_audit(
             entry["description"] = [
                 row for row in rows if isinstance(row, str) and row.strip()
             ]
+        present_ids = {
+            entry.get("id") for entry in candidate_entries if isinstance(entry, dict)
+        }
+        for original in source_entries:
+            if original.get("id") not in present_ids:
+                issues.append(f"{section}[{original.get('id')}]: missing entry")
+                candidate_entries.append(copy.deepcopy(original))
+    if result.get("education") != source.get("education"):
+        issues.append("education: changed anchor")
+        result["education"] = copy.deepcopy(source.get("education", []))
+    for key in ("certificationsTraining", "languages"):
+        if (result.get("additional") or {}).get(key) != (
+            source.get("additional") or {}
+        ).get(key):
+            issues.append(f"additional.{key}: changed anchor")
+            result.setdefault("additional", {})[key] = copy.deepcopy(
+                (source.get("additional") or {}).get(key, [])
+            )
     # The independent semantic auditor distinguishes a future interest in the
     # summary from a false claim of prior use; a string match cannot do that.
     additional = result.setdefault("additional", {})
@@ -865,6 +946,25 @@ async def audit_heavy(
         max_tokens=get_safe_max_tokens(get_model_name(config), config=config),
         operation_name="heavy_fact_check",
     )
+    violations = raw.get("violations") if isinstance(raw, dict) else None
+    if not isinstance(violations, list):
+        raise ValueError("Heavy factual audit did not return violations")
+    if not violations:
+        code_checked, code_issues = deterministic_audit(
+            source,
+            copy.deepcopy(candidate),
+            answers,
+            str(plan.get("clean_role_title") or ""),
+            plan,
+            critic_approved_skills={
+                skill
+                for skill in (candidate.get("additional") or {}).get(
+                    "technicalSkills", []
+                )
+                if isinstance(skill, str)
+            },
+        )
+        return (code_checked, code_issues) if code_issues else (candidate, [])
     if not isinstance(raw, dict) or not isinstance(raw.get("resume"), dict):
         raise ValueError("Heavy factual audit did not return a resume")
     checked = validate_heavy_resume(raw["resume"], candidate)
@@ -876,6 +976,7 @@ async def audit_heavy(
         allow_restructured_rows=True,
         allow_skill_rewrite=True,
         allow_headline_rewrite=True,
+        allow_cross_section_summary_facts=True,
         fixed_row_sections=fixed_row_sections,
     )
     checked, code_issues = deterministic_audit(
@@ -903,4 +1004,4 @@ async def audit_heavy(
                     else row
                     for row in entry["description"]
                 ]
-    return checked, [*raw.get("violations", []), *code_issues]
+    return checked, [*violations, *code_issues]

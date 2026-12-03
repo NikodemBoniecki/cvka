@@ -30,7 +30,7 @@ def model_config(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-async def test_heavy_expands_unchanged_bullets_then_runs_independent_audit(
+async def test_heavy_generates_once_then_runs_independent_audit(
     sample_resume: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     draft = copy.deepcopy(sample_resume)
@@ -44,12 +44,11 @@ async def test_heavy_expands_unchanged_bullets_then_runs_independent_audit(
     assert result == draft
     assert [call.kwargs["operation_name"] for call in writer.await_args_list] == [
         "heavy_grounded_rewrite",
-        "heavy_targeted_expansion",
     ]
     critic.assert_awaited_once()
 
 
-async def test_heavy_expands_rewritten_bullets_missing_supported_ats_term(
+async def test_heavy_keeps_rewritten_bullets_without_expansion(
     sample_resume: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     source = copy.deepcopy(sample_resume)
@@ -81,12 +80,10 @@ async def test_heavy_expands_rewritten_bullets_missing_supported_ats_term(
     await heavy.rewrite_heavy(source, "Project Manager", {}, "en")
     assert [call.kwargs["operation_name"] for call in writer.await_args_list] == [
         "heavy_grounded_rewrite",
-        "heavy_targeted_expansion",
     ]
-    assert "MISSING_SUPPORTED_TERMS" in writer.await_args_list[1].kwargs["prompt"]
 
 
-async def test_heavy_repairs_bullets_reverted_by_critic_once(
+async def test_heavy_uses_critic_correction_without_expansion(
     sample_resume: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     source = copy.deepcopy(sample_resume)
@@ -97,15 +94,14 @@ async def test_heavy_repairs_bullets_reverted_by_critic_once(
                 f"Delivered: {bullet}" for bullet in entry["description"]
             ]
     writer = AsyncMock(return_value=rewritten)
-    critic = AsyncMock(side_effect=[(source, ["reverted"]), (rewritten, [])])
+    critic = AsyncMock(return_value=(source, ["reverted"]))
     monkeypatch.setattr(heavy, "complete_json", writer)
     monkeypatch.setattr(heavy, "audit_heavy", critic)
     result = await heavy.rewrite_heavy(source, "Python role", {}, "en")
-    assert result == rewritten
-    assert critic.await_count == 2
+    assert result == source
+    assert critic.await_count == 1
     assert [call.kwargs["operation_name"] for call in writer.await_args_list] == [
         "heavy_grounded_rewrite",
-        "heavy_targeted_expansion",
     ]
 
 
@@ -215,7 +211,7 @@ async def test_skipped_answers_add_no_facts(
     assert '"confirmed_answers": []' in writer.await_args.kwargs["prompt"]
 
 
-async def test_strength_changes_style_instruction_not_fact_base(
+async def test_legacy_strength_value_does_not_change_heavy_prompt(
     sample_resume: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     writer = AsyncMock(return_value=sample_resume)
@@ -223,10 +219,11 @@ async def test_strength_changes_style_instruction_not_fact_base(
     monkeypatch.setattr(
         heavy, "audit_heavy", AsyncMock(return_value=(sample_resume, []))
     )
+    await heavy.rewrite_heavy(sample_resume, "Python", {}, "en", strength="safe")
     await heavy.rewrite_heavy(sample_resume, "Python", {}, "en", strength="strong")
-    prompt = writer.await_args_list[0].kwargs["prompt"]
-    assert "STRENGTH: strong" in prompt
-    assert "target vocabulary, not evidence" in prompt
+    prompts = [call.kwargs["prompt"] for call in writer.await_args_list]
+    assert prompts[0] == prompts[1]
+    assert "target vocabulary, not evidence" in prompts[0]
 
 
 async def test_writer_failure_fails_closed(
@@ -302,14 +299,27 @@ def test_heavy_assessment_is_diagnostic_not_selection(sample_resume: dict) -> No
     assert assessment["overall_score"] >= 0
 
 
-def test_bullet_diagnostics_identify_unchanged_and_long_rows(
+def test_skills_deduplicate_before_limit(
     sample_resume: dict,
 ) -> None:
     candidate = copy.deepcopy(sample_resume)
-    candidate["workExperience"][0]["description"][1] = "word " * 50
-    report = heavy.heavy_bullet_revision_diagnostics(sample_resume, candidate)
-    assert "workExperience[0].description[0]" in report["unchanged_bullet_paths"]
-    assert "workExperience[0].description[1]" in report["overlong_bullet_paths"]
+    candidate["additional"]["technicalSkills"] = [
+        "SQL",
+        "PostgreSQL",
+        "SQLite",
+        "Git",
+        "GitHub",
+        "ERP/POS",
+        "POS",
+        *[f"Unique {i}" for i in range(16)],
+    ]
+    result = heavy.include_supported_ats_skills(candidate, {})["additional"][
+        "technicalSkills"
+    ]
+    assert "SQL" not in result
+    assert "POS" not in result
+    assert "Git/GitHub" in result
+    assert "Unique 15" in result
 
 
 def test_pipeline_decision_is_written_to_private_jsonl(

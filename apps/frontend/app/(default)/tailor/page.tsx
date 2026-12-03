@@ -80,7 +80,6 @@ export default function TailorPage() {
   const previewSourceIdRef = useRef<string | null>(null);
   const [promptOptions, setPromptOptions] = useState<PromptOption[]>([]);
   const [selectedPromptId, setSelectedPromptId] = useState('keywords');
-  const [heavyStrength, setHeavyStrength] = useState<'safe' | 'strong'>('safe');
   const [heavyPreparation, setHeavyPreparation] = useState<
     (HeavyPreparation & { resumeId: string; jobId: string }) | null
   >(null);
@@ -363,7 +362,6 @@ export default function TailorPage() {
       const result = await previewImproveResume(resumeId, jobId, selectedPromptId, {
         ...buildPreviewLengthOptions(tailorLength, toPageFitSettings(templateSettings, locale)),
         progressId,
-        ...(selectedPromptId === 'heavy' ? { heavyStrength } : {}),
         ...(prepared
           ? {
               heavyAnswers: prepared.questions
@@ -781,19 +779,7 @@ export default function TailorPage() {
           </div>
 
           <FadePresence show={selectedPromptId === 'heavy'}>
-            <div className="space-y-3">
-              <Alert tone="warning">{t('tailor.heavyWarning')}</Alert>
-              <Dropdown
-                label={t('tailor.heavyStrengthLabel')}
-                options={[
-                  { id: 'safe', label: t('tailor.heavySafe') },
-                  { id: 'strong', label: t('tailor.heavyStrong') },
-                ]}
-                value={heavyStrength}
-                onChange={(value) => setHeavyStrength(value as 'safe' | 'strong')}
-                disabled={isLoading}
-              />
-            </div>
+            <Alert tone="warning">{t('tailor.heavyWarning')}</Alert>
           </FadePresence>
 
           <div className="grid gap-4 sm:grid-cols-2">

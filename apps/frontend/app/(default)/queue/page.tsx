@@ -85,7 +85,6 @@ export default function QueuePage() {
   // Prompt options
   const [promptOptions, setPromptOptions] = useState<PromptOption[]>([]);
   const [selectedPromptId, setSelectedPromptId] = useState('keywords');
-  const [heavyStrength, setHeavyStrength] = useState<'safe' | 'strong'>('safe');
   const [queueHeavyPreparation, setQueueHeavyPreparation] = useState<
     (HeavyPreparation & { resumeId: string; jobDescription: string }) | null
   >(null);
@@ -332,7 +331,6 @@ export default function QueuePage() {
       jobReqIdInput.trim() || undefined,
       selectedPromptId,
       jobSourceUrl || undefined,
-      selectedPromptId === 'heavy' ? heavyStrength : undefined,
       answers.length ? answers : undefined,
       answers.length ? preparation?.fingerprint : undefined
     );
@@ -541,19 +539,7 @@ export default function QueuePage() {
               disabled={isAddingToQueue || isImportingUrl || promptLoading}
             />
             {selectedPromptId === 'heavy' && (
-              <div className="space-y-3">
-                <Alert tone="warning">{t('tailor.heavyWarning')}</Alert>
-                <Dropdown
-                  label={t('tailor.heavyStrengthLabel')}
-                  options={[
-                    { id: 'safe', label: t('tailor.heavySafe') },
-                    { id: 'strong', label: t('tailor.heavyStrong') },
-                  ]}
-                  value={heavyStrength}
-                  onChange={(value) => setHeavyStrength(value as 'safe' | 'strong')}
-                  disabled={isAddingToQueue || isImportingUrl}
-                />
-              </div>
+              <Alert tone="warning">{t('tailor.heavyWarning')}</Alert>
             )}
           </div>
 
@@ -905,10 +891,7 @@ function QueueRow({
 
       <p className="truncate text-sm text-ink-soft">{item.job_description_snippet}</p>
       {item.prompt_id === 'heavy' && (
-        <p className="font-mono text-xs text-steel">
-          {t('tailor.promptOptions.heavy.label')} /{' '}
-          {t(item.heavy_strength === 'strong' ? 'tailor.heavyStrong' : 'tailor.heavySafe')}
-        </p>
+        <p className="font-mono text-xs text-steel">{t('tailor.promptOptions.heavy.label')}</p>
       )}
 
       {item.status === 'failed' && (

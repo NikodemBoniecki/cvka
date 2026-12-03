@@ -1,6 +1,7 @@
 """Job description management endpoints."""
 
 import logging
+import re
 from uuid import uuid4
 
 import httpx
@@ -172,9 +173,8 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
             level = answer.get("level", "")
             context = answer.get("context", "").strip()
             if (
-                answer.get("id") not in {"q1", "q2", "q3", "q4"}
+                not re.fullmatch(r"q[1-9]\d*", str(answer.get("id") or ""))
                 or not keyword
-                or keyword.casefold() not in job_description.casefold()
                 or level not in {"used", "basic"}
                 or len(context) > 240
             ):
