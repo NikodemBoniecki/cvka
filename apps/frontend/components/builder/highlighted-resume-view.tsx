@@ -12,10 +12,14 @@ interface HighlightedResumeViewProps {
   keywords: KeywordList;
   /** Keywords the user forced in; highlighted in blue instead of yellow. */
   forcedKeywords?: string[];
+  /** Keywords matched across the complete CV, including terms split between entries. */
+  matchedKeywords?: ReadonlySet<string>;
 }
 
 /** Lowercased forced keywords, read by every highlighted span. */
 const ForcedKeywords = createContext<ReadonlySet<string>>(new Set());
+const GloballyMatchedKeywords = createContext<ReadonlySet<string>>(new Set());
+const EMPTY_KEYWORDS: ReadonlySet<string> = new Set();
 
 /**
  * Display resume content with matching keywords highlighted.
@@ -25,6 +29,7 @@ export function HighlightedResumeView({
   resumeData,
   keywords,
   forcedKeywords,
+  matchedKeywords,
 }: HighlightedResumeViewProps) {
   const forced = useMemo(
     () => new Set((forcedKeywords ?? []).map((k) => k.trim().toLowerCase())),
@@ -32,7 +37,9 @@ export function HighlightedResumeView({
   );
   return (
     <ForcedKeywords.Provider value={forced}>
-      <HighlightedResume resumeData={resumeData} keywords={keywords} />
+      <GloballyMatchedKeywords.Provider value={matchedKeywords ?? EMPTY_KEYWORDS}>
+        <HighlightedResume resumeData={resumeData} keywords={keywords} />
+      </GloballyMatchedKeywords.Provider>
     </ForcedKeywords.Provider>
   );
 }
@@ -343,7 +350,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
  * Component to render text with highlighted keywords.
  */
 function HighlightedText({ text, keywords }: { text: string; keywords: KeywordList }) {
-  const segments = useMemo(() => segmentTextByKeywords(text, keywords), [text, keywords]);
+  const globallyMatched = useContext(GloballyMatchedKeywords);
+  const segments = useMemo(
+    () => segmentTextByKeywords(text, keywords, globallyMatched),
+    [text, keywords, globallyMatched]
+  );
   const forced = useContext(ForcedKeywords);
 
   return (
@@ -353,7 +364,7 @@ function HighlightedText({ text, keywords }: { text: string; keywords: KeywordLi
           <mark
             key={i}
             className={
-              forced.has(segment.text.toLowerCase())
+              segment.matchedKeywords.some((keyword) => forced.has(keyword.trim().toLowerCase()))
                 ? 'bg-primary text-on-accent px-1'
                 : 'bg-highlight text-on-accent px-1'
             }
@@ -373,11 +384,15 @@ function HighlightedText({ text, keywords }: { text: string; keywords: KeywordLi
  */
 function SkillTag({ text, keywords }: { text: string; keywords: KeywordList }) {
   const forced = useContext(ForcedKeywords);
+  const globallyMatched = useContext(GloballyMatchedKeywords);
   const matches = useMemo(
-    () => segmentTextByKeywords(text, keywords).filter((segment) => segment.isMatch),
-    [text, keywords]
+    () =>
+      segmentTextByKeywords(text, keywords, globallyMatched).filter((segment) => segment.isMatch),
+    [text, keywords, globallyMatched]
   );
-  const isForced = matches.some((segment) => forced.has(segment.text.toLowerCase()));
+  const isForced = matches.some((segment) =>
+    segment.matchedKeywords.some((keyword) => forced.has(keyword.trim().toLowerCase()))
+  );
 
   return (
     <span

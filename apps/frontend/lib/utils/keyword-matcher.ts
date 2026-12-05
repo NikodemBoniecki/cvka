@@ -297,104 +297,207 @@ export function keywordInText(keyword: string, text: string): boolean {
 // only when the resume contains one of the explicit equivalents below.
 const ATS_EQUIVALENTS: readonly (readonly string[])[] = [
   [
-    'basic programming in any language', 'basic programming skills in any programming language',
-    'basic programming skills', 'podstawy programowania',
-    'podstawowa znajomość programowania', 'podstawowe umiejętności programowania',
+    'basic programming in any language',
+    'basic programming skills in any programming language',
+    'basic programming skills',
+    'podstawy programowania',
+    'podstawowa znajomość programowania',
+    'podstawowe umiejętności programowania',
   ],
   [
-    'willingness to learn', 'willingness to learn new technologies and languages',
-    'willingness to learn it procedures', 'willingness to learn, develop and experiment',
-    'openness to learning', 'gotowość do nauki', 'gotowość do nauki i rozwoju',
-    'otwartość na naukę', 'chęć nauki', 'chęć nauki i rozwoju',
+    'willingness to learn',
+    'willingness to learn new technologies and languages',
+    'willingness to learn it procedures',
+    'willingness to learn, develop and experiment',
+    'openness to learning',
+    'gotowość do nauki',
+    'gotowość do nauki i rozwoju',
+    'otwartość na naukę',
+    'chęć nauki',
+    'chęć nauki i rozwoju',
     'gotowość do poznawania nowych technologii',
     'chęć poznawania nowych technologii i języków',
     'gotowość do nauki, rozwoju i eksperymentowania',
   ],
   [
-    'mentorship', 'mentoring', 'mentorship program', 'mentoring program',
-    'wsparcie mentorskie', 'opieka mentora', 'program mentoringowy',
+    'mentorship',
+    'mentoring',
+    'mentorship program',
+    'mentoring program',
+    'wsparcie mentorskie',
+    'opieka mentora',
+    'program mentoringowy',
   ],
   [
-    'internship', 'internships', 'internship experience', 'staż', 'staże',
-    'praktyka zawodowa', 'praktyki zawodowe', 'doświadczenie stażowe',
+    'internship',
+    'internships',
+    'internship experience',
+    'staż',
+    'staże',
+    'praktyka zawodowa',
+    'praktyki zawodowe',
+    'doświadczenie stażowe',
   ],
   [
-    'customer service', 'customer support', 'client service', 'obsługa klienta',
-    'wsparcie klienta', 'obsługa klientów', 'business client service',
-    'business customer service', 'serving business clients',
-    'obsługa klienta biznesowego', 'obsługa klientów biznesowych',
-    'obsługę klienta biznesowego', 'obsługę klientów biznesowych',
+    'customer service',
+    'customer support',
+    'client service',
+    'obsługa klienta',
+    'wsparcie klienta',
+    'obsługa klientów',
+    'business client service',
+    'business customer service',
+    'serving business clients',
+    'obsługa klienta biznesowego',
+    'obsługa klientów biznesowych',
+    'obsługę klienta biznesowego',
+    'obsługę klientów biznesowych',
     'umiejętność pracy z klientem biznesowym',
-    'umiejętność pracy z klientami biznesowymi', 'obsługiwałem klientów biznesowych',
-    'obsługiwałam klientów biznesowych', 'obsługiwałem klienta biznesowego',
+    'umiejętność pracy z klientami biznesowymi',
+    'obsługiwałem klientów biznesowych',
+    'obsługiwałam klientów biznesowych',
+    'obsługiwałem klienta biznesowego',
     'obsługiwałam klienta biznesowego',
   ],
   [
-    'troubleshooting', 'problem solving', 'problem-solving',
-    'diagnosing and resolving technical problems', 'diagnozowanie i rozwiązywanie problemów',
+    'troubleshooting',
+    'problem solving',
+    'problem-solving',
+    'diagnosing and resolving technical problems',
+    'diagnozowanie i rozwiązywanie problemów',
     'diagnozowanie i rozwiązywanie problemów technicznych',
     'rozwiązywanie problemów technicznych',
   ],
   [
-    'technical support', 'it support', 'help desk', 'helpdesk', 'wsparcie techniczne',
-    'wsparcie informatyczne', 'pomoc techniczna', 'pomoc informatyczna',
+    'technical support',
+    'it support',
+    'help desk',
+    'helpdesk',
+    'wsparcie techniczne',
+    'wsparcie informatyczne',
+    'pomoc techniczna',
+    'pomoc informatyczna',
   ],
   [
-    'computer hardware', 'computer construction', 'computer assembly',
-    'knowledge of computer construction', 'hardware knowledge', 'budowa komputera',
-    'znajomość budowy komputera', 'sprzęt komputerowy', 'montaż komputerów',
+    'computer hardware',
+    'computer construction',
+    'computer assembly',
+    'knowledge of computer construction',
+    'hardware knowledge',
+    'budowa komputera',
+    'znajomość budowy komputera',
+    'sprzęt komputerowy',
+    'montaż komputerów',
   ],
   [
-    'network configuration', 'network setup', 'configuration of computer networks',
-    'konfiguracja sieci komputerowych', 'konfiguracja sieci', 'podstawy konfiguracji sieci',
+    'network configuration',
+    'network setup',
+    'configuration of computer networks',
+    'konfiguracja sieci komputerowych',
+    'konfiguracja sieci',
+    'podstawy konfiguracji sieci',
   ],
   [
-    'prioritization', 'setting priorities', 'time management', 'effective time management',
-    "managing one's own time", 'ustalanie priorytetów',
-    'organizacja pracy i ustalanie priorytetów', 'zarządzanie czasem',
-    'efektywne zarządzanie czasem', 'zarządzanie własnym czasem',
+    'prioritization',
+    'setting priorities',
+    'time management',
+    'effective time management',
+    "managing one's own time",
+    'ustalanie priorytetów',
+    'organizacja pracy i ustalanie priorytetów',
+    'zarządzanie czasem',
+    'efektywne zarządzanie czasem',
+    'zarządzanie własnym czasem',
     'efektywne zarządzanie własnym czasem',
   ],
   [
-    'independent work', 'working independently', 'self-reliance', 'self-discipline',
-    'independence and discipline', 'samodzielność', 'samodyscyplina',
-    'samodzielność i dyscyplina', 'samodzielna praca', 'praca samodzielna', 'samodzielnie',
+    'independent work',
+    'working independently',
+    'self-reliance',
+    'self-discipline',
+    'independence and discipline',
+    'samodzielność',
+    'samodyscyplina',
+    'samodzielność i dyscyplina',
+    'samodzielna praca',
+    'praca samodzielna',
+    'samodzielnie',
   ],
   [
-    'office suite', 'microsoft office', 'ms office', 'pakiet microsoft office',
-    'pakiet ms office', 'pakiet biurowy microsoft office',
+    'office suite',
+    'microsoft office',
+    'ms office',
+    'pakiet microsoft office',
+    'pakiet ms office',
+    'pakiet biurowy microsoft office',
   ],
   [
-    'user guidance and support', 'user instruction and support', 'user support',
-    'instruction and support for users', 'instruktaż i wsparcie użytkowników',
-    'instruktaż użytkowników', 'instruktaż pracowników', 'instruowanie pracowników',
-    'szkolenie pracowników z systemów', 'wdrażanie pracowników w systemy',
+    'user guidance and support',
+    'user instruction and support',
+    'user support',
+    'instruction and support for users',
+    'instruktaż i wsparcie użytkowników',
+    'instruktaż użytkowników',
+    'instruktaż pracowników',
+    'instruowanie pracowników',
+    'szkolenie pracowników z systemów',
+    'wdrażanie pracowników w systemy',
     'wsparcie użytkowników systemów',
   ],
   [
-    'software installation and configuration', 'installing and configuring software',
-    'software deployment', 'software implementation', 'wdrażanie oprogramowania',
-    'konfiguracja oprogramowania', 'wdrożenie systemu', 'wdrożyłem system',
+    'software installation and configuration',
+    'installing and configuring software',
+    'software deployment',
+    'software implementation',
+    'wdrażanie oprogramowania',
+    'konfiguracja oprogramowania',
+    'wdrożenie systemu',
+    'wdrożyłem system',
     'wdrożyłam system',
   ],
   [
-    'it solution development and improvement', 'developing and improving it solutions',
-    'technology improvements', 'usprawnianie rozwiązań it',
-    'rozwijanie i usprawnianie rozwiązań it', 'wdrażałem usprawnienia',
+    'it solution development and improvement',
+    'developing and improving it solutions',
+    'technology improvements',
+    'usprawnianie rozwiązań it',
+    'rozwijanie i usprawnianie rozwiązań it',
+    'wdrażałem usprawnienia',
     'wdrażałam usprawnienia',
   ],
   [
-    'documentation and operational reporting', 'operational documentation',
-    'dokumentacja operacyjna', 'raportowanie operacyjne', 'prowadzenie dokumentacji',
-    'prowadziłem dokumentację', 'prowadziłam dokumentację', 'dokumentowanie pracy',
+    'documentation and operational reporting',
+    'operational documentation',
+    'dokumentacja operacyjna',
+    'raportowanie operacyjne',
+    'prowadzenie dokumentacji',
+    'prowadziłem dokumentację',
+    'prowadziłam dokumentację',
+    'dokumentowanie pracy',
   ],
   [
-    'working according to procedures and reporting', 'following procedures and reporting',
-    'procedural compliance', 'praca zgodnie z procedurami', 'przestrzeganie procedur',
-    'procedury i raportowanie', 'raportowanie zgodnie z procedurami',
+    'working according to procedures and reporting',
+    'following procedures and reporting',
+    'procedural compliance',
+    'praca zgodnie z procedurami',
+    'przestrzeganie procedur',
+    'procedury i raportowanie',
+    'raportowanie zgodnie z procedurami',
   ],
-  ['teamwork', 'team collaboration', 'working in a team', 'praca zespołowa', 'współpraca zespołowa', 'współpraca w zespole'],
-  ['communication skills', 'interpersonal skills', 'umiejętności komunikacyjne', 'zdolności komunikacyjne', 'umiejętności interpersonalne'],
+  [
+    'teamwork',
+    'team collaboration',
+    'working in a team',
+    'praca zespołowa',
+    'współpraca zespołowa',
+    'współpraca w zespole',
+  ],
+  [
+    'communication skills',
+    'interpersonal skills',
+    'umiejętności komunikacyjne',
+    'zdolności komunikacyjne',
+    'umiejętności interpersonalne',
+  ],
 ];
 
 function foldPhrase(value: string): string {
@@ -421,18 +524,60 @@ function tokenVariantMatches(query: string, candidate: string): boolean {
   return true;
 }
 
-function inflectedPhraseMatches(keyword: string, text: string): boolean {
+type TextSpan = { start: number; end: number };
+type LocatedToken = TextSpan & { folded: string };
+type KeywordMatch = TextSpan & { keyword: string; matchedKeywords: string[] };
+
+function locateTokens(text: string): LocatedToken[] {
+  return [...text.matchAll(/[\p{L}\p{N}_]+/gu)].flatMap((match) => {
+    if (match.index === undefined) return [];
+    const folded = foldPhrase(match[0]);
+    return folded ? [{ folded, start: match.index, end: match.index + match[0].length }] : [];
+  });
+}
+
+function literalTermSpans(term: string, text: string): TextSpan[] {
+  const phrase = term.trim();
+  if (!phrase) return [];
+  const pattern = CJK_RE.test(phrase)
+    ? new RegExp(escapeRegExp(phrase), 'giu')
+    : new RegExp(`${TERM_START}${escapeRegExp(phrase)}${TERM_END}`, 'giu');
+  return [...text.matchAll(pattern)].flatMap((match) =>
+    match.index === undefined ? [] : [{ start: match.index, end: match.index + match[0].length }]
+  );
+}
+
+/** Return the actual source tokens used by the counter's unordered inflection match. */
+function inflectedPhraseSpans(keyword: string, tokens: LocatedToken[]): TextSpan[] {
   const queryTokens = foldPhrase(keyword).split(/\s+/u).filter(Boolean);
-  const unmatched = foldPhrase(text).split(/\s+/u).filter(Boolean);
-  if (queryTokens.length === 0) return false;
+  const unmatched = [...tokens];
+  if (queryTokens.length === 0) return [];
+  const matched: TextSpan[] = [];
   for (const queryToken of queryTokens) {
     const matchIndex = unmatched.findIndex((candidate) =>
-      tokenVariantMatches(queryToken, candidate)
+      tokenVariantMatches(queryToken, candidate.folded)
     );
-    if (matchIndex < 0) return false;
-    unmatched.splice(matchIndex, 1);
+    if (matchIndex < 0) return [];
+    const [token] = unmatched.splice(matchIndex, 1);
+    matched.push({ start: token.start, end: token.end });
   }
-  return true;
+  return matched;
+}
+
+/** Match normalized aliases in order, as the counter's folded phrase comparison does. */
+function normalizedPhraseSpans(phrase: string, tokens: LocatedToken[]): TextSpan[] {
+  const queryTokens = foldPhrase(phrase).split(/\s+/u).filter(Boolean);
+  if (!queryTokens.length || queryTokens.length > tokens.length) return [];
+  const spans: TextSpan[] = [];
+  for (let start = 0; start <= tokens.length - queryTokens.length; start += 1) {
+    if (queryTokens.every((query, offset) => tokens[start + offset].folded === query)) {
+      spans.push({
+        start: tokens[start].start,
+        end: tokens[start + queryTokens.length - 1].end,
+      });
+    }
+  }
+  return spans;
 }
 
 function equivalentGroup(keyword: string): readonly string[] | undefined {
@@ -442,77 +587,83 @@ function equivalentGroup(keyword: string): readonly string[] | undefined {
   );
 }
 
-function atsKeywordMatches(keyword: string, text: string): boolean {
-  if (keywordInText(keyword, text)) return true;
+function slashParts(keyword: string): string[] {
+  return [...keyword.matchAll(/[\p{L}\p{N}+#.-]+\s*\/\s*[\p{L}\p{N}+#.-]+/gu)].flatMap((match) =>
+    match[0].split('/').map((part) => part.trim())
+  );
+}
 
-  const slashParts = [...keyword.matchAll(/[\p{L}\p{N}+#.-]+\s*\/\s*[\p{L}\p{N}+#.-]+/gu)]
-    .flatMap((match) => match[0].split('/').map((part) => part.trim()));
-  if (
-    slashParts.some(
-      (part) => keywordInText(part, text) || inflectedPhraseMatches(part, text)
-    )
-  ) return true;
+function englishLevelSpans(keyword: string, text: string): TextSpan[] {
+  if (!/\b(?:english|angielski\p{L}*)\b/iu.test(keyword)) return [];
+  const requirement = keyword
+    .match(/\b([ABC])\s*[- ]?([12])\b/iu)
+    ?.slice(1)
+    .join('')
+    .toUpperCase();
+  const candidateMatch = text.match(/\b([ABC])\s*[- ]?([12])\b/iu);
+  const candidate = candidateMatch?.slice(1).join('').toUpperCase();
+  const order: Record<string, number> = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
+  const languageSpans = [
+    ...literalTermSpans('English', text),
+    ...literalTermSpans('angielski', text),
+  ];
+  if (!languageSpans.length) return [];
+  if (requirement && (!candidate || (order[candidate] ?? 0) < (order[requirement] ?? Infinity))) {
+    return [];
+  }
+  return !requirement || candidateMatch?.index === undefined
+    ? languageSpans
+    : [
+        ...languageSpans,
+        { start: candidateMatch.index, end: candidateMatch.index + candidateMatch[0].length },
+      ];
+}
 
-  const group = equivalentGroup(keyword);
-  const foldedText = ` ${foldPhrase(text)} `;
-  if (
-    group?.some((alias) =>
-      foldedText.includes(` ${foldPhrase(alias)} `)
-    )
-  ) return true;
-  if (inflectedPhraseMatches(keyword, text)) return true;
+/** Source spans that make a keyword true for both the counter and the highlighter. */
+function keywordMatchSpans(
+  keyword: string,
+  text: string,
+  tokens: LocatedToken[],
+  allowPartial = false
+): TextSpan[] {
+  const spans = literalTermSpans(keyword, text);
 
-  // The backend accepts a CV's CEFR level when it meets a stated English level.
-  if (/\b(?:english|angielski\p{L}*)\b/iu.test(keyword)) {
-    const requirement = keyword.match(/\b([ABC])\s*[- ]?([12])\b/iu)?.slice(1).join('').toUpperCase();
-    const candidate = text.match(/\b([ABC])\s*[- ]?([12])\b/iu)?.slice(1).join('').toUpperCase();
-    const order: Record<string, number> = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
-    if (
-      keywordInText('English', text) || keywordInText('angielski', text)
-    ) {
-      if (
-        !requirement ||
-        (candidate && (order[candidate] ?? 0) >= (order[requirement] ?? Infinity))
-      ) return true;
+  for (const part of slashParts(keyword)) {
+    const literal = literalTermSpans(part, text);
+    spans.push(...(literal.length ? literal : inflectedPhraseSpans(part, tokens)));
+  }
+
+  for (const alias of equivalentGroup(keyword) ?? []) {
+    spans.push(...normalizedPhraseSpans(alias, tokens));
+  }
+
+  spans.push(...inflectedPhraseSpans(keyword, tokens));
+  spans.push(...englishLevelSpans(keyword, text));
+  if (!spans.length && allowPartial) {
+    for (const queryToken of foldPhrase(keyword).split(/\s+/u).filter(Boolean)) {
+      for (const token of tokens) {
+        if (tokenVariantMatches(queryToken, token.folded)) {
+          spans.push({ start: token.start, end: token.end });
+        }
+      }
     }
   }
-  return false;
+  return spans;
 }
 
-function termsForHighlight(keywords: KeywordList): string[] {
-  const expanded = new Set<string>();
-  for (const keyword of keywords) {
-    expanded.add(keyword);
-    for (const part of keyword.split('/')) expanded.add(part.trim());
-    for (const alias of equivalentGroup(keyword) ?? []) expanded.add(alias);
-  }
-  return [...expanded];
-}
-
-const patternCache = new WeakMap<KeywordList, RegExp | null>();
-
-/** One regex matching any of the keywords, longest first, with keywordInText's rules. */
-function keywordPattern(keywords: KeywordList): RegExp | null {
-  const cached = patternCache.get(keywords);
-  if (cached !== undefined) return cached;
-
-  const unique = [
-    ...new Set(
-      termsForHighlight(keywords)
-        .map((keyword) => keyword.trim().toLowerCase())
-        .filter(Boolean)
-    ),
-  ];
-  unique.sort((a, b) => b.length - a.length);
-  const cjk = unique.filter((term) => CJK_RE.test(term)).map(escapeRegExp);
-  const other = unique.filter((term) => !CJK_RE.test(term)).map(escapeRegExp);
-  const alternatives = [
-    ...(other.length ? [`${TERM_START}(?:${other.join('|')})${TERM_END}`] : []),
-    ...cjk,
-  ];
-  const pattern = alternatives.length ? new RegExp(alternatives.join('|'), 'giu') : null;
-  patternCache.set(keywords, pattern);
-  return pattern;
+function matchKeywords(
+  text: string,
+  keywords: KeywordList,
+  globallyMatchedKeywords: ReadonlySet<string> = new Set()
+): KeywordMatch[] {
+  const tokens = locateTokens(text);
+  return [...keywords].flatMap((keyword) =>
+    keywordMatchSpans(keyword, text, tokens, globallyMatchedKeywords.has(keyword)).map((span) => ({
+      ...span,
+      keyword,
+      matchedKeywords: [keyword],
+    }))
+  );
 }
 
 /**
@@ -521,21 +672,43 @@ function keywordPattern(keywords: KeywordList): RegExp | null {
  */
 export function segmentTextByKeywords(
   text: string,
-  keywords: KeywordList
-): Array<{ text: string; isMatch: boolean }> {
+  keywords: KeywordList,
+  globallyMatchedKeywords: ReadonlySet<string> = new Set()
+): Array<{ text: string; isMatch: boolean; matchedKeywords: string[] }> {
   if (!text) return [];
-  const pattern = keywordPattern(keywords);
-  if (!pattern) return [{ text, isMatch: false }];
+  const matches = matchKeywords(text, keywords, globallyMatchedKeywords);
+  if (!matches.length) return [{ text, isMatch: false, matchedKeywords: [] }];
 
-  const segments: Array<{ text: string; isMatch: boolean }> = [];
-  let last = 0;
-  for (const match of text.matchAll(pattern)) {
-    if (match.index > last) segments.push({ text: text.slice(last, match.index), isMatch: false });
-    segments.push({ text: match[0], isMatch: true });
-    last = match.index + match[0].length;
+  matches.sort((left, right) => left.start - right.start || right.end - left.end);
+  const merged: KeywordMatch[] = [];
+  for (const match of matches) {
+    const previous = merged.at(-1);
+    if (previous && match.start < previous.end) {
+      previous.end = Math.max(previous.end, match.end);
+      if (!previous.matchedKeywords.includes(match.keyword)) {
+        previous.matchedKeywords.push(match.keyword);
+      }
+    } else {
+      merged.push({ ...match });
+    }
   }
-  if (last < text.length) segments.push({ text: text.slice(last), isMatch: false });
 
+  const segments: Array<{ text: string; isMatch: boolean; matchedKeywords: string[] }> = [];
+  let last = 0;
+  for (const match of merged) {
+    if (match.start > last) {
+      segments.push({ text: text.slice(last, match.start), isMatch: false, matchedKeywords: [] });
+    }
+    segments.push({
+      text: text.slice(match.start, match.end),
+      isMatch: true,
+      matchedKeywords: match.matchedKeywords,
+    });
+    last = match.end;
+  }
+  if (last < text.length) {
+    segments.push({ text: text.slice(last), isMatch: false, matchedKeywords: [] });
+  }
   return segments;
 }
 
@@ -601,7 +774,8 @@ export function calculateMatchStats(
   matchPercentage: number;
 } {
   const keywords = [...jdKeywords];
-  const matched = keywords.filter((keyword) => atsKeywordMatches(keyword, resumeText));
+  const matchedTerms = new Set(matchKeywords(resumeText, keywords).map((match) => match.keyword));
+  const matched = keywords.filter((keyword) => matchedTerms.has(keyword));
 
   const matchCount = matched.length;
   const totalKeywords = keywords.length;
