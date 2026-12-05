@@ -1040,7 +1040,9 @@
       "error": "Impossible d'appliquer les mots-clés. Veuillez réessayer.",
       "scoreChange": "Score ATS {before} → {after}",
       "limitReached": "Vous pouvez ajouter jusqu'à {max} mots-clés à un CV."
-    }
+    },
+    "offerUrlHint": "Collez un lien public d’un site pris en charge. Nous récupérerons l’offre et l’insérerons ci-dessous pour vérification.",
+    "offerImported": "L’offre a été chargée ci-dessous. Vérifiez-la avant de générer le CV adapté."
   },
   "settings": {
     "title": "Paramètres",

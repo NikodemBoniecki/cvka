@@ -1039,7 +1039,9 @@
       "error": "Could not apply the keywords. Please try again.",
       "scoreChange": "ATS score {before} → {after}",
       "limitReached": "You can add up to {max} keywords to one resume."
-    }
+    },
+    "offerUrlHint": "Paste a public link from a supported job site. We’ll fetch the description and place it below for review.",
+    "offerImported": "Offer text loaded below. Review it before generating your tailored resume."
   },
   "settings": {
     "title": "Settings",

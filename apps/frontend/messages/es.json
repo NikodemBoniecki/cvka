@@ -1040,7 +1040,9 @@
       "error": "No se pudieron aplicar las palabras clave. Inténtalo de nuevo.",
       "scoreChange": "Puntuación ATS {before} → {after}",
       "limitReached": "Puedes añadir hasta {max} palabras clave a un currículum."
-    }
+    },
+    "offerUrlHint": "Pega un enlace público de un portal compatible. Obtendremos la descripción y la insertaremos abajo para que la revises.",
+    "offerImported": "La oferta se ha cargado abajo. Revísala antes de generar el CV adaptado."
   },
   "settings": {
     "title": "Configuración",

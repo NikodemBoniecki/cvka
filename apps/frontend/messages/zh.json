@@ -1040,7 +1040,9 @@
       "error": "无法应用关键词，请重试。",
       "scoreChange": "ATS 分数 {before} → {after}",
       "limitReached": "每份简历最多可添加 {max} 个关键词。"
-    }
+    },
+    "offerUrlHint": "粘贴受支持招聘网站的公开链接。我们会获取职位描述并填入下方，供你检查。",
+    "offerImported": "职位描述已载入下方。生成定制简历前请先检查。"
   },
   "settings": {
     "title": "设置",

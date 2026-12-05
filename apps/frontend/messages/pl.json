@@ -1039,7 +1039,9 @@
       "error": "Nie udało się dodać słów kluczowych. Spróbuj ponownie.",
       "scoreChange": "Wynik ATS: {before} → {after}",
       "limitReached": "Do jednego CV możesz dodać maksymalnie {max} słów kluczowych."
-    }
+    },
+    "offerUrlHint": "Wklej publiczny link z obsługiwanego portalu. Pobierzemy treść oferty i wstawimy ją niżej do sprawdzenia.",
+    "offerImported": "Treść oferty została wczytana poniżej. Sprawdź ją przed wygenerowaniem dopasowanego CV."
   },
   "settings": {
     "title": "Ustawienia",

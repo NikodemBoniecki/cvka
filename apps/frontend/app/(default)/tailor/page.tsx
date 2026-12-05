@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, buttonClass } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label, labelClass } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
@@ -12,11 +13,11 @@ import { PageHeader } from '@/components/ui/page-header';
 import { LlmSetupAlert } from '@/components/common/llm-setup-alert';
 import { AgentPromptDialog } from '@/components/agent/agent-prompt-dialog';
 import { FadePresence } from '@/components/common/presence';
-import { useResumePreview } from '@/components/common/resume_previewer_context';
 import type { ATSScore, ImprovedResult } from '@/components/common/resume_previewer_context';
 import type { ResumeData } from '@/components/dashboard/resume-component';
 import {
   uploadJobDescriptions,
+  importJobOfferUrl,
   previewImproveResume,
   prepareHeavy,
   type HeavyPreparation,
@@ -28,7 +29,6 @@ import {
   type ResumeListItem,
 } from '@/lib/api/resume';
 import { newProgressId, subscribeToProgress } from '@/lib/api/progress';
-import type { WritingReport } from '@/lib/api/writing';
 import { keywordInText, resumeKeywordText } from '@/lib/utils/keyword-matcher';
 import {
   DEFAULT_TAILOR_LENGTH,
@@ -55,7 +55,6 @@ import {
   MAX_FORCED_KEYWORDS,
 } from '@/components/tailor/keyword-forcing-panel';
 import { TailorProgress } from '@/components/tailor/tailor-progress';
-import { WritingScoreCard } from '@/components/tailor/writing-score-card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useOperationOwner } from '@/hooks/use-operation-owner';
 import { cn } from '@/lib/utils';
@@ -72,6 +71,11 @@ export default function TailorPage() {
   const countedResumes = useRef(new Set<string>());
   const confirmationBusy = useRef(false);
   const [jobDescription, setJobDescription] = useState('');
+  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
+  const [createdResumeId, setCreatedResumeId] = useState<string | null>(null);
+  const [jobOfferUrl, setJobOfferUrl] = useState('');
+  const [isImportingOffer, setIsImportingOffer] = useState(false);
+  const [offerImported, setOfferImported] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [masterResumeId, setMasterResumeId] = useState<string | null>(null);
@@ -99,9 +103,6 @@ export default function TailorPage() {
   const [atsTemplate, setAtsTemplate] = useState<TemplateType | undefined>(undefined);
   // ATS score before the last keyword apply; the card shows it as "was".
   const [atsPrevious, setAtsPrevious] = useState<number | undefined>(undefined);
-  // Writing critique of the last preview, and the resume its paths point into.
-  const [writingResult, setWritingResult] = useState<WritingReport | null>(null);
-  const [writingResume, setWritingResume] = useState<ResumeData | null>(null);
   // Live stage of the running preview (null until the first update).
   const [progressStage, setProgressStage] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -152,7 +153,6 @@ export default function TailorPage() {
   }, []);
 
   const router = useRouter();
-  const { setImprovedData } = useResumePreview();
   const {
     status: systemStatus,
     isLoading: statusLoading,
@@ -278,7 +278,22 @@ export default function TailorPage() {
       if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
         throw new Error('Preview expired');
       }
-      confirmed = await confirmImproveResume(buildConfirmPayload(result));
+      const payload = buildConfirmPayload(result);
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          confirmed = await confirmImproveResume(payload);
+          break;
+        } catch (failure) {
+          const confirmationBusy =
+            failure instanceof Error &&
+            /confirmation is already in progress|confirmation ownership expired/i.test(
+              failure.message
+            );
+          if (!confirmationBusy || attempt >= 4) throw failure;
+          await new Promise((resolve) => setTimeout(resolve, 1200));
+          if (!isCurrent(token)) return;
+        }
+      }
       // Acknowledgement is durable even if a later client effect fails.
       confirmedResponses.current.set(result, confirmed);
     }
@@ -289,13 +304,21 @@ export default function TailorPage() {
       incrementImprovements();
       incrementResumes();
     }
-    setImprovedData(confirmed);
-    router.push(newResumeId ? `/builder?id=${encodeURIComponent(newResumeId)}` : '/builder');
+    if (newResumeId) {
+      setCreatedResumeId(newResumeId);
+      setCurrentStep(3);
+    }
   };
 
   const offerFreshPreview = (failure: unknown): boolean => {
-    if (!(failure instanceof Error) || !/preview expired|status (400|409)\b/i.test(failure.message))
-      return false;
+    if (!(failure instanceof Error)) return false;
+    const message = failure.message.toLowerCase();
+    const previewIsStale =
+      message.includes('preview expired') ||
+      message.includes('preview belongs to different inputs') ||
+      message.includes('resume or job description changed') ||
+      message.includes('confirmed resume was deleted');
+    if (!previewIsStale) return false;
     invalidate();
     confirmationBusy.current = false;
     missingDiffConfirmInFlight.current = false;
@@ -303,6 +326,7 @@ export default function TailorPage() {
     setIsLoading(false);
     setShowDiffModal(false);
     setShowMissingDiffDialog(false);
+    setCurrentStep(2);
     setPendingResult(null);
     setMissingDiffResult(null);
     setDiffConfirmError(null);
@@ -328,8 +352,8 @@ export default function TailorPage() {
     skipAnswers = false
   ) => {
     setAtsResult(null);
-    setWritingResult(null);
-    setWritingResume(null);
+    setCreatedResumeId(null);
+    setError(null);
     resetKeywordState();
     setProgressStage(null);
     setIsGenerating(true);
@@ -386,9 +410,12 @@ export default function TailorPage() {
         console.warn('Diff data missing for tailor preview; requesting user confirmation.');
         setDiffConfirmError(null);
         setPendingResult(null);
+        setAtsResult(result.data.ats_score ?? null);
+        setAtsTemplate(templateSettings.template);
         setShowDiffModal(false);
         setMissingDiffError(null);
         setMissingDiffResult(result);
+        setCurrentStep(2);
         setShowMissingDiffDialog(true);
         return;
       }
@@ -399,9 +426,8 @@ export default function TailorPage() {
       setPendingResult(result);
       setAtsResult(result.data.ats_score ?? null);
       setAtsTemplate(templateSettings.template);
-      setWritingResult(result.data.writing ?? null);
-      setWritingResume((result.data.resume_preview as ResumeData) ?? null);
-      setShowDiffModal(true);
+      setCurrentStep(2);
+      setShowDiffModal(false);
     } catch (err) {
       if (!isCurrent(token)) return;
       console.error(err);
@@ -465,15 +491,6 @@ export default function TailorPage() {
       }
       setAtsPrevious(atsResult?.overall_score);
       setAtsResult(next.data.ats_score ?? null);
-      if (next.data.writing) {
-        setWritingResult({
-          ...next.data.writing,
-          critic_notes: writingResult?.critic_notes ?? [],
-          rewritten_paths: writingResult?.rewritten_paths ?? [],
-          rejected_rewrites: writingResult?.rejected_rewrites ?? 0,
-        });
-      }
-      setWritingResume((next.data.resume_preview as ResumeData) ?? null);
       // Earlier applications stay listed: their keywords are still in the resume.
       const latest = next.data.keyword_placements ?? [];
       const earlier = (current.data.keyword_placements ?? []).filter(
@@ -518,6 +535,28 @@ export default function TailorPage() {
     }
   };
 
+  const handleImportOfferUrl = async () => {
+    const url = jobOfferUrl.trim();
+    if (!url || isImportingOffer || isLoading) return;
+    setIsImportingOffer(true);
+    setError(null);
+    setOfferImported(false);
+    try {
+      const imported = await importJobOfferUrl(url);
+      if (!imported.job_description.trim()) {
+        throw new Error(t('queue.errors.importFailed'));
+      }
+      setJobDescription(imported.job_description);
+      setHeavyPreparation(null);
+      setOfferImported(true);
+    } catch (err) {
+      console.error('Failed to import job offer URL', err);
+      setError(err instanceof Error && err.message ? err.message : t('queue.errors.importFailed'));
+    } finally {
+      setIsImportingOffer(false);
+    }
+  };
+
   // User confirms changes
   const handleConfirmChanges = async () => {
     if (!pendingResult || confirmationBusy.current || keywordBusy) return;
@@ -557,6 +596,7 @@ export default function TailorPage() {
     confirmationBusy.current = false;
     setIsConfirming(false);
     setShowDiffModal(false);
+    setCurrentStep(2);
     setPendingResult(null);
     setDiffConfirmError(null);
     setShowRegenerateDialog(true);
@@ -569,12 +609,14 @@ export default function TailorPage() {
     confirmationBusy.current = false;
     setIsConfirming(false);
     setShowDiffModal(false);
+    setCurrentStep(2);
     setPendingResult(null);
     setDiffConfirmError(null);
   };
 
   const handleCloseMissingDiffDialog = () => {
     invalidate();
+    setCurrentStep(2);
     setIsLoading(false);
     setShowMissingDiffDialog(false);
     setMissingDiffResult(null);
@@ -594,6 +636,7 @@ export default function TailorPage() {
       await confirmAndNavigate(missingDiffResult, token);
       if (!isCurrent(token)) return;
       handleCloseMissingDiffDialog();
+      setCurrentStep(3);
     } catch (err) {
       if (!isCurrent(token)) return;
       console.error(err);
@@ -611,6 +654,7 @@ export default function TailorPage() {
 
   const handleRegenerateConfirm = async () => {
     setShowRegenerateDialog(false);
+    setCurrentStep(1);
     const trimmedDescription = jobDescription.trim();
     if (!trimmedDescription || !masterResumeId) return;
     const validationError = getGenerateValidationError(trimmedDescription);
@@ -643,7 +687,7 @@ export default function TailorPage() {
 
   return (
     <PageFrame
-      width="narrow"
+      width={currentStep === 1 ? 'narrow' : 'wide'}
       className="my-auto"
     >
       <PageHeader className="p-6 md:p-6">
@@ -663,302 +707,411 @@ export default function TailorPage() {
         className="grid grid-cols-1 divide-y divide-line border-b border-line px-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
       >
         {STEP_KEYS.map((key, index) => {
-          const current = index === 0;
+          const step = (index + 1) as 1 | 2 | 3;
+          const current = currentStep === step;
+          const available =
+            step === 1 ||
+            (step === 2 && Boolean(atsResult)) ||
+            (step === 3 && Boolean(pendingResult || missingDiffResult || createdResumeId));
           return (
             <li
               key={key}
               aria-current={current ? 'step' : undefined}
               className="flex items-center gap-3 py-2 sm:px-4 sm:first:pl-0 sm:last:pr-0"
             >
-              <span
-                className={cn(
-                  'flex size-6 shrink-0 items-center justify-center border border-line font-mono text-xs font-bold tabular-nums',
-                  current ? 'bg-primary text-on-accent' : 'text-ink'
-                )}
+              <button
+                type="button"
+                disabled={!available || isLoading || isConfirming || keywordBusy}
+                onClick={() => {
+                  if (step === 1) setCurrentStep(1);
+                  if (step === 2) setCurrentStep(2);
+                  if (step === 3) {
+                    setCurrentStep(3);
+                    if (missingDiffResult) setShowMissingDiffDialog(true);
+                    else if (pendingResult) setShowDiffModal(true);
+                  }
+                }}
+                className="flex items-center gap-3 text-left disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                {index + 1}
-              </span>
-              <span
-                className={cn(
-                  'font-mono text-xs uppercase tracking-wider',
-                  current ? 'font-bold text-ink' : 'text-steel'
-                )}
-              >
-                {t(key)}
-              </span>
+                <span
+                  className={cn(
+                    'flex size-6 shrink-0 items-center justify-center border border-line font-mono text-xs font-bold tabular-nums',
+                    current ? 'bg-primary text-on-accent' : 'text-ink'
+                  )}
+                >
+                  {index + 1}
+                </span>
+                <span
+                  className={cn(
+                    'font-mono text-xs uppercase tracking-wider',
+                    current ? 'font-bold text-ink' : 'text-steel'
+                  )}
+                >
+                  {t(key)}
+                </span>
+              </button>
             </li>
           );
         })}
       </ol>
 
       <div className="p-6">
-        <div className="space-y-3">
-          {agentMode && (
-            <Alert tone="info" title={t('agentPrompt.modeTitle')}>
-              {t('agentPrompt.tailorPageMessage')}
-            </Alert>
-          )}
-
-          {/* LLM Not Configured Warning */}
-          {!statusLoading && !isLlmConfigured && !agentMode && (
-            <LlmSetupAlert
-              titleKey="tailor.setupRequiredTitle"
-              messageKey="tailor.noApiKeyMessage"
-              actionKey="tailor.configureApiKey"
-            />
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            {masters.length > 1 ? (
-              <Dropdown
-                label={t('tailor.selectResume')}
-                description={t('tailor.selectResumeDescription')}
-                options={masters.map((m) => ({ id: m.resume_id, label: masterLabel(m) }))}
-                value={masterResumeId ?? ''}
-                onChange={(value) => {
-                  setMasterResumeId(value);
-                  setHeavyPreparation(null);
-                }}
-                disabled={isLoading || promptLoading || showDiffModal}
-              />
-            ) : (
-              (masters.length === 1 || !masterResumeId) && (
-                <div className="space-y-1">
-                  <span className={cn('block', labelClass)}>{t('tailor.tailoringLabel')}</span>
-                  <p className="text-sm text-ink-soft">{t('tailor.selectResumeDescription')}</p>
-                  <p className="flex min-h-10 items-center font-mono text-sm font-bold break-words text-ink">
-                    {masters.length === 1 ? masterLabel(masters[0]) : t('common.loading')}
-                  </p>
-                </div>
-              )
+        {currentStep === 1 && (
+          <div className="space-y-3">
+            {agentMode && (
+              <Alert tone="info" title={t('agentPrompt.modeTitle')}>
+                {t('agentPrompt.tailorPageMessage')}
+              </Alert>
             )}
 
-            <Dropdown
-              options={
-                promptOptions.length > 0
-                  ? promptOptions.map((opt) => ({
-                      id: opt.id,
-                      label: t(`tailor.promptOptions.${opt.id}.label`),
-                      description: t(`tailor.promptOptions.${opt.id}.description`),
-                    }))
-                  : [
-                      {
-                        id: 'nudge',
-                        label: t('tailor.promptOptions.nudge.label'),
-                        description: t('tailor.promptOptions.nudge.description'),
-                      },
-                      {
-                        id: 'keywords',
-                        label: t('tailor.promptOptions.keywords.label'),
-                        description: t('tailor.promptOptions.keywords.description'),
-                      },
-                      {
-                        id: 'full',
-                        label: t('tailor.promptOptions.full.label'),
-                        description: t('tailor.promptOptions.full.description'),
-                      },
-                      {
-                        id: 'heavy',
-                        label: t('tailor.promptOptions.heavy.label'),
-                        description: t('tailor.promptOptions.heavy.description'),
-                      },
-                    ]
-              }
-              value={selectedPromptId}
-              onChange={(value) => {
-                hasUserSelectedPrompt.current = true;
-                setSelectedPromptId(value);
-                setHeavyPreparation(null);
-              }}
-              label={t('tailor.promptLabel')}
-              description={t('tailor.promptDescription')}
-              disabled={isLoading || promptLoading}
-            />
-          </div>
+            {/* LLM Not Configured Warning */}
+            {!statusLoading && !isLlmConfigured && !agentMode && (
+              <LlmSetupAlert
+                titleKey="tailor.setupRequiredTitle"
+                messageKey="tailor.noApiKeyMessage"
+                actionKey="tailor.configureApiKey"
+              />
+            )}
 
-          <FadePresence show={selectedPromptId === 'heavy'}>
-            <Alert tone="warning">{t('tailor.heavyWarning')}</Alert>
-          </FadePresence>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {masters.length > 1 ? (
+                <Dropdown
+                  label={t('tailor.selectResume')}
+                  description={t('tailor.selectResumeDescription')}
+                  options={masters.map((m) => ({ id: m.resume_id, label: masterLabel(m) }))}
+                  value={masterResumeId ?? ''}
+                  onChange={(value) => {
+                    setMasterResumeId(value);
+                    setHeavyPreparation(null);
+                  }}
+                  disabled={isLoading || promptLoading || showDiffModal}
+                />
+              ) : (
+                (masters.length === 1 || !masterResumeId) && (
+                  <div className="space-y-1">
+                    <span className={cn('block', labelClass)}>{t('tailor.tailoringLabel')}</span>
+                    <p className="text-sm text-ink-soft">{t('tailor.selectResumeDescription')}</p>
+                    <p className="flex min-h-10 items-center font-mono text-sm font-bold break-words text-ink">
+                      {masters.length === 1 ? masterLabel(masters[0]) : t('common.loading')}
+                    </p>
+                  </div>
+                )
+              )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Dropdown
-              options={TAILOR_PAGE_LIMITS.map((limit) => ({
-                id: String(limit ?? 'none'),
-                label: t(`tailor.length.pageLimitOptions.${limit ?? 'none'}`),
-              }))}
-              value={String(tailorLength.maxPages ?? 'none')}
-              onChange={(value) =>
-                updateTailorLength({
-                  maxPages: (value === 'none' ? null : Number(value)) as TailorPageLimit,
-                })
-              }
-              label={t('tailor.length.pageLimitLabel')}
-              description={t('tailor.length.pageLimitDescription')}
-              disabled={isLoading}
-            />
-            <Dropdown
-              options={TAILOR_BULLET_CAPS.map((cap) => ({
-                id: String(cap ?? 'all'),
-                label: t(`tailor.length.bulletOptions.${cap ?? 'all'}`),
-              }))}
-              value={String(tailorLength.maxBulletsPerEntry ?? 'all')}
-              onChange={(value) =>
-                updateTailorLength({
-                  maxBulletsPerEntry: (value === 'all' ? null : Number(value)) as TailorBulletCap,
-                })
-              }
-              label={t('tailor.length.bulletsLabel')}
-              description={t('tailor.length.bulletsDescription')}
-              disabled={isLoading}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="job-description">{t('tailor.pasteJobDescription')}</Label>
-            <div className="relative">
-              <Textarea
-                id="job-description"
-                aria-describedby="job-description-hint"
-                placeholder={t('tailor.jobDescriptionPlaceholder')}
-                className="min-h-48 resize-none p-4 pb-8"
-                value={jobDescription}
-                onChange={(e) => {
-                  setJobDescription(e.target.value);
+              <Dropdown
+                options={
+                  promptOptions.length > 0
+                    ? promptOptions.map((opt) => ({
+                        id: opt.id,
+                        label: t(`tailor.promptOptions.${opt.id}.label`),
+                        description: t(`tailor.promptOptions.${opt.id}.description`),
+                      }))
+                    : [
+                        {
+                          id: 'nudge',
+                          label: t('tailor.promptOptions.nudge.label'),
+                          description: t('tailor.promptOptions.nudge.description'),
+                        },
+                        {
+                          id: 'keywords',
+                          label: t('tailor.promptOptions.keywords.label'),
+                          description: t('tailor.promptOptions.keywords.description'),
+                        },
+                        {
+                          id: 'full',
+                          label: t('tailor.promptOptions.full.label'),
+                          description: t('tailor.promptOptions.full.description'),
+                        },
+                        {
+                          id: 'heavy',
+                          label: t('tailor.promptOptions.heavy.label'),
+                          description: t('tailor.promptOptions.heavy.description'),
+                        },
+                      ]
+                }
+                value={selectedPromptId}
+                onChange={(value) => {
+                  hasUserSelectedPrompt.current = true;
+                  setSelectedPromptId(value);
                   setHeavyPreparation(null);
                 }}
-                onKeyDown={handleTextareaKeyDown}
+                label={t('tailor.promptLabel')}
+                description={t('tailor.promptDescription')}
+                disabled={isLoading || promptLoading}
+              />
+            </div>
+
+            <FadePresence show={selectedPromptId === 'heavy'}>
+              <Alert tone="warning">{t('tailor.heavyWarning')}</Alert>
+            </FadePresence>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Dropdown
+                options={TAILOR_PAGE_LIMITS.map((limit) => ({
+                  id: String(limit ?? 'none'),
+                  label: t(`tailor.length.pageLimitOptions.${limit ?? 'none'}`),
+                }))}
+                value={String(tailorLength.maxPages ?? 'none')}
+                onChange={(value) =>
+                  updateTailorLength({
+                    maxPages: (value === 'none' ? null : Number(value)) as TailorPageLimit,
+                  })
+                }
+                label={t('tailor.length.pageLimitLabel')}
+                description={t('tailor.length.pageLimitDescription')}
                 disabled={isLoading}
               />
-              <div className="absolute bottom-2 right-2 font-mono text-xs tabular-nums text-steel pointer-events-none">
-                {t('tailor.charactersCount', { count: jobDescription.length })}
-              </div>
+              <Dropdown
+                options={TAILOR_BULLET_CAPS.map((cap) => ({
+                  id: String(cap ?? 'all'),
+                  label: t(`tailor.length.bulletOptions.${cap ?? 'all'}`),
+                }))}
+                value={String(tailorLength.maxBulletsPerEntry ?? 'all')}
+                onChange={(value) =>
+                  updateTailorLength({
+                    maxBulletsPerEntry: (value === 'all' ? null : Number(value)) as TailorBulletCap,
+                  })
+                }
+                label={t('tailor.length.bulletsLabel')}
+                description={t('tailor.length.bulletsDescription')}
+                disabled={isLoading}
+              />
             </div>
-            <p id="job-description-hint" className="text-sm text-ink-soft">
-              {t('tailor.jobDescriptionHint')}
-            </p>
-          </div>
 
-          <FadePresence show={!!error}>
-            <Alert tone="error">{error}</Alert>
-          </FadePresence>
-
-          {heavyPreparation && selectedPromptId === 'heavy' && (
-            <section
-              className="space-y-4 border-2 border-line p-4"
-              aria-label={t('tailor.heavyQuestionsTitle')}
-            >
-              <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
-              <p className="text-sm text-ink-soft">{t('tailor.heavyQuestionsHelp')}</p>
-              {heavyPreparation.questions.map((question) => (
-                <div key={question.id} className="space-y-2 border border-line p-3">
-                  <p className="text-sm font-medium">{question.question}</p>
-                  <div className="flex flex-wrap gap-3" role="group" aria-label={question.question}>
-                    {(['used', 'basic', 'none'] as const).map((level) => (
-                      <Button
-                        key={level}
-                        type="button"
-                        size="sm"
-                        variant={heavyAnswers[question.id]?.level === level ? 'default' : 'outline'}
-                        aria-pressed={heavyAnswers[question.id]?.level === level}
-                        onClick={() =>
-                          setHeavyAnswers((current) => ({
-                            ...current,
-                            [question.id]: { level, context: current[question.id]?.context ?? '' },
-                          }))
-                        }
-                        disabled={isLoading}
-                      >
-                        {t(
-                          `tailor.heavyChoice${level === 'used' ? 'Used' : level === 'basic' ? 'Basic' : 'None'}`
-                        )}
-                      </Button>
-                    ))}
-                  </div>
-                  {heavyAnswers[question.id]?.level &&
-                    heavyAnswers[question.id].level !== 'none' && (
-                      <Textarea
-                        aria-label={t('tailor.heavyContext')}
-                        placeholder={t('tailor.heavyContext')}
-                        className="min-h-12"
-                        maxLength={240}
-                        value={heavyAnswers[question.id]?.context ?? ''}
-                        onChange={(event) =>
-                          setHeavyAnswers((current) => ({
-                            ...current,
-                            [question.id]: { ...current[question.id], context: event.target.value },
-                          }))
-                        }
-                        onKeyDown={handleTextareaKeyDown}
-                        disabled={isLoading}
-                      />
-                    )}
-                </div>
-              ))}
-              <div className="flex flex-wrap gap-3">
-                <Button onClick={() => handleHeavyContinue(false)} disabled={isLoading}>
-                  {t('tailor.heavyContinue')}
-                </Button>
+            <div className="space-y-2">
+              <Label htmlFor="tailor-job-url">{t('queue.form.jobUrlLabel')}</Label>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Input
+                  id="tailor-job-url"
+                  type="url"
+                  placeholder={t('queue.form.jobUrlPlaceholder')}
+                  value={jobOfferUrl}
+                  onChange={(event) => {
+                    setJobOfferUrl(event.target.value);
+                    setOfferImported(false);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      void handleImportOfferUrl();
+                    }
+                  }}
+                  disabled={isLoading || isImportingOffer}
+                  aria-describedby="tailor-job-url-hint"
+                />
                 <Button
+                  type="button"
                   variant="outline"
-                  onClick={() => handleHeavyContinue(true)}
-                  disabled={isLoading}
+                  onClick={() => void handleImportOfferUrl()}
+                  disabled={isLoading || isImportingOffer || !jobOfferUrl.trim()}
                 >
-                  {t('tailor.heavySkip')}
+                  {isImportingOffer ? (
+                    <>
+                      <SpinnerGap className="animate-spin" aria-hidden="true" />
+                      {t('queue.form.importingUrl')}
+                    </>
+                  ) : (
+                    t('queue.form.importUrl')
+                  )}
                 </Button>
               </div>
-            </section>
-          )}
+              <p id="tailor-job-url-hint" className="text-sm text-ink-soft">
+                {t('tailor.offerUrlHint')}
+              </p>
+              {offerImported && (
+                <p role="status" className="text-sm text-primary">
+                  {t('tailor.offerImported')}
+                </p>
+              )}
+            </div>
 
-          <Button
-            size="lg"
-            onClick={agentMode ? () => setShowAgentPrompt(true) : handleGenerate}
-            disabled={
-              isLoading ||
-              statusLoading ||
-              !jobDescription.trim() ||
-              !(isLlmConfigured || agentMode) ||
-              !masterResumeId ||
-              Boolean(heavyPreparation)
-            }
-            className="w-full"
-          >
-            {isLoading ? (
-              <>
-                <SpinnerGap className="w-5 h-5 animate-spin" />
-                {t('common.processing')}
-                {elapsed > 0 && <span className="text-xs tabular-nums">{elapsed}s</span>}
-              </>
-            ) : statusLoading ? (
-              <>
-                <SpinnerGap className="w-5 h-5 animate-spin" />
-                {t('common.checking')}
-              </>
-            ) : agentMode ? (
-              t('agentPrompt.getPrompt')
-            ) : !isLlmConfigured ? (
-              t('tailor.configureApiKeyFirst')
-            ) : (
-              t('tailor.generateTailored')
+            <div className="space-y-2">
+              <Label htmlFor="job-description">{t('tailor.pasteJobDescription')}</Label>
+              <div className="relative">
+                <Textarea
+                  id="job-description"
+                  aria-describedby="job-description-hint"
+                  placeholder={t('tailor.jobDescriptionPlaceholder')}
+                  className="min-h-48 resize-none p-4 pb-8"
+                  value={jobDescription}
+                  onChange={(e) => {
+                    setJobDescription(e.target.value);
+                    setOfferImported(false);
+                    setHeavyPreparation(null);
+                  }}
+                  onKeyDown={handleTextareaKeyDown}
+                  disabled={isLoading}
+                />
+                <div className="absolute bottom-2 right-2 font-mono text-xs tabular-nums text-steel pointer-events-none">
+                  {t('tailor.charactersCount', { count: jobDescription.length })}
+                </div>
+              </div>
+              <p id="job-description-hint" className="text-sm text-ink-soft">
+                {t('tailor.jobDescriptionHint')}
+              </p>
+            </div>
+
+            <FadePresence show={!!error}>
+              <Alert tone="error">{error}</Alert>
+            </FadePresence>
+
+            {heavyPreparation && selectedPromptId === 'heavy' && (
+              <section
+                className="space-y-4 border-2 border-line p-4"
+                aria-label={t('tailor.heavyQuestionsTitle')}
+              >
+                <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
+                <p className="text-sm text-ink-soft">{t('tailor.heavyQuestionsHelp')}</p>
+                {heavyPreparation.questions.map((question) => (
+                  <div key={question.id} className="space-y-2 border border-line p-3">
+                    <p className="text-sm font-medium">{question.question}</p>
+                    <div
+                      className="flex flex-wrap gap-3"
+                      role="group"
+                      aria-label={question.question}
+                    >
+                      {(['used', 'basic', 'none'] as const).map((level) => (
+                        <Button
+                          key={level}
+                          type="button"
+                          size="sm"
+                          variant={
+                            heavyAnswers[question.id]?.level === level ? 'default' : 'outline'
+                          }
+                          aria-pressed={heavyAnswers[question.id]?.level === level}
+                          onClick={() =>
+                            setHeavyAnswers((current) => ({
+                              ...current,
+                              [question.id]: {
+                                level,
+                                context: current[question.id]?.context ?? '',
+                              },
+                            }))
+                          }
+                          disabled={isLoading}
+                        >
+                          {t(
+                            `tailor.heavyChoice${level === 'used' ? 'Used' : level === 'basic' ? 'Basic' : 'None'}`
+                          )}
+                        </Button>
+                      ))}
+                    </div>
+                    {heavyAnswers[question.id]?.level &&
+                      heavyAnswers[question.id].level !== 'none' && (
+                        <Textarea
+                          aria-label={t('tailor.heavyContext')}
+                          placeholder={t('tailor.heavyContext')}
+                          className="min-h-12"
+                          maxLength={240}
+                          value={heavyAnswers[question.id]?.context ?? ''}
+                          onChange={(event) =>
+                            setHeavyAnswers((current) => ({
+                              ...current,
+                              [question.id]: {
+                                ...current[question.id],
+                                context: event.target.value,
+                              },
+                            }))
+                          }
+                          onKeyDown={handleTextareaKeyDown}
+                          disabled={isLoading}
+                        />
+                      )}
+                  </div>
+                ))}
+                <div className="flex flex-wrap gap-3">
+                  <Button onClick={() => handleHeavyContinue(false)} disabled={isLoading}>
+                    {t('tailor.heavyContinue')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => handleHeavyContinue(true)}
+                    disabled={isLoading}
+                  >
+                    {t('tailor.heavySkip')}
+                  </Button>
+                </div>
+              </section>
             )}
-          </Button>
 
-          {isGenerating && (
-            <TailorProgress
-              stage={progressStage}
-              elapsed={elapsed}
-              withSelection={
-                tailorLength.maxPages != null || tailorLength.maxBulletsPerEntry != null
+            <Button
+              size="lg"
+              onClick={agentMode ? () => setShowAgentPrompt(true) : handleGenerate}
+              disabled={
+                isLoading ||
+                statusLoading ||
+                !jobDescription.trim() ||
+                !(isLlmConfigured || agentMode) ||
+                !masterResumeId ||
+                Boolean(heavyPreparation)
               }
-              withRewrite={selectedPromptId !== 'nudge' && selectedPromptId !== 'heavy'}
-            />
-          )}
+              className="w-full"
+            >
+              {isLoading ? (
+                <>
+                  <SpinnerGap className="w-5 h-5 animate-spin" />
+                  {t('common.processing')}
+                  {elapsed > 0 && <span className="text-xs tabular-nums">{elapsed}s</span>}
+                </>
+              ) : statusLoading ? (
+                <>
+                  <SpinnerGap className="w-5 h-5 animate-spin" />
+                  {t('common.checking')}
+                </>
+              ) : agentMode ? (
+                t('agentPrompt.getPrompt')
+              ) : !isLlmConfigured ? (
+                t('tailor.configureApiKeyFirst')
+              ) : (
+                t('tailor.generateTailored')
+              )}
+            </Button>
 
-          {/* ATS Score Breakdown: the last preview's score, kept after the diff modal closes */}
-          {atsResult && (
-            <ATSScoreCard atsScore={atsResult} template={atsTemplate} previousScore={atsPrevious} />
+            {isGenerating && (
+              <TailorProgress
+                stage={progressStage}
+                elapsed={elapsed}
+                withSelection={
+                  tailorLength.maxPages != null || tailorLength.maxBulletsPerEntry != null
+                }
+                withRewrite={selectedPromptId !== 'nudge' && selectedPromptId !== 'heavy'}
+              />
+            )}
+          </div>
+        )}
+
+        {currentStep >= 2 &&
+          (atsResult || pendingResult || missingDiffResult || createdResumeId) && (
+            <div className="space-y-4">
+              {atsResult && (
+                <ATSScoreCard
+                  atsScore={atsResult}
+                  template={atsTemplate}
+                  previousScore={atsPrevious}
+                />
+              )}
+              {createdResumeId ? (
+                <Link
+                  href={`/resumes/${encodeURIComponent(createdResumeId)}`}
+                  className={buttonClass({ variant: 'default', size: 'lg', className: 'w-full' })}
+                >
+                  {t('queue.monitor.viewResume')}
+                </Link>
+              ) : pendingResult || missingDiffResult ? (
+                <Button
+                  size="lg"
+                  className="w-full"
+                  onClick={() => {
+                    setCurrentStep(3);
+                    if (missingDiffResult) setShowMissingDiffDialog(true);
+                    else setShowDiffModal(true);
+                  }}
+                >
+                  {t('tailor.steps.review')}
+                </Button>
+              ) : null}
+            </div>
           )}
-          {writingResult && <WritingScoreCard writing={writingResult} resume={writingResume} />}
-        </div>
       </div>
 
       <AgentPromptDialog
