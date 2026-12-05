@@ -69,6 +69,7 @@
   },
   "dashboard": {
     "title": "Tableau de bord",
+    "welcome": "Bonjour",
     "subtitle": "Gérez vos CV et candidatures",
     "myResumes": "Mes CV",
     "noResumes": "Aucun CV pour l'instant",

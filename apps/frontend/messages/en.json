@@ -69,6 +69,7 @@
   },
   "dashboard": {
     "title": "Dashboard",
+    "welcome": "Good to see you",
     "subtitle": "Manage your resumes and job applications",
     "myResumes": "My Resumes",
     "noResumes": "No resumes yet",

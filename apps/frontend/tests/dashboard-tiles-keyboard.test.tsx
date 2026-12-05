@@ -184,6 +184,27 @@ describe('dashboard tiles are keyboard-reachable', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it('shows working navigation and dashboard shortcuts for the CVKA modules', async () => {
+    api.list.mockResolvedValue([]);
+    render(<DashboardPage />);
+
+    expect(await screen.findByRole('heading', { name: 'dashboard.welcome' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'nav.dashboard' })).toHaveAttribute(
+      'href',
+      '/dashboard'
+    );
+    expect(screen.getAllByRole('link', { name: 'nav.tailor' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'nav.applicationTracker' }).length).toBeGreaterThan(
+      0
+    );
+    expect(screen.getAllByRole('link', { name: 'dashboard.createNew' })).toHaveLength(2);
+    for (const link of screen.getAllByRole('link', { name: 'dashboard.createNew' })) {
+      expect(link).toHaveAttribute('href', '/resume-wizard');
+    }
+    expect(screen.getAllByRole('link', { name: 'nav.queue' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: 'nav.settings' }).length).toBeGreaterThan(0);
+  });
+
   it('exposes every resume tile as a link to its viewer, with actions outside the link', async () => {
     api.list.mockResolvedValue([
       { ...row('m1', true), is_default_master: true, title: 'DevRel' },

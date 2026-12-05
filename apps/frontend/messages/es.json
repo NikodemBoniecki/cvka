@@ -69,6 +69,7 @@
   },
   "dashboard": {
     "title": "Panel",
+    "welcome": "Hola",
     "subtitle": "Gestiona tus currículums y solicitudes de empleo",
     "myResumes": "Mis Currículums",
     "noResumes": "Sin currículums aún",

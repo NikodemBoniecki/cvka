@@ -69,6 +69,7 @@
   },
   "dashboard": {
     "title": "ダッシュボード",
+    "welcome": "おかえりなさい",
     "subtitle": "履歴書と求人応募を管理",
     "myResumes": "マイ履歴書",
     "noResumes": "履歴書がありません",

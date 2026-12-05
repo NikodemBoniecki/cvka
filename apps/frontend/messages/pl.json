@@ -69,6 +69,7 @@
   },
   "dashboard": {
     "title": "Panel główny",
+    "welcome": "Dzień dobry",
     "subtitle": "Zarządzaj CV i aplikacjami o pracę",
     "myResumes": "Moje CV",
     "noResumes": "Nie masz jeszcze żadnego CV",

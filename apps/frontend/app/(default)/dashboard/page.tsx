@@ -575,6 +575,10 @@ export default function DashboardPage() {
           </Alert>
         )
       }
+      masterResumeId={masterResumeId}
+      masterResumeTitle={defaultMasterTitle}
+      masterResumeStatus={masterResumeId ? statusDisplay.text : undefined}
+      onCreateResume={openMasterChoice}
     >
       {!emptyWithError && (
         <>

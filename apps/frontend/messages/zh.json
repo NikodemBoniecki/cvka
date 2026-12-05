@@ -69,6 +69,7 @@
   },
   "dashboard": {
     "title": "仪表板",
+    "welcome": "欢迎回来",
     "subtitle": "管理您的简历和求职申请",
     "myResumes": "我的简历",
     "noResumes": "暂无简历",

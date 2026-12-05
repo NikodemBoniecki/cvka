@@ -98,7 +98,7 @@ function SubScoreRow({ label, value }: { label: string; value: number | null }) 
           {value == null ? '—' : `${value.toFixed(1)}%`}
         </span>
       </div>
-      <ScoreBar value={value} />
+      <ScoreBar value={value ?? 0} />
     </div>
   );
 }
@@ -207,7 +207,7 @@ export function ATSScoreCard({ atsScore, template, previousScore }: ATSScoreCard
               : sub_scores[key];
           const labelKey = SUB_SCORE_LABEL_KEYS[key];
           if ((value == null && key !== 'soft_skills_coverage') || !labelKey) return null;
-          return <SubScoreRow key={key} label={t(labelKey)} value={value} />;
+          return <SubScoreRow key={key} label={t(labelKey)} value={value ?? null} />;
         })}
       </div>
       {template && isTwoColumnTemplate(template) && (

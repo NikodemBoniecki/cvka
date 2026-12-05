@@ -69,6 +69,7 @@
   },
   "dashboard": {
     "title": "Painel",
+    "welcome": "Olá",
     "subtitle": "Gerencie seus currículos e candidaturas",
     "myResumes": "Meus Currículos",
     "noResumes": "Nenhum currículo ainda",

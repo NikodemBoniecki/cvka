@@ -69,6 +69,7 @@
   },
   "dashboard": {
     "title": "대시보드",
+    "welcome": "다시 오신 것을 환영합니다",
     "subtitle": "이력서와 지원 현황을 관리하세요",
     "myResumes": "내 이력서",
     "noResumes": "아직 이력서가 없습니다",
