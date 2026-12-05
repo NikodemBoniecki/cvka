@@ -53,3 +53,10 @@ jobs:
             "$DEPLOY_USER@$DEPLOY_HOST" \
             "sudo /usr/local/sbin/deploy-cvka $GITHUB_SHA"
 
+      - name: Verify public deployment
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 3 \
+            --output /dev/null \
+            https://cvka.221studio.pl/api/v1/health
+

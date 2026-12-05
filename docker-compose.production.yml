@@ -1,0 +1,6 @@
+# Production-only settings for cvka.221studio.pl.
+# Keep the data created by the public 3310 instance when switching deployments.
+volumes:
+  resume-data:
+    external: true
+    name: cvka-anonymous_resume-data
