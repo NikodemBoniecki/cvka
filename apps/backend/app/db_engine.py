@@ -1,9 +1,7 @@
-"""Engine plumbing for the SQLAlchemy data layer: SQLite by default, PostgreSQL optional.
+"""Engine plumbing for SQLite by default and optional PostgreSQL schemas.
 
-Every ``Database`` instance owns its own engines (one async for the document
-tables, one sync for the encrypted ``api_keys`` table read on the synchronous
-LLM hot path) built from these factories. Keeping construction here lets tests
-spin up fully isolated engines against a temp-file database or a scratch schema.
+Each ``Database`` keeps one async engine for runtime work. A short-lived sync
+engine is used once to create/upgrade the schema during initialization.
 """
 
 from pathlib import Path
@@ -32,10 +30,9 @@ PG_INIT_LOCK_NAMESPACE = PG_LOCK_NAMESPACE + 1
 def _apply_sqlite_pragmas(dbapi_connection: Any, _connection_record: Any) -> None:
     """Set per-connection SQLite PRAGMAs.
 
-    WAL improves concurrent read/write between the async (doc tables) and sync
-    (api_keys) engines pointed at the same file; ``busy_timeout`` rides out the
-    brief lock contention that creates; ``foreign_keys`` enforces relational
-    integrity (off by default in SQLite).
+    WAL improves concurrent access to the shared file; ``busy_timeout`` rides
+    out brief lock contention; ``foreign_keys`` enforces relational integrity
+    (off by default in SQLite).
     """
     cursor = dbapi_connection.cursor()
     try:
@@ -79,12 +76,7 @@ def make_async_engine(
 def make_sync_engine(
     path: Path | None = None, *, url: str | None = None, schema: str | None = None
 ) -> Engine:
-    """Create the sync engine used for the encrypted api_keys table.
-
-    Key reads happen synchronously (``get_llm_config`` → ``load_config_file`` →
-    ``resolve_api_key``), so a sync engine avoids threading async through
-    ``llm.py``. It points at the same database as the async engine.
-    """
+    """Create a temporary sync engine for one-time schema initialization."""
     if url:
         return create_engine(url, **_postgres_options(schema))
     if path is None:
@@ -120,6 +112,8 @@ def _init_postgres(engine: Engine, schema: str | None) -> None:
         if schema:
             conn.exec_driver_sql(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
         Base.metadata.create_all(conn)
+        # Remove the retired per-provider key store from existing databases.
+        conn.exec_driver_sql("DROP TABLE IF EXISTS api_keys")
         _add_missing_column(conn, Improvement.__table__.c.ats_score, schema)
         _add_missing_column(conn, Improvement.__table__.c.forced_keywords, schema)
         _add_missing_column(conn, Resume.__table__.c.template_settings, schema)
@@ -140,6 +134,8 @@ def init_models_sync(engine: Engine, schema: str | None = None) -> None:
     # ``create_all`` does not ALTER existing SQLite tables. Keep this additive
     # migration idempotent so older local databases can load resumes safely.
     with engine.begin() as conn:
+        # Remove the retired per-provider key store from existing databases.
+        conn.exec_driver_sql("DROP TABLE IF EXISTS api_keys")
         columns = conn.exec_driver_sql("PRAGMA table_info(resumes)").mappings().all()
         existing_columns = {column["name"] for column in columns}
         if columns and "interview_prep" not in existing_columns:

@@ -31,7 +31,6 @@
     "apply": "Apply",
     "selectOption": "Select an option...",
     "unknown": "Unknown",
-    "keysCleared": "API keys cleared successfully",
     "databaseReset": "Database reset successfully",
     "popupBlocked": "Popup blocked. Please allow popups or open this URL manually: {url}",
     "resumeDeleted": "This resume was deleted. Upload or select another resume."
@@ -44,7 +43,7 @@
   },
   "community": {
     "repository": "CVKA on GitHub",
-    "studio": "221 Studio",
+    "studio": "221Studio",
     "follow": "Follow 221 Studio",
     "star": "Star",
     "starOnGithub": "Star on GitHub",
@@ -1044,7 +1043,6 @@
   },
   "settings": {
     "title": "Settings",
-    "subtitle": "Configure your preferences",
     "aiProvider": "AI Provider",
     "aiProviderDescription": "Select your preferred AI provider for resume analysis",
     "apiKey": "API Key",
@@ -1055,19 +1053,12 @@
     "uiLanguage": "UI Language",
     "uiLanguageDescription": "Language for the user interface",
     "languageTitle": "Language",
-    "display": {
-      "title": "Display",
-      "backgroundEffects": "Background effects",
-      "backgroundEffectsDescription": "Animated backgrounds behind pages and while AI is working. Turn off for a plain background."
-    },
     "theme": "Theme",
     "themeDescription": "Choose your preferred color theme",
     "lightMode": "Light",
     "darkMode": "Dark",
     "systemMode": "System",
     "dangerZone": "Danger zone",
-    "clearApiKeys": "Clear API keys",
-    "clearApiKeysDescription": "Removes all stored API keys from the configuration. This action cannot be undone.",
     "resetDatabase": "Reset database",
     "resetDatabaseDescription": "Deletes ALL data including resumes, jobs, and generated content. This action cannot be undone.",
     "llmConfigurationTitle": "LLM configuration",
@@ -1077,7 +1068,7 @@
       "database": "Database",
       "resumes": "Resumes",
       "jobs": "Jobs",
-      "improvements": "Improvements",
+      "jobMatches": "Job Matches",
       "masterResume": "Master Resume"
     },
     "statusValues": {
@@ -1113,68 +1104,11 @@
     },
     "llmConfiguration": {
       "selectedProvider": "SELECTED: {provider}",
-      "providerCategoryApi": "API PROVIDERS",
-      "providerCategorySubscription": "SUBSCRIPTION / SIGN-IN",
-      "providerCategoryOther": "LOCAL AND OTHER",
-      "defaultProviderName": "Default (CVKA)",
-      "defaultProviderShortName": "Default",
-      "defaultProviderNote": "CVKA uses the provider pool configured on this server and switches to the next provider when one is unavailable. Choose a provider that accepts user keys to use your own; OpenRouter uses the server's shared key.",
-      "openrouterSharedKeyNote": "OpenRouter uses the shared API key configured by the service operator as OPENROUTER_API_KEY. Requests and charges use the operator's account; users cannot enter a separate key.",
-      "providerTemporarilyDisabled": "Other providers are temporarily disabled. OpenRouter is active.",
-      "claudeCliNote": "Runs the Claude Code CLI installed and signed in on this machine, so no API key is needed here. Claude Code still sends your prompts to Anthropic through your account.",
-      "claudeCliDefaultModel": "Claude Code default",
-      "claudeCliModelHint": "Each alias runs the newest model in its family. Your Claude plan decides which ones you can use.",
-      "claudeCliName": "Claude subscription (via Claude Code)",
-      "claudeCliShortName": "Claude plan",
-      "claudeCliWarningTitle": "Use at your own risk",
-      "claudeCliWarning": "Anthropic doesn't allow third-party apps to route requests through Claude Free, Pro or Max plans, and this option may count as one. Anthropic can enforce that without notice; for guaranteed access, use an Anthropic API key. CVKA never sees or stores your Claude credentials: it runs your own Claude Code CLI, which you sign in to yourself with `claude auth login`. Requests count toward your Claude plan's usage limits, and Anthropic may draw them from usage credits instead.",
-      "copilotCliName": "GitHub Copilot subscription (via CLI)",
-      "copilotCliShortName": "Copilot plan",
-      "copilotCliNote": "Use the sign-in button below to authorize the GitHub account in your browser. CVKA keeps the CLI session in its persistent container storage; requests use that account’s Copilot limits. No model API key is used.",
-      "cursorCliName": "Cursor subscription (via CLI)",
-      "cursorCliShortName": "Cursor plan",
-      "cursorCliNote": "Use the sign-in button below to authorize your Cursor account in your browser. CVKA keeps the CLI session in its persistent container storage; requests use that account’s Cursor limits. No model API key is used.",
-      "subscriptionCliModelHint": "Use `auto` or a model ID supported by the selected CLI.",
-      "subscriptionCliChecking": "Checking sign-in…",
-      "subscriptionCliNotConnected": "Not connected",
-      "subscriptionCliConnected": "Connected",
-      "subscriptionCliSignIn": "Sign in",
-      "subscriptionCliRestartLogin": "Get a new code",
-      "subscriptionCliSignOut": "Sign out",
-      "subscriptionCliSigningOut": "Signing out…",
-      "subscriptionCliStarting": "Starting sign-in…",
-      "subscriptionCliAwaiting": "Enter the code on GitHub and authorize GitHub Copilot CLI. Then return here and wait for confirmation.",
-      "subscriptionCliOpenLogin": "Open sign-in page",
-      "subscriptionCliDeviceCode": "Device code",
-      "subscriptionCliSignInComplete": "Sign-in complete. You can now use this provider.",
-      "subscriptionCliLoginFailed": "Sign-in could not be completed. Start again.",
-      "subscriptionCliStatusFailed": "Could not check sign-in status.",
-      "communityBuilt": "Community-built feature.",
       "chatgptName": "ChatGPT plan (Sign in with ChatGPT)",
-      "agentShortName": "Coding agent",
-      "agentName": "Your coding agent (Claude Code, Codex, Cursor or Copilot)",
-      "agentNoteTitle": "No API key needed",
-      "agentNote": "Your coding agent does the AI work: it reads your resume and job descriptions, writes tailored versions and saves them here with the cvka command. The app makes no AI calls of its own, so its AI buttons give you a prompt to paste into your agent.",
-      "agentGuideLink": "Agent setup guide",
       "chatgptShortName": "ChatGPT plan",
-      "chatgptWarningTitle": "Preview",
-      "chatgptWarning": "Uses OpenAI Sign in with ChatGPT for open-source apps, currently in preview. It works with ChatGPT Plus and Pro. Requests go from the machine running CVKA directly to OpenAI, and tokens are encrypted on that machine. For a VPS, start the local SSH callback tunnel before signing in. Usage counts toward your ChatGPT plan limits; on Plus, the five-hour limit is shared with your other apps. For guaranteed access, use an OpenAI API key.",
       "modelLabel": "Model",
       "defaultModel": "DEFAULT: {model}",
       "apiKeyLabel": "API Key",
-      "apiKeyOptionalForOllama": "(Optional for Ollama)",
-      "apiKeyOptional": "(Optional)",
-      "apiKeyPlaceholder": "sk-...",
-      "apiKeyNotRequiredPlaceholder": "Not required for local models",
-      "apiKeyOptionalPlaceholder": "Leave blank if your server has no auth",
-      "leaveBlankToKeepExistingKey": "LEAVE BLANK TO KEEP EXISTING KEY",
-      "baseUrlLabel": "Base URL (optional)",
-      "baseUrlPlaceholder": "e.g. https://api.openai.com/v1",
-      "baseUrlDescription": "Override the API base URL to use a proxy/aggregator endpoint. Leave blank to use provider default.",
-      "azureBaseUrlLabel": "Azure AI Foundry endpoint",
-      "azureBaseUrlDescription": "Paste the endpoint from Foundry. GPT deployments can use the service root or /openai/v1/responses; Azure AI Inference models can use the /models endpoint.",
-      "ollamaServerUrl": "Ollama Server URL",
-      "ollamaServerUrlPlaceholder": "http://localhost:11434",
       "reasoningEffortLabel": "Reasoning effort",
       "reasoningEffortAuto": "Auto",
       "reasoningEffortAutoDesc": "Don't send reasoning_effort — default for max compatibility",
@@ -1237,24 +1171,6 @@
       "modelHint": "After you sign in, models come from your ChatGPT account.",
       "connectToSave": "Sign in with ChatGPT to save this provider."
     },
-    "subscriptionRisk": {
-      "claudeCli": {
-        "title": "Use your Claude plan here?",
-        "risk": "Anthropic doesn't allow third-party apps to route requests through Claude Free, Pro or Max plans. CVKA runs your own Claude Code CLI and never sees your credentials, but Anthropic may still treat this as third-party use and can act on your account without notice.",
-        "usage": "Requests count toward your Claude plan's usage limits. This option is community-built and may stop working if Anthropic changes Claude Code or its policy."
-      },
-      "chatgpt": {
-        "title": "Use your ChatGPT plan here?",
-        "risk": "This uses OpenAI's Sign in with ChatGPT for open-source apps. It's a preview, so OpenAI may change or end it. It works with ChatGPT Plus and Pro.",
-        "usage": "Requests count toward your ChatGPT plan's usage limits, which you share with other apps that use your plan. This option is community-built."
-      },
-      "mcpTitle": "Recommended: let your coding agent do the work",
-      "mcpBody": "Already use Claude Code, Codex, Cursor or Copilot? Choose Coding agent instead. Your agent does the AI work in its own app, and CVKA saves, checks and renders the result. No API key needed.",
-      "mcpLink": "Agent setup guide",
-      "alternative": "Prefer guaranteed access? Go back and use an API key or a local model such as Ollama.",
-      "back": "No, take me back",
-      "accept": "Yes, I accept the risk"
-    },
     "contentGeneration": {
       "title": "Content generation",
       "description": "Enable additional content generation during resume tailoring. When enabled, these documents will be automatically generated alongside your tailored resume.",
@@ -1280,29 +1196,14 @@
       "description": "Choose the default prompt used for resume tailoring.",
       "defaultLabel": "Default tailoring prompt"
     },
-    "footer": {
-      "status": {
-        "checking": "Checking...",
-        "ready": "STATUS: READY",
-        "setupRequired": "STATUS: SETUP REQUIRED",
-        "offline": "STATUS: OFFLINE"
-      }
-    },
     "errors": {
       "unableToConnectBackend": "Can't reach the server. Make sure it's running.",
       "apiKeyRequired": "API key is required for the selected provider.",
       "baseUrlRequired": "{provider} requires a Base URL.",
       "unknownProvider": "Unknown provider returned from backend: {provider}",
       "unableToSaveConfiguration": "Unable to save configuration",
-      "failedToClearApiKeys": "Failed to clear API keys. Please try again.",
       "failedToResetDatabase": "Failed to reset database. Please try again.",
       "apiKeyRequiredForEndpoint": "Enter the API key again to use it with this Base URL or provider."
-    },
-    "apiKeys": {
-      "savedTitle": "Saved API Keys",
-      "deleteAria": "Delete {provider} key",
-      "deleteConfirmTitle": "Delete API key?",
-      "deleteConfirmDescription": "Remove the saved {provider} API key? You can add it again later."
     }
   },
   "resumeViewer": {
@@ -1464,8 +1365,6 @@
     "keepResumeCancelLabel": "Keep Resume",
     "discardChanges": "Discard unsaved changes?",
     "discardChangesDescription": "You'll lose any work that hasn't been saved.",
-    "clearApiKeys": "Clear All API Keys?",
-    "clearApiKeysDescription": "You'll need to re-enter them before using AI features again.",
     "resetDatabase": "Reset everything and start over?",
     "resetDatabaseDescription": "This permanently deletes every resume, job description, and generated document."
   },

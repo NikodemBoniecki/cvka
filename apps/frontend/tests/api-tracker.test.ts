@@ -6,23 +6,8 @@ import {
   deleteApplication,
   updateApplication,
 } from '@/lib/api/tracker';
-import { llmProviderToKeyProvider } from '@/lib/api/config';
 
-/**
- * Tracker API client contracts: the wrappers must hit the right method/URL and
- * send the right payloads, and the provider-axis mapping (used by the Settings
- * key store) must mirror the backend `_PROVIDER_KEY_MAP`.
- */
-
-describe('llmProviderToKeyProvider', () => {
-  it('maps gemini to the google key-store slot and passes others through', () => {
-    expect(llmProviderToKeyProvider('gemini')).toBe('google');
-    expect(llmProviderToKeyProvider('openai')).toBe('openai');
-    expect(llmProviderToKeyProvider('anthropic')).toBe('anthropic');
-    expect(llmProviderToKeyProvider('openai_compatible')).toBe('openai_compatible');
-    expect(llmProviderToKeyProvider('ollama')).toBe('ollama');
-  });
-});
+/** Tracker API client contracts for application tracking. */
 
 describe('tracker API client', () => {
   let fetchMock: ReturnType<typeof vi.fn>;

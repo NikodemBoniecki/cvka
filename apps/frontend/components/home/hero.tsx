@@ -4,18 +4,14 @@ import React from 'react';
 import Link from 'next/link';
 import { CommunityLinks } from '@/components/common/community-links';
 import { CvkaWordmark } from '@/components/common/cvka-wordmark';
-import { BackgroundEffect } from '@/components/effects/background-effect';
 import { buttonClass } from '@/components/ui/button';
-import { useBlockDissolveNavigate } from '@/lib/effects/use-block-dissolve-navigate';
 import { useTranslations } from '@/lib/i18n';
 
 export default function Hero() {
   const { t } = useTranslations();
-  const dashboardLink = useBlockDissolveNavigate();
 
   return (
     <section className="relative isolate h-screen w-full bg-canvas">
-      <BackgroundEffect effect="none" />
       <div className="relative z-10 flex h-full w-full flex-col items-center justify-center bg-canvas text-primary">
         <h1 className="hero-enter mb-12 text-center selection:bg-primary selection:text-on-accent">
           <CvkaWordmark size="large" />
@@ -41,9 +37,6 @@ export default function Hero() {
           <Link
             href="/dashboard"
             className={buttonClass({ size: 'lg' })}
-            onClick={dashboardLink.onClick}
-            onMouseEnter={dashboardLink.prepare}
-            onFocus={dashboardLink.prepare}
           >
             {t('home.launchApp')}
           </Link>

@@ -4,10 +4,9 @@ This is a behavior-preserving replacement for the original TinyDB wrapper. The
 ``Database`` facade keeps the same method names/signatures and returns **plain
 dicts** (never ORM rows), so the ~50 call sites only needed ``await`` added.
 
-Two engines back one database:
-- an **async** engine (``aiosqlite`` / ``psycopg``) for the document tables and applications;
-- a **sync** engine for the encrypted ``api_keys`` table, which is read on the
-  synchronous LLM hot path (``get_llm_config`` → ``resolve_api_key``).
+The async engine handles the app's active document and application data. A
+short-lived sync engine creates/upgrades the schema at startup and is disposed
+immediately; retired provider API keys are no longer loaded by runtime code.
 """
 
 import copy
@@ -24,7 +23,6 @@ from uuid import uuid4
 from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
 from app.db_engine import (
@@ -35,7 +33,6 @@ from app.db_engine import (
 )
 from app.db_url import validate_schema_name
 from app.models import (
-    ApiKey,
     Application,
     Improvement,
     Job,
@@ -150,8 +147,6 @@ class Database:
         self.lock_timeout_ms = WRITE_LOCK_TIMEOUT_MS
         self._async_engine = None
         self._async_session_factory: async_sessionmaker[AsyncSession] | None = None
-        self._sync_engine = None
-        self._sync_session_factory: sessionmaker[Session] | None = None
         self._initialized = False
 
     # -- engine / session plumbing ------------------------------------------
@@ -159,18 +154,17 @@ class Database:
     def _ensure_initialized(self) -> None:
         """Create engines and tables once (idempotent).
 
-        Tables are created via the **sync** engine so both the sync (api_keys)
-        and async (docs) paths see them immediately, without needing an event
-        loop. Both engines point at the same database.
+        Tables are created with a temporary sync engine. Only the async engine
+        stays open for normal app work.
         """
         if self._initialized:
             return
         target = {"url": self.url, "schema": self.schema}
-        self._sync_engine = make_sync_engine(self.db_path, **target)
-        self._sync_session_factory = sessionmaker(
-            self._sync_engine, expire_on_commit=False
-        )
-        init_models_sync(self._sync_engine, self.schema)
+        sync_engine = make_sync_engine(self.db_path, **target)
+        try:
+            init_models_sync(sync_engine, self.schema)
+        finally:
+            sync_engine.dispose()
         self._async_engine = make_async_engine(self.db_path, **target)
         self._async_session_factory = async_sessionmaker(
             self._async_engine, expire_on_commit=False
@@ -205,31 +199,12 @@ class Database:
                     await session.execute(statement)
                 yield session
 
-    @property
-    def _sync(self) -> sessionmaker[Session]:
-        self._ensure_initialized()
-        assert self._sync_session_factory is not None
-        return self._sync_session_factory
-
-    @contextmanager
-    def _sync_write_session(self) -> Iterator[Session]:
-        """Reserve a synchronous key-store writer with the same busy contract."""
-        with _translate_write_errors():
-            with self._sync() as session:
-                for statement in self._write_lock():
-                    session.execute(statement)
-                yield session
-
     async def close(self) -> None:
         """Dispose engines and release file handles."""
         if self._async_engine is not None:
             await self._async_engine.dispose()
             self._async_engine = None
             self._async_session_factory = None
-        if self._sync_engine is not None:
-            self._sync_engine.dispose()
-            self._sync_engine = None
-            self._sync_session_factory = None
         self._initialized = False
 
     # -- row -> dict converters ---------------------------------------------
@@ -1504,57 +1479,6 @@ class Database:
             await session.commit()
         return deleted
 
-    # -- Encrypted API key store (sync; read on the LLM hot path) -----------
-
-    def get_api_key_ciphertexts(self) -> dict[str, str]:
-        """Return ``{provider: ciphertext}`` for all stored keys (sync)."""
-        with self._sync() as session:
-            rows = session.execute(select(ApiKey)).scalars().all()
-            return {row.provider: row.ciphertext for row in rows}
-
-    def set_api_key_ciphertext(self, provider: str, ciphertext: str) -> None:
-        """Upsert one provider's ciphertext (sync)."""
-        with self._sync_write_session() as session:
-            row = session.get(ApiKey, provider)
-            if row is None:
-                session.add(
-                    ApiKey(provider=provider, ciphertext=ciphertext, updated_at=_now())
-                )
-            else:
-                row.ciphertext = ciphertext
-                row.updated_at = _now()
-            session.commit()
-
-    def delete_api_key(self, provider: str) -> None:
-        """Delete one provider's key (sync)."""
-        with self._sync_write_session() as session:
-            row = session.get(ApiKey, provider)
-            if row is not None:
-                session.delete(row)
-                session.commit()
-
-    def clear_api_keys(self) -> None:
-        """Delete all stored keys (sync)."""
-        with self._sync_write_session() as session:
-            session.execute(delete(ApiKey))
-            session.commit()
-
-    def replace_api_keys(self, ciphertexts: dict[str, str]) -> None:
-        """Atomically replace the whole key store (clear + insert in one txn).
-
-        A single transaction means a failure mid-write can't leave the store
-        half-cleared and wipe a user's previously saved keys.
-        """
-        with self._sync_write_session() as session:
-            session.execute(delete(ApiKey))
-            now = _now()
-            for provider, ciphertext in ciphertexts.items():
-                if ciphertext:
-                    session.add(
-                        ApiKey(provider=provider, ciphertext=ciphertext, updated_at=now)
-                    )
-            session.commit()
-
     # -- Stats / maintenance ------------------------------------------------
 
     async def get_stats(self) -> dict[str, Any]:
@@ -1579,10 +1503,9 @@ class Database:
     async def reset_database(self) -> None:
         """Reset by truncating user-document tables and clearing uploads.
 
-        Clears resumes/jobs/improvements, preview replay data, and tracker applications (leaving
-        orphaned cards after a full data reset would be a bug). Encrypted
-        ``api_keys`` are preserved — matching the pre-existing behavior where a
-        reset never wiped the user's stored credentials.
+        Clears resumes/jobs/improvements, preview replay data, tracker
+        applications, and uploads. The retired ``api_keys`` table is removed
+        during schema initialization and is not part of this reset flow.
 
         The tailoring worker is stopped while the tables are cleared, so an item
         that is mid-LLM cannot save a job or resume into them afterwards.

@@ -30,10 +30,7 @@ const LAYOUTS: Record<CommunityLinksVariant, ReadonlyArray<readonly [CommunityLi
     ['repository', 'community.repository'],
     ['studio', 'community.studio'],
   ],
-  settings: [
-    ['repository', 'community.repository'],
-    ['studio', 'community.studio'],
-  ],
+  settings: [['studio', 'community.studio']],
   builder: [
     ['repository', 'community.repository'],
     ['studio', 'community.studio'],
@@ -59,7 +56,10 @@ const QUIET_LINK = cn(
 const STYLES: Record<CommunityLinksVariant, { list: string; link: string; label?: string }> = {
   hero: { list: 'gap-x-6 gap-y-2', link: QUIET_LINK },
   strip: { list: 'gap-x-6 gap-y-2', link: QUIET_LINK },
-  settings: { list: 'gap-x-4 gap-y-1', link: cn(QUIET_LINK, 'text-primary underline') },
+  settings: {
+    list: 'gap-x-4 gap-y-1',
+    link: cn(QUIET_LINK, 'text-primary underline normal-case'),
+  },
   builder: {
     list: 'gap-x-1 gap-y-1',
     link: cn(buttonClass({ variant: 'ghost', size: 'sm' }), 'max-2xl:px-2'),

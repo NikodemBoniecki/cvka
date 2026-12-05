@@ -1,9 +1,4 @@
 import * as React from 'react';
-import {
-  BackgroundEffect,
-  type BackgroundEffectKind,
-} from '@/components/effects/background-effect';
-import type { EffectIntensity } from '@/components/effects/gl-canvas';
 import { cn } from '@/lib/utils';
 
 export type PageFrameWidth = 'narrow' | 'default' | 'wide';
@@ -16,15 +11,11 @@ export type PageFrameHeight = 'auto' | 'screen';
 export function PageFrame({
   width = 'default',
   height = 'auto',
-  effect = 'none',
-  effectIntensity = 'idle',
   className,
   children,
 }: {
   width?: PageFrameWidth;
   height?: PageFrameHeight;
-  effect?: BackgroundEffectKind;
-  effectIntensity?: EffectIntensity;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -36,7 +27,6 @@ export function PageFrame({
         height === 'screen' ? 'h-dvh overflow-hidden' : 'min-h-screen'
       )}
     >
-      <BackgroundEffect effect={effect} intensity={effectIntensity} />
       <div
         className={cn(
           'relative z-10 flex min-h-0 w-full flex-col bg-canvas',

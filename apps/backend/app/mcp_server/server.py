@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from mcp.server import MCPServer
 
 from app import __version__
-from app.config import migrate_legacy_keys, settings
+from app.config import settings
 from app.database import db
 from app.mcp_server import tools
 from app.pdf import close_pdf_renderer
@@ -51,7 +51,6 @@ async def lifespan(_server: MCPServer) -> AsyncIterator[None]:
     """Same startup and shutdown steps as the FastAPI app."""
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     await migrate()
-    migrate_legacy_keys()
     try:
         yield
     finally:

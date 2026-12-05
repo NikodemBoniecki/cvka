@@ -32,7 +32,6 @@ from app.routers import (
     enrichment_router,
     health_router,
     jobs_router,
-    provider_cli_auth_router,
     resume_wizard_router,
     resumes_router,
     writing_router,
@@ -65,12 +64,6 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     result = await migrate_tinydb()
     if result.get("status") == "migrated":
         logger.info("Startup data migration: %s", result)
-    # Fold any legacy plaintext API keys into the encrypted store (idempotent,
-    # non-clobbering), then strip them from config.json.
-    from app.config import migrate_legacy_keys
-
-    migrate_legacy_keys()
-
     from app.services.queue_worker import queue_manager
 
     await queue_manager.start()
@@ -157,7 +150,6 @@ app.include_router(applications_ai_router, prefix="/api/v1")
 app.include_router(resume_wizard_router, prefix="/api/v1")
 app.include_router(ats_router, prefix="/api/v1")
 app.include_router(chatgpt_router, prefix="/api/v1")
-app.include_router(provider_cli_auth_router, prefix="/api/v1")
 app.include_router(writing_router, prefix="/api/v1")
 # OpenAI redirects to 127.0.0.1:<port>/auth/callback; the path is fixed.
 app.include_router(chatgpt_callback_router)

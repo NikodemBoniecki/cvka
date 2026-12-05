@@ -3,7 +3,7 @@
 > FastAPI backend for CVKA. This file goes **deeper on the backend**.
 > For project-wide context see the root [`.claude/CLAUDE.md`](../../.claude/CLAUDE.md) and [`docs/agent/README.md`](../../docs/agent/README.md).
 
-Stack: FastAPI 0.162 · Python **3.14+** · Pydantic v2 / pydantic-settings · SQLAlchemy 2 (async) + SQLite (`aiosqlite`) · LiteLLM (multi-provider AI) · markitdown (DOCX/PDF→Markdown) · Playwright/Chromium (PDF). Managed with **uv** (`pyproject.toml`, version `1.4.0`).
+Stack: FastAPI 0.162 · Python **3.14+** · Pydantic v2 / pydantic-settings · SQLAlchemy 2 (async) + SQLite (`aiosqlite`) · LiteLLM (OpenRouter) and ChatGPT plan integration · markitdown (DOCX/PDF→Markdown) · Playwright/Chromium (PDF). Managed with **uv** (`pyproject.toml`, version `1.4.0`).
 
 ---
 
@@ -12,10 +12,10 @@ Stack: FastAPI 0.162 · Python **3.14+** · Pydantic v2 / pydantic-settings · S
 | Module | Responsibility | Key files |
 |--------|----------------|-----------|
 | Entry / wiring | App, lifespan, CORS, router mounting (all under `/api/v1`) | `app/main.py` |
-| Settings | Env vars via `pydantic-settings`; `settings` singleton; API keys read from the encrypted `api_keys` table of the selected database (SQLite or PostgreSQL) | `app/config.py` |
-| Crypto | Fernet encrypt/decrypt for API keys at rest (`data/.secret_key`, `chmod 600`, gitignored) | `app/crypto.py` |
+| Settings | Env vars via `pydantic-settings`; `settings` singleton; shared OpenRouter key comes from environment | `app/config.py` |
+| Crypto | Fernet encrypt/decrypt for ChatGPT sign-in tokens at rest (`data/.secret_key`, `chmod 600`, gitignored) | `app/crypto.py` |
 | Config cache | Shared, TTL-cached (5 min) read of `data/config.json`; `get_content_language()` | `app/config_cache.py` |
-| Database | Async SQLAlchemy facade (SQLite default, PostgreSQL via `DATABASE_URL`); tables `resumes`/`jobs`/`improvements`/`applications`/`api_keys`; returns plain dicts; global `db` singleton | `app/database.py`, `app/models.py`, `app/db_engine.py`, `app/db_url.py` · [postgres-backend.md](../../docs/agent/features/postgres-backend.md) |
+| Database | Async SQLAlchemy facade (SQLite default, PostgreSQL via `DATABASE_URL`); tables `resumes`/`jobs`/`improvements`/`applications`; returns plain dicts; global `db` singleton | `app/database.py`, `app/models.py`, `app/db_engine.py`, `app/db_url.py` · [postgres-backend.md](../../docs/agent/features/postgres-backend.md) |
 | Tracker | Kanban application-tracker endpoints | `app/routers/applications.py`, `app/schemas/applications.py` |
 | LLM | LiteLLM wrapper: Router, retries, JSON extraction, timeouts, provider quirks | `app/llm.py` |
 | PDF | Headless Chromium render of frontend `/print/*` pages; lazy browser init | `app/pdf.py` |
@@ -26,11 +26,11 @@ Stack: FastAPI 0.162 · Python **3.14+** · Pydantic v2 / pydantic-settings · S
 | MCP server | stdio MCP tools; the agent is the LLM, no LLM calls here | `app/mcp_server/*.py` · [mcp-server.md](../../docs/agent/features/mcp-server.md) |
 | ATS parse-check | Deterministic parseability checks + round trip (no LLM) | `app/services/ats_parse/`, `app/routers/ats.py` · [ats-parse-check.md](../../docs/agent/features/ats-parse-check.md) |
 
-`data/` holds `resume_matcher.db` (SQLite; primary store), `config.json` (non-secret config), `.secret_key` (Fernet secret for encrypted API keys), an `uploads/` dir, and possibly a legacy `database.json` (TinyDB — imported into SQLite on first startup, then renamed `database.json.migrated`). `.gitignore` ignores `*.db*`, `data/*.json`, and `data/.secret_key` (DB + config + secret never get committed), but **`uploads/` is NOT git-ignored** — don't commit user uploads. `db.reset_database()` truncates the document tables + `applications` (preserving `api_keys`) and wipes `uploads/`.
+`data/` holds `resume_matcher.db` (SQLite; primary store), `config.json` (non-secret config), `.secret_key` (Fernet secret for ChatGPT sign-in tokens), an `uploads/` dir, and possibly a legacy `database.json` (TinyDB — imported into SQLite on first startup, then renamed `database.json.migrated`). `.gitignore` ignores `*.db*`, `data/*.json`, and `data/.secret_key` (DB + config + secret never get committed), but **`uploads/` is NOT git-ignored** — don't commit user uploads. Startup removes the retired legacy `api_keys` table from existing databases. `db.reset_database()` truncates document tables + `applications` and wipes `uploads/`.
 
 ### Routers (all prefixed `/api/v1`)
 - `health.py` — `GET /health` (liveness, no LLM call), `GET /status` (LLM health + DB stats).
-- `config.py` — `/config/llm-api-key` (GET/PUT), `/config/llm-test` (POST live health check), `/config/features`, `/config/language`, `/config/prompts`, `/config/feature-prompts`, `/config/api-keys` (per-provider CRUD), `/config/reset` (POST; confirmation token `{"confirm": "RESET_ALL_DATA"}` in the JSON **body**, not a query param).
+- `config.py` — `/config/llm-api-key` (GET/PUT active provider config), `/config/llm-test` (POST live health check), `/config/features` (optional extra generation is disabled), `/config/language` (content language fixed to Polish), `/config/prompts`, `/config/feature-prompts` (retained for future use), `/config/reset` (POST; confirmation token `{"confirm": "RESET_ALL_DATA"}` in the JSON **body**, not a query param).
 - `resumes.py` — the biggest router: `/resumes/upload`, `GET /resumes`, `/resumes/list`, `/resumes/improve` + `/improve/preview` + `/improve/confirm`, `PATCH /resumes/{id}`, `/{id}/pdf`, `/{id}/retry-processing`, cover-letter/outreach/title PATCH + on-demand generate, `/{id}/job-description`, `/{id}/cover-letter/pdf`.
 - `jobs.py` — `/jobs/upload` (batch JD text → job_ids), `GET /jobs/{id}`.
 - `applications.py` — tracker card CRUD (`/applications`, `/applications/{id}`, `/bulk`, `/bulk-delete`) on the plain router, plus `POST /applications/{id}/follow-up` on `ai_router` (`AIOperationRoute`: 504 on timeout, 422 on oversized input). It drafts a follow-up email from the card's job, resume, company, role and days since applying, and saves nothing.
@@ -96,7 +96,7 @@ Prompts are **plain Python string constants** — no Jinja, no external prompt f
 - **Capabilities via registry, not hardcoded:** `_supports_json_mode`, `_supports_temperature`, `get_safe_max_tokens` query `litellm.get_model_info` (with Ollama/local fallbacks). `litellm.drop_params = True` lets unsupported params (e.g. `reasoning_effort`) be dropped silently.
 - **Timeouts:** adaptive (`_calculate_timeout`): base 30s health / 120s completion / 180s JSON, scaled by token count and a provider factor (ollama 2x, openrouter 1.5x...).
 - **Reasoning models:** `<think>` tags stripped; `reasoning_content`/`thinking` used as content fallback. gpt-5 configs auto-migrate to `reasoning_effort="minimal"` once.
-- **Key resolution:** single source of truth is `resolve_api_key(stored, provider)`. `openai_compatible`/`ollama` deliberately **skip** the env-level `LLM_API_KEY` fallback so a paid key can't leak to a local server. Error text is scrubbed of key-like tokens (`_scrub_secrets`) before reaching clients, and every log record is too (see **Logs are redacted centrally** below).
+- **Key resolution:** `resolve_api_key` returns the shared environment key for OpenRouter; ChatGPT plan requests use the encrypted sign-in session. Error text is scrubbed of key-like tokens (`_scrub_secrets`) before reaching clients, and every log record is too (see **Logs are redacted centrally** below).
 - API keys are passed directly to LiteLLM calls (never via `os.environ`) to avoid async races.
 
 ---
@@ -140,7 +140,7 @@ Config via `.env` (see `.env.example`). Interactive API docs at `/docs`.
 - **Logs are redacted centrally:** provider errors can echo the API key (OpenAI: `Incorrect API key provided: sk-proj-…`), and routes log exception text per rule 2. `app/__init__.py` calls `install_log_redaction()` (`app/redaction.py`), which runs `redact_credentials` over the message, traceback and stack of every log record in the process: server, CLI, MCP and scripts. So keep logging `e` as rule 2 shows; don't scrub at each call site. LiteLLM's own `SecretRedactionFilter` covers only some library loggers (`httpx`, `uvicorn`), not `app.*`. `CREDENTIAL_PATTERNS` in that module is the one list of key patterns; `llm._scrub_secrets` uses it too. Tests: `tests/unit/test_log_redaction.py`.
 - **litellm model map is pinned to the bundled copy:** LiteLLM downloads its model registry from GitHub at import unless `LITELLM_LOCAL_MODEL_COST_MAP=True`; `app/__init__.py` defaults it to `True` (via `setdefault`, before any litellm import), so capability answers (`_supports_temperature`, JSON mode, max tokens) only change with a version bump. Set the env var to `False` to use the live registry. Don't import litellm from code that can run before `app` is imported. GPT-5 temperature follows LiteLLM's rule: non-default only when the effective effort (configured, else `default_reasoning_effort`) is `none` — see [`llm-integration.md`](../../docs/agent/llm-integration.md#temperature-support).
 - **markitdown needs the `[pdf]` extra:** since 0.1.5 its PDF converter requires `pdfplumber` (+ Pillow, pypdfium2); with only `[docx]` PDF uploads fail with `MissingDependencyException`. Keep `pdfminer.six` pinned directly too — `parser.py` and `page_fit.py` import it.
-- **Keys vs non-secret config:** API **keys** live ONLY in the encrypted `api_keys` table of the selected database (SQLite, or PostgreSQL when `DATABASE_URL` is set; per-provider, via `_PROVIDER_KEY_MAP`); `load_config_file()` injects the decrypted keys into the returned dict and `save_config_file()` strips them, so secrets never round-trip to `config.json`. Non-secret provider/model/base/features stay in `config.json`. `PUT /config/llm-api-key` no longer writes any key; keys go through `PUT /config/api-keys`. `migrate_legacy_keys()` folds any legacy plaintext keys into the encrypted store (idempotent, non-clobbering). After any write to `config.json`, call `invalidate_config_cache()`.
+- **Keys vs non-secret config:** The shared OpenRouter key is configured through the environment; ChatGPT OAuth tokens live encrypted in the sign-in store. `config.json` holds only non-secret app settings. Legacy provider keys are ignored and are not migrated or loaded. After any write to `config.json`, call `invalidate_config_cache()`.
 - **Master resume invariant:** up to `MAX_MASTER_RESUMES` (5) resumes have `is_master=True`; `is_default_master` implies `is_master`. The partial unique index on `is_default_master` guarantees at most one default; application logic keeps exactly one whenever any master exists: a new master becomes the default when none exists, deleting the default promotes the earliest remaining master, and the startup migration (`db_engine.py`) promotes the earliest master when none is default. `set_default_master_resume` (replaces `set_master_resume`) switches it. `create_resume_atomic_master` counts and inserts in one reserved write transaction (`BEGIN IMMEDIATE`, or the Postgres advisory lock) (raises `MasterResumeLimitError` at the limit) and, with `take_over_stuck_default=True`, hands the default to the new upload when the current default is stuck `failed`/`processing`; duplicates pass `False`.
 - **Dates lose months:** LLMs drop month precision; `restore_dates_from_markdown` + `_restore_original_dates` re-insert them. Preserve this when editing the parse/improve flow.
 - **Single-worker assumption:** caches and locks assume one uvicorn worker / cooperative async. Don't add cross-worker shared mutable state without revisiting `config_cache` and the master lock.
@@ -155,7 +155,7 @@ Config via `.env` (see `.env.example`). Interactive API docs at `/docs`.
 |-------|-----|
 | Project orientation | [`docs/agent/README.md`](../../docs/agent/README.md) |
 | Backend architecture / modules | [`backend-guide.md`](../../docs/agent/architecture/backend-guide.md) · [`backend-architecture.md`](../../docs/agent/architecture/backend-architecture.md) |
-| LLM / multi-provider | [`llm-integration.md`](../../docs/agent/llm-integration.md) |
+| LLM / OpenRouter and ChatGPT plan | [`llm-integration.md`](../../docs/agent/llm-integration.md) |
 | Prompt pipeline (diff/retry design) | [`prompt-workflow-design.md`](../../docs/agent/architecture/prompt-workflow-design.md) |
 | API contracts | [`apis/front-end-apis.md`](../../docs/agent/apis/front-end-apis.md) · [`apis/api-flow-maps.md`](../../docs/agent/apis/api-flow-maps.md) · [`apis/backend-requirements.md`](../../docs/agent/apis/backend-requirements.md) |
 | Coding standards | [`coding-standards.md`](../../docs/agent/coding-standards.md) |

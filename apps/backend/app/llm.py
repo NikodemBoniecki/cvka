@@ -1,7 +1,6 @@
-"""LiteLLM wrapper for multi-provider AI support."""
+"""LLM routing for OpenRouter and the signed-in ChatGPT plan."""
 
 import asyncio
-import hmac
 import json
 import logging
 import os
@@ -12,7 +11,7 @@ from collections.abc import Callable
 from functools import cache
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, Literal
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -21,25 +20,18 @@ from app.ai_limits import validate_prompt_size
 from app.chatgpt_auth import ChatGPTNotConnectedError
 from app.chatgpt_auth import is_connected as chatgpt_is_connected
 from app.chatgpt_inference import ChatGPTPlanError, chatgpt_acompletion
-from app.claude_cli import ClaudeCliNotFoundError, claude_acompletion
 from app.config import (
     DEFAULT_CHATGPT_MODEL,
     DEFAULT_LLM_MODEL,
     DEFAULT_LLM_PROVIDER,
-    load_config_file,
+    _read_config_json,
     normalize_provider,
     save_config_file,
     settings,
 )
-from app.crypto import keyed_digest
 from app.heavy_timing import current_heavy_timing_context
 from app.host_guard import LOOPBACK_HOSTS
 from app.redaction import redact_credentials
-from app.subscription_cli import (
-    SubscriptionCliError,
-    SubscriptionCliNotFoundError,
-    subscription_acompletion,
-)
 
 if TYPE_CHECKING:
     from litellm import Router
@@ -157,14 +149,6 @@ class LLMConfig(BaseModel):
     api_base: str | None = None
     api_version: str | None = None
     reasoning_effort: Literal["minimal", "low", "medium", "high"] | None = None
-    # Server-owned OpenAI-compatible deployments. ``primary`` is the first
-    # configured provider; these are ordered failovers used by the LiteLLM
-    # Router when the primary returns a retryable failure.
-    fallback_deployments: list["LLMFallbackDeployment"] = Field(default_factory=list)
-    server_managed: bool = False
-    # False when the resolved key was withheld from the saved Base URL (see
-    # saved_endpoint_accepts_key); no request is made with such a config.
-    endpoint_confirmed: bool = True
     # OpenRouter/Gemini and ChatGPT plan use a shared request profile for
     # local-vs-production model comparisons.
     comparison_mode: bool = False
@@ -173,78 +157,6 @@ class LLMConfig(BaseModel):
     @classmethod
     def _normalize_provider(cls, value: Any) -> Any:
         return normalize_provider(value)
-
-
-class LLMFallbackDeployment(BaseModel):
-    """One server-managed OpenAI-compatible provider deployment."""
-
-    name: str
-    model: str
-    api_key: str = Field(repr=False)
-    api_base: str
-
-
-LLMConfig.model_rebuild()
-
-
-def _server_managed_deployments() -> list[LLMFallbackDeployment]:
-    """Build the ordered shared-provider list from deployment environment."""
-    providers: dict[str, tuple[str, str, str]] = {
-        # Ollama runs on the VPS host. The backend container reaches it through
-        # Docker's host-gateway alias and Ollama's OpenAI-compatible endpoint.
-        # Ollama ignores this placeholder API key; OpenAI-compatible clients
-        # require a non-empty value.
-        "ollama": (
-            "ollama",
-            settings.ollama_model,
-            settings.ollama_api_base,
-        ),
-        "gemini": (
-            settings.gemini_api_key,
-            settings.gemini_model,
-            "https://generativelanguage.googleapis.com/v1beta/openai",
-        ),
-        "groq": (
-            settings.groq_api_key,
-            settings.groq_model,
-            "https://api.groq.com/openai/v1",
-        ),
-        "openrouter": (
-            settings.openrouter_api_key,
-            settings.openrouter_model,
-            "https://openrouter.ai/api/v1",
-        ),
-    }
-    deployments: list[LLMFallbackDeployment] = []
-    for name in settings.llm_fallback_order.split(","):
-        provider = name.strip().lower()
-        configured = providers.get(provider)
-        if configured is None:
-            continue
-        api_key, model, api_base = configured
-        if api_key.strip() and model.strip() and api_base.strip():
-            deployments.append(
-                LLMFallbackDeployment(
-                    name=provider,
-                    model=model.strip(),
-                    api_key=api_key.strip(),
-                    api_base=api_base,
-                )
-            )
-    return deployments
-
-
-def _has_server_managed_credentials() -> bool:
-    """Whether an operator started configuring the shared provider pool."""
-    return any(
-        key.strip()
-        for key in (
-            settings.gemini_api_key,
-            settings.groq_api_key,
-            settings.openrouter_api_key,
-            settings.ollama_api_base if settings.ollama_model.strip() else "",
-        )
-    )
 
 
 def _is_azure_openai_foundry_endpoint(
@@ -563,33 +475,17 @@ def _is_max_tokens_unsupported(error: Exception) -> bool:
 
 
 async def _route_acompletion(config: LLMConfig, transport: Any, **kwargs: Any) -> Any:
-    """Route a completion to a signed-in CLI, ChatGPT, or LiteLLM.
-
-    Claude Code, Copilot, and Cursor use their installed CLI and host account;
-    ChatGPT uses its signed-in plan session. Other providers go through
-    ``transport`` — the LiteLLM Router for completions or the ``litellm``
-    module for the health check.
+    """Route a completion to the signed-in ChatGPT plan or LiteLLM.
 
     Providers other than native OpenAI send ``max_tokens`` (see
     ``_output_token_kwarg``), but an OpenAI-style one fronting a reasoning model
     rejects it. When the 400 says exactly that, retry once with
     ``max_completion_tokens``; every other error propagates unchanged.
     """
-    if not config.endpoint_confirmed:
-        raise ValueError(
-            "The API key is not confirmed for the saved Base URL. "
-            "Re-enter the key in Settings."
-        )
-    if config.provider == "claude_cli":
-        return await claude_acompletion(cli_model=config.model, **kwargs)
     if config.provider == "chatgpt":
         # Signed-in ChatGPT plan: the Responses API with the sign-in token.
         # ``kwargs["model"]`` is the Router alias here, so pass the real slug.
         return await chatgpt_acompletion(config.model, **kwargs)
-    if config.provider in ("copilot_cli", "cursor_cli"):
-        return await subscription_acompletion(
-            config.provider, cli_model=config.model, **kwargs
-        )
     try:
         return await transport.acompletion(**kwargs)
     except _litellm().BadRequestError as e:
@@ -1006,136 +902,26 @@ def _scrub_secrets(text: str) -> str:
     return redact_credentials(text)
 
 
-_PROVIDER_KEY_MAP: dict[str, str] = {
-    "openai": "openai",
-    "openai_compatible": "openai_compatible",
-    "azure_foundry": "azure_foundry",
-    "anthropic": "anthropic",
-    "gemini": "google",
-    "deepseek": "deepseek",
-    "groq": "groq",
-    "ollama": "ollama",
-}
-
-
-# Providers where the user commonly runs a local server without auth. For
-# these, we MUST NOT fall back to ``settings.llm_api_key`` (the env-level
-# default), because the env var may hold a real paid-API key that would then
-# leak to a local/compatible endpoint the user set up expecting no auth.
-_PROVIDERS_WITHOUT_ENV_KEY_FALLBACK: frozenset[str] = frozenset(
-    {
-        "default",
-        "openai_compatible",
-        "ollama",
-        "claude_cli",
-        "chatgpt",
-        "copilot_cli",
-        "cursor_cli",
-        "agent",
-    }
-)
-
-
-def resolve_api_key(stored: dict, provider: str) -> str:
-    """Resolve the effective API key from stored config.
-
-    Most providers use top-level ``api_key`` > ``api_keys[provider]`` >
-    environment default. OpenRouter is server-owned and always uses
-    ``OPENROUTER_API_KEY``. Local providers skip the environment-level default
-    so a paid OpenAI key cannot leak to a local self-hosted server.
-
-    This is the single source of truth for key resolution. Every code path
-    that needs an API key (runtime, config display, health check, test
-    endpoint) must call this function instead of reading ``stored["api_key"]``
-    directly.
-    """
-    # OpenRouter is a shared, server-owned provider. Never resolve a key from
-    # a user's encrypted key store or legacy config slot for this provider.
+def resolve_api_key(_stored: dict, provider: str) -> str:
+    """Resolve credentials for the two supported LLM providers."""
     if provider == "openrouter":
         return settings.openrouter_api_key
-
-    api_key = stored.get("api_key", "")
-    if not api_key:
-        api_keys = stored.get("api_keys", {})
-        if not isinstance(api_keys, dict):
-            api_keys = {}
-        config_provider = _PROVIDER_KEY_MAP.get(provider, provider)
-        env_default = (
-            ""
-            if provider in _PROVIDERS_WITHOUT_ENV_KEY_FALLBACK
-            else settings.llm_api_key
-        )
-        api_key = api_keys.get(config_provider, env_default)
-    return api_key
+    # ChatGPT authenticates through its encrypted sign-in session.
+    return ""
 
 
 #: config.json field that binds the saved custom ``api_base`` to the key
 #: confirmed for it (a keyed digest, never the key itself).
-API_BASE_KEY_BINDING = "api_base_key_binding"
-#: Error code for a key that has not been confirmed for the endpoint it would reach.
-API_KEY_REQUIRED_FOR_ENDPOINT = "api_key_required_for_endpoint"
-
-
-def normalize_endpoint(api_base: str | None) -> str:
-    """Compare-ready form of a Base URL: scheme and host lowercased only.
-
-    Paths and queries are case-sensitive (a shared proxy can route
-    ``/TeamA/v1`` and ``/teama/v1`` to different users), so they are kept as
-    written; otherwise a saved key could follow a case-only path change.
-    """
-    raw = (api_base or "").strip().rstrip("/")
-    try:
-        parts = urlsplit(raw)
-        host = parts.hostname
-        port = parts.port
-    except ValueError:
-        return raw
-    if not parts.scheme or host is None:
-        return raw
-    if ":" in host:
-        host = f"[{host}]"
-    userinfo = parts.netloc.rpartition("@")[0]
-    netloc = f"{userinfo}@{host}" if userinfo else host
-    if port is not None:
-        netloc = f"{netloc}:{port}"
-    return urlunsplit(
-        (parts.scheme.lower(), netloc, parts.path, parts.query, parts.fragment)
-    )
-
-
-def api_base_key_binding(provider: str, api_base: str | None, api_key: str) -> str:
-    """Digest tying ``api_key`` to ``provider`` at ``api_base``, for config.json."""
-    return keyed_digest("\0".join((provider, normalize_endpoint(api_base), api_key)))
-
-
-def saved_endpoint_accepts_key(
-    stored: dict, provider: str, api_base: str | None, api_key: str
-) -> bool:
-    """Whether ``api_key`` may be sent to ``api_base`` when that is the saved custom base.
-
-    The API is unauthenticated, so a custom base saved through it is bound to
-    the key confirmed for it (PUT /config/llm-api-key). A different key
-    resolving later, such as ``LLM_API_KEY`` after the saved key is deleted, is
-    withheld instead of being sent to a server the caller may control. The
-    provider's own endpoint and the operator's ``LLM_API_BASE`` are not saved
-    bases and are not bound; a base saved before bindings existed is trusted.
-    """
-    base = normalize_endpoint(api_base)
-    if not api_key or not base or base != normalize_endpoint(stored.get("api_base")):
-        return True
-    binding = stored.get(API_BASE_KEY_BINDING)
-    if not isinstance(binding, str):
-        return True
-    return hmac.compare_digest(binding, api_base_key_binding(provider, base, api_key))
-
-
 def get_llm_config() -> LLMConfig:
     """Get current LLM configuration.
 
     OpenRouter/Gemini is the default, with the local ChatGPT plan available as
     an explicit alternative. Both use a shared request profile for comparisons.
     """
-    stored = load_config_file()
+    # Neither enabled provider accepts user-managed API keys. Read the plain
+    # settings snapshot without loading/decrypting the retired provider-key
+    # store on every health check and generation request.
+    stored = _read_config_json()
     provider = normalize_provider(
         stored.get("provider", settings.llm_provider or DEFAULT_LLM_PROVIDER)
     )
@@ -1146,12 +932,7 @@ def get_llm_config() -> LLMConfig:
     # selected from the signed-in account's catalog.
     if provider == "openrouter":
         model = DEFAULT_LLM_MODEL
-        changed = (
-            stored.get("provider") != provider
-            or stored.get("model") != model
-            or stored.get("api_base") is not None
-            or stored.get("api_base_key_binding") is not None
-        )
+        changed = stored.get("provider") != provider or stored.get("model") != model
         stored["provider"] = provider
         stored["model"] = model
         stored.pop("api_base", None)
@@ -1164,6 +945,25 @@ def get_llm_config() -> LLMConfig:
         stored.pop("api_base", None)
         stored.pop("api_base_key_binding", None)
 
+    retired_settings = (
+        "api_key",
+        "api_keys",
+        "api_base",
+        "api_base_key_binding",
+        "content_language",
+        "enable_cover_letter",
+        "enable_outreach_message",
+        "enable_interview_prep",
+    )
+    if any(key in stored for key in retired_settings):
+        changed = True
+        for key in retired_settings:
+            stored.pop(key, None)
+
+    if stored.get("reasoning_effort") != "medium":
+        changed = True
+        stored["reasoning_effort"] = "medium"
+
     if changed:
         try:
             save_config_file(stored)
@@ -1171,11 +971,7 @@ def get_llm_config() -> LLMConfig:
             logging.warning("Failed to normalize the active LLM config", exc_info=True)
 
     api_key = resolve_api_key(stored, provider)
-    reasoning_effort = (
-        "medium"
-        if provider in {"openrouter", "chatgpt"}
-        else (stored.get("reasoning_effort", settings.reasoning_effort) or None)
-    )
+    reasoning_effort = "medium"
 
     return LLMConfig(
         provider=provider,
@@ -1183,7 +979,6 @@ def get_llm_config() -> LLMConfig:
         api_key=api_key,
         api_base=None,
         reasoning_effort=reasoning_effort,
-        endpoint_confirmed=True,
         comparison_mode=provider in {"openrouter", "chatgpt"},
     )
 
@@ -1211,16 +1006,6 @@ def get_model_name(config: LLMConfig) -> str:
     }
 
     prefix = provider_prefixes.get(config.provider, "")
-
-    if config.server_managed:
-        # Every shared deployment uses an OpenAI-compatible endpoint, even
-        # when its model slug contains a provider namespace (e.g.
-        # openrouter/free or openai/gpt-oss-120b).
-        # `openai/` is LiteLLM's transport prefix here. Keep it separate from
-        # the upstream model id: Groq's real id is `openai/gpt-oss-120b`, so
-        # LiteLLM must receive `openai/openai/gpt-oss-120b` to send that exact
-        # id in the request body.
-        return f"openai/{config.model}"
 
     if config.provider == "azure_foundry" and _is_azure_openai_foundry_endpoint(
         config.api_base, config.model
@@ -1325,13 +1110,9 @@ def _config_fingerprint(config: LLMConfig) -> str:
     The raw key is never stored in the fingerprint string.
     """
     key_hash = hash(config.api_key) if config.api_key else 0
-    fallbacks = ";".join(
-        f"{deployment.name}:{deployment.model}:{hash(deployment.api_key)}:{deployment.api_base}"
-        for deployment in config.fallback_deployments
-    )
     return (
         f"{config.provider}|{config.model}|{key_hash}|{config.api_base}|"
-        f"{config.api_version}|{config.server_managed}|{config.comparison_mode}|{fallbacks}"
+        f"{config.api_version}|{config.comparison_mode}"
     )
 
 
@@ -1351,24 +1132,9 @@ def _build_router(config: LLMConfig) -> Router:
         litellm_params["api_version"] = api_version
 
     model_list = [{"model_name": "primary", "litellm_params": litellm_params}]
-    fallback_names: list[str] = []
-    for index, deployment in enumerate(config.fallback_deployments, start=1):
-        fallback_name = f"fallback_{index}"
-        fallback_names.append(fallback_name)
-        model_list.append(
-            {
-                "model_name": fallback_name,
-                "litellm_params": {
-                    "model": f"openai/{deployment.model}",
-                    "api_key": deployment.api_key,
-                    "api_base": deployment.api_base,
-                },
-            }
-        )
-
     from litellm.router import RetryPolicy
 
-    no_transport_retries = config.server_managed or config.comparison_mode
+    no_transport_retries = config.comparison_mode
     retry_count = 0 if no_transport_retries else 3
     retry_policy = RetryPolicy(
         AuthenticationErrorRetries=0,
@@ -1383,13 +1149,8 @@ def _build_router(config: LLMConfig) -> Router:
         model_list=model_list,
         num_retries=retry_count,
         retry_policy=retry_policy,
-        fallbacks=[{"primary": fallback_names}] if fallback_names else None,
-        # Shared providers are free to enter cooldown after one failed call,
-        # which would make the next provider unavailable to the same request.
-        # Keep cooldowns off for the ordered server pool so every request can
-        # immediately try each configured provider. With no shared pool,
-        # cooldowns are irrelevant and stay disabled as well.
-        disable_cooldowns=config.server_managed or not bool(fallback_names),
+        fallbacks=None,
+        disable_cooldowns=True,
     )
 
 
@@ -1397,13 +1158,12 @@ def get_router(config: LLMConfig | None = None) -> tuple[Router | None, LLMConfi
     """Get or rebuild the LiteLLM Router.
 
     The Router is cached and only rebuilt when the underlying config changes.
-    Returns the Router and the config it was built from. The Router is ``None``
-    for the subscription CLIs and ChatGPT: they have no LiteLLM deployment and
-    are routed directly by ``_route_acompletion``.
+    Returns the Router and the config it was built from. ChatGPT has no LiteLLM
+    deployment and is routed directly by ``_route_acompletion``.
     """
     global _router, _router_config_key
 
-    if config is None or (config.provider == "default" and not config.server_managed):
+    if config is None:
         config = get_llm_config()
 
     if config.provider == AGENT_PROVIDER:
@@ -1411,12 +1171,7 @@ def get_router(config: LLMConfig | None = None) -> tuple[Router | None, LLMConfi
             "Agent mode is on: CVKA makes no AI calls. "
             "Ask your coding agent to do this instead."
         )
-    if config.provider in (
-        "claude_cli",
-        "chatgpt",
-        "copilot_cli",
-        "cursor_cli",
-    ):
+    if config.provider == "chatgpt":
         return None, config
 
     key = _config_fingerprint(config)
@@ -1427,17 +1182,6 @@ def get_router(config: LLMConfig | None = None) -> tuple[Router | None, LLMConfi
             logging.info(
                 "LiteLLM Router rebuilt for %s/%s", config.provider, config.model
             )
-            if config.server_managed:
-                logging.info(
-                    "Server-managed LLM failover order: %s",
-                    ", ".join(
-                        ["primary"]
-                        + [
-                            deployment.name
-                            for deployment in config.fallback_deployments
-                        ]
-                    ),
-                )
         router = _router
 
     return router, config
@@ -1488,30 +1232,8 @@ async def check_llm_health(
             "model": config.model,
             "error_code": "agent_mode",
         }
-    if not config.endpoint_confirmed:
-        return {
-            "healthy": False,
-            "provider": config.provider,
-            "model": config.model,
-            "error_code": API_KEY_REQUIRED_FOR_ENDPOINT,
-        }
-
-    # Check if API key is configured. Ollama and openai_compatible local
-    # servers often run without auth, so a blank key is acceptable for those
-    # providers — a sentinel is passed downstream (see _effective_api_key)
-    # to satisfy the OpenAI client's non-empty-string validation.
-    if (
-        config.provider
-        not in (
-            "ollama",
-            "openai_compatible",
-            "claude_cli",
-            "chatgpt",
-            "copilot_cli",
-            "cursor_cli",
-        )
-        and not config.api_key
-    ):
+    # OpenRouter requires the shared deployment key. ChatGPT uses its session.
+    if config.provider == "openrouter" and not config.api_key:
         return {
             "healthy": False,
             "provider": config.provider,
@@ -1531,30 +1253,17 @@ async def check_llm_health(
     prompt = test_prompt or "Hi"
 
     try:
-        # The shared server pool must be checked through the same Router as
-        # normal requests. Calling LiteLLM directly here only probes the first
-        # provider and incorrectly reports the pool as unhealthy when that
-        # provider is rate-limited, even if a later provider can answer.
         transport: Any = _litellm()
-        request_model = model_name
-        if config.server_managed:
-            transport, config = get_router(config)
-            request_model = "primary"
-
-        # Make a minimal test call with timeout. Server-managed credentials
-        # and endpoints are already attached to Router deployments.
         kwargs: dict[str, Any] = {
-            "model": request_model,
+            "model": model_name,
             "messages": [{"role": "user", "content": prompt}],
-            **_output_token_kwarg(config, 128 if config.server_managed else 64),
+            **_output_token_kwarg(config, 64),
             "timeout": LLM_TIMEOUT_HEALTH_CHECK,
-        }
-        if not config.server_managed:
-            # Pass personal API keys directly to avoid races with global env.
-            kwargs["api_key"] = _effective_api_key(config.provider, config.api_key)
-            kwargs["api_base"] = _normalize_api_base(
+            "api_key": _effective_api_key(config.provider, config.api_key),
+            "api_base": _normalize_api_base(
                 config.provider, config.api_base, config.model
-            )
+            ),
+        }
         api_version = _azure_foundry_api_version(config)
         if api_version:
             kwargs["api_version"] = api_version
@@ -1619,13 +1328,7 @@ async def check_llm_health(
         # Provide a minimal, actionable client-facing hint without leaking secrets.
         error_code = "health_check_failed"
         message = str(e)
-        if isinstance(e, ClaudeCliNotFoundError):
-            error_code = "claude_cli_not_found"
-        elif isinstance(e, SubscriptionCliNotFoundError):
-            error_code = f"{config.provider}_not_found"
-        elif isinstance(e, SubscriptionCliError):
-            error_code = f"{config.provider}_not_ready"
-        elif isinstance(e, ChatGPTNotConnectedError):
+        if isinstance(e, ChatGPTNotConnectedError):
             error_code = "chatgpt_not_connected"
         elif isinstance(e, ChatGPTPlanError):
             error_code = _CHATGPT_ERROR_CODES.get(e.code, error_code)
@@ -2276,7 +1979,7 @@ async def complete_json(
     #
     # The ChatGPT plan route has no JSON mode to opt into: never send it, even
     # when the slug is in LiteLLM's registry. The prompt plus extraction and
-    # retries below carry JSON for that provider, as for claude_cli.
+    # retries below carry JSON for providers that reject the initial token field.
     use_json_mode = (
         not config.comparison_mode
         and config.provider != "chatgpt"

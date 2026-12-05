@@ -31,7 +31,6 @@
     "apply": "Appliquer",
     "selectOption": "Sélectionner une option...",
     "unknown": "Inconnu",
-    "keysCleared": "Clés API supprimées avec succès",
     "databaseReset": "Base de données réinitialisée avec succès",
     "popupBlocked": "Fenêtre contextuelle bloquée. Veuillez autoriser les fenêtres contextuelles ou ouvrir cette URL manuellement : {url}",
     "resumeDeleted": "Ce CV a été supprimé. Importez ou sélectionnez un autre CV."
@@ -44,7 +43,7 @@
   },
   "community": {
     "repository": "CVKA on GitHub",
-    "studio": "221 Studio",
+    "studio": "221Studio",
     "follow": "Suivre 221 Studio",
     "star": "Mettre une étoile",
     "starOnGithub": "Mettre une étoile sur GitHub",
@@ -1045,7 +1044,6 @@
   },
   "settings": {
     "title": "Paramètres",
-    "subtitle": "Configurez vos préférences",
     "aiProvider": "Fournisseur d'IA",
     "aiProviderDescription": "Sélectionnez votre fournisseur d'IA préféré pour l'analyse de CV",
     "apiKey": "Clé API",
@@ -1056,19 +1054,12 @@
     "uiLanguage": "Langue de l'interface",
     "uiLanguageDescription": "Langue pour l'interface utilisateur",
     "languageTitle": "Langue",
-    "display": {
-      "title": "Affichage",
-      "backgroundEffects": "Effets d'arrière-plan",
-      "backgroundEffectsDescription": "Arrière-plans animés derrière les pages et pendant que l'IA travaille. Désactivez-les pour un arrière-plan uni."
-    },
     "theme": "Thème",
     "themeDescription": "Choisissez votre thème de couleur préféré",
     "lightMode": "Clair",
     "darkMode": "Sombre",
     "systemMode": "Système",
     "dangerZone": "Zone dangereuse",
-    "clearApiKeys": "Effacer les clés API",
-    "clearApiKeysDescription": "Supprime toutes les clés API enregistrées de la configuration. Cette action est irréversible.",
     "resetDatabase": "Réinitialiser la base de données",
     "resetDatabaseDescription": "Supprime TOUTES les données, y compris les CV, les postes et le contenu généré. Cette action est irréversible.",
     "llmConfigurationTitle": "Configuration LLM",
@@ -1078,7 +1069,7 @@
       "database": "Base de données",
       "resumes": "CV",
       "jobs": "Postes",
-      "improvements": "Améliorations",
+      "jobMatches": "Correspondances avec les offres",
       "masterResume": "CV principal"
     },
     "statusValues": {
@@ -1114,68 +1105,11 @@
     },
     "llmConfiguration": {
       "selectedProvider": "SÉLECTIONNÉ : {provider}",
-      "providerCategoryApi": "FOURNISSEURS API",
-      "providerCategorySubscription": "ABONNEMENT / CONNEXION",
-      "providerCategoryOther": "LOCAL ET AUTRES",
-      "defaultProviderName": "Par défaut (CVKA)",
-      "defaultProviderShortName": "Par défaut",
-      "defaultProviderNote": "CVKA utilise la liste de fournisseurs configurée sur ce serveur et passe au suivant si l’un d’eux est indisponible. Pour utiliser votre clé, choisissez un fournisseur qui accepte les clés utilisateur ; OpenRouter utilise la clé partagée du serveur.",
-      "openrouterSharedKeyNote": "OpenRouter utilise la clé partagée configurée par l’opérateur sous OPENROUTER_API_KEY. Les requêtes et les frais sont imputés à son compte ; les utilisateurs ne peuvent pas saisir leur propre clé.",
-      "providerTemporarilyDisabled": "Les autres fournisseurs sont temporairement désactivés. OpenRouter est actif.",
-      "claudeCliNote": "Exécute la CLI Claude Code installée et connectée sur cette machine, aucune clé API n'est donc nécessaire ici. Claude Code envoie toujours vos prompts à Anthropic via votre compte.",
-      "claudeCliDefaultModel": "Modèle par défaut de Claude Code",
-      "claudeCliModelHint": "Chaque alias utilise le modèle le plus récent de sa famille. Votre forfait Claude détermine ceux que vous pouvez utiliser.",
-      "claudeCliName": "Abonnement Claude (via Claude Code)",
-      "claudeCliShortName": "Forfait Claude",
-      "claudeCliWarningTitle": "À vos risques",
-      "claudeCliWarning": "Anthropic n'autorise pas les applications tierces à faire passer des requêtes par les forfaits Claude Free, Pro ou Max, et cette option pourrait en relever. Anthropic peut faire respecter cette règle sans préavis ; pour un accès garanti, utilisez une clé API Anthropic. CVKA ne voit ni ne stocke jamais vos identifiants Claude : il exécute votre propre CLI Claude Code, à laquelle vous vous connectez vous-même avec `claude auth login`. Les requêtes comptent dans les limites d'utilisation de votre forfait Claude, et Anthropic peut les imputer à des crédits d'utilisation à la place.",
-      "copilotCliName": "Abonnement GitHub Copilot (via CLI)",
-      "copilotCliShortName": "Copilot",
-      "copilotCliNote": "Utilisez le bouton de connexion pour autoriser votre compte GitHub dans le navigateur. CVKA conserve la session CLI dans le stockage persistant du conteneur ; les requêtes utilisent les limites de ce compte Copilot. Aucune clé API de modèle n’est utilisée.",
-      "cursorCliName": "Abonnement Cursor (via CLI)",
-      "cursorCliShortName": "Cursor",
-      "cursorCliNote": "Utilisez le bouton de connexion pour autoriser votre compte Cursor dans le navigateur. CVKA conserve la session CLI dans le stockage persistant du conteneur ; les requêtes utilisent les limites de ce compte Cursor. Aucune clé API de modèle n’est utilisée.",
-      "subscriptionCliModelHint": "Saisissez `auto` ou un identifiant de modèle accepté par le CLI choisi.",
-      "subscriptionCliChecking": "Vérification de la connexion…",
-      "subscriptionCliNotConnected": "Non connecté",
-      "subscriptionCliConnected": "Connecté",
-      "subscriptionCliSignIn": "Se connecter",
-      "subscriptionCliRestartLogin": "Obtenir un nouveau code",
-      "subscriptionCliSignOut": "Se déconnecter",
-      "subscriptionCliSigningOut": "Déconnexion…",
-      "subscriptionCliStarting": "Connexion en cours…",
-      "subscriptionCliAwaiting": "Saisissez le code sur GitHub et autorisez GitHub Copilot CLI. Revenez ensuite ici et attendez la confirmation.",
-      "subscriptionCliOpenLogin": "Ouvrir la page de connexion",
-      "subscriptionCliDeviceCode": "Code de l’appareil",
-      "subscriptionCliSignInComplete": "Connexion terminée. Vous pouvez utiliser ce fournisseur.",
-      "subscriptionCliLoginFailed": "La connexion a échoué. Réessayez.",
-      "subscriptionCliStatusFailed": "Impossible de vérifier l’état de la connexion.",
-      "communityBuilt": "Fonctionnalité créée par la communauté.",
       "chatgptName": "Forfait ChatGPT (Se connecter avec ChatGPT)",
-      "agentShortName": "Agent de code",
-      "agentName": "Votre agent de code (Claude Code, Codex, Cursor ou Copilot)",
-      "agentNoteTitle": "Aucune clé d'API nécessaire",
-      "agentNote": "Votre agent de code fait le travail d'IA : il lit votre CV et les offres d'emploi, rédige les versions adaptées et les enregistre ici avec la commande cvka. L'application ne fait aucun appel d'IA elle-même, donc ses boutons d'IA vous donnent un prompt à coller dans votre agent.",
-      "agentGuideLink": "Guide de configuration de l'agent",
       "chatgptShortName": "Forfait ChatGPT",
-      "chatgptWarningTitle": "Aperçu",
-      "chatgptWarning": "Utilise la connexion officielle OpenAI avec ChatGPT pour les applications open source, actuellement en préversion. Compatible avec ChatGPT Plus et Pro. Les requêtes partent directement vers OpenAI depuis la machine qui exécute CVKA, où les jetons sont chiffrés. Sur un VPS, démarrez le tunnel SSH local avant de vous connecter. L’utilisation compte dans les limites de votre forfait ; avec Plus, la limite de cinq heures est partagée avec vos autres applications.",
       "modelLabel": "Modèle",
       "defaultModel": "PAR DÉFAUT : {model}",
       "apiKeyLabel": "Clé API",
-      "apiKeyOptionalForOllama": "(Optionnelle pour Ollama)",
-      "apiKeyOptional": "(Optionnelle)",
-      "apiKeyPlaceholder": "sk-...",
-      "apiKeyNotRequiredPlaceholder": "Non requise pour les modèles locaux",
-      "apiKeyOptionalPlaceholder": "Laissez vide si votre serveur n'a pas d'authentification",
-      "leaveBlankToKeepExistingKey": "LAISSER VIDE POUR CONSERVER LA CLÉ EXISTANTE",
-      "baseUrlLabel": "URL de base (optionnelle)",
-      "baseUrlPlaceholder": "ex. https://api.openai.com/v1",
-      "baseUrlDescription": "Remplacez l'URL de base de l'API pour utiliser un proxy/agrégateur. Laissez vide pour utiliser la valeur par défaut du fournisseur.",
-      "azureBaseUrlLabel": "Point de terminaison Azure AI Foundry",
-      "azureBaseUrlDescription": "Collez le point de terminaison depuis Foundry. Les déploiements GPT peuvent utiliser la racine du service ou /openai/v1/responses ; les modèles Azure AI Inference peuvent utiliser le point de terminaison /models.",
-      "ollamaServerUrl": "URL du serveur Ollama",
-      "ollamaServerUrlPlaceholder": "http://localhost:11434",
       "reasoningEffortLabel": "Effort de raisonnement",
       "reasoningEffortAuto": "Automatique",
       "reasoningEffortAutoDesc": "Ne pas envoyer reasoning_effort — valeur par défaut pour une compatibilité maximale",
@@ -1238,24 +1172,6 @@
       "modelHint": "Une fois connecté, les modèles proviennent de votre compte ChatGPT.",
       "connectToSave": "Connectez-vous avec ChatGPT pour enregistrer ce fournisseur."
     },
-    "subscriptionRisk": {
-      "claudeCli": {
-        "title": "Utiliser votre forfait Claude ici ?",
-        "risk": "Anthropic n'autorise pas les applications tierces à faire passer des requêtes par les forfaits Claude Free, Pro ou Max. CVKA exécute votre propre CLI Claude Code et ne voit jamais vos identifiants, mais Anthropic peut quand même considérer cela comme un usage tiers et agir sur votre compte sans préavis.",
-        "usage": "Les requêtes comptent dans les limites d'utilisation de votre forfait Claude. Cette option est créée par la communauté et peut cesser de fonctionner si Anthropic modifie Claude Code ou sa politique."
-      },
-      "chatgpt": {
-        "title": "Utiliser votre forfait ChatGPT ici ?",
-        "risk": "Cette option utilise Sign in with ChatGPT d'OpenAI pour les applications open source. C'est une préversion : OpenAI peut la modifier ou l'arrêter. Elle fonctionne avec ChatGPT Plus et Pro.",
-        "usage": "Les requêtes comptent dans les limites d'utilisation de votre forfait ChatGPT, partagées avec les autres applications qui utilisent votre forfait. Cette option est créée par la communauté."
-      },
-      "mcpTitle": "Recommandé : laissez votre agent de code faire le travail",
-      "mcpBody": "Vous utilisez déjà Claude Code, Codex, Cursor ou Copilot ? Choisissez plutôt Agent de code. Votre agent fait le travail d'IA dans sa propre application, et CVKA enregistre, vérifie et met en page le résultat. Aucune clé d'API nécessaire.",
-      "mcpLink": "Guide de configuration de l'agent",
-      "alternative": "Vous préférez un accès garanti ? Revenez en arrière et utilisez une clé API ou un modèle local comme Ollama.",
-      "back": "Non, revenir",
-      "accept": "Oui, j'accepte le risque"
-    },
     "contentGeneration": {
       "title": "Génération de contenu",
       "description": "Activez la génération de contenu supplémentaire lors de la personnalisation du CV. Lorsqu'activé, ces documents seront générés automatiquement avec votre CV personnalisé.",
@@ -1281,29 +1197,14 @@
       "description": "Choisissez l'invite par défaut utilisée pour la personnalisation du CV.",
       "defaultLabel": "Invite de personnalisation par défaut"
     },
-    "footer": {
-      "status": {
-        "checking": "Vérification...",
-        "ready": "STATUT : PRÊT",
-        "setupRequired": "STATUT : CONFIGURATION REQUISE",
-        "offline": "STATUT : HORS LIGNE"
-      }
-    },
     "errors": {
       "unableToConnectBackend": "Impossible d'atteindre le serveur. Assurez-vous qu'il est en cours d'exécution.",
       "apiKeyRequired": "La clé API est requise pour le fournisseur sélectionné.",
       "baseUrlRequired": "{provider} nécessite une URL de base.",
       "unknownProvider": "Fournisseur inconnu retourné par le backend : {provider}",
       "unableToSaveConfiguration": "Impossible d'enregistrer la configuration",
-      "failedToClearApiKeys": "Impossible d'effacer les clés API. Veuillez réessayer.",
       "failedToResetDatabase": "Impossible de réinitialiser la base de données. Veuillez réessayer.",
       "apiKeyRequiredForEndpoint": "Saisissez à nouveau la clé API pour l'utiliser avec cette URL de base ou ce fournisseur."
-    },
-    "apiKeys": {
-      "savedTitle": "Clés API enregistrées",
-      "deleteAria": "Supprimer la clé {provider}",
-      "deleteConfirmTitle": "Supprimer la clé API ?",
-      "deleteConfirmDescription": "Supprimer la clé API {provider} enregistrée ? Vous pourrez la rajouter ultérieurement."
     }
   },
   "resumeViewer": {
@@ -1465,8 +1366,6 @@
     "keepResumeCancelLabel": "Conserver le CV",
     "discardChanges": "Ignorer les modifications non enregistrées ?",
     "discardChangesDescription": "Vous perdrez tout travail non enregistré.",
-    "clearApiKeys": "Effacer toutes les clés API ?",
-    "clearApiKeysDescription": "Vous devrez les saisir à nouveau avant de pouvoir utiliser les fonctionnalités IA.",
     "resetDatabase": "Tout réinitialiser et recommencer ?",
     "resetDatabaseDescription": "Cela supprimera définitivement tous les CV, fiches de poste et documents générés."
   },

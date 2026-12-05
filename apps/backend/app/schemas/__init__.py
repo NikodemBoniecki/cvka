@@ -15,10 +15,6 @@ from app.schemas.applications import (
 from app.schemas.jobs import JobUrlImportRequest, JobUrlImportResponse
 from app.schemas.models import (
     AdditionalInfo,
-    ApiKeyProviderStatus,
-    ApiKeyStatusResponse,
-    ApiKeysUpdateRequest,
-    ApiKeysUpdateResponse,
     ATSScore,
     ATSScoreRecord,
     ATSSubScores,
@@ -142,10 +138,6 @@ __all__ = [
     "InterviewPrepData",
     "InterviewPrepQuestion",
     "InterviewPrepSkillGap",
-    "ApiKeyProviderStatus",
-    "ApiKeyStatusResponse",
-    "ApiKeysUpdateRequest",
-    "ApiKeysUpdateResponse",
     "ResetDatabaseRequest",
     "UpdateCoverLetterRequest",
     "UpdateOutreachMessageRequest",

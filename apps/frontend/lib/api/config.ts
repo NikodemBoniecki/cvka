@@ -1,22 +1,7 @@
 import { apiFetch } from './client';
 
 // Supported LLM providers
-export type LLMProvider =
-  | 'default'
-  | 'openai'
-  | 'openai_compatible'
-  | 'azure_foundry'
-  | 'anthropic'
-  | 'openrouter'
-  | 'gemini'
-  | 'deepseek'
-  | 'groq'
-  | 'ollama'
-  | 'claude_cli'
-  | 'chatgpt'
-  | 'copilot_cli'
-  | 'cursor_cli'
-  | 'agent';
+export type LLMProvider = 'openrouter' | 'chatgpt';
 
 // Reasoning-effort levels supported by LiteLLM. `null` (or absent) means
 // "do not send the parameter" — the default for max compatibility.
@@ -25,16 +10,12 @@ export type ReasoningEffort = 'minimal' | 'low' | 'medium' | 'high';
 export interface LLMConfig {
   provider: LLMProvider;
   model: string;
-  api_key: string;
-  api_base: string | null;
   reasoning_effort: ReasoningEffort | null;
 }
 
 export interface LLMConfigUpdate {
   provider?: LLMProvider;
   model?: string;
-  api_key?: string;
-  api_base?: string | null;
   // Pass '' (empty string) to clear; null is ignored by the server.
   reasoning_effort?: ReasoningEffort | '' | null;
 }
@@ -126,9 +107,6 @@ export class LlmConfigError extends Error {
   }
 }
 
-/** The server refuses to move a saved key to a new endpoint unless the key is sent too. */
-export const API_KEY_REQUIRED_FOR_ENDPOINT = 'api_key_required_for_endpoint';
-
 // Test LLM connection with optional config (for pre-save testing)
 export async function testLlmConnection(config?: LLMConfigUpdate): Promise<LLMHealthCheck> {
   const options: RequestInit = {
@@ -162,127 +140,10 @@ export async function fetchSystemStatus(): Promise<SystemStatus> {
   return res.json();
 }
 
-// Provider display names and default models
-export const PROVIDER_INFO: Record<
-  LLMProvider,
-  {
-    name: string;
-    defaultModel: string;
-    requiresKey: boolean;
-    requiresBaseUrl?: boolean;
-    /**
-     * Base URL this provider owns. Used both to seed the field on switch-in
-     * and to decide whether to clear it on switch-out, so a previous
-     * provider's endpoint can't be persisted against the next one.
-     */
-    defaultBaseUrl?: string;
-    /**
-     * i18n key suffix under `settings.llmConfiguration.` for provider-specific
-     * base-URL copy. The example URL stays a literal in baseUrlPlaceholder.
-     */
-    baseUrlI18nKey?: string;
-    baseUrlPlaceholder?: string;
-    /**
-     * Served by a CLI installed on the machine running the backend. There is no
-     * key, endpoint or reasoning effort to configure; the model is a CLI alias.
-     */
-    localCli?: boolean;
-    /**
-     * Signs in with ChatGPT (OAuth) instead of taking a key, endpoint or reasoning
-     * effort; the settings page shows the connection panel for it.
-     */
-    chatgptSignIn?: boolean;
-    /**
-     * The user's coding agent does the AI work through the cvka command.
-     * There is no key, model, endpoint or reasoning effort to configure.
-     */
-    agentMode?: boolean;
-    /** Uses the server-owned, ordered provider pool instead of a user key. */
-    serverManaged?: boolean;
-    /** Uses the deployment's OpenRouter key; users may choose a model but not a key. */
-    sharedApiKey?: boolean;
-  }
-> = {
-  default: {
-    name: 'CVKA (Default)',
-    defaultModel: 'server-managed',
-    requiresKey: false,
-    serverManaged: true,
-  },
-  openai: { name: 'OpenAI', defaultModel: 'gpt-5-nano-2025-08-07', requiresKey: true },
-  // OpenAI-compatible: llama.cpp, vLLM, LM Studio, and other servers that expose
-  // the OpenAI Chat Completions API. Key is optional (most local servers don't
-  // require auth); backend passes a sentinel when blank.
-  openai_compatible: {
-    name: 'OpenAI-Compatible (Local)',
-    defaultModel: 'custom-model',
-    requiresKey: false,
-    defaultBaseUrl: 'http://localhost:8080/v1',
-  },
-  azure_foundry: {
-    name: 'Azure AI Foundry',
-    defaultModel: 'mistral-large-latest',
-    requiresKey: true,
-    requiresBaseUrl: true,
-    baseUrlI18nKey: 'azure',
-    baseUrlPlaceholder: 'https://<resource>.services.ai.azure.com/openai/v1/responses',
-  },
-  anthropic: { name: 'Anthropic', defaultModel: 'claude-haiku-4-5-20251001', requiresKey: true },
-  openrouter: {
-    name: 'OpenRouter',
-    defaultModel: 'google/gemini-3.8-flash',
-    requiresKey: false,
-    sharedApiKey: true,
-  },
-  gemini: { name: 'Google Gemini', defaultModel: 'gemini-3-flash-preview', requiresKey: true },
-  deepseek: { name: 'DeepSeek', defaultModel: 'deepseek-chat', requiresKey: true },
-  groq: { name: 'Groq', defaultModel: 'llama-3.3-70b-versatile', requiresKey: true },
-  ollama: {
-    name: 'Ollama (Local)',
-    defaultModel: 'gemma3:4b',
-    requiresKey: false,
-    defaultBaseUrl: 'http://localhost:11434',
-  },
-  // Runs the `claude` CLI already signed in on this machine. defaultModel is the
-  // sentinel for Claude Code's own default model (no --model flag). The settings page
-  // shows a translated name (settings.llmConfiguration.claudeCliName); this is the
-  // English fallback.
-  claude_cli: {
-    name: 'Claude subscription (via Claude Code)',
-    defaultModel: 'claude_cli',
-    requiresKey: false,
-    localCli: true,
-  },
-  copilot_cli: {
-    name: 'GitHub Copilot subscription (via CLI)',
-    defaultModel: 'auto',
-    requiresKey: false,
-    localCli: true,
-  },
-  cursor_cli: {
-    name: 'Cursor subscription (via CLI)',
-    defaultModel: 'auto',
-    requiresKey: false,
-    localCli: true,
-  },
-  // OpenAI's official Sign in with ChatGPT for open-source apps (preview). The
-  // backend holds the tokens. The model normally comes from the signed-in
-  // account's catalog; defaultModel (the docs' example slug) is only the fallback.
-  // The settings page shows a translated name (settings.llmConfiguration.chatgptName).
-  chatgpt: {
-    name: 'ChatGPT plan (Sign in with ChatGPT)',
-    defaultModel: 'gpt-6.1-sol',
-    requiresKey: false,
-    chatgptSignIn: true,
-  },
-  // No model of the app's own: defaultModel is only a placeholder the backend
-  // stores. The settings page shows a translated name (settings.llmConfiguration.agentName).
-  agent: {
-    name: 'Coding agent',
-    defaultModel: 'agent',
-    requiresKey: false,
-    agentMode: true,
-  },
+// The two providers enabled for the MVP.
+export const PROVIDER_INFO: Record<LLMProvider, { name: string; defaultModel: string }> = {
+  openrouter: { name: 'OpenRouter', defaultModel: 'google/gemini-3.8-flash' },
+  chatgpt: { name: 'ChatGPT plan', defaultModel: 'gpt-6.1-sol' },
 };
 
 // Feature configuration types
@@ -331,13 +192,12 @@ export type SupportedLanguage = 'en' | 'es' | 'zh' | 'ja' | 'pt' | 'fr' | 'ko' |
 
 export interface LanguageConfig {
   ui_language: SupportedLanguage;
-  content_language: SupportedLanguage;
+  content_language: 'pl';
   supported_languages: SupportedLanguage[];
 }
 
 export interface LanguageConfigUpdate {
   ui_language?: SupportedLanguage;
-  content_language?: SupportedLanguage;
 }
 
 // Fetch language configuration
@@ -494,120 +354,6 @@ export async function updateFeaturePrompts(update: FeaturePromptsUpdate): Promis
   return (await res.json()) as FeaturePrompts;
 }
 
-// API Key Management types
-export type ApiKeyProvider =
-  | 'openai'
-  | 'azure_foundry'
-  | 'anthropic'
-  | 'google'
-  | 'deepseek'
-  | 'groq'
-  | 'openai_compatible'
-  | 'ollama';
-
-// Map a user-key LLM provider to its key-store name. OpenRouter is server-owned
-// and default uses the deployment pool, so neither has a per-user key entry.
-// Gemini maps to Google; other user-key providers pass through.
-export function llmProviderToKeyProvider(provider: LLMProvider): ApiKeyProvider | null {
-  if (provider === 'default' || provider === 'openrouter') return null;
-  if (provider === 'gemini') return 'google';
-  return provider as ApiKeyProvider;
-}
-
-export interface ApiKeyProviderStatus {
-  provider: ApiKeyProvider;
-  configured: boolean;
-  masked_key: string | null;
-}
-
-export interface ApiKeyStatusResponse {
-  providers: ApiKeyProviderStatus[];
-}
-
-export interface ApiKeysUpdateRequest {
-  openai?: string;
-  azure_foundry?: string;
-  anthropic?: string;
-  google?: string;
-  deepseek?: string;
-  groq?: string;
-  openai_compatible?: string;
-  ollama?: string;
-}
-
-export interface ApiKeysUpdateResponse {
-  message: string;
-  updated_providers: string[];
-}
-
-// Provider display names for API keys
-export const API_KEY_PROVIDER_INFO: Record<ApiKeyProvider, { name: string; description: string }> =
-  {
-    openai: { name: 'OpenAI', description: 'GPT-4, GPT-4o, etc.' },
-    azure_foundry: { name: 'Azure AI Foundry', description: 'Azure AI Inference models' },
-    anthropic: { name: 'Anthropic', description: 'Claude 3.5, Claude 4, etc.' },
-    google: { name: 'Google', description: 'Gemini 1.5, Gemini 2, etc.' },
-    deepseek: { name: 'DeepSeek', description: 'DeepSeek chat models' },
-    groq: { name: 'Groq', description: 'Llama, Mixtral, Gemma on Groq' },
-    openai_compatible: { name: 'OpenAI-Compatible', description: 'Self-hosted / proxy endpoints' },
-    ollama: { name: 'Ollama', description: 'Local Ollama server' },
-  };
-
-// Fetch API key status for all providers
-export async function fetchApiKeyStatus(): Promise<ApiKeyStatusResponse> {
-  const res = await apiFetch('/config/api-keys', { credentials: 'include' });
-
-  if (!res.ok) {
-    throw new Error(`Failed to load API key status (status ${res.status}).`);
-  }
-
-  return res.json();
-}
-
-// Update API keys for one or more providers
-export async function updateApiKeys(keys: ApiKeysUpdateRequest): Promise<ApiKeysUpdateResponse> {
-  const res = await apiFetch('/config/api-keys', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify(keys),
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.detail || `Failed to update API keys (status ${res.status}).`);
-  }
-
-  return res.json();
-}
-
-// Delete API key for a specific provider
-export async function deleteApiKey(provider: ApiKeyProvider): Promise<void> {
-  const res = await apiFetch(`/config/api-keys/${provider}`, {
-    method: 'DELETE',
-    credentials: 'include',
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.detail || `Failed to delete API key (status ${res.status}).`);
-  }
-}
-
-// Clear all API keys
-export async function clearAllApiKeys(): Promise<void> {
-  const res = await apiFetch('/config/api-keys?confirm=CLEAR_ALL_KEYS', {
-    method: 'DELETE',
-    credentials: 'include',
-  });
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.detail || `Failed to clear API keys (status ${res.status}).`);
-  }
-}
-
-// Reset database
 export async function resetDatabase(): Promise<void> {
   const res = await apiFetch('/config/reset', {
     method: 'POST',

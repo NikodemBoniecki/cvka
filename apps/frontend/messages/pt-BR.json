@@ -31,7 +31,6 @@
     "apply": "Aplicar",
     "selectOption": "Selecione uma opção...",
     "unknown": "Desconhecido",
-    "keysCleared": "Chaves de API removidas com sucesso",
     "databaseReset": "Banco de dados redefinido com sucesso",
     "popupBlocked": "Popup bloqueado. Por favor, permita popups ou abra esta URL manualmente: {url}",
     "resumeDeleted": "Este currículo foi excluído. Envie ou selecione outro currículo."
@@ -44,7 +43,7 @@
   },
   "community": {
     "repository": "CVKA on GitHub",
-    "studio": "221 Studio",
+    "studio": "221Studio",
     "follow": "Seguir 221 Studio",
     "star": "Dar estrela",
     "starOnGithub": "Dar estrela no GitHub",
@@ -1045,7 +1044,6 @@
   },
   "settings": {
     "title": "Configurações",
-    "subtitle": "Configure suas preferências",
     "aiProvider": "Provedor de IA",
     "aiProviderDescription": "Selecione seu provedor de IA preferido para análise de currículo",
     "apiKey": "Chave de API",
@@ -1056,19 +1054,12 @@
     "uiLanguage": "Idioma da Interface",
     "uiLanguageDescription": "Idioma da interface do usuário",
     "languageTitle": "Idioma",
-    "display": {
-      "title": "Exibição",
-      "backgroundEffects": "Efeitos de fundo",
-      "backgroundEffectsDescription": "Fundos animados atrás das páginas e enquanto a IA trabalha. Desative para ter um fundo liso."
-    },
     "theme": "Tema",
     "themeDescription": "Escolha seu tema de cores preferido",
     "lightMode": "Claro",
     "darkMode": "Escuro",
     "systemMode": "Sistema",
     "dangerZone": "Zona de perigo",
-    "clearApiKeys": "Limpar chaves de API",
-    "clearApiKeysDescription": "Remove todas as chaves de API armazenadas da configuração. Esta ação não pode ser desfeita.",
     "resetDatabase": "Redefinir banco de dados",
     "resetDatabaseDescription": "Exclui TODOS os dados incluindo currículos, vagas e conteúdo gerado. Esta ação não pode ser desfeita.",
     "llmConfigurationTitle": "Configuração de LLM",
@@ -1078,7 +1069,7 @@
       "database": "Banco de Dados",
       "resumes": "Currículos",
       "jobs": "Vagas",
-      "improvements": "Melhorias",
+      "jobMatches": "Correspondências com vagas",
       "masterResume": "Currículo Principal"
     },
     "statusValues": {
@@ -1114,68 +1105,11 @@
     },
     "llmConfiguration": {
       "selectedProvider": "SELECIONADO: {provider}",
-      "providerCategoryApi": "PROVEDORES DE API",
-      "providerCategorySubscription": "ASSINATURA / LOGIN",
-      "providerCategoryOther": "LOCAL E OUTROS",
-      "defaultProviderName": "Padrão (CVKA)",
-      "defaultProviderShortName": "Padrão",
-      "defaultProviderNote": "O CVKA usa a lista de provedores configurada neste servidor e muda para o próximo quando um deles fica indisponível. Para usar sua chave, escolha um provedor que aceite chaves de usuário; o OpenRouter usa a chave compartilhada do servidor.",
-      "openrouterSharedKeyNote": "O OpenRouter usa a chave compartilhada configurada pelo operador como OPENROUTER_API_KEY. As solicitações e cobranças são feitas na conta do operador; os usuários não podem informar outra chave.",
-      "providerTemporarilyDisabled": "Os outros provedores estão desativados temporariamente. O OpenRouter está ativo.",
-      "claudeCliNote": "Executa a CLI do Claude Code instalada e conectada nesta máquina, então nenhuma chave de API é necessária aqui. O Claude Code ainda envia seus prompts à Anthropic pela sua conta.",
-      "claudeCliDefaultModel": "Padrão do Claude Code",
-      "claudeCliModelHint": "Cada alias usa o modelo mais recente da sua família. Seu plano Claude define quais você pode usar.",
-      "claudeCliName": "Assinatura do Claude (via Claude Code)",
-      "claudeCliShortName": "Plano Claude",
-      "claudeCliWarningTitle": "Use por sua conta e risco",
-      "claudeCliWarning": "A Anthropic não permite que aplicativos de terceiros enviem solicitações pelos planos Claude Free, Pro ou Max, e esta opção pode se enquadrar nisso. A Anthropic pode aplicar essa regra sem aviso prévio; para acesso garantido, use uma chave de API da Anthropic. O CVKA nunca vê nem armazena suas credenciais do Claude: ele executa a sua própria CLI do Claude Code, na qual você mesmo faz login com `claude auth login`. As solicitações contam para os limites de uso do seu plano Claude, e a Anthropic pode descontá-las de créditos de uso em vez disso.",
-      "copilotCliName": "Plano GitHub Copilot (via CLI)",
-      "copilotCliShortName": "Copilot",
-      "copilotCliNote": "Use o botão de login abaixo para autorizar sua conta GitHub no navegador. O CVKA mantém a sessão CLI no armazenamento persistente do contêiner; as solicitações usam os limites dessa conta Copilot. Não é necessária uma chave API.",
-      "cursorCliName": "Plano Cursor (via CLI)",
-      "cursorCliShortName": "Cursor",
-      "cursorCliNote": "Use o botão de login abaixo para autorizar sua conta Cursor no navegador. O CVKA mantém a sessão CLI no armazenamento persistente do contêiner; as solicitações usam os limites dessa conta Cursor. Não é necessária uma chave API.",
-      "subscriptionCliModelHint": "Use `auto` ou um ID de modelo compatível com o CLI selecionado.",
-      "subscriptionCliChecking": "Verificando login…",
-      "subscriptionCliNotConnected": "Não conectado",
-      "subscriptionCliConnected": "Conectado",
-      "subscriptionCliSignIn": "Entrar",
-      "subscriptionCliRestartLogin": "Gerar novo código",
-      "subscriptionCliSignOut": "Sair",
-      "subscriptionCliSigningOut": "Saindo…",
-      "subscriptionCliStarting": "Iniciando login…",
-      "subscriptionCliAwaiting": "Digite o código no GitHub e autorize o GitHub Copilot CLI. Depois, volte aqui e aguarde a confirmação.",
-      "subscriptionCliOpenLogin": "Abrir página de login",
-      "subscriptionCliDeviceCode": "Código do dispositivo",
-      "subscriptionCliSignInComplete": "Login concluído. Você já pode usar este provedor.",
-      "subscriptionCliLoginFailed": "Não foi possível concluir o login. Tente novamente.",
-      "subscriptionCliStatusFailed": "Não foi possível verificar o status do login.",
-      "communityBuilt": "Recurso criado pela comunidade.",
       "chatgptName": "Plano do ChatGPT (Sign in with ChatGPT)",
-      "agentShortName": "Agente de código",
-      "agentName": "Seu agente de código (Claude Code, Codex, Cursor ou Copilot)",
-      "agentNoteTitle": "Não precisa de chave de API",
-      "agentNote": "Seu agente de código faz o trabalho de IA: ele lê seu currículo e as descrições de vagas, escreve as versões adaptadas e as salva aqui com o comando cvka. O app não faz chamadas de IA próprias, então os botões de IA mostram um prompt para colar no seu agente.",
-      "agentGuideLink": "Guia de configuração do agente",
       "chatgptShortName": "Plano ChatGPT",
-      "chatgptWarningTitle": "Prévia",
-      "chatgptWarning": "Usa o login oficial da OpenAI com ChatGPT para aplicativos de código aberto, atualmente em prévia. Funciona com ChatGPT Plus e Pro. As solicitações vão diretamente para a OpenAI a partir do computador que executa o CVKA, onde os tokens são criptografados. Em um VPS, inicie o túnel SSH local antes de entrar. O uso conta para os limites do seu plano ChatGPT.",
       "modelLabel": "Modelo",
       "defaultModel": "PADRÃO: {model}",
       "apiKeyLabel": "Chave de API",
-      "apiKeyOptionalForOllama": "(Opcional para Ollama)",
-      "apiKeyOptional": "(Opcional)",
-      "apiKeyPlaceholder": "sk-...",
-      "apiKeyNotRequiredPlaceholder": "Não necessário para modelos locais",
-      "apiKeyOptionalPlaceholder": "Deixe em branco se seu servidor não exigir autenticação",
-      "leaveBlankToKeepExistingKey": "DEIXE EM BRANCO PARA MANTER A CHAVE EXISTENTE",
-      "baseUrlLabel": "URL Base (opcional)",
-      "baseUrlPlaceholder": "Ex: https://api.openai.com/v1",
-      "baseUrlDescription": "Sobrescreva a URL base da API para usar um proxy/agregador. Deixe em branco para usar o padrão do provedor.",
-      "azureBaseUrlLabel": "Endpoint do Azure AI Foundry",
-      "azureBaseUrlDescription": "Cole o endpoint do Foundry. Implantações GPT podem usar a raiz do serviço ou /openai/v1/responses; modelos do Azure AI Inference podem usar o endpoint /models.",
-      "ollamaServerUrl": "URL do Servidor Ollama",
-      "ollamaServerUrlPlaceholder": "http://localhost:11434",
       "reasoningEffortLabel": "Esforço de raciocínio",
       "reasoningEffortAuto": "Automático",
       "reasoningEffortAutoDesc": "Não enviar reasoning_effort — padrão para máxima compatibilidade",
@@ -1238,24 +1172,6 @@
       "modelHint": "Depois que você entrar, os modelos vêm da sua conta do ChatGPT.",
       "connectToSave": "Entre com o ChatGPT para salvar este provedor."
     },
-    "subscriptionRisk": {
-      "claudeCli": {
-        "title": "Usar seu plano Claude aqui?",
-        "risk": "A Anthropic não permite que aplicativos de terceiros enviem solicitações pelos planos Claude Free, Pro ou Max. O CVKA executa a sua própria CLI do Claude Code e nunca vê suas credenciais, mas a Anthropic ainda pode considerar isso uso de terceiros e tomar medidas na sua conta sem aviso prévio.",
-        "usage": "As solicitações contam para os limites de uso do seu plano Claude. Esta opção foi criada pela comunidade e pode deixar de funcionar se a Anthropic mudar o Claude Code ou a política."
-      },
-      "chatgpt": {
-        "title": "Usar seu plano ChatGPT aqui?",
-        "risk": "Esta opção usa o Sign in with ChatGPT da OpenAI para aplicativos de código aberto. É uma prévia, então a OpenAI pode alterá-la ou encerrá-la. Funciona com ChatGPT Plus e Pro.",
-        "usage": "As solicitações contam para os limites de uso do seu plano ChatGPT, compartilhados com outros aplicativos que usam o seu plano. Esta opção foi criada pela comunidade."
-      },
-      "mcpTitle": "Recomendado: deixe seu agente de código fazer o trabalho",
-      "mcpBody": "Já usa Claude Code, Codex, Cursor ou Copilot? Escolha Agente de código. Seu agente faz o trabalho de IA no próprio app, e o CVKA salva, verifica e gera o resultado. Não precisa de chave de API.",
-      "mcpLink": "Guia de configuração do agente",
-      "alternative": "Prefere acesso garantido? Volte e use uma chave de API ou um modelo local como o Ollama.",
-      "back": "Não, voltar",
-      "accept": "Sim, aceito o risco"
-    },
     "contentGeneration": {
       "title": "Geração de conteúdo",
       "description": "Habilite geração de conteúdo adicional durante a personalização de currículo. Quando habilitado, estes documentos serão gerados automaticamente junto com seu currículo personalizado.",
@@ -1281,29 +1197,14 @@
       "description": "Escolha o prompt padrão usado para personalização de currículo.",
       "defaultLabel": "Prompt padrão de personalização"
     },
-    "footer": {
-      "status": {
-        "checking": "Verificando...",
-        "ready": "STATUS: PRONTO",
-        "setupRequired": "STATUS: CONFIGURAÇÃO NECESSÁRIA",
-        "offline": "STATUS: OFFLINE"
-      }
-    },
     "errors": {
       "unableToConnectBackend": "Não foi possível alcançar o servidor. Verifique se ele está rodando.",
       "apiKeyRequired": "Chave de API é necessária para o provedor selecionado.",
       "baseUrlRequired": "{provider} requer uma URL base.",
       "unknownProvider": "Provedor desconhecido retornado do backend: {provider}",
       "unableToSaveConfiguration": "Não foi possível salvar a configuração",
-      "failedToClearApiKeys": "Falha ao limpar chaves de API. Por favor, tente novamente.",
       "failedToResetDatabase": "Falha ao redefinir banco de dados. Por favor, tente novamente.",
       "apiKeyRequiredForEndpoint": "Digite a chave de API novamente para usá-la com esta URL base ou provedor."
-    },
-    "apiKeys": {
-      "savedTitle": "Chaves de API salvas",
-      "deleteAria": "Excluir a chave de {provider}",
-      "deleteConfirmTitle": "Excluir chave de API?",
-      "deleteConfirmDescription": "Remover a chave de API de {provider} salva? Você pode adicioná-la novamente depois."
     }
   },
   "resumeViewer": {
@@ -1465,8 +1366,6 @@
     "keepResumeCancelLabel": "Manter Currículo",
     "discardChanges": "Descartar alterações não salvas?",
     "discardChangesDescription": "Você perderá qualquer trabalho que não foi salvo.",
-    "clearApiKeys": "Limpar Todas as Chaves de API?",
-    "clearApiKeysDescription": "Você precisará inseri-las novamente antes de usar os recursos de IA.",
     "resetDatabase": "Redefinir tudo e começar de novo?",
     "resetDatabaseDescription": "Isso excluirá permanentemente cada currículo, descrição de vaga e documento gerado."
   },

@@ -1,7 +1,7 @@
-"""Fernet encryption for API keys at rest.
+"""Fernet encryption for ChatGPT sign-in tokens at rest.
 
 The symmetric secret lives at ``data/.secret_key`` (auto-generated, ``chmod
-600``, gitignored). It is loaded once and used to encrypt/decrypt provider keys
+600``, gitignored). It is loaded once and used to encrypt/decrypt OAuth tokens
 so plaintext exists in memory only at call time.
 
 Resilience: a missing secret is generated on demand; a key that fails to
@@ -130,9 +130,7 @@ def decrypt(ciphertext: str) -> str:
     try:
         return _load_fernet().decrypt(ciphertext.encode("utf-8")).decode("utf-8")
     except (InvalidToken, ValueError) as e:
-        logger.warning(
-            "Failed to decrypt a stored API key (secret rotated/lost?): %s", e
-        )
+        logger.warning("Failed to decrypt a stored token (secret rotated/lost?): %s", e)
         return ""
 
 

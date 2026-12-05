@@ -17,12 +17,12 @@ App Router under `app/`. A `(default)` route group wraps the main app in provide
 | `/builder` | `app/(default)/builder/page.tsx` | Client wrapper → `components/builder/resume-builder.tsx` | Master-resume editor (forms, drag-drop sections, templates, AI regenerate, cover letter / outreach) |
 | `/tailor` | `app/(default)/tailor/page.tsx` | Client | Paste JD → preview/confirm tailored resume (diff modal) |
 | `/tracker` | `app/(default)/tracker/page.tsx` | Client | Kanban application tracker — 7-column board (drag/drop, bulk ops, manual add) |
-| `/settings` | `app/(default)/settings/page.tsx` | Client | LLM provider/model/key, per-provider API keys, features, prompts, language, reset DB |
+| `/settings` | `app/(default)/settings/page.tsx` | Client | OpenRouter or ChatGPT plan, prompts, UI language, reset DB |
 | `/resumes/[id]` | `app/(default)/resumes/[id]/page.tsx` | Client | View one resume, download PDF, rename, enrichment modal |
 | `/print/resumes/[id]` | `app/print/resumes/[id]/page.tsx` | **Server** | Print-only resume render for PDF (reads `searchParams` for template settings + `lang`) |
 | `/print/cover-letter/[id]` | `app/print/cover-letter/[id]/page.tsx` | **Server** | Print-only cover-letter render for PDF |
 
-`app/layout.tsx` (root) wires fonts (221 Supreme Variable for UI, JetBrains Mono for labels, Noto Sans SC/KR/JP as CJK fallbacks for resume content), the `theme-color` viewport meta (`lib/theme-color.ts`, kept equal to Canvas by a test) and global CSS. `app/(default)/layout.tsx` nests providers: `StatusCacheProvider` → `LanguageProvider` → `ResumePreviewProvider` → `LocalizedErrorBoundary` → `MotionProvider` → `EffectsProvider` (whether the page background effect is on: default on, stored in localStorage, toggled in Settings; outside the provider effects are off, so `print/*` never shows one).
+`app/layout.tsx` (root) wires fonts (221 Supreme Variable for UI, JetBrains Mono for labels, Noto Sans SC/KR/JP as CJK fallbacks for resume content), the `theme-color` viewport meta (`lib/theme-color.ts`, kept equal to Canvas by a test) and global CSS. `app/(default)/layout.tsx` nests the shared providers: `StatusCacheProvider` → `LanguageProvider` → `ResumePreviewProvider` → `LocalizedErrorBoundary` → `MotionProvider`.
 
 > Most pages are `'use client'`. The `print/*` pages are intentionally server components and fetch from the backend directly via `API_BASE` + `lib/i18n/server.ts` (`translate`). Do not add `'use client'` to them.
 
@@ -50,18 +50,14 @@ components/
   resume/            # resume render templates (single/two-column, modern) + styles/*.module.css
   preview/           # paginated A4/Letter preview (use-pagination.ts)
   home/              # hero, swiss-grid
-  settings/          # chatgpt-connection, community, subscription-risk-dialog
-  effects/           # background-effect (client wrapper, renders nothing when off),
-                     #   fluid-waves (221 cursor-reactive background), dither-field fallback
+  settings/          # chatgpt-connection, community
   common/            # error-boundary, resume_previewer_context, motion-provider,
                      #   motion-features, presence (FadePresence/FadeItem),
                      #   llm-setup-alert, default-badge
 lib/
   api/               # backend client (see Data Flow)
   i18n/              # translation engine (see i18n)
-  context/           # status-cache, language-context, effects-context
-  effects/           # beams.ts (pure frame maths for the optional pixel-beams background),
-                     #   shaders/fluid-waves.ts (cursor-reactive 221 background)
+  context/           # status-cache, language-context
   motion.ts          # EASE_OUT_EXPO, DURATION, SPRING (the motion vocabulary)
   format-date.ts     # formatDate(value, locale) — the one date formatter
   theme-color.ts     # THEME_COLOR (= Canvas)
@@ -85,7 +81,7 @@ All backend calls go through **`lib/api/`** — never call `fetch` to the backen
   - Base URL: `NEXT_PUBLIC_API_URL` (default `'/'`) → `API_BASE` becomes `/api/v1`. On the **server** a `/`-relative base is rewritten to `${BACKEND_ORIGIN}/api/v1` (`INTERNAL_API_ORIGIN`, default `http://127.0.0.1:8000`, the same origin the proxy uses); browser uses the relative path (proxied by `next.config.ts` rewrites to `BACKEND_ORIGIN`).
   - Default request timeout **240_000ms** (matches backend `wait_for` hard limit). `AbortError` → friendly "Request timed out" message.
 - `lib/api/resume.ts` — resumes/jobs: upload, improve / improve.preview / improve.confirm, fetch, list, update (PATCH), PDF URLs + blob download, delete, cover-letter / outreach generate+update, rename, retry-processing, fetch JD.
-- `lib/api/config.ts` — LLM config, `testLlmConnection`, system `/status`, feature flags, prompt config, **feature prompts** (`FeaturePromptsError` for 422 `missing_placeholders`), **per-provider API-key management** (each provider's key persists independently — switching the active provider no longer wipes another's; stored encrypted server-side), language config, `resetDatabase`. `PROVIDER_INFO` lists supported providers + default models.
+- `lib/api/config.ts` — OpenRouter/ChatGPT LLM config, `testLlmConnection`, system `/status`, prompt config, language config, and `resetDatabase`. Only OpenRouter and ChatGPT plan are selectable. Optional generated content is disabled; feature prompts remain for future use.
 - `lib/api/enrichment.ts` — AI enrichment (analyze/enhance/apply) and AI regenerate (regenerate/apply-regenerated).
 - `lib/api/tracker.ts` — application-tracker CRUD/bulk over `apiFetch/apiPost/apiPatch/apiDelete`: grouped list, detail (JD + resume), manual add, status/position/notes PATCH, bulk move, delete, bulk-delete.
 - `lib/api/index.ts` — barrel re-export (note: not everything is re-exported; some functions are imported from `./resume` / `./config` / `./enrichment` directly).
@@ -94,7 +90,7 @@ All backend calls go through **`lib/api/`** — never call `fetch` to the backen
 
 **Shared client state (React Context, not a fetch lib):**
 - `StatusCacheProvider` (`lib/context/status-cache.tsx`) — caches `/status` (LLM health 30min, DB stats 5min stale), with optimistic counter updates. Use `useStatusCache()` / `useIsStatusStale()`.
-- `LanguageProvider` (`lib/context/language-context.tsx`) — UI + content language, localStorage + backend sync. Use `useLanguage()`.
+- `LanguageProvider` (`lib/context/language-context.tsx`) — UI language in localStorage; generated content is fixed to Polish. Use `useLanguage()`.
 
 > The **tracker board owns its state locally** — `components/tracker/kanban-board.tsx` holds the columns in `useState` and owns the single `@dnd-kit` `DndContext`. There is **no** `TrackerProvider` / tracker context; don't look for one.
 
@@ -102,9 +98,7 @@ All backend calls go through **`lib/api/`** — never call `fetch` to the backen
 
 ## i18n — READ THIS BEFORE TOUCHING TRANSLATIONS
 
-Two distinct settings, configured independently in Settings:
-- **UI language** — interface text, client-only (`uiLanguage`, localStorage).
-- **Content language** — language the LLM writes resumes/cover letters in (`contentLanguage`, persisted to backend).
+The interface language is selectable (`uiLanguage`, localStorage). Generated content is currently fixed to Polish (`contentLanguage='pl'`).
 
 **Supported locales (source of truth = `i18n/config.ts`):** `en`, `es`, `zh`, `ja`, `pt`, `fr`, `ko`, `pl` — eight (the `pt` file is `messages/pt-BR.json`, imported as `pt`). The `docs/agent/features/i18n.md` table may lag behind; trust the code.
 
@@ -229,7 +223,7 @@ Specs (`tests/`):
 - **lib/utils** — `keyword-matcher.test.ts`, `section-helpers.test.ts`, `html-sanitizer.test.ts` (XSS whitelist), `download-utils.test.ts`.
 - **lib/api** — `api-client.test.ts` (URL resolution, timeout/AbortError; `fetch` stubbed).
 - **components** — `diff-preview-modal.test.tsx`, `regenerate-wizard.test.tsx`, plus behaviour specs for the shared primitives: `dialog`, `dropdown`, `segmented-control`, `toggle-tabs`, `button`, `card`, `alert-status`, `panel-empty`, `page-frame`, `presence`, `reduced-motion`.
-- **effects and icons** — `beams.test.ts` (pure frame maths), `dither-field.test.tsx` (canvas loop against a fake 2D context: reduced motion, hidden tab, off-screen), `effects-context.test.tsx` (default on, storage, off outside the provider), `background-effect.test.tsx`, `brand-icon.test.tsx` (every mark is single-colour `currentColor`), `builder-brand-marks.test.tsx` (the outreach preview shows LinkedIn and the project form GitHub as brand marks).
+- **icons** — `brand-icon.test.tsx` (every mark is single-colour `currentColor`), `builder-brand-marks.test.tsx` (the outreach preview shows LinkedIn and the project form GitHub as brand marks).
 - **Swiss design** — `swiss-guard.test.ts` (the count ratchet over `tests/swiss-guard.allowlist.json`), `swiss-guard-rules.test.ts` (every rule flags what it should and allows what it should), `swiss-contrast.test.ts` (parses the `--sw-*` hex from `globals.css` and asserts WCAG 2.2 AA for every text and text-on-fill pairing, 3:1 for meaningful graphics, and that `THEME_COLOR` equals Canvas), `swiss-shadows.test.ts` (parses the `--shadow-sw-*` tokens: exactly six, none blurred or spread, the five floating/pressing roles solid `#000000`, and `nested` pinned to `4px 4px 0px 0px rgb(0 0 0 / 0.15)`). Changing a token so a pairing falls below its threshold, or turning a shadow soft, fails the test.
 
 Pure logic (i18n, utils, api) is tested directly with stubbed `fetch`/`t`; component specs render via Testing Library. The locale-parity spec mirrors `scripts/check_locale_parity.py` (which the pre-push hook also runs without Node). The local `pre-push` gate runs this vitest suite too when Node is available — `git config core.hooksPath .githooks`; see [`.githooks/README.md`](../../.githooks/README.md).

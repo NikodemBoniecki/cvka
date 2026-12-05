@@ -7,12 +7,12 @@ import { CommunityLinks } from '@/components/common/community-links';
 import { APP_VERSION } from '@/lib/config/version';
 import { useTranslations } from '@/lib/i18n';
 
-/** A compact line at the top of Settings: a short ask, then Sponsor and Discord. */
+/** A compact settings-header link to the project studio. */
 export function SettingsSupportStrip() {
   const { t } = useTranslations();
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border border-line bg-paper px-4 py-2 shadow-sw-nested">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <p className="font-mono text-xs uppercase tracking-wide text-ink-soft">
         {t('community.settingsPrompt')}
       </p>

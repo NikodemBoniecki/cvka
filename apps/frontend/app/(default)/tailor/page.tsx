@@ -644,8 +644,6 @@ export default function TailorPage() {
   return (
     <PageFrame
       width="narrow"
-      effect="bitrate"
-      effectIntensity={isLoading ? 'active' : 'idle'}
       className="my-auto"
     >
       <PageHeader className="p-6 md:p-6">

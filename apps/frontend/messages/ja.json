@@ -31,7 +31,6 @@
     "apply": "適用",
     "selectOption": "選択してください...",
     "unknown": "不明",
-    "keysCleared": "APIキーが正常にクリアされました",
     "databaseReset": "データベースが正常にリセットされました",
     "popupBlocked": "ポップアップがブロックされました。ポップアップを許可するか、次のURLを手動で開いてください: {url}",
     "resumeDeleted": "この履歴書は削除されました。別の履歴書をアップロードするか選択してください。"
@@ -44,7 +43,7 @@
   },
   "community": {
     "repository": "CVKA on GitHub",
-    "studio": "221 Studio",
+    "studio": "221Studio",
     "follow": "221 Studio をフォロー",
     "star": "スター",
     "starOnGithub": "GitHub でスターを付ける",
@@ -1045,7 +1044,6 @@
   },
   "settings": {
     "title": "設定",
-    "subtitle": "設定をカスタマイズ",
     "aiProvider": "AIプロバイダー",
     "aiProviderDescription": "履歴書分析に使用するAIプロバイダーを選択",
     "apiKey": "APIキー",
@@ -1056,19 +1054,12 @@
     "uiLanguage": "UI言語",
     "uiLanguageDescription": "ユーザーインターフェースの言語",
     "languageTitle": "言語",
-    "display": {
-      "title": "表示",
-      "backgroundEffects": "背景エフェクト",
-      "backgroundEffectsDescription": "ページの背景と、AIの処理中に表示されるアニメーション背景です。オフにすると無地の背景になります。"
-    },
     "theme": "テーマ",
     "themeDescription": "お好みのカラーテーマを選択",
     "lightMode": "ライト",
     "darkMode": "ダーク",
     "systemMode": "システム",
     "dangerZone": "デインジャーゾーン",
-    "clearApiKeys": "APIキーを消去",
-    "clearApiKeysDescription": "設定から保存されているすべてのAPIキーを削除します。この操作は取り消せません。",
     "resetDatabase": "データベースをリセット",
     "resetDatabaseDescription": "履歴書、求人、生成されたコンテンツを含むすべてのデータを削除します。この操作は取り消せません。",
     "llmConfigurationTitle": "LLM 設定",
@@ -1078,7 +1069,7 @@
       "database": "データベース",
       "resumes": "履歴書",
       "jobs": "求人",
-      "improvements": "改善",
+      "jobMatches": "求人とのマッチング",
       "masterResume": "マスター履歴書"
     },
     "statusValues": {
@@ -1114,68 +1105,11 @@
     },
     "llmConfiguration": {
       "selectedProvider": "選択中: {provider}",
-      "providerCategoryApi": "APIプロバイダー",
-      "providerCategorySubscription": "サブスクリプション / サインイン",
-      "providerCategoryOther": "ローカル・その他",
-      "defaultProviderName": "デフォルト（CVKA）",
-      "defaultProviderShortName": "デフォルト",
-      "defaultProviderNote": "CVKA はこのサーバーで設定されたプロバイダー群を使い、利用できない場合は次に切り替えます。独自キーに対応したプロバイダーを選ぶと自分のキーを使えます。OpenRouter はサーバーの共有キーを使用します。",
-      "openrouterSharedKeyNote": "OpenRouterは運営者がOPENROUTER_API_KEYとして設定した共有キーを使用します。リクエストと料金は運営者のアカウントに計上され、ユーザーは別のキーを入力できません。",
-      "providerTemporarilyDisabled": "他のプロバイダーは一時的に無効です。OpenRouter が有効です。",
-      "claudeCliNote": "このマシンにインストール済みでサインイン済みの Claude Code CLI を実行するため、ここで API キーは不要です。Claude Code はお使いのアカウント経由でプロンプトを Anthropic に送信します。",
-      "claudeCliDefaultModel": "Claude Code の既定",
-      "claudeCliModelHint": "各エイリアスは、そのファミリーの最新モデルを使います。使えるモデルは Claude プランによって決まります。",
-      "claudeCliName": "Claude サブスクリプション（Claude Code 経由）",
-      "claudeCliShortName": "Claude プラン",
-      "claudeCliWarningTitle": "自己責任でご利用ください",
-      "claudeCliWarning": "Anthropic は、サードパーティ製アプリが Claude Free / Pro / Max プラン経由でリクエストを送ることを認めておらず、このオプションもそれに該当する可能性があります。Anthropic は予告なくこれを適用できます（確実に利用するには Anthropic の API キーをご利用ください）。CVKA が Claude の認証情報を見たり保存したりすることはありません。実行するのは、ご自身で `claude auth login` からサインインした Claude Code CLI だけです。リクエストは Claude プランの利用上限に計上され、代わりに利用クレジットから消費される場合もあります。",
-      "copilotCliName": "GitHub Copilot プラン（CLI 経由）",
-      "copilotCliShortName": "Copilot",
-      "copilotCliNote": "下のログインボタンからブラウザーで GitHub アカウントを認証してください。CVKA は CLI セッションを永続ストレージに保持し、リクエストはその Copilot アカウントの利用枠を使用します。モデル API キーは不要です。",
-      "cursorCliName": "Cursor プラン（CLI 経由）",
-      "cursorCliShortName": "Cursor",
-      "cursorCliNote": "下のログインボタンからブラウザーで Cursor アカウントを認証してください。CVKA は CLI セッションを永続ストレージに保持し、リクエストはその Cursor アカウントの利用枠を使用します。モデル API キーは不要です。",
-      "subscriptionCliModelHint": "`auto` または選択した CLI が対応するモデル ID を入力します。",
-      "subscriptionCliChecking": "ログイン状態を確認中…",
-      "subscriptionCliNotConnected": "未接続",
-      "subscriptionCliConnected": "接続済み",
-      "subscriptionCliSignIn": "ログイン",
-      "subscriptionCliRestartLogin": "新しいコードを取得",
-      "subscriptionCliSignOut": "ログアウト",
-      "subscriptionCliSigningOut": "ログアウト中…",
-      "subscriptionCliStarting": "ログインを開始中…",
-      "subscriptionCliAwaiting": "GitHub でコードを入力し、GitHub Copilot CLI を許可してください。その後ここに戻り、確認をお待ちください。",
-      "subscriptionCliOpenLogin": "ログインページを開く",
-      "subscriptionCliDeviceCode": "デバイスコード",
-      "subscriptionCliSignInComplete": "ログインが完了しました。このプロバイダーを利用できます。",
-      "subscriptionCliLoginFailed": "ログインできませんでした。もう一度お試しください。",
-      "subscriptionCliStatusFailed": "ログイン状態を確認できませんでした。",
-      "communityBuilt": "コミュニティが開発した機能です。",
       "chatgptName": "ChatGPT プラン（Sign in with ChatGPT）",
-      "agentShortName": "コーディングエージェント",
-      "agentName": "お使いのコーディングエージェント（Claude Code、Codex、Cursor、Copilot）",
-      "agentNoteTitle": "API キーは不要です",
-      "agentNote": "AI の作業はコーディングエージェントが行います。履歴書と求人内容を読み、最適化した版を書き、cvka コマンドでここに保存します。アプリ自体は AI を呼び出さないため、AI ボタンを押すとエージェントに貼り付けるプロンプトが表示されます。",
-      "agentGuideLink": "エージェント設定ガイド",
       "chatgptShortName": "ChatGPT プラン",
-      "chatgptWarningTitle": "プレビュー版",
-      "chatgptWarning": "OpenAI のオープンソースアプリ向け ChatGPT ログインを使用します（現在プレビュー中）。ChatGPT Plus と Pro に対応しています。リクエストは CVKA を実行するマシンから OpenAI に直接送信され、トークンはそのマシンで暗号化されます。VPS ではログイン前にローカル SSH コールバックトンネルを起動してください。使用量は ChatGPT プランの上限に含まれます。",
       "modelLabel": "モデル",
       "defaultModel": "既定: {model}",
       "apiKeyLabel": "API キー",
-      "apiKeyOptionalForOllama": "（Ollama は任意）",
-      "apiKeyOptional": "（任意）",
-      "apiKeyPlaceholder": "sk-...",
-      "apiKeyNotRequiredPlaceholder": "ローカルモデルでは不要",
-      "apiKeyOptionalPlaceholder": "サーバーに認証が必要ない場合は空欄のままでOK",
-      "leaveBlankToKeepExistingKey": "空欄のままにすると既存キーを保持します",
-      "baseUrlLabel": "ベースURL（任意）",
-      "baseUrlPlaceholder": "例: https://api.openai.com/v1",
-      "baseUrlDescription": "プロキシ/アグリゲーター等のエンドポイントを使う場合に Base URL を上書きできます。空欄の場合は既定値を使用します。",
-      "azureBaseUrlLabel": "Azure AI Foundry エンドポイント",
-      "azureBaseUrlDescription": "Foundry のエンドポイントを貼り付けてください。GPT デプロイではサービスルートまたは /openai/v1/responses を、Azure AI Inference モデルでは /models エンドポイントを使用できます。",
-      "ollamaServerUrl": "Ollama サーバー URL",
-      "ollamaServerUrlPlaceholder": "http://localhost:11434",
       "reasoningEffortLabel": "推論の深さ",
       "reasoningEffortAuto": "自動",
       "reasoningEffortAutoDesc": "reasoning_effort を送信しない（互換性重視の既定値）",
@@ -1238,24 +1172,6 @@
       "modelHint": "サインイン後、モデルは ChatGPT アカウントから取得されます。",
       "connectToSave": "このプロバイダーを保存するには、ChatGPT でサインインしてください。"
     },
-    "subscriptionRisk": {
-      "claudeCli": {
-        "title": "Claude プランをここで使いますか？",
-        "risk": "Anthropic は、サードパーティ製アプリが Claude Free / Pro / Max プラン経由でリクエストを送ることを認めていません。CVKA はご自身の Claude Code CLI を実行し、認証情報を見ることはありませんが、Anthropic がこれをサードパーティによる利用とみなし、予告なくアカウントに措置を取る可能性があります。",
-        "usage": "リクエストは Claude プランの利用上限に計上されます。このオプションはコミュニティが開発したもので、Anthropic が Claude Code やポリシーを変更すると動作しなくなる可能性があります。"
-      },
-      "chatgpt": {
-        "title": "ChatGPT プランをここで使いますか？",
-        "risk": "OpenAI のオープンソースアプリ向け Sign in with ChatGPT を使用します。プレビュー版のため、OpenAI が変更または終了する可能性があります。ChatGPT Plus と Pro で利用できます。",
-        "usage": "リクエストは ChatGPT プランの利用上限に計上され、この上限はプランを使う他のアプリと共有されます。このオプションはコミュニティが開発したものです。"
-      },
-      "mcpTitle": "おすすめ：コーディングエージェントに任せる",
-      "mcpBody": "Claude Code、Codex、Cursor、Copilot をすでにお使いですか？ 代わりに「コーディングエージェント」を選んでください。AI の作業はエージェントが自身のアプリ内で行い、CVKA が結果を保存・確認・レンダリングします。API キーは不要です。",
-      "mcpLink": "エージェント設定ガイド",
-      "alternative": "確実に利用したい場合は、戻って API キーまたは Ollama などのローカルモデルを使ってください。",
-      "back": "いいえ、戻る",
-      "accept": "はい、リスクを承諾します"
-    },
     "contentGeneration": {
       "title": "コンテンツ生成",
       "description": "履歴書のカスタマイズ時に追加のコンテンツ生成を有効化します。有効にすると、これらのドキュメントはカスタマイズ履歴書と一緒に自動生成されます。",
@@ -1281,29 +1197,14 @@
       "description": "履歴書カスタマイズで使う既定のプロンプトを選択します。",
       "defaultLabel": "既定のカスタマイズプロンプト"
     },
-    "footer": {
-      "status": {
-        "checking": "確認中...",
-        "ready": "ステータス: 準備完了",
-        "setupRequired": "ステータス: 設定が必要",
-        "offline": "ステータス: オフライン"
-      }
-    },
     "errors": {
       "unableToConnectBackend": "サーバーに接続できません。サーバーが起動していることを確認してください。",
       "apiKeyRequired": "選択したプロバイダーには API キーが必要です。",
       "baseUrlRequired": "{provider} にはベース URL が必要です。",
       "unknownProvider": "バックエンドから未知のプロバイダーが返されました: {provider}",
       "unableToSaveConfiguration": "設定を保存できません",
-      "failedToClearApiKeys": "API キーの消去に失敗しました。もう一度お試しください。",
       "failedToResetDatabase": "データベースのリセットに失敗しました。もう一度お試しください。",
       "apiKeyRequiredForEndpoint": "このベース URL またはプロバイダーで使用するには、API キーを再入力してください。"
-    },
-    "apiKeys": {
-      "savedTitle": "保存済み API キー",
-      "deleteAria": "{provider} のキーを削除",
-      "deleteConfirmTitle": "API キーを削除しますか？",
-      "deleteConfirmDescription": "保存された {provider} の API キーを削除しますか？後で再度追加できます。"
     }
   },
   "resumeViewer": {
@@ -1465,8 +1366,6 @@
     "keepResumeCancelLabel": "履歴書を保持",
     "discardChanges": "保存していない変更を破棄しますか？",
     "discardChangesDescription": "保存していない作業内容は失われます。",
-    "clearApiKeys": "すべてのAPIキーを消去しますか？",
-    "clearApiKeysDescription": "AI機能を再び使うには、もう一度入力が必要になります。",
     "resetDatabase": "すべてリセットして最初からやり直しますか？",
     "resetDatabaseDescription": "すべての履歴書、求人内容、生成されたドキュメントが完全に削除されます。"
   },

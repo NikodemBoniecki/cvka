@@ -117,169 +117,21 @@ def _write_config_json(config: dict[str, Any]) -> None:
             temporary_path.unlink(missing_ok=True)
 
 
-def load_config_file() -> dict[str, Any]:
-    """Load non-secret configuration, with decrypted API keys injected.
-
-    API keys live in the encrypted SQLite store, not config.json. They are
-    injected here under ``api_keys`` so ``resolve_api_key(stored, provider)``
-    keeps resolving per-provider keys everywhere ``stored`` is built from this
-    function. ``save_config_file`` strips them again, so they never round-trip
-    back to disk.
-    """
-    config = _read_config_json()
-    config["api_keys"] = get_api_keys_from_config()
-    return config
-
-
 def save_config_file(config: dict[str, Any]) -> None:
-    """Save non-secret configuration to config.json.
-
-    Secrets (``api_keys`` map and the legacy single ``api_key``) are stripped
-    before writing — they belong to the encrypted store only.
-    """
+    """Save non-secret configuration and strip retired provider/feature settings."""
     config = dict(config)
-    config.pop("api_keys", None)
-    config.pop("api_key", None)
+    for retired_key in (
+        "api_keys",
+        "api_key",
+        "api_base",
+        "api_base_key_binding",
+        "content_language",
+        "enable_cover_letter",
+        "enable_outreach_message",
+        "enable_interview_prep",
+    ):
+        config.pop(retired_key, None)
     _write_config_json(config)
-
-
-def get_api_keys_from_config() -> dict[str, str]:
-    """Get decrypted API keys from the encrypted SQLite store.
-
-    Returns:
-        Dictionary with key-store provider names as keys and plaintext keys as
-        values (entries that fail to decrypt are omitted).
-    """
-    from app.crypto import decrypt
-    from app.database import db
-
-    decrypted: dict[str, str] = {}
-    for provider, ciphertext in db.get_api_key_ciphertexts().items():
-        plaintext = decrypt(ciphertext)
-        if plaintext:
-            decrypted[provider] = plaintext
-    return decrypted
-
-
-def save_api_keys_to_config(api_keys: dict[str, str]) -> None:
-    """Replace the encrypted key store with ``api_keys`` (encrypting each).
-
-    Replace-all semantics mirror the legacy ``config["api_keys"] = api_keys``;
-    the config router reads-merges-saves the full map.
-    """
-    from app.crypto import encrypt
-    from app.database import db
-
-    # Encrypt everything first, then swap in a single transaction, so a partial
-    # failure (encryption error or DB write) can never wipe previously stored
-    # keys mid-replace.
-    ciphertexts = {provider: encrypt(key) for provider, key in api_keys.items() if key}
-    db.replace_api_keys(ciphertexts)
-
-
-def delete_api_key_from_config(provider: str) -> None:
-    """Delete a specific API key from the encrypted store."""
-    from app.database import db
-
-    db.delete_api_key(provider)
-
-
-def clear_all_api_keys() -> None:
-    """Clear all API keys from the encrypted store and any legacy config slots."""
-    from app.database import db
-
-    db.clear_api_keys()
-    # Defensively clear any legacy plaintext remnants from config.json.
-    config = _read_config_json()
-    if "api_keys" in config or "api_key" in config:
-        config.pop("api_keys", None)
-        config.pop("api_key", None)
-        _write_config_json(config)
-
-
-def migrate_legacy_keys() -> None:
-    """Fold legacy plaintext keys from config.json into the encrypted store.
-
-    Idempotent and non-clobbering: an existing config.json ``api_keys`` map and
-    the legacy single ``api_key`` (mapped to its key-store provider via the
-    active provider) are written to the encrypted store **only if that provider
-    slot is empty**, then removed from config.json. This eliminates the
-    legacy-shadow bug where ``resolve_api_key`` returned one shared key for
-    every provider.
-    """
-    config = _read_config_json()
-    legacy_map = config.get("api_keys")
-    legacy_single = config.get("api_key")
-    if not legacy_map and not legacy_single:
-        return
-
-    from app.crypto import encrypt
-    from app.database import db
-
-    existing = set(db.get_api_key_ciphertexts().keys())
-
-    if isinstance(legacy_map, dict):
-        for provider, key in legacy_map.items():
-            if key and provider != "openrouter" and provider not in existing:
-                db.set_api_key_ciphertext(provider, encrypt(key))
-                existing.add(provider)
-
-    if legacy_single:
-        # Map the active LLM provider to its key-store provider name.
-        provider = config.get("provider") or settings.llm_provider
-        key_provider = _LEGACY_PROVIDER_KEY_MAP.get(provider, provider)
-        if provider != "openrouter" and key_provider not in existing:
-            db.set_api_key_ciphertext(key_provider, encrypt(legacy_single))
-
-    # Strip the legacy slots from config.json now that they're in the store.
-    config.pop("api_keys", None)
-    config.pop("api_key", None)
-    _write_config_json(config)
-
-
-# Mirror of llm._PROVIDER_KEY_MAP, duplicated to avoid importing llm.py (which
-# pulls in litellm) at config import time.
-_LEGACY_PROVIDER_KEY_MAP: dict[str, str] = {
-    "openai": "openai",
-    "openai_compatible": "openai_compatible",
-    "azure_foundry": "azure_foundry",
-    "anthropic": "anthropic",
-    "gemini": "google",
-    "deepseek": "deepseek",
-    "groq": "groq",
-    "ollama": "ollama",
-}
-
-
-def _get_llm_api_key_with_fallback() -> str:
-    """Get LLM API key with fallback to config file.
-
-    Priority: Environment variable > config.json > empty string
-    """
-    import os
-
-    # First check environment variable
-    env_key = os.environ.get("LLM_API_KEY", "")
-    if env_key:
-        return env_key
-
-    # Fallback to config file based on provider
-    config_keys = get_api_keys_from_config()
-    provider = normalize_provider(os.environ.get("LLM_PROVIDER", "openai"))
-
-    # Map provider to config key
-    provider_map = {
-        "openai": "openai",
-        "azure_foundry": "azure_foundry",
-        "anthropic": "anthropic",
-        "gemini": "google",
-        "deepseek": "deepseek",
-        "groq": "groq",
-        "ollama": "ollama",
-    }
-
-    config_provider = provider_map.get(provider, provider)
-    return config_keys.get(config_provider, "")
 
 
 class Settings(BaseSettings):
@@ -294,46 +146,19 @@ class Settings(BaseSettings):
     )
 
     # LLM Configuration
-    llm_provider: Literal[
-        "default",
-        "openai",
-        "openai_compatible",
-        "azure_foundry",
-        "anthropic",
-        "openrouter",
-        "gemini",
-        "deepseek",
-        "groq",
-        "ollama",
-        "claude_cli",
-        "chatgpt",
-        "copilot_cli",
-        "cursor_cli",
-        "agent",
-    ] = "openrouter"
+    llm_provider: Literal["openrouter", "chatgpt"] = "openrouter"
     llm_model: str = "gpt-5-nano-2025-08-07"
-    llm_api_key: str = ""
-    llm_api_base: str | None = None  # For Ollama or custom endpoints
-    # Optional server-managed OpenAI-compatible providers. These credentials are
-    # supplied by the deployment operator and never stored in the user config.
-    llm_fallback_order: str = "openrouter"
-    ollama_model: str = "hf.co/speakleash/Bielik-11B-v3.0-Instruct-GGUF:Q8_0"
-    ollama_api_base: str = ""
-    gemini_api_key: str = ""
-    gemini_model: str = "gemini-3.8-flash"
-    groq_api_key: str = ""
-    groq_model: str = "openai/gpt-oss-120b"
     openrouter_api_key: str = ""
-    openrouter_model: str = "google/gemini-3.8-flash"
     log_llm: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "WARNING"
 
     @field_validator("llm_provider", mode="before")
     @classmethod
     def set_default_provider(cls, v: Any) -> str:
-        """Default an empty provider to OpenRouter and ignore case and padding."""
+        """Use OpenRouter for empty or retired providers; normalize the two MVP choices."""
         if not v or (isinstance(v, str) and not v.strip()):
             return "openrouter"
-        return normalize_provider(v)
+        provider = normalize_provider(v)
+        return provider if provider in {"openrouter", "chatgpt"} else "openrouter"
 
     @field_validator("log_llm", mode="before")
     @classmethod
@@ -502,15 +327,6 @@ class Settings(BaseSettings):
     def config_path(self) -> Path:
         """Path to config storage file."""
         return self.data_dir / "config.json"
-
-    def get_effective_api_key(self) -> str:
-        """Get the effective API key with config file fallback.
-
-        Priority: Environment/settings value > config.json > empty string
-        """
-        if self.llm_api_key:
-            return self.llm_api_key
-        return _get_llm_api_key_with_fallback()
 
 
 settings = Settings()

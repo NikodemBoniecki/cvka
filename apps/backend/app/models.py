@@ -1,7 +1,7 @@
 """SQLAlchemy ORM models for CVKA.
 
-A single declarative ``Base`` backs all tables (doc tables migrated from
-TinyDB plus the new ``applications`` and ``api_keys`` tables). The facade in
+A single declarative ``Base`` backs all active tables (doc tables migrated from
+TinyDB plus ``applications``). The facade in
 ``app/database.py`` converts ORM rows to plain dicts so the rest of the app
 never sees ORM objects — preserving the TinyDB-era contracts.
 """
@@ -181,21 +181,6 @@ class Application(Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     position: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
-    updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
-
-
-class ApiKey(Base):
-    """An encrypted LLM provider API key.
-
-    ``provider`` is the *key-store* provider name (e.g. ``google`` for the
-    ``gemini`` LLM provider, via ``_PROVIDER_KEY_MAP``). Only ciphertext is
-    stored; plaintext exists in memory only at call time.
-    """
-
-    __tablename__ = "api_keys"
-
-    provider: Mapped[str] = mapped_column(String, primary_key=True)
-    ciphertext: Mapped[str] = mapped_column(Text)
     updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
 
 

@@ -5,7 +5,7 @@ import re
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.ai_limits import validate_source_size
 from app.config import normalize_provider
@@ -1147,44 +1147,6 @@ class FeaturePromptsResponse(BaseModel):
     outreach_message_prompt: str
     cover_letter_default: str
     outreach_message_default: str
-
-
-# API Key Management Models
-class ApiKeyProviderStatus(BaseModel):
-    """Status of a single API key provider."""
-
-    provider: str  # openai, anthropic, google, etc.
-    configured: bool
-    masked_key: str | None = None  # Shows last 4 chars if configured
-
-
-class ApiKeyStatusResponse(BaseModel):
-    """Response for API key status check."""
-
-    providers: list[ApiKeyProviderStatus]
-
-
-class ApiKeysUpdateRequest(BaseModel):
-    """Request to update API keys."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    openai: str | None = None
-    azure_foundry: str | None = None
-    anthropic: str | None = None
-    google: str | None = None
-    deepseek: str | None = None
-    groq: str | None = None
-    # Local/self-hosted providers that may sit behind an auth proxy.
-    openai_compatible: str | None = None
-    ollama: str | None = None
-
-
-class ApiKeysUpdateResponse(BaseModel):
-    """Response after updating API keys."""
-
-    message: str
-    updated_providers: list[str]
 
 
 # Update Cover Letter/Outreach Models

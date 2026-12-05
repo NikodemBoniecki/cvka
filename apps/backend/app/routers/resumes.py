@@ -2439,7 +2439,6 @@ async def improve_resume_confirm_endpoint(
             )
             return ImproveResumeResponse(request_id=data.request_id, data=data)
 
-        feature_config = _load_config()
         language = get_content_language()
         forced_keywords = _clean_keywords(request.forced_keywords)
 
@@ -2500,9 +2499,9 @@ async def improve_resume_confirm_endpoint(
                 improved_data,
                 job["content"],
                 language,
-                feature_config.get("enable_cover_letter", False),
-                feature_config.get("enable_outreach_message", False),
-                feature_config.get("enable_interview_prep", False),
+                False,
+                False,
+                False,
                 forced_keywords=forced_keywords,
             ),
             timeout=remaining_timeout(),
@@ -2670,10 +2669,6 @@ async def _execute_tailoring_pipeline_inner(
     if not job:
         raise HTTPException(status_code=404, detail="Job description not found")
 
-    feature_config = _load_config()
-    enable_cover_letter = feature_config.get("enable_cover_letter", False)
-    enable_outreach = feature_config.get("enable_outreach_message", False)
-    enable_interview_prep = feature_config.get("enable_interview_prep", False)
     _validate_ai_sources(resume, job)
     language = get_content_language()
 
@@ -3029,9 +3024,9 @@ async def _execute_tailoring_pipeline_inner(
         improved_data,
         job["content"],
         language,
-        enable_cover_letter,
-        enable_outreach,
-        enable_interview_prep,
+        False,
+        False,
+        False,
     )
     response_warnings.extend(aux_warnings)
 

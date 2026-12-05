@@ -50,7 +50,7 @@ describe('Hero entrance', () => {
     expect(follow).not.toHaveClass('bg-primary');
   });
 
-  it('sits on plain Canvas, ready for the background effect behind its frame', () => {
+  it('sits on a plain Canvas background', () => {
     const { container } = render(<Hero />);
     expect(container.firstChild).toHaveClass('relative', 'isolate', 'bg-canvas');
     expect(container.firstChild).not.toHaveClass('bg-blueprint');

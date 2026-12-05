@@ -6,49 +6,17 @@ import {
   updateFeatureConfig,
   updateFeaturePrompts,
   updateLlmConfig,
-  type LLMProvider,
 } from '@/lib/api/config';
 
 /**
- * Config-layer contracts: the provider table must stay in sync with the
- * LLMProvider union, and the feature-prompts 422 path must surface the
- * backend's structured `missing_placeholders` error as a typed exception.
+ * Config-layer contracts for the MVP provider set and custom prompt validation.
  */
 
-const ALL_PROVIDERS: LLMProvider[] = [
-  'openai',
-  'openai_compatible',
-  'anthropic',
-  'openrouter',
-  'gemini',
-  'deepseek',
-  'groq',
-  'ollama',
-  'claude_cli',
-];
-
 describe('PROVIDER_INFO', () => {
-  it('has a complete entry for every supported provider', () => {
-    for (const provider of ALL_PROVIDERS) {
-      const info = PROVIDER_INFO[provider];
-      expect(info, `missing PROVIDER_INFO for ${provider}`).toBeDefined();
-      expect(info.name.length).toBeGreaterThan(0);
-      expect(info.defaultModel.length).toBeGreaterThan(0);
-      expect(typeof info.requiresKey).toBe('boolean');
-    }
-  });
-
-  it('marks only local providers as not requiring a key', () => {
-    expect(PROVIDER_INFO.ollama.requiresKey).toBe(false);
-    expect(PROVIDER_INFO.openai_compatible.requiresKey).toBe(false);
-    expect(PROVIDER_INFO.openai.requiresKey).toBe(true);
-    expect(PROVIDER_INFO.anthropic.requiresKey).toBe(true);
-    expect(PROVIDER_INFO.claude_cli.requiresKey).toBe(false);
-  });
-
-  it('flags only the Claude Code CLI as a local CLI provider', () => {
-    const localCli = ALL_PROVIDERS.filter((provider) => PROVIDER_INFO[provider].localCli);
-    expect(localCli).toEqual(['claude_cli']);
+  it('exposes only OpenRouter and ChatGPT plan', () => {
+    expect(Object.keys(PROVIDER_INFO).sort()).toEqual(['chatgpt', 'openrouter']);
+    expect(PROVIDER_INFO.openrouter.defaultModel).toBeTruthy();
+    expect(PROVIDER_INFO.chatgpt.defaultModel).toBeTruthy();
   });
 });
 
@@ -157,10 +125,8 @@ describe('updateLlmConfig error surfacing', () => {
       vi.fn(async () => new Response(JSON.stringify({ detail }), { status: 422 }))
     );
 
-    await expect(updateLlmConfig({ provider: 'azure_foundry' })).rejects.toThrow(
-      /missing_base_url/
-    );
-    await expect(updateLlmConfig({ provider: 'azure_foundry' })).rejects.not.toThrow(
+    await expect(updateLlmConfig({ provider: 'openrouter' })).rejects.toThrow(/missing_base_url/);
+    await expect(updateLlmConfig({ provider: 'openrouter' })).rejects.not.toThrow(
       /\[object Object\]/
     );
 
@@ -173,7 +139,7 @@ describe('updateLlmConfig error surfacing', () => {
       vi.fn(async () => new Response(JSON.stringify({ detail: 'plain failure' }), { status: 400 }))
     );
 
-    await expect(updateLlmConfig({ provider: 'openai' })).rejects.toThrow('plain failure');
+    await expect(updateLlmConfig({ provider: 'chatgpt' })).rejects.toThrow('plain failure');
 
     vi.unstubAllGlobals();
   });

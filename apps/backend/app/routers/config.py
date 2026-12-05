@@ -1,7 +1,6 @@
 """LLM configuration endpoints."""
 
 import logging
-import secrets
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
@@ -11,23 +10,17 @@ from app.chatgpt_auth import ChatGPTNotConnectedError
 from app.config import (
     DEFAULT_LLM_MODEL,
     DEFAULT_LLM_PROVIDER,
-    clear_all_api_keys,
-    delete_api_key_from_config,
-    get_api_keys_from_config,
+    _read_config_json,
     get_config_path,
-    load_config_file,
-    save_api_keys_to_config,
     save_config_file,
     settings,
 )
 from app.config_cache import invalidate_config_cache
 from app.database import db
 from app.llm import (
-    API_BASE_KEY_BINDING,
     LLMConfig,
     check_llm_health,
     get_llm_config,
-    normalize_endpoint,
 )
 from app.prompts import (
     DEFAULT_IMPROVE_PROMPT_ID,
@@ -36,10 +29,6 @@ from app.prompts import (
 )
 from app.prompts.templates import COVER_LETTER_PROMPT, OUTREACH_MESSAGE_PROMPT
 from app.schemas import (
-    ApiKeyProviderStatus,
-    ApiKeyStatusResponse,
-    ApiKeysUpdateRequest,
-    ApiKeysUpdateResponse,
     FeatureConfigRequest,
     FeatureConfigResponse,
     FeaturePromptsRequest,
@@ -54,49 +43,6 @@ from app.schemas import (
     ResetDatabaseRequest,
 )
 
-# Providers that cannot function without an explicit endpoint. Mirrors
-# `requiresBaseUrl` in apps/frontend/lib/api/config.ts (M-05) — the UI guard
-# alone left the .env-driven setup path able to persist an unusable config.
-PROVIDERS_REQUIRING_BASE_URL: frozenset[str] = frozenset({"azure_foundry"})
-
-
-def _effective_api_base(stored: dict) -> str | None:
-    """Resolve the base URL the LLM layer will actually use.
-
-    ``stored.get("api_base", default)`` returns None when the key is PRESENT
-    with a null value — which is exactly what an explicit "clear the field"
-    writes. That made validation (which fell back to the env var) disagree with
-    config construction (which did not): saving with LLM_API_BASE set passed
-    the required-base-URL check and then handed api_base=None to LiteLLM.
-    Every site resolves through here so they cannot drift again.
-    """
-    return stored.get("api_base") or settings.llm_api_base or None
-
-
-def _moves_key_to_new_endpoint(
-    stored: dict,
-    provider: str,
-    api_base: str | None,
-) -> bool:
-    """Whether ``provider``'s key would be sent to a custom endpoint not saved for it.
-
-    A blank base is the provider's own endpoint. A custom base is trusted only
-    when it is already the saved base of the saved provider, so an
-    unauthenticated caller cannot point a stored key at a server it controls.
-    """
-    if not normalize_endpoint(api_base):
-        return False
-    return provider != stored.get(
-        "provider", settings.llm_provider
-    ) or normalize_endpoint(api_base) != normalize_endpoint(_effective_api_base(stored))
-
-
-def _proves_key(request_key: str | None, stored_key: str) -> bool:
-    return bool(request_key) and secrets.compare_digest(
-        request_key.encode("utf-8"), stored_key.encode("utf-8")
-    )
-
-
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/config", tags=["Configuration"])
@@ -110,23 +56,14 @@ def _get_config_path() -> Path:
 
 
 def _load_config() -> dict:
-    """Load config with decrypted API keys injected (so resolve_api_key works)."""
-    return load_config_file()
+    """Load the non-secret settings snapshot."""
+    return _read_config_json()
 
 
 def _save_config(config: dict) -> None:
     """Save non-secret config (keys stripped) and invalidate the shared cache."""
     save_config_file(config)
     invalidate_config_cache()
-
-
-def _mask_api_key(key: str) -> str:
-    """Mask API key for display."""
-    if not key:
-        return ""
-    if len(key) <= 8:
-        return "*" * len(key)
-    return key[:4] + "*" * (len(key) - 8) + key[-4:]
 
 
 def _get_prompt_options() -> list[PromptOption]:
@@ -152,21 +89,13 @@ async def _log_llm_health_check(config: LLMConfig) -> None:
 
 @router.get("/llm-api-key", response_model=LLMConfigResponse)
 async def get_llm_config_endpoint() -> LLMConfigResponse:
-    """Get current LLM configuration (API key masked)."""
+    """Get the active provider and model. These providers use no user API key."""
     config = get_llm_config()
     return LLMConfigResponse(
         provider=config.provider,
         model=config.model,
-        api_key=(
-            ""
-            if config.server_managed or config.provider in {"openrouter", "chatgpt"}
-            else _mask_api_key(config.api_key)
-        ),
-        api_base=(
-            None
-            if config.server_managed or config.provider == "openrouter"
-            else config.api_base
-        ),
+        api_key="",
+        api_base=None,
         reasoning_effort=config.reasoning_effort,
     )
 
@@ -185,8 +114,8 @@ async def update_llm_config(
         raise HTTPException(
             status_code=422,
             detail={
-                "code": "provider_temporarily_disabled",
-                "message": "Choose OpenRouter or ChatGPT plan.",
+                "code": "unsupported_provider",
+                "message": "Only OpenRouter and ChatGPT plan are supported.",
             },
         )
 
@@ -242,13 +171,13 @@ async def update_llm_config(
     stored["provider"] = provider
     stored["model"] = model
     stored.pop("api_base", None)
-    stored.pop(API_BASE_KEY_BINDING, None)
-    if request.reasoning_effort is not None:
-        stored["reasoning_effort"] = request.reasoning_effort
+    stored.pop("api_base_key_binding", None)
+    # Keep one predictable MVP setting; the request field remains in the
+    # schema so a selector can return in a later iteration.
+    stored["reasoning_effort"] = "medium"
 
     _save_config(stored)
     # OpenRouter is always operator-managed; never keep a user-supplied key for it.
-    delete_api_key_from_config("openrouter")
     active_config = get_llm_config()
     background_tasks.add_task(_log_llm_health_check, active_config)
 
@@ -268,8 +197,6 @@ async def test_llm_connection(request: LLMConfigRequest | None = None) -> dict:
     If request body is provided, tests with those values (for pre-save testing).
     Otherwise, tests with the currently saved configuration.
     """
-    stored = _load_config()
-
     test_provider = (
         request.provider if request and request.provider else get_llm_config().provider
     )
@@ -279,8 +206,8 @@ async def test_llm_connection(request: LLMConfigRequest | None = None) -> dict:
         raise HTTPException(
             status_code=422,
             detail={
-                "code": "provider_temporarily_disabled",
-                "message": "Choose OpenRouter or ChatGPT plan.",
+                "code": "unsupported_provider",
+                "message": "Only OpenRouter and ChatGPT plan are supported.",
             },
         )
 
@@ -327,37 +254,16 @@ async def test_llm_connection(request: LLMConfigRequest | None = None) -> dict:
 
 @router.get("/features", response_model=FeatureConfigResponse)
 async def get_feature_config() -> FeatureConfigResponse:
-    """Get current feature configuration."""
-    stored = _load_config()
-
-    return FeatureConfigResponse(
-        enable_cover_letter=stored.get("enable_cover_letter", False),
-        enable_outreach_message=stored.get("enable_outreach_message", False),
-        enable_interview_prep=stored.get("enable_interview_prep", False),
-    )
+    """Optional generated documents are disabled in the MVP."""
+    return FeatureConfigResponse()
 
 
 @router.put("/features", response_model=FeatureConfigResponse)
-async def update_feature_config(request: FeatureConfigRequest) -> FeatureConfigResponse:
-    """Update feature configuration."""
-    stored = _load_config()
-
-    # Update only provided fields
-    if request.enable_cover_letter is not None:
-        stored["enable_cover_letter"] = request.enable_cover_letter
-    if request.enable_outreach_message is not None:
-        stored["enable_outreach_message"] = request.enable_outreach_message
-    if request.enable_interview_prep is not None:
-        stored["enable_interview_prep"] = request.enable_interview_prep
-
-    # Save config
-    _save_config(stored)
-
-    return FeatureConfigResponse(
-        enable_cover_letter=stored.get("enable_cover_letter", False),
-        enable_outreach_message=stored.get("enable_outreach_message", False),
-        enable_interview_prep=stored.get("enable_interview_prep", False),
-    )
+async def update_feature_config(
+    _request: FeatureConfigRequest,
+) -> FeatureConfigResponse:
+    """Keep optional generated documents disabled, including stale saved flags."""
+    return FeatureConfigResponse()
 
 
 # Supported languages for i18n
@@ -374,7 +280,7 @@ async def get_language_config() -> LanguageConfigResponse:
 
     return LanguageConfigResponse(
         ui_language=stored.get("ui_language", legacy_language),
-        content_language=stored.get("content_language", legacy_language),
+        content_language="pl",
         supported_languages=SUPPORTED_LANGUAGES,
     )
 
@@ -395,14 +301,9 @@ async def update_language_config(
             )
         stored["ui_language"] = request.ui_language
 
-    # Validate and update content language
-    if request.content_language is not None:
-        if request.content_language not in SUPPORTED_LANGUAGES:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Unsupported content language: {request.content_language}. Supported: {SUPPORTED_LANGUAGES}",
-            )
-        stored["content_language"] = request.content_language
+    # Old versions stored a separate generated-content locale. The MVP uses
+    # Polish for generated documents, so discard that stale setting.
+    stored.pop("content_language", None)
 
     # Save config
     _save_config(stored)
@@ -412,7 +313,7 @@ async def update_language_config(
 
     return LanguageConfigResponse(
         ui_language=stored.get("ui_language", legacy_language),
-        content_language=stored.get("content_language", legacy_language),
+        content_language="pl",
         supported_languages=SUPPORTED_LANGUAGES,
     )
 
@@ -535,177 +436,6 @@ async def update_feature_prompts(
         cover_letter_default=COVER_LETTER_PROMPT,
         outreach_message_default=OUTREACH_MESSAGE_PROMPT,
     )
-
-
-# Supported API key providers (key-store names). ``openai_compatible`` and
-# ``ollama`` are included so secured local servers can store a key; they keep
-# their env-fallback skip in resolve_api_key.
-SUPPORTED_PROVIDERS = [
-    "openai",
-    "azure_foundry",
-    "anthropic",
-    "google",
-    "deepseek",
-    "groq",
-    "openai_compatible",
-    "ollama",
-]
-
-
-def _mask_key_short(key: str | None) -> str | None:
-    """Mask API key showing only last 4 characters."""
-    if not key:
-        return None
-    if len(key) <= 4:
-        return "*" * len(key)
-    return "..." + key[-4:]
-
-
-@router.get("/api-keys", response_model=ApiKeyStatusResponse)
-async def get_api_keys_status() -> ApiKeyStatusResponse:
-    """Get status of all configured API keys (masked).
-
-    Returns the configuration status for each supported provider.
-    API keys are masked to show only the last 4 characters.
-    """
-    stored_keys = get_api_keys_from_config()
-
-    providers = []
-    for provider in SUPPORTED_PROVIDERS:
-        key = stored_keys.get(provider)
-        providers.append(
-            ApiKeyProviderStatus(
-                provider=provider,
-                configured=bool(key),
-                masked_key=_mask_key_short(key),
-            )
-        )
-
-    return ApiKeyStatusResponse(providers=providers)
-
-
-@router.post("/api-keys", response_model=ApiKeysUpdateResponse)
-async def update_api_keys(request: ApiKeysUpdateRequest) -> ApiKeysUpdateResponse:
-    """Update API keys for one or more providers.
-
-    Only updates the providers that are explicitly set in the request.
-    Empty strings will clear the key for that provider.
-    """
-    stored_keys = get_api_keys_from_config()
-    updated = []
-
-    # Update each provider if provided in request
-    if request.openai is not None:
-        if request.openai:
-            stored_keys["openai"] = request.openai
-        elif "openai" in stored_keys:
-            del stored_keys["openai"]
-        updated.append("openai")
-
-    if request.azure_foundry is not None:
-        if request.azure_foundry:
-            stored_keys["azure_foundry"] = request.azure_foundry
-        elif "azure_foundry" in stored_keys:
-            del stored_keys["azure_foundry"]
-        updated.append("azure_foundry")
-
-    if request.anthropic is not None:
-        if request.anthropic:
-            stored_keys["anthropic"] = request.anthropic
-        elif "anthropic" in stored_keys:
-            del stored_keys["anthropic"]
-        updated.append("anthropic")
-
-    if request.google is not None:
-        if request.google:
-            stored_keys["google"] = request.google
-        elif "google" in stored_keys:
-            del stored_keys["google"]
-        updated.append("google")
-
-    if request.deepseek is not None:
-        if request.deepseek:
-            stored_keys["deepseek"] = request.deepseek
-        elif "deepseek" in stored_keys:
-            del stored_keys["deepseek"]
-        updated.append("deepseek")
-
-    if request.groq is not None:
-        if request.groq:
-            stored_keys["groq"] = request.groq
-        elif "groq" in stored_keys:
-            del stored_keys["groq"]
-        updated.append("groq")
-
-    if request.openai_compatible is not None:
-        if request.openai_compatible:
-            stored_keys["openai_compatible"] = request.openai_compatible
-        elif "openai_compatible" in stored_keys:
-            del stored_keys["openai_compatible"]
-        updated.append("openai_compatible")
-
-    if request.ollama is not None:
-        if request.ollama:
-            stored_keys["ollama"] = request.ollama
-        elif "ollama" in stored_keys:
-            del stored_keys["ollama"]
-        updated.append("ollama")
-
-    save_api_keys_to_config(stored_keys)
-    invalidate_config_cache()
-
-    return ApiKeysUpdateResponse(
-        message=f"Updated {len(updated)} API key(s)",
-        updated_providers=updated,
-    )
-
-
-@router.delete("/api-keys")
-async def delete_all_api_keys(confirm: str | None = None) -> dict:
-    """Clear all configured API keys.
-
-    This is a destructive operation. Requires confirmation token.
-
-    Args:
-        confirm: Must be "CLEAR_ALL_KEYS" to execute
-
-    Returns:
-        Success message
-
-    Note:
-        This is a local-only endpoint for single-user deployments.
-        In production/multi-user scenarios, add proper authentication.
-    """
-    if confirm != "CLEAR_ALL_KEYS":
-        raise HTTPException(
-            status_code=400,
-            detail="Confirmation required. Pass confirm=CLEAR_ALL_KEYS query parameter.",
-        )
-    clear_all_api_keys()
-    invalidate_config_cache()
-    return {"message": "All API keys have been cleared"}
-
-
-@router.delete("/api-keys/{provider}")
-async def delete_api_key(provider: str) -> dict:
-    """Delete API key for a specific provider.
-
-    Args:
-        provider: A provider with a user-managed API key.
-
-    Returns:
-        Success message
-    """
-    if provider not in SUPPORTED_PROVIDERS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported provider: {provider}. Supported: {SUPPORTED_PROVIDERS}",
-        )
-
-    delete_api_key_from_config(provider)
-    invalidate_config_cache()
-
-    return {"message": f"API key for {provider} has been removed"}
 
 
 @router.post("/reset")

@@ -1,62 +1,33 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Image from 'next/image';
 import { AnimatePresence, m } from 'motion/react';
 import {
   fetchLlmConfig,
   updateLlmConfig,
   testLlmConnection,
-  fetchFeatureConfig,
-  updateFeatureConfig,
   fetchPromptConfig,
   updatePromptConfig,
-  clearAllApiKeys,
   resetDatabase,
   PROVIDER_INFO,
-  fetchFeaturePrompts,
-  updateFeaturePrompts,
-  FeaturePromptsError,
-  fetchApiKeyStatus,
-  updateApiKeys,
-  deleteApiKey,
-  llmProviderToKeyProvider,
-  API_KEY_PROVIDER_INFO,
-  API_KEY_REQUIRED_FOR_ENDPOINT,
-  LlmConfigError,
-  type LLMConfigUpdate,
   type LLMProvider,
   type LLMHealthCheck,
   type PromptOption,
   type ReasoningEffort,
-  type FeaturePromptsUpdate,
-  type ApiKeyProviderStatus,
-  type ApiKeyProvider,
 } from '@/lib/api/config';
 import { API_URL } from '@/lib/api/client';
 import { CHATGPT_RETURN_OUTCOMES, type ChatGptReturnOutcome } from '@/lib/api/chatgpt';
 import { ChatGptConnection } from '@/components/settings/chatgpt-connection';
-import { SubscriptionCliConnection } from '@/components/settings/subscription-cli-connection';
-import { CvkaWordmark } from '@/components/common/cvka-wordmark';
-import {
-  AGENT_SETUP_URL,
-  SubscriptionRiskDialog,
-  type SubscriptionProvider,
-} from '@/components/settings/subscription-risk-dialog';
-import { getVersionString } from '@/lib/config/version';
-import { ToggleSwitch } from '@/components/ui/toggle-switch';
 import { useStatusCache } from '@/lib/context/status-cache';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
 import { StatusIndicator } from '@/components/ui/status-indicator';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { BrandIcon, hasBrandIcon } from '@/components/ui/brand-icon';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
-import { SettingsAbout, SettingsSupportStrip } from '@/components/settings/community';
+import { SettingsSupportStrip } from '@/components/settings/community';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dropdown } from '@/components/ui/dropdown';
 import {
@@ -73,87 +44,20 @@ import {
   Clock,
   SlidersHorizontal,
   Globe,
-  Monitor,
   Trash,
   Warning,
-  ArrowSquareOut,
 } from '@phosphor-icons/react';
 import { useLanguage } from '@/lib/context/language-context';
 import { useTranslations } from '@/lib/i18n';
 import { DURATION } from '@/lib/motion';
 import { ATTACHMENT_DRAFT_STORAGE_PREFIX } from '@/lib/utils/attachment-draft-storage';
 import { RESUME_DRAFT_STORAGE_PREFIX, safeStorage } from '@/lib/utils/resume-draft-storage';
-import type { SupportedLanguage } from '@/lib/api/config';
 import type { Locale } from '@/i18n/config';
-import { useEffectsEnabled, useSetEffectsEnabled } from '@/lib/context/effects-context';
 
 type Status = 'idle' | 'loading' | 'saving' | 'saved' | 'error' | 'testing';
 
-const PROVIDERS: LLMProvider[] = [
-  'default',
-  'openai',
-  'openai_compatible',
-  'azure_foundry',
-  'anthropic',
-  'openrouter',
-  'gemini',
-  'deepseek',
-  'groq',
-  'ollama',
-  'claude_cli',
-  'chatgpt',
-  'copilot_cli',
-  'cursor_cli',
-  'agent',
-];
 const ENABLED_LLM_PROVIDERS: LLMProvider[] = ['openrouter', 'chatgpt'];
-
-const PROVIDER_GROUPS: {
-  labelKey: string;
-  providers: LLMProvider[];
-}[] = [
-  {
-    labelKey: 'settings.llmConfiguration.providerCategoryApi',
-    providers: ['openai', 'azure_foundry', 'anthropic', 'openrouter', 'gemini', 'deepseek', 'groq'],
-  },
-  {
-    labelKey: 'settings.llmConfiguration.providerCategorySubscription',
-    providers: ['claude_cli', 'chatgpt', 'copilot_cli', 'cursor_cli'],
-  },
-  {
-    labelKey: 'settings.llmConfiguration.providerCategoryOther',
-    providers: ['default', 'openai_compatible', 'ollama', 'agent'],
-  },
-];
-
-/** Picker labels translated instead of derived from PROVIDER_INFO's English name. */
-const SHORT_NAME_KEYS: Partial<Record<LLMProvider, string>> = {
-  default: 'settings.llmConfiguration.defaultProviderShortName',
-  claude_cli: 'settings.llmConfiguration.claudeCliShortName',
-  chatgpt: 'settings.llmConfiguration.chatgptShortName',
-  copilot_cli: 'settings.llmConfiguration.copilotCliShortName',
-  cursor_cli: 'settings.llmConfiguration.cursorCliShortName',
-  agent: 'settings.llmConfiguration.agentShortName',
-};
-const FULL_NAME_KEYS: Partial<Record<LLMProvider, string>> = {
-  default: 'settings.llmConfiguration.defaultProviderName',
-  claude_cli: 'settings.llmConfiguration.claudeCliName',
-  chatgpt: 'settings.llmConfiguration.chatgptName',
-  copilot_cli: 'settings.llmConfiguration.copilotCliName',
-  cursor_cli: 'settings.llmConfiguration.cursorCliName',
-  agent: 'settings.llmConfiguration.agentName',
-};
-/** Claude Code's model aliases; `claude_cli` (the stored default) keeps Claude Code's own model. */
-const CLAUDE_CLI_ALIASES = [
-  { id: 'fable', label: 'Fable' },
-  { id: 'opus', label: 'Opus' },
-  { id: 'sonnet', label: 'Sonnet' },
-  { id: 'haiku', label: 'Haiku' },
-];
-/** A full model name the backend forwards to the CLI, e.g. one set as LLM_MODEL in .env. */
-const CLAUDE_FULL_MODEL_NAME = /^claude-[a-z0-9][a-z0-9.-]*$/;
-/** The ChatGPT plan shares OpenAI's mark. */
-const brandMark = (p: LLMProvider): string => (p === 'chatgpt' ? 'openai' : p);
+const REASONING_EFFORT: ReasoningEffort = 'medium';
 
 /**
  * The outcome the backend appends (`?chatgpt=`) when it sends the browser back
@@ -200,20 +104,6 @@ export default function SettingsPage() {
   // LLM Config state
   const [provider, setProvider] = useState<LLMProvider>('openrouter');
   const [model, setModel] = useState(PROVIDER_INFO.openrouter.defaultModel);
-  // The model as last loaded from the backend; keeps a saved full Claude model
-  // name in the picker after another option is chosen.
-  const [savedModel, setSavedModel] = useState('');
-  const [apiKey, setApiKey] = useState('');
-  const [apiBase, setApiBase] = useState('');
-  const [hasStoredApiKey, setHasStoredApiKey] = useState(false);
-  // Per-provider encrypted key store status (drives the saved/empty hints and
-  // the provider key list). Keyed by key-store provider name.
-  const [apiKeyStatuses, setApiKeyStatuses] = useState<ApiKeyProviderStatus[]>([]);
-  // 'auto' is the UI sentinel for "do not send reasoning_effort". Maps to
-  // empty string when persisted to the backend (so gpt-5 auto-migration
-  // won't re-fire on next load). Typed tightly so invalid values can't leak
-  // through the save path.
-  const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort | 'auto'>('auto');
   // Read once per mount (refs survive Strict Mode's effect replay).
   const chatGptReturnRef = useRef<ChatGptReturnOutcome | null | undefined>(undefined);
   const [chatGptReturn, setChatGptReturn] = useState<ChatGptReturnOutcome | null>(null);
@@ -235,36 +125,11 @@ export default function SettingsPage() {
   // Health check result from manual test
   const [healthCheck, setHealthCheck] = useState<LLMHealthCheck | null>(null);
 
-  // Feature config state
-  const [enableCoverLetter, setEnableCoverLetter] = useState(false);
-  const [enableOutreach, setEnableOutreach] = useState(false);
-  const [enableInterviewPrep, setEnableInterviewPrep] = useState(false);
-  const [featureConfigLoading, setFeatureConfigLoading] = useState(false);
   const [promptConfigLoading, setPromptConfigLoading] = useState(false);
   const [promptOptions, setPromptOptions] = useState<PromptOption[]>([]);
   const [defaultPromptId, setDefaultPromptId] = useState('keywords');
 
-  // Custom feature prompts (cover letter, cold outreach). Empty string
-  // means "use default"; the backend's *_default fields give us the
-  // actual default text for placeholder display.
-  const [coverLetterPrompt, setCoverLetterPrompt] = useState('');
-  const [outreachPrompt, setOutreachPrompt] = useState('');
-  const [coverLetterDefault, setCoverLetterDefault] = useState('');
-  const [outreachDefault, setOutreachDefault] = useState('');
-  const [featurePromptSaving, setFeaturePromptSaving] = useState<string | null>(null);
-  const [featurePromptError, setFeaturePromptError] = useState<{
-    field: string;
-    missing: string[];
-  } | null>(null);
-
-  // Subscription provider awaiting the risk confirmation (null = dialog closed).
-  const [riskProvider, setRiskProvider] = useState<SubscriptionProvider | null>(null);
-
-  // Per-provider key deletion confirm target (null = dialog closed).
-  const [keyToDelete, setKeyToDelete] = useState<ApiKeyProvider | null>(null);
-
   // Danger Zone state
-  const [showClearApiKeysDialog, setShowClearApiKeysDialog] = useState(false);
   const [showResetDatabaseDialog, setShowResetDatabaseDialog] = useState(false);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const [successMessage, setSuccessDialogMessage] = useState({ title: '', description: '' });
@@ -272,22 +137,16 @@ export default function SettingsPage() {
 
   // Language settings
   const {
-    contentLanguage,
     uiLanguage,
-    setContentLanguage,
     setUiLanguage,
     languageNames,
     supportedLanguages,
     isLoading: languageLoading,
   } = useLanguage();
 
-  // Display settings (client-only, like the UI language)
-  const effectsEnabled = useEffectsEnabled();
-  const setEffectsEnabled = useSetEffectsEnabled();
-
   // Translations
   const { t } = useTranslations();
-  const providerInfo = PROVIDER_INFO[provider] ?? PROVIDER_INFO['openai'];
+  const providerInfo = PROVIDER_INFO[provider];
   const fallbackPromptOptions = useMemo<PromptOption[]>(
     () => [
       {
@@ -389,73 +248,36 @@ export default function SettingsPage() {
       const returnedFromChatGpt = readChatGptReturn();
       if (returnedFromChatGpt) setChatGptReturn(returnedFromChatGpt);
       try {
-        const [llmConfig, featureConfig, promptConfig, featurePrompts, keyStatus] =
-          await Promise.all([
-            fetchLlmConfig().catch(() => null),
-            fetchFeatureConfig().catch(() => null),
-            fetchPromptConfig().catch(() => null),
-            fetchFeaturePrompts().catch(() => null),
-            fetchApiKeyStatus().catch(() => null),
-          ]);
+        const [llmConfig, promptConfig] = await Promise.all([
+          fetchLlmConfig().catch(() => null),
+          fetchPromptConfig().catch(() => null),
+        ]);
 
         if (cancelled) return;
 
-        const statuses = keyStatus?.providers ?? [];
-        setApiKeyStatuses(statuses);
-
         if (llmConfig) {
-          const providerFromBackend = llmConfig.provider || 'default';
-          const safeProvider = ENABLED_LLM_PROVIDERS.includes(providerFromBackend as LLMProvider)
-            ? (providerFromBackend as LLMProvider)
+          const providerFromBackend = llmConfig.provider;
+          const safeProvider: LLMProvider = ENABLED_LLM_PROVIDERS.includes(providerFromBackend)
+            ? providerFromBackend
             : 'openrouter';
-          // Back from Sign in with ChatGPT: show the ChatGPT plan panel (unsaved)
-          // even if another provider is still the saved one.
-          const resumeChatGpt =
-            returnedFromChatGpt !== null &&
-            safeProvider !== 'chatgpt' &&
-            ENABLED_LLM_PROVIDERS.includes('chatgpt');
-          const activeModel = ENABLED_LLM_PROVIDERS.includes(providerFromBackend as LLMProvider)
-            ? llmConfig.model
-            : PROVIDER_INFO.openrouter.defaultModel;
-          const activeProvider: LLMProvider = resumeChatGpt ? 'chatgpt' : safeProvider;
+          // Return from ChatGPT sign-in directly to its connection panel.
+          const activeProvider: LLMProvider = returnedFromChatGpt ? 'chatgpt' : safeProvider;
           setProvider(activeProvider);
           setModel(
-            resumeChatGpt
+            returnedFromChatGpt
               ? PROVIDER_INFO.chatgpt.defaultModel
-              : activeModel || PROVIDER_INFO[safeProvider].defaultModel
+              : safeProvider === 'openrouter'
+                ? PROVIDER_INFO.openrouter.defaultModel
+                : llmConfig.model || PROVIDER_INFO.chatgpt.defaultModel
           );
-          setSavedModel(activeModel || '');
-          // Whether THIS provider already has an encrypted key (per-provider,
-          // not the legacy shared slot) drives the "leave blank to keep" hint.
-          const keyProvider = llmProviderToKeyProvider(activeProvider);
-          setHasStoredApiKey(
-            keyProvider !== null && statuses.some((s) => s.provider === keyProvider && s.configured)
-          );
-          setApiKey('');
-          setApiBase(resumeChatGpt ? '' : llmConfig.api_base || '');
-          setReasoningEffort((llmConfig.reasoning_effort as ReasoningEffort | null) ?? 'auto');
-
-          if (providerFromBackend !== safeProvider) {
+          if (!ENABLED_LLM_PROVIDERS.includes(providerFromBackend)) {
             setError(t('settings.errors.unknownProvider', { provider: providerFromBackend }));
           }
-        }
-
-        if (featureConfig) {
-          setEnableCoverLetter(featureConfig.enable_cover_letter);
-          setEnableOutreach(featureConfig.enable_outreach_message);
-          setEnableInterviewPrep(featureConfig.enable_interview_prep);
         }
 
         if (promptConfig) {
           setPromptOptions(promptConfig.prompt_options || []);
           setDefaultPromptId(promptConfig.default_prompt_id || 'keywords');
-        }
-
-        if (featurePrompts) {
-          setCoverLetterPrompt(featurePrompts.cover_letter_prompt);
-          setOutreachPrompt(featurePrompts.outreach_message_prompt);
-          setCoverLetterDefault(featurePrompts.cover_letter_default);
-          setOutreachDefault(featurePrompts.outreach_message_default);
         }
 
         setStatus('idle');
@@ -474,178 +296,46 @@ export default function SettingsPage() {
     };
   }, [t, readChatGptReturn]);
 
-  // Whether a given key-store provider currently has a saved key.
-  const providerHasStoredKey = (p: LLMProvider): boolean => {
-    const keyProvider = llmProviderToKeyProvider(p);
-    return (
-      keyProvider !== null && apiKeyStatuses.some((s) => s.provider === keyProvider && s.configured)
-    );
-  };
-
-  // Re-fetch the per-provider key status (after save/delete/clear).
-  const refreshApiKeyStatus = async (): Promise<ApiKeyProviderStatus[]> => {
-    const status = await fetchApiKeyStatus().catch(() => null);
-    const statuses = status?.providers ?? [];
-    setApiKeyStatuses(statuses);
-    return statuses;
-  };
-
-  // Delete one provider's saved key (per-row action).
-  const handleDeleteApiKey = async (keyProvider: ApiKeyProvider) => {
-    try {
-      await deleteApiKey(keyProvider);
-      const statuses = await refreshApiKeyStatus();
-      if (llmProviderToKeyProvider(provider) === keyProvider) {
-        setHasStoredApiKey(false);
-      }
-      // Keep the local hint in sync even if the active provider differs.
-      void statuses;
-    } catch (err) {
-      console.error('Failed to delete API key', err);
-      setError((err as Error).message || t('settings.errors.unableToSaveConfiguration'));
-    } finally {
-      setKeyToDelete(null);
-    }
-  };
-
-  // Handle provider change. Switching to a subscription provider waits for the
-  // user to accept the risk in SubscriptionRiskDialog.
   const handleProviderChange = (newProvider: LLMProvider) => {
-    if (!ENABLED_LLM_PROVIDERS.includes(newProvider)) return;
-    if ((newProvider === 'claude_cli' || newProvider === 'chatgpt') && newProvider !== provider) {
-      setRiskProvider(newProvider);
-      return;
-    }
+    if (!ENABLED_LLM_PROVIDERS.includes(newProvider) || newProvider === provider) return;
     switchProvider(newProvider);
   };
 
   const switchProvider = (newProvider: LLMProvider) => {
-    const nextInfo = PROVIDER_INFO[newProvider];
     setProvider(newProvider);
-    setModel(nextInfo.defaultModel);
-
-    // H-09: the Base URL field is shared across providers, so an endpoint left
-    // over from the previous one used to be persisted against the next —
-    // e.g. Azure -> Anthropic routed every Claude call at the Azure host.
-    //
-    // Reset on EVERY actual switch and seed only the destination's own default.
-    // Keying off the previous provider's flags was not enough: a base URL typed
-    // manually under a provider that declares neither (openai, anthropic, ...)
-    // survived the switch and was saved as Azure's required endpoint.
-    if (newProvider !== provider) {
-      setApiBase(nextInfo.defaultBaseUrl ?? '');
-    } else if (nextInfo.defaultBaseUrl && !apiBase.trim()) {
-      setApiBase(nextInfo.defaultBaseUrl);
-    }
-
-    // Clear the key input on switch, but drive the "has stored key" hint from
-    // the per-provider store so a saved key for the new provider is recognized
-    // (each provider keeps its own key — switching no longer wipes anything).
-    setApiKey('');
-    setHasStoredApiKey(providerHasStoredKey(newProvider));
+    setModel(PROVIDER_INFO[newProvider].defaultModel);
   };
 
-  // Save configuration
   const handleSave = async () => {
     setStatus('saving');
     setError(null);
     setHealthCheck(null);
-
     try {
-      if (provider !== 'default' && requiresApiKey && !apiKey.trim() && !hasStoredApiKey) {
-        setError(t('settings.errors.apiKeyRequired'));
-        setStatus('error');
-        return;
-      }
-      if (requiresApiBase && !apiBase.trim()) {
-        setError(t('settings.errors.baseUrlRequired', { provider: providerInfo.name }));
-        setStatus('error');
-        return;
-      }
-
-      const trimmedKey = apiKey.trim();
-
-      // (1) Persist the key to the encrypted PER-PROVIDER store (only when the
-      // user typed a new one). This is the bug fix: keys no longer ride on the
-      // shared config slot, so saving one provider never wipes another's key.
-      if (trimmedKey && provider !== 'default' && !usesSharedApiKey) {
-        const keyProvider = llmProviderToKeyProvider(provider);
-        if (keyProvider) {
-          await updateApiKeys({ [keyProvider]: trimmedKey } as Record<ApiKeyProvider, string>);
-        }
-      }
-
-      // (2) Persist non-secret LLM config — WITHOUT api_key.
-      const update: LLMConfigUpdate = {
+      await updateLlmConfig({
         provider,
-        model: provider === 'default' ? 'default' : model.trim(),
-        api_base: provider === 'default' ? null : apiBase.trim() || null,
-        // Map UI sentinel 'auto' → '' so the server persists an empty string
-        // and the gpt-5 auto-migration won't re-fire.
-        reasoning_effort: reasoningEffort === 'auto' ? '' : (reasoningEffort as ReasoningEffort),
-      };
-      // Not persisted: proves the key may follow a changed Base URL.
-      if (trimmedKey && !usesSharedApiKey) {
-        update.api_key = trimmedKey;
-      }
-      await updateLlmConfig(update);
-
-      // Refresh the per-provider key status + cached system status after save.
-      const statuses = await refreshApiKeyStatus();
-      setApiKey('');
-      const keyProvider = llmProviderToKeyProvider(provider);
-      setHasStoredApiKey(
-        keyProvider !== null && statuses.some((s) => s.provider === keyProvider && s.configured)
-      );
+        model: model.trim() || PROVIDER_INFO[provider].defaultModel,
+        reasoning_effort: REASONING_EFFORT,
+      });
       await refreshStatus();
-
       setStatus('saved');
       setTimeout(() => setStatus('idle'), 2000);
     } catch (err) {
       console.error('Failed to save config', err);
-      if (err instanceof LlmConfigError && err.code === API_KEY_REQUIRED_FOR_ENDPOINT) {
-        setError(t('settings.errors.apiKeyRequiredForEndpoint'));
-      } else {
-        setError((err as Error).message || t('settings.errors.unableToSaveConfiguration'));
-      }
+      setError((err as Error).message || t('settings.errors.unableToSaveConfiguration'));
       setStatus('error');
     }
   };
 
-  // Test connection with current form values (pre-save testing)
   const handleTestConnection = async () => {
     setStatus('testing');
     setError(null);
     setHealthCheck(null);
-
     try {
-      if (requiresApiBase && !apiBase.trim()) {
-        setHealthCheck({
-          healthy: false,
-          provider,
-          model,
-          error: t('settings.errors.baseUrlRequired', { provider: providerInfo.name }),
-        });
-        setStatus('idle');
-        return;
-      }
-
-      // Build config from current form values
-      const testConfig: LLMConfigUpdate = {
+      const result = await testLlmConnection({
         provider,
-        model: model.trim() || providerInfo.defaultModel,
-        api_base: apiBase.trim() || null,
-        reasoning_effort: reasoningEffort === 'auto' ? '' : (reasoningEffort as ReasoningEffort),
-      };
-
-      // Send the user-typed key if present (for any provider, required or
-      // optional). If blank, omit the field so the backend falls back to
-      // the stored key for that provider.
-      if (apiKey.trim() && !usesSharedApiKey) {
-        testConfig.api_key = apiKey.trim();
-      }
-
-      const result = await testLlmConnection(testConfig);
+        model: model.trim() || PROVIDER_INFO[provider].defaultModel,
+        reasoning_effort: REASONING_EFFORT,
+      });
       setHealthCheck(result);
       setStatus('idle');
     } catch (err) {
@@ -655,108 +345,18 @@ export default function SettingsPage() {
     }
   };
 
-  // Update feature config
-  const handleFeatureConfigChange = async (
-    key: 'enable_cover_letter' | 'enable_outreach_message' | 'enable_interview_prep',
-    value: boolean
-  ) => {
-    setFeatureConfigLoading(true);
-    try {
-      const updated = await updateFeatureConfig({ [key]: value });
-      setEnableCoverLetter(updated.enable_cover_letter);
-      setEnableOutreach(updated.enable_outreach_message);
-      setEnableInterviewPrep(updated.enable_interview_prep);
-    } catch (err) {
-      console.error('Failed to update feature config', err);
-      // Revert on error
-      if (key === 'enable_cover_letter') {
-        setEnableCoverLetter(!value);
-      } else if (key === 'enable_outreach_message') {
-        setEnableOutreach(!value);
-      } else {
-        setEnableInterviewPrep(!value);
-      }
-    } finally {
-      setFeatureConfigLoading(false);
-    }
-  };
-
-  const handleFeaturePromptSave = async (
-    field: 'cover_letter_prompt' | 'outreach_message_prompt',
-    value: string
-  ) => {
-    setFeaturePromptSaving(field);
-    // Only clear the error for the field being saved; keep errors on the
-    // other field visible until the user addresses them.
-    setFeaturePromptError((prev) => (prev?.field === field ? null : prev));
-    try {
-      const update: FeaturePromptsUpdate = { [field]: value };
-      const fresh = await updateFeaturePrompts(update);
-      setCoverLetterPrompt(fresh.cover_letter_prompt);
-      setOutreachPrompt(fresh.outreach_message_prompt);
-    } catch (err) {
-      if (err instanceof FeaturePromptsError) {
-        setFeaturePromptError({ field: err.detail.field, missing: err.detail.missing });
-      } else {
-        setError((err as Error).message);
-      }
-    } finally {
-      setFeaturePromptSaving(null);
-    }
-  };
-
   const handlePromptConfigChange = async (value: string) => {
     setPromptConfigLoading(true);
     setError(null);
     try {
       const updated = await updatePromptConfig({ default_prompt_id: value });
       setDefaultPromptId(updated.default_prompt_id);
-      if (updated.prompt_options?.length) {
-        setPromptOptions(updated.prompt_options);
-      }
+      if (updated.prompt_options?.length) setPromptOptions(updated.prompt_options);
     } catch (err) {
       console.error('Failed to update prompt config', err);
       setError((err as Error).message || t('settings.errors.unableToSaveConfiguration'));
     } finally {
       setPromptConfigLoading(false);
-    }
-  };
-
-  // Handle Clear API Keys
-  const handleClearApiKeys = async () => {
-    setIsResetting(true);
-    try {
-      await clearAllApiKeys();
-
-      // The encrypted store is now empty for every provider.
-      await refreshApiKeyStatus();
-      // Refetch full LLM config to ensure local state is synced with backend
-      const llmConfig = await fetchLlmConfig().catch(() => null);
-      if (llmConfig) {
-        setProvider(llmConfig.provider || 'default');
-        setModel(llmConfig.model || PROVIDER_INFO['default'].defaultModel);
-        setSavedModel(llmConfig.model || '');
-        setApiBase(llmConfig.api_base || '');
-        setReasoningEffort(llmConfig.reasoning_effort ?? 'auto');
-      }
-      setApiKey('');
-      setHasStoredApiKey(false);
-
-      setHealthCheck(null);
-      // Refresh status
-      await refreshStatus();
-      setError(null);
-      setSuccessDialogMessage({
-        title: t('common.success'),
-        description: t('common.keysCleared'),
-      });
-      setShowSuccessDialog(true);
-    } catch (err) {
-      console.error('Failed to clear API keys', err);
-      setError(t('settings.errors.failedToClearApiKeys'));
-    } finally {
-      setIsResetting(false);
-      setShowClearApiKeysDialog(false);
     }
   };
 
@@ -784,8 +384,6 @@ export default function SettingsPage() {
         // drafts simply stay until their TTL expires.
       }
       safeStorage.remove('resume_builder_settings');
-      safeStorage.remove('resume_matcher_content_language');
-      safeStorage.remove('resume_matcher_ui_language');
 
       // Refresh status to show empty counts
       await refreshStatus();
@@ -818,45 +416,7 @@ export default function SettingsPage() {
     return t('settings.systemStatus.lastFetched.hoursAgo', { hours: Math.floor(diff / 3600) });
   };
 
-  const requiresApiKey = providerInfo.requiresKey ?? true;
-  const requiresApiBase = providerInfo.requiresBaseUrl ?? false;
-  const usesServerManaged = providerInfo.serverManaged ?? false;
-  const usesSharedApiKey = providerInfo.sharedApiKey ?? false;
-  const usesLocalCli = providerInfo.localCli ?? false;
-  const usesChatGptSignIn = providerInfo.chatgptSignIn ?? false;
-  const usesAgent = providerInfo.agentMode ?? false;
-  // Matched as the backend does (cli_model_arg trims and lowercases).
-  const cliModel = model.trim().toLowerCase();
-  const savedCliModel = savedModel.trim().toLowerCase();
-  const claudeCliModelOptions = [
-    {
-      id: PROVIDER_INFO.claude_cli.defaultModel,
-      label: t('settings.llmConfiguration.claudeCliDefaultModel'),
-    },
-    ...CLAUDE_CLI_ALIASES,
-    ...(CLAUDE_FULL_MODEL_NAME.test(savedCliModel)
-      ? [{ id: savedCliModel, label: savedCliModel }]
-      : []),
-  ];
-  // Anything else (e.g. a stale LLM_MODEL) runs on Claude Code's default, so show that.
-  const claudeCliModel = claudeCliModelOptions.some((option) => option.id === cliModel)
-    ? cliModel
-    : PROVIDER_INFO.claude_cli.defaultModel;
-  // Saving would activate a provider whose every call fails until the user signs in.
-  const chatGptSaveBlocked = usesChatGptSignIn && chatGptConnected !== true;
-  const fullNameKey = FULL_NAME_KEYS[provider];
-  // M-04: provider-specific base-URL copy comes from the message catalogs, not
-  // English literals in PROVIDER_INFO — otherwise this whole block reverted to
-  // English inside an otherwise fully-translated settings page.
-  const baseUrlKey = providerInfo.baseUrlI18nKey;
-  const baseUrlLabel = baseUrlKey
-    ? t(`settings.llmConfiguration.${baseUrlKey}BaseUrlLabel`)
-    : t('settings.llmConfiguration.baseUrlLabel');
-  const baseUrlPlaceholder =
-    providerInfo.baseUrlPlaceholder ?? t('settings.llmConfiguration.baseUrlPlaceholder');
-  const baseUrlDescription = baseUrlKey
-    ? t(`settings.llmConfiguration.${baseUrlKey}BaseUrlDescription`)
-    : t('settings.llmConfiguration.baseUrlDescription');
+  const chatGptSaveBlocked = provider === 'chatgpt' && chatGptConnected !== true;
   // The Save label swaps only between these three states; keying the swap on
   // `status` itself would crossfade an unchanged label on loading/testing.
   const saveState = status === 'saving' ? 'saving' : status === 'saved' ? 'saved' : 'idle';
@@ -866,13 +426,15 @@ export default function SettingsPage() {
       <PageFrame width="narrow">
         <PageHeader>
           <PageHeader.Back href="/dashboard">{t('common.back')}</PageHeader.Back>
-          <PageHeader.Title>{t('settings.title')}</PageHeader.Title>
-          <PageHeader.Subtitle>{t('settings.subtitle')}</PageHeader.Subtitle>
+          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+            <div>
+              <PageHeader.Title>{t('settings.title')}</PageHeader.Title>
+            </div>
+            <SettingsSupportStrip />
+          </div>
         </PageHeader>
 
         <div className="px-8 py-8 md:px-12 space-y-8">
-          <SettingsSupportStrip />
-
           {/* API Key Not Configured Warning */}
           {!statusLoading && systemStatus && !systemStatus.llm_configured && (
             <Alert tone="warning">
@@ -1000,7 +562,7 @@ export default function SettingsPage() {
                 <div className="border border-line bg-white p-4 shadow-sw-nested">
                   <div className="flex items-center gap-2 mb-2">
                     <span className="font-mono text-xs uppercase text-steel">
-                      {t('settings.statusCards.improvements')}
+                      {t('settings.statusCards.jobMatches')}
                     </span>
                   </div>
                   <span className="font-mono text-2xl font-bold tabular-nums">
@@ -1038,144 +600,25 @@ export default function SettingsPage() {
             </div>
 
             <div className="grid gap-6">
-              {/* Provider Selection */}
               <div className="space-y-2">
                 <Label id="provider-label">{t('settings.providerLabel')}</Label>
-                <div className="space-y-4" aria-labelledby="provider-label">
-                  {PROVIDER_GROUPS.map(({ labelKey, providers }, groupIndex) => {
-                    const groupLabelId = `provider-group-${groupIndex}`;
-                    return (
-                      <fieldset key={labelKey} className="space-y-2">
-                        <legend
-                          id={groupLabelId}
-                          className="font-mono text-xs uppercase tracking-wider text-steel"
-                        >
-                          {t(labelKey)}
-                        </legend>
-                        <SegmentedControl
-                          aria-labelledby={groupLabelId}
-                          size="sm"
-                          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
-                          items={PROVIDERS.filter((p) => providers.includes(p)).map((p) => {
-                            const mark = brandMark(p);
-                            const shortNameKey = SHORT_NAME_KEYS[p];
-                            return {
-                              value: p,
-                              disabled: !ENABLED_LLM_PROVIDERS.includes(p),
-                              title: !ENABLED_LLM_PROVIDERS.includes(p)
-                                ? t('settings.llmConfiguration.providerTemporarilyDisabled')
-                                : undefined,
-                              label: (
-                                <span className="inline-flex items-center gap-2">
-                                  {p === 'default' ? (
-                                    <CvkaWordmark
-                                      className={`size-5 shrink-0 ${p === provider ? 'brightness-0 invert' : 'brightness-0'}`}
-                                    />
-                                  ) : hasBrandIcon(mark) ? (
-                                    <BrandIcon name={mark} className="size-4 shrink-0" />
-                                  ) : null}
-                                  {shortNameKey
-                                    ? t(shortNameKey)
-                                    : PROVIDER_INFO[p].name.split(' ')[0]}
-                                </span>
-                              ),
-                            };
-                          })}
-                          value={provider}
-                          onChange={handleProviderChange}
-                        />
-                      </fieldset>
-                    );
-                  })}
-                </div>
+                <SegmentedControl
+                  aria-labelledby="provider-label"
+                  size="sm"
+                  className="grid grid-cols-2"
+                  items={[
+                    { value: 'openrouter', label: 'OpenRouter' },
+                    { value: 'chatgpt', label: t('settings.llmConfiguration.chatgptShortName') },
+                  ]}
+                  value={provider}
+                  onChange={handleProviderChange}
+                />
                 <p className="text-xs text-steel font-mono">
-                  {t('settings.llmConfiguration.selectedProvider', {
-                    provider: fullNameKey ? t(fullNameKey) : providerInfo.name,
-                  })}
-                </p>
-                <p className="text-xs text-steel">
-                  {t('settings.llmConfiguration.providerTemporarilyDisabled')}
+                  {t('settings.llmConfiguration.selectedProvider', { provider: providerInfo.name })}
                 </p>
               </div>
 
-              {usesSharedApiKey && (
-                <Alert tone="info">{t('settings.llmConfiguration.openrouterSharedKeyNote')}</Alert>
-              )}
-
-              {usesServerManaged ? (
-                <Alert tone="info" title={t('settings.llmConfiguration.defaultProviderName')}>
-                  {t('settings.llmConfiguration.defaultProviderNote')}
-                </Alert>
-              ) : usesAgent ? (
-                <Alert tone="info" title={t('settings.llmConfiguration.agentNoteTitle')}>
-                  <p>{t('settings.llmConfiguration.agentNote')}</p>
-                  <a
-                    href={AGENT_SETUP_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2 inline-flex items-center gap-1 font-mono text-xs uppercase tracking-wider text-primary underline-offset-4 hover:underline"
-                  >
-                    {t('settings.llmConfiguration.agentGuideLink')}
-                    <ArrowSquareOut aria-hidden="true" className="size-3" />
-                  </a>
-                </Alert>
-              ) : usesLocalCli ? (
-                <>
-                  <Alert tone="info">
-                    {provider === 'claude_cli'
-                      ? t('settings.llmConfiguration.claudeCliNote')
-                      : t(
-                          provider === 'copilot_cli'
-                            ? 'settings.llmConfiguration.copilotCliNote'
-                            : 'settings.llmConfiguration.cursorCliNote'
-                        )}
-                  </Alert>
-                  {(provider === 'copilot_cli' || provider === 'cursor_cli') && (
-                    <SubscriptionCliConnection
-                      provider={provider}
-                      onConnectionChange={refreshStatus}
-                    />
-                  )}
-                  {provider === 'claude_cli' ? (
-                    <div className="space-y-2">
-                      <Dropdown
-                        label={t('settings.llmConfiguration.modelLabel')}
-                        value={claudeCliModel}
-                        onChange={setModel}
-                        options={claudeCliModelOptions}
-                      />
-                      <p className="text-xs text-steel font-mono">
-                        {t('settings.llmConfiguration.claudeCliModelHint')}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <Label htmlFor="model">{t('settings.llmConfiguration.modelLabel')}</Label>
-                      <Input
-                        id="model"
-                        value={model}
-                        onChange={(event) => setModel(event.target.value)}
-                        placeholder={providerInfo.defaultModel}
-                        autoComplete="off"
-                        spellCheck={false}
-                        className="font-mono"
-                      />
-                      <p className="text-xs text-steel font-mono">
-                        {t('settings.llmConfiguration.subscriptionCliModelHint')}
-                      </p>
-                    </div>
-                  )}
-                  {provider === 'claude_cli' && (
-                    <Alert
-                      tone="warning"
-                      title={t('settings.llmConfiguration.claudeCliWarningTitle')}
-                    >
-                      <p>{t('settings.llmConfiguration.claudeCliWarning')}</p>
-                      <p className="mt-2">{t('settings.llmConfiguration.communityBuilt')}</p>
-                    </Alert>
-                  )}
-                </>
-              ) : usesChatGptSignIn ? (
+              {provider === 'chatgpt' ? (
                 <>
                   <ChatGptConnection
                     model={model}
@@ -1184,21 +627,16 @@ export default function SettingsPage() {
                     onConnectionChange={refreshStatus}
                     onStatusChange={setChatGptConnected}
                   />
-                  <Alert tone="warning" title={t('settings.llmConfiguration.chatgptWarningTitle')}>
-                    <p>{t('settings.llmConfiguration.chatgptWarning')}</p>
-                    <p className="mt-2">{t('settings.llmConfiguration.communityBuilt')}</p>
-                  </Alert>
                 </>
               ) : (
                 <>
-                  {/* Model Input */}
                   <div className="space-y-2">
                     <Label htmlFor="model">{t('settings.llmConfiguration.modelLabel')}</Label>
                     <Input
                       id="model"
                       value={model}
-                      readOnly={usesSharedApiKey}
-                      aria-readonly={usesSharedApiKey}
+                      readOnly
+                      aria-readonly="true"
                       placeholder={providerInfo.defaultModel}
                       autoComplete="off"
                       spellCheck={false}
@@ -1208,139 +646,6 @@ export default function SettingsPage() {
                       {t('settings.llmConfiguration.defaultModel', {
                         model: providerInfo.defaultModel,
                       })}
-                    </p>
-                  </div>
-
-                  {/* API Key Input — always enabled. For providers that don't
-                  require a key (Ollama, OpenAI-Compatible local servers), the
-                  field is marked optional so users can STILL enter a key if
-                  their deployment needs auth (e.g., a secured LM Studio or a
-                  hosted OpenAI-compatible proxy). Save-time validation only
-                  fails when `requiresApiKey` is true. */}
-                  {!usesSharedApiKey && (
-                    <div className="space-y-2">
-                      <Label htmlFor="apiKey">
-                        {t('settings.llmConfiguration.apiKeyLabel')}{' '}
-                        {!requiresApiKey && (
-                          <span className="text-steel">
-                            {t('settings.llmConfiguration.apiKeyOptional')}
-                          </span>
-                        )}
-                      </Label>
-                      <Input
-                        id="apiKey"
-                        name="llm-api-key"
-                        type="password"
-                        autoComplete="new-password"
-                        spellCheck={false}
-                        value={apiKey}
-                        onChange={(e) => setApiKey(e.target.value)}
-                        placeholder={
-                          requiresApiKey
-                            ? t('settings.llmConfiguration.apiKeyPlaceholder')
-                            : t('settings.llmConfiguration.apiKeyOptionalPlaceholder')
-                        }
-                        className="font-mono"
-                      />
-                      {hasStoredApiKey && !apiKey && (
-                        <p className="text-xs text-steel font-mono">
-                          {t('settings.llmConfiguration.leaveBlankToKeepExistingKey')}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-
-              {/* Saved per-provider keys — each provider keeps its own encrypted
-                  key, so switching providers never wipes another's. */}
-              {apiKeyStatuses.some((s) => s.configured) && (
-                <div className="space-y-2 border border-line bg-paper p-3 shadow-sw-nested">
-                  <p className="font-mono text-xs uppercase tracking-wider text-ink-soft">
-                    {t('settings.apiKeys.savedTitle')}
-                  </p>
-                  <ul className="space-y-2">
-                    {apiKeyStatuses
-                      .filter((s) => s.configured)
-                      .map((s) => (
-                        <li
-                          key={s.provider}
-                          className="flex items-center justify-between gap-2 text-sm"
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <StatusIndicator tone="ready">
-                              {API_KEY_PROVIDER_INFO[s.provider]?.name ?? s.provider}
-                            </StatusIndicator>
-                            <span className="font-mono text-xs text-steel">{s.masked_key}</span>
-                          </span>
-                          <Button
-                            type="button"
-                            variant="outline-destructive"
-                            size="sm"
-                            onClick={() => setKeyToDelete(s.provider)}
-                            aria-label={t('settings.apiKeys.deleteAria', {
-                              provider: API_KEY_PROVIDER_INFO[s.provider]?.name ?? s.provider,
-                            })}
-                          >
-                            {t('common.delete')}
-                          </Button>
-                        </li>
-                      ))}
-                  </ul>
-                </div>
-              )}
-
-              {!usesServerManaged && !usesLocalCli && !usesChatGptSignIn && !usesAgent && (
-                <>
-                  {/* API Base URL (optional, for proxies/aggregators/custom endpoints) */}
-                  {!usesSharedApiKey && (
-                    <div className="space-y-2">
-                      <Label htmlFor="apiBase">
-                        {baseUrlLabel}{' '}
-                        {requiresApiBase && <span className="text-destructive">*</span>}
-                      </Label>
-                      <Input
-                        id="apiBase"
-                        type="url"
-                        inputMode="url"
-                        autoComplete="off"
-                        spellCheck={false}
-                        aria-required={requiresApiBase}
-                        value={apiBase}
-                        onChange={(e) => setApiBase(e.target.value)}
-                        placeholder={baseUrlPlaceholder}
-                        className="font-mono"
-                      />
-                      <p className="text-xs text-steel font-mono">{baseUrlDescription}</p>
-                    </div>
-                  )}
-
-                  {/* Reasoning Effort (optional, only applies to reasoning-capable models) */}
-                  <div className="space-y-2">
-                    <Dropdown
-                      label={t('settings.llmConfiguration.reasoningEffortLabel')}
-                      value={reasoningEffort}
-                      onChange={(value) => setReasoningEffort(value as ReasoningEffort | 'auto')}
-                      options={[
-                        {
-                          id: 'auto',
-                          label: t('settings.llmConfiguration.reasoningEffortAuto'),
-                          description: t('settings.llmConfiguration.reasoningEffortAutoDesc'),
-                        },
-                        {
-                          id: 'minimal',
-                          label: t('settings.llmConfiguration.reasoningEffortMinimal'),
-                        },
-                        { id: 'low', label: t('settings.llmConfiguration.reasoningEffortLow') },
-                        {
-                          id: 'medium',
-                          label: t('settings.llmConfiguration.reasoningEffortMedium'),
-                        },
-                        { id: 'high', label: t('settings.llmConfiguration.reasoningEffortHigh') },
-                      ]}
-                    />
-                    <p className="text-xs text-steel font-mono">
-                      {t('settings.llmConfiguration.reasoningEffortDescription')}
                     </p>
                   </div>
                 </>
@@ -1382,30 +687,27 @@ export default function SettingsPage() {
                     </m.span>
                   </AnimatePresence>
                 </Button>
-                {/* Agent mode has no model of its own to test. */}
-                {!usesAgent && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleTestConnection}
-                    disabled={status === 'testing' || status === 'saving'}
-                  >
-                    {status === 'testing' ? (
-                      <>
-                        <SpinnerGap aria-hidden="true" className="animate-spin" />
-                        {t('common.checking')}
-                      </>
-                    ) : (
-                      <>
-                        <Pulse className="w-4 h-4" />
-                        {t('settings.llmConfiguration.testConnection')}
-                      </>
-                    )}
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleTestConnection}
+                  disabled={status === 'testing' || status === 'saving'}
+                >
+                  {status === 'testing' ? (
+                    <>
+                      <SpinnerGap aria-hidden="true" className="animate-spin" />
+                      {t('common.checking')}
+                    </>
+                  ) : (
+                    <>
+                      <Pulse className="w-4 h-4" />
+                      {t('settings.llmConfiguration.testConnection')}
+                    </>
+                  )}
+                </Button>
               </div>
 
-              {usesChatGptSignIn && chatGptConnected === false && (
+              {provider === 'chatgpt' && chatGptConnected === false && (
                 <p id="chatgpt-save-hint" className="text-xs text-steel font-mono">
                   {t('settings.chatgpt.connectToSave')}
                 </p>
@@ -1474,188 +776,21 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* Content Generation Section */}
+          {/* Tailoring prompt */}
           <section className="space-y-6">
             <div className="flex items-center gap-2 border-b border-panel-hover pb-2">
               <SlidersHorizontal className="w-4 h-4" />
               <h2 className="font-serif text-xl font-bold text-ink text-balance">
-                {t('settings.contentGeneration.title')}
+                {t('settings.promptSettings.title')}
               </h2>
             </div>
-
-            <div className="space-y-2">
-              <p className="text-sm text-ink-soft mb-4">
-                {t('settings.contentGeneration.description')}
-              </p>
-
-              <div className="space-y-3">
-                <ToggleSwitch
-                  checked={enableCoverLetter}
-                  onCheckedChange={(checked) => {
-                    setEnableCoverLetter(checked);
-                    void handleFeatureConfigChange('enable_cover_letter', checked);
-                  }}
-                  label={t('settings.contentGeneration.coverLetter.label')}
-                  description={t('settings.contentGeneration.coverLetter.description')}
-                  disabled={featureConfigLoading}
-                />
-                {enableCoverLetter && (
-                  <div className="pl-6 space-y-2">
-                    <Label htmlFor="coverLetterPrompt">
-                      {t('settings.contentGeneration.customPromptLabel')}
-                    </Label>
-                    <Textarea
-                      id="coverLetterPrompt"
-                      rows={8}
-                      aria-invalid={featurePromptError?.field === 'cover_letter_prompt'}
-                      aria-describedby={
-                        featurePromptError?.field === 'cover_letter_prompt'
-                          ? 'coverLetterPrompt-error'
-                          : undefined
-                      }
-                      value={coverLetterPrompt}
-                      onChange={(e) => setCoverLetterPrompt(e.target.value)}
-                      placeholder={coverLetterDefault}
-                      className="font-mono text-xs break-words"
-                    />
-                    <p className="text-xs text-steel font-mono">
-                      {t('settings.contentGeneration.customPromptHelp')}
-                    </p>
-                    {featurePromptError?.field === 'cover_letter_prompt' && (
-                      <p
-                        id="coverLetterPrompt-error"
-                        role="alert"
-                        className="text-xs text-destructive font-mono break-words"
-                      >
-                        {t('settings.contentGeneration.customPromptErrorMissing', {
-                          missing: featurePromptError.missing.join(', '),
-                        })}
-                      </p>
-                    )}
-                    <div className="flex gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() =>
-                          handleFeaturePromptSave('cover_letter_prompt', coverLetterPrompt)
-                        }
-                        disabled={featurePromptSaving === 'cover_letter_prompt'}
-                      >
-                        {featurePromptSaving === 'cover_letter_prompt' ? (
-                          <>
-                            <SpinnerGap aria-hidden="true" className="animate-spin" />
-                            {t('common.saving')}
-                          </>
-                        ) : (
-                          t('common.save')
-                        )}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => handleFeaturePromptSave('cover_letter_prompt', '')}
-                        disabled={featurePromptSaving === 'cover_letter_prompt'}
-                      >
-                        {t('settings.contentGeneration.customPromptResetButton')}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-                <ToggleSwitch
-                  checked={enableOutreach}
-                  onCheckedChange={(checked) => {
-                    setEnableOutreach(checked);
-                    void handleFeatureConfigChange('enable_outreach_message', checked);
-                  }}
-                  label={t('settings.contentGeneration.outreachMessage.label')}
-                  description={t('settings.contentGeneration.outreachMessage.description')}
-                  disabled={featureConfigLoading}
-                />
-                {enableOutreach && (
-                  <div className="pl-6 space-y-2">
-                    <Label htmlFor="outreachPrompt">
-                      {t('settings.contentGeneration.customPromptLabel')}
-                    </Label>
-                    <Textarea
-                      id="outreachPrompt"
-                      rows={8}
-                      aria-invalid={featurePromptError?.field === 'outreach_message_prompt'}
-                      aria-describedby={
-                        featurePromptError?.field === 'outreach_message_prompt'
-                          ? 'outreachPrompt-error'
-                          : undefined
-                      }
-                      value={outreachPrompt}
-                      onChange={(e) => setOutreachPrompt(e.target.value)}
-                      placeholder={outreachDefault}
-                      className="font-mono text-xs break-words"
-                    />
-                    <p className="text-xs text-steel font-mono">
-                      {t('settings.contentGeneration.customPromptHelp')}
-                    </p>
-                    {featurePromptError?.field === 'outreach_message_prompt' && (
-                      <p
-                        id="outreachPrompt-error"
-                        role="alert"
-                        className="text-xs text-destructive font-mono break-words"
-                      >
-                        {t('settings.contentGeneration.customPromptErrorMissing', {
-                          missing: featurePromptError.missing.join(', '),
-                        })}
-                      </p>
-                    )}
-                    <div className="flex gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() =>
-                          handleFeaturePromptSave('outreach_message_prompt', outreachPrompt)
-                        }
-                        disabled={featurePromptSaving === 'outreach_message_prompt'}
-                      >
-                        {featurePromptSaving === 'outreach_message_prompt' ? (
-                          <>
-                            <SpinnerGap aria-hidden="true" className="animate-spin" />
-                            {t('common.saving')}
-                          </>
-                        ) : (
-                          t('common.save')
-                        )}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => handleFeaturePromptSave('outreach_message_prompt', '')}
-                        disabled={featurePromptSaving === 'outreach_message_prompt'}
-                      >
-                        {t('settings.contentGeneration.customPromptResetButton')}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-                <ToggleSwitch
-                  checked={enableInterviewPrep}
-                  onCheckedChange={(checked) => {
-                    setEnableInterviewPrep(checked);
-                    void handleFeatureConfigChange('enable_interview_prep', checked);
-                  }}
-                  label={t('settings.contentGeneration.interviewPrep.label')}
-                  description={t('settings.contentGeneration.interviewPrep.description')}
-                  disabled={featureConfigLoading}
-                />
-              </div>
-
-              <div className="pt-4 border-t border-paper">
-                <Dropdown
-                  options={localizedPromptOptions}
-                  value={defaultPromptId}
-                  onChange={handlePromptConfigChange}
-                  label={t('settings.promptSettings.title')}
-                  description={t('settings.promptSettings.description')}
-                  disabled={promptConfigLoading}
-                />
-              </div>
-            </div>
+            <Dropdown
+              options={localizedPromptOptions}
+              value={defaultPromptId}
+              onChange={handlePromptConfigChange}
+              description={t('settings.promptSettings.description')}
+              disabled={promptConfigLoading}
+            />
           </section>
 
           {/* Language Settings Section */}
@@ -1691,50 +826,6 @@ export default function SettingsPage() {
                 onChange={(lang) => setUiLanguage(lang as Locale)}
               />
             </div>
-
-            {/* Content Language */}
-            <div className="space-y-4 pt-4 border-t border-paper">
-              <div>
-                <h3
-                  id="content-language-heading"
-                  className="font-mono text-xs font-bold uppercase tracking-wider text-ink-soft mb-2"
-                >
-                  {t('settings.contentLanguage')}
-                </h3>
-                <p className="text-sm text-ink-soft mb-3">
-                  {t('settings.contentLanguageDescription')}
-                </p>
-              </div>
-
-              <SegmentedControl
-                aria-labelledby="content-language-heading"
-                className="grid grid-cols-2 md:grid-cols-4"
-                items={supportedLanguages.map((lang) => ({
-                  value: lang,
-                  label: languageNames[lang],
-                  disabled: languageLoading,
-                }))}
-                value={contentLanguage}
-                onChange={(lang) => setContentLanguage(lang as SupportedLanguage)}
-              />
-            </div>
-          </section>
-
-          {/* Display Settings Section */}
-          <section className="space-y-6">
-            <div className="flex items-center gap-2 border-b border-panel-hover pb-2">
-              <Monitor className="w-4 h-4" />
-              <h2 className="font-serif text-xl font-bold text-ink text-balance">
-                {t('settings.display.title')}
-              </h2>
-            </div>
-
-            <ToggleSwitch
-              checked={effectsEnabled}
-              onCheckedChange={setEffectsEnabled}
-              label={t('settings.display.backgroundEffects')}
-              description={t('settings.display.backgroundEffectsDescription')}
-            />
           </section>
 
           {/* Danger Zone */}
@@ -1747,28 +838,6 @@ export default function SettingsPage() {
             </div>
 
             <div className="grid md:grid-cols-2 gap-6">
-              {/* Clear API Keys */}
-              <div className="border border-destructive bg-destructive-tint p-6 space-y-4">
-                <div>
-                  <h3 className="font-serif text-lg font-bold text-ink text-balance mb-1">
-                    {t('settings.clearApiKeys')}
-                  </h3>
-                  <p className="text-xs text-ink-soft text-pretty">
-                    {t('settings.clearApiKeysDescription')}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline-destructive"
-                  className="w-full"
-                  onClick={() => setShowClearApiKeysDialog(true)}
-                  disabled={isResetting}
-                >
-                  <Key className="w-4 h-4" />
-                  {t('settings.clearApiKeys')}
-                </Button>
-              </div>
-
               {/* Reset Database */}
               <div className="border border-destructive bg-destructive-tint p-6 space-y-4">
                 <div>
@@ -1792,74 +861,8 @@ export default function SettingsPage() {
               </div>
             </div>
           </section>
-
-          <SettingsAbout />
-        </div>
-
-        {/* Footer */}
-        <div className="bg-canvas p-4 border-t border-line flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <Image src="/logo.svg" alt="221 Studio" width={42} height={20} className="h-5 w-auto" />
-            <CvkaWordmark className="text-primary" />
-            <span className="font-mono text-xs text-steel">{getVersionString().toUpperCase()}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            {statusLoading ? (
-              <>
-                <SpinnerGap className="size-4 animate-spin text-steel" />
-                <span className="font-mono text-xs text-steel">
-                  {t('settings.footer.status.checking')}
-                </span>
-              </>
-            ) : systemStatus ? (
-              <StatusIndicator tone={systemStatus.status === 'ready' ? 'ready' : 'warning'}>
-                {systemStatus.status === 'ready'
-                  ? t('settings.footer.status.ready')
-                  : t('settings.footer.status.setupRequired')}
-              </StatusIndicator>
-            ) : (
-              <span className="font-mono text-xs text-steel">
-                {t('settings.footer.status.offline')}
-              </span>
-            )}
-          </div>
         </div>
       </PageFrame>
-
-      <SubscriptionRiskDialog
-        provider={riskProvider}
-        onAccept={() => {
-          if (riskProvider) switchProvider(riskProvider);
-          setRiskProvider(null);
-        }}
-        onCancel={() => setRiskProvider(null)}
-      />
-
-      <ConfirmDialog
-        open={keyToDelete !== null}
-        onOpenChange={(open) => {
-          if (!open) setKeyToDelete(null);
-        }}
-        title={t('settings.apiKeys.deleteConfirmTitle')}
-        description={t('settings.apiKeys.deleteConfirmDescription', {
-          provider: keyToDelete ? (API_KEY_PROVIDER_INFO[keyToDelete]?.name ?? keyToDelete) : '',
-        })}
-        confirmLabel={t('common.delete')}
-        variant="danger"
-        onConfirm={() => {
-          if (keyToDelete) void handleDeleteApiKey(keyToDelete);
-        }}
-      />
-
-      <ConfirmDialog
-        open={showClearApiKeysDialog}
-        onOpenChange={setShowClearApiKeysDialog}
-        title={t('confirmations.clearApiKeys')}
-        description={t('confirmations.clearApiKeysDescription')}
-        confirmLabel={t('common.delete')}
-        variant="danger"
-        onConfirm={handleClearApiKeys}
-      />
 
       <ConfirmDialog
         open={showResetDatabaseDialog}

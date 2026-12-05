@@ -10,7 +10,7 @@ CVKA is an AI-powered application for tailoring resumes to job descriptions, wit
 
 | Layer | Stack |
 |-------|-------|
-| **Backend** | FastAPI + Python 3.14+, LiteLLM (multi-provider AI) |
+| **Backend** | FastAPI + Python 3.14+, LiteLLM (OpenRouter) and ChatGPT plan integration |
 | **Frontend** | Next.js 16 + React 19, Tailwind CSS v4 |
 | **Database** | SQLite (SQLAlchemy 2.0 async / aiosqlite) |
 | **PDF** | Headless Chromium via Playwright |
@@ -68,7 +68,7 @@ apps/
 │   │   ├── main.py          # Entry point
 │   │   ├── config.py        # Environment settings
 │   │   ├── database.py      # Async SQLAlchemy/SQLite facade
-│   │   ├── models.py        # SQLAlchemy ORM models (Resume/Job/Improvement/Application/ApiKey)
+│   │   ├── models.py        # SQLAlchemy ORM models (Resume/Job/Improvement/Application)
 │   │   ├── db_engine.py     # Async + sync SQLite engines (WAL/FK pragmas)
 │   │   ├── crypto.py        # Fernet encrypt/decrypt for API keys at rest
 │   │   ├── llm.py           # LiteLLM wrapper
@@ -77,7 +77,7 @@ apps/
 │   │   ├── schemas/         # Pydantic models (incl. applications.py)
 │   │   ├── prompts/         # LLM prompt templates
 │   │   └── scripts/         # One-time TinyDB→SQLite migration (runs on startup)
-│   └── data/                # resume_matcher.db (SQLite) + encrypted API keys + .secret_key
+│   └── data/                # resume_matcher.db (SQLite) + encrypted ChatGPT sign-in tokens
 │
 └── frontend/                # Next.js + React
     ├── app/                 # Pages (dashboard, builder, tailor, tracker, print)
@@ -94,7 +94,7 @@ apps/
 ### For Backend Changes
 1. [Backend guide](../docs/agent/architecture/backend-guide.md) - Architecture, modules, services
 2. [API contracts](../docs/agent/apis/front-end-apis.md) - API specifications
-3. [LLM integration](../docs/agent/llm-integration.md) - Multi-provider AI support
+3. [LLM integration](../docs/agent/llm-integration.md) - OpenRouter and ChatGPT plan support
 
 ### For Frontend Changes
 1. [Frontend workflow](../docs/agent/architecture/frontend-workflow.md) - User flow, components
