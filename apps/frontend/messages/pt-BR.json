@@ -83,6 +83,9 @@
     "deleteResume": "Excluir Currículo",
     "downloadPdf": "Baixar PDF",
     "tailorResume": "Personalizar para Vaga",
+    "tailorNewOffer": "Personalizar para uma nova vaga",
+    "selectedForTailoring": "Selecionado para personalização",
+    "profileNamePlaceholder": "Nome Sobrenome",
     "selectModule": "Selecionar Módulo",
     "modulesHeading": "Módulos de currículo",
     "masterResume": "Currículo Principal",
@@ -1424,20 +1427,14 @@
       "description": "O progresso mais recente do assistente será perdido se você sair ou recarregar antes que o backup local seja concluído."
     },
     "entry": {
-      "kicker": "Configuração do currículo mestre",
-      "title": "Escolha seu ponto de partida",
-      "description": "Crie seu currículo mestre a partir de um documento existente ou construa-o passo a passo com orientação de IA.",
+      "title": "Criar currículo principal",
       "upload": {
-        "kicker": "Arquivo existente",
         "title": "Enviar um currículo",
-        "description": "Comece com um arquivo PDF ou DOCX e deixe o CVKA convertê-lo no seu perfil mestre.",
-        "action": "Enviar currículo"
+        "action": "Escolher arquivo"
       },
       "wizard": {
-        "kicker": "Guiado por IA",
-        "title": "Criar com o assistente de IA",
-        "description": "Responda a perguntas objetivas e deixe o assistente montar um primeiro rascunho forte do seu currículo mestre.",
-        "action": "Iniciar assistente"
+        "title": "Criador com IA",
+        "action": "Começar"
       }
     },
     "created": {

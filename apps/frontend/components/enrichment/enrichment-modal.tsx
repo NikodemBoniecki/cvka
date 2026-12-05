@@ -140,7 +140,7 @@ export function EnrichmentModal({ resumeId, isOpen, onClose, onComplete }: Enric
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 w-full h-full p-0 m-0 max-w-none max-h-none bg-transparent border-none"
+      className="fixed inset-0 z-50 w-full h-full p-0 m-0 max-w-none max-h-none border-none bg-transparent text-ink"
       onClick={handleBackdropClick}
       onCancel={handleCancel}
     >

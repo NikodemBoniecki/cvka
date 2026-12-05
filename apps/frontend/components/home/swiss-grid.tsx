@@ -1,70 +1,76 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
   ArrowRight,
-  Bell,
+  CopySimple,
   FilePlus,
   Gear,
+  GoogleLogo,
   House,
   ListNumbers,
   PencilSimpleLine,
-  SquaresFour,
   UserCircle,
 } from '@phosphor-icons/react';
 import { CommunityLinks } from '@/components/common/community-links';
 import { CvkaWordmark } from '@/components/common/cvka-wordmark';
+import { ResumePageThumbnails } from '@/components/dashboard/resume-page-thumbnails';
+import type { ResumeData } from '@/components/dashboard/resume-component';
 import { buttonClass } from '@/components/ui/button';
 import { PageFrame } from '@/components/ui/page-frame';
 import { useTranslations } from '@/lib/i18n';
+import type { TemplateSettings } from '@/lib/types/template-settings';
 import { cn } from '@/lib/utils';
-import { listApplications } from '@/lib/api/tracker';
+
+type MasterResumeOption = { resumeId: string; title: string };
 
 type SwissGridProps = {
   /** Page-level alerts, shown above the dashboard content. */
   banner?: React.ReactNode;
   children: React.ReactNode;
   masterResumeId?: string | null;
-  masterResumeTitle?: string | null;
   masterResumeStatus?: string;
+  masterResumeProcessingStatus?: 'pending' | 'processing' | 'ready' | 'failed' | 'loading';
+  masterResumeData?: ResumeData | null;
+  masterTemplateSettings?: TemplateSettings | null;
+  masterResumeOptions?: MasterResumeOption[];
+  switchingMasterId?: string | null;
+  onSelectMaster?: (resumeId: string) => void;
+  onRetryMaster?: () => void;
+  onDeleteMaster?: () => void;
+  onDuplicateMaster?: (resumeId: string) => void;
+  isRetryingMaster?: boolean;
+  isDuplicatingMaster?: boolean;
   onCreateResume?: () => void;
+  onTailorNewOffer?: () => void;
 };
 
 export const SwissGrid = ({
   banner,
   children,
   masterResumeId,
-  masterResumeTitle,
   masterResumeStatus,
+  masterResumeProcessingStatus,
+  masterResumeData,
+  masterTemplateSettings,
+  masterResumeOptions = [],
+  switchingMasterId = null,
+  onSelectMaster,
+  onRetryMaster,
+  onDeleteMaster,
+  onDuplicateMaster,
+  isRetryingMaster = false,
+  isDuplicatingMaster = false,
   onCreateResume,
+  onTailorNewOffer,
 }: SwissGridProps) => {
   const { t } = useTranslations();
-  const [applicationCount, setApplicationCount] = useState<number | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void listApplications()
-      .then(({ columns }) => {
-        if (active) {
-          setApplicationCount(
-            Object.values(columns).reduce((total, applications) => total + applications.length, 0)
-          );
-        }
-      })
-      .catch(() => {
-        if (active) setApplicationCount(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const navItems = [
     { href: '/dashboard', label: t('nav.dashboard'), Icon: House, current: true },
     { href: '/tailor', label: t('nav.tailor'), Icon: PencilSimpleLine },
-    { href: '/tracker', label: t('nav.applicationTracker'), Icon: SquaresFour },
     { href: '/queue', label: t('nav.queue'), Icon: ListNumbers },
     { href: '/settings', label: t('nav.settings'), Icon: Gear },
   ];
@@ -78,27 +84,18 @@ export const SwissGrid = ({
         </Link>
 
         <div className="relative flex items-center gap-3 border-b border-line p-4 md:flex-col md:py-8 md:text-center">
-          <UserCircle aria-hidden="true" className="size-12 shrink-0 text-primary md:size-16" />
-          <div className="min-w-0 flex-1 md:flex-none">
-            <p className="font-serif text-base font-bold">{t('dashboard.masterResume')}</p>
-            <Link
-              href={masterResumeId ? `/resumes/${masterResumeId}` : '/builder'}
-              className="mt-1 block truncate text-sm text-steel underline-offset-4 hover:text-primary hover:underline"
-            >
-              {masterResumeTitle || t('dashboard.noResumes')}
-            </Link>
-            {masterResumeStatus && (
-              <p className="mt-1 font-mono text-xs uppercase text-primary">{masterResumeStatus}</p>
-            )}
+          <div className="relative shrink-0">
+            <UserCircle aria-hidden="true" className="size-12 text-primary md:size-16" />
+            <GoogleLogo
+              aria-hidden="true"
+              className="absolute -bottom-1 -right-1 size-5 rounded-full bg-canvas p-0.5 text-primary"
+            />
           </div>
-          <Link
-            href="/builder"
-            aria-label={t('dashboard.editResume')}
-            title={t('dashboard.editResume')}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line text-primary transition-colors hover:bg-primary hover:text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:absolute md:right-4 md:top-4"
-          >
-            <PencilSimpleLine aria-hidden="true" size={18} />
-          </Link>
+          <div className="min-w-0 flex-1 md:flex-none">
+            <p className="truncate font-serif text-base font-bold">
+              {masterResumeData?.personalInfo?.name || t('dashboard.profileNamePlaceholder')}
+            </p>
+          </div>
         </div>
 
         <nav
@@ -139,39 +136,20 @@ export const SwissGrid = ({
 
             <section
               aria-label={t('dashboard.selectModule')}
-              className="mb-6 grid gap-4 lg:grid-cols-[1fr_1fr_1.55fr]"
+              className="mb-6 grid gap-4 lg:grid-cols-[1fr_1.55fr]"
             >
               <Link
                 href="/tailor"
-                className="group flex min-h-44 flex-col justify-between rounded-2xl border border-line bg-panel p-6 shadow-sw-nested transition-colors hover:bg-primary hover:text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="group flex min-h-44 flex-col justify-between rounded-2xl border border-primary bg-primary p-6 text-on-accent shadow-sw-nested transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <span className="flex size-11 items-center justify-center rounded-xl border border-primary text-primary group-hover:border-on-accent group-hover:text-on-accent">
+                <span className="flex size-11 items-center justify-center rounded-xl border border-on-accent text-on-accent">
                   <PencilSimpleLine aria-hidden="true" size={22} />
                 </span>
                 <span>
                   <span className="block font-serif text-lg font-bold">
                     {t('dashboard.tailorResume')}
                   </span>
-                  <span className="mt-1 block text-sm text-steel group-hover:text-on-accent">
-                    {t('tailor.subtitle')}
-                  </span>
-                </span>
-              </Link>
-
-              <Link
-                href="/tracker"
-                className="group flex min-h-44 flex-col justify-between rounded-2xl border border-line bg-panel p-6 shadow-sw-nested transition-colors hover:bg-primary hover:text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                <span className="flex size-11 items-center justify-center rounded-xl border border-primary text-primary group-hover:border-on-accent group-hover:text-on-accent">
-                  <SquaresFour aria-hidden="true" size={22} />
-                </span>
-                <span>
-                  <span className="block font-serif text-lg font-bold">
-                    {t('nav.applicationTracker')}
-                  </span>
-                  <span className="mt-1 block text-sm text-steel group-hover:text-on-accent">
-                    {t('tracker.subtitle')}
-                  </span>
+                  <span className="mt-1 block text-sm text-on-accent">{t('tailor.subtitle')}</span>
                 </span>
               </Link>
 
@@ -198,95 +176,122 @@ export const SwissGrid = ({
               </section>
             </section>
 
-            <section
-              aria-label={t('dashboard.myResumes')}
-              className="mb-6 grid gap-4 lg:grid-cols-[1.25fr_1fr]"
-            >
+            <section aria-label={t('dashboard.myResumes')} className="mb-6 grid gap-4">
               <article className="flex min-h-64 flex-col rounded-2xl border border-line bg-panel p-6 shadow-sw-nested md:p-6">
                 <h2 className="font-serif text-xl font-bold">{t('dashboard.myResumes')}</h2>
-                <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
-                  {masterResumeId ? (
-                    <>
-                      <FilePlus aria-hidden="true" className="mb-4 size-12 text-primary" />
-                      <Link
-                        href={`/resumes/${masterResumeId}`}
-                        className="font-serif text-lg font-bold underline-offset-4 hover:text-primary hover:underline"
-                      >
-                        {masterResumeTitle || t('dashboard.masterResume')}
-                      </Link>
-                      {masterResumeStatus && (
-                        <p className="mt-2 font-mono text-xs uppercase text-steel">
-                          {masterResumeStatus}
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <FilePlus aria-hidden="true" className="mb-4 size-12 text-primary" />
-                      <p className="font-serif text-lg font-bold">{t('dashboard.noResumes')}</p>
-                      <p className="mt-2 max-w-md text-sm text-steel">
-                        {t('dashboard.noResumesDescription')}
-                      </p>
-                    </>
-                  )}
+                <div className="grid flex-1 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4 py-4">
                   {masterResumeId ? (
                     <Link
                       href={`/resumes/${masterResumeId}`}
-                      className={buttonClass({ variant: 'default', size: 'sm', className: 'mt-6' })}
+                      className="group flex h-full w-full min-w-0 flex-col items-center justify-center gap-4 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      aria-label={t('dashboard.viewResume')}
                     >
-                      {t('dashboard.viewResume')}
-                      <ArrowRight aria-hidden="true" />
+                      {masterResumeData ? (
+                        <ResumePageThumbnails
+                          resumeData={masterResumeData}
+                          settings={masterTemplateSettings}
+                        />
+                      ) : (
+                        <div className="flex h-[188px] w-full items-center justify-center">
+                          <p className="font-mono text-sm uppercase text-steel">
+                            {masterResumeStatus}
+                          </p>
+                        </div>
+                      )}
+                      <span className={buttonClass({ variant: 'default', size: 'sm' })}>
+                        {t('dashboard.viewResume')}
+                        <ArrowRight aria-hidden="true" />
+                      </span>
                     </Link>
                   ) : (
-                    <button
-                      type="button"
-                      className={buttonClass({ variant: 'default', size: 'sm', className: 'mt-6' })}
-                      onClick={onCreateResume}
-                    >
-                      {t('dashboard.createNew')}
-                      <ArrowRight aria-hidden="true" />
-                    </button>
+                    <div className="flex min-w-0 flex-col items-center justify-center gap-4">
+                      <div className="flex min-h-[188px] flex-col items-center justify-center text-center">
+                        <FilePlus aria-hidden="true" className="mb-4 size-12 text-primary" />
+                        <p className="font-serif text-lg font-bold">{t('dashboard.noResumes')}</p>
+                        <p className="mt-2 max-w-md text-sm text-steel">
+                          {t('dashboard.noResumesDescription')}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className={buttonClass({ variant: 'default', size: 'sm' })}
+                        onClick={onCreateResume}
+                      >
+                        {t('dashboard.createNew')}
+                        <ArrowRight aria-hidden="true" />
+                      </button>
+                    </div>
                   )}
-                </div>
-              </article>
 
-              <article className="flex min-h-64 flex-col rounded-2xl border border-line bg-panel p-6 shadow-sw-nested md:p-6">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="font-serif text-xl font-bold">{t('nav.applicationTracker')}</h2>
-                  <Link
-                    href="/tracker"
-                    aria-label={t('nav.applicationTracker')}
-                    className="text-primary hover:text-ink"
+                  <div
+                    className="flex min-w-0 flex-col gap-2"
+                    role="group"
+                    aria-label={t('dashboard.myResumes')}
                   >
-                    <ArrowRight aria-hidden="true" size={20} />
-                  </Link>
-                </div>
-                <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
-                  <Bell aria-hidden="true" className="mb-4 size-12 text-primary" />
-                  {applicationCount === null ? (
-                    <p className="font-serif text-lg font-bold">{t('tracker.subtitle')}</p>
-                  ) : applicationCount === 0 ? (
-                    <p className="font-serif text-lg font-bold">{t('tracker.empty.title')}</p>
-                  ) : (
-                    <>
-                      <p className="font-serif text-3xl font-bold tabular-nums">
-                        {applicationCount}
-                      </p>
-                      <p className="mt-1 font-serif text-lg font-bold">{t('tracker.title')}</p>
-                    </>
-                  )}
-                  <p className="mt-2 max-w-sm text-sm text-steel">
-                    {applicationCount === 0
-                      ? t('tracker.empty.description')
-                      : t('tracker.subtitle')}
-                  </p>
-                  <Link
-                    href="/tracker"
-                    className={buttonClass({ variant: 'outline', size: 'sm', className: 'mt-6' })}
-                  >
-                    {t('nav.applicationTracker')}
-                    <ArrowRight aria-hidden="true" />
-                  </Link>
+                    {Array.from({ length: 5 }, (_, index) => {
+                      const option = masterResumeOptions[index];
+                      const selected = option?.resumeId === masterResumeId;
+                      return (
+                        <div key={index} className="flex min-w-0 gap-1">
+                          <button
+                            type="button"
+                            disabled={!option || switchingMasterId !== null || !onSelectMaster}
+                            aria-pressed={selected}
+                            aria-label={option ? `${index + 1}. ${option.title}` : `${index + 1}`}
+                            title={option?.title}
+                            onClick={() => option && onSelectMaster?.(option.resumeId)}
+                            className={cn(
+                              'flex min-h-9 min-w-0 flex-1 items-center gap-3 rounded-lg border px-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40',
+                              selected
+                                ? 'border-primary bg-primary text-on-accent'
+                                : 'border-line bg-canvas text-ink hover:bg-panel-hover'
+                            )}
+                          >
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-current font-mono text-xs font-bold">
+                              {index + 1}
+                            </span>
+                            <span className="min-w-0 truncate font-mono text-xs">
+                              {option?.title ?? '—'}
+                            </span>
+                          </button>
+                          {option && onDuplicateMaster && (
+                            <button
+                              type="button"
+                              disabled={isDuplicatingMaster}
+                              aria-label={`${t('dashboard.duplicate')}: ${option.title}`}
+                              title={t('dashboard.duplicate')}
+                              onClick={() => onDuplicateMaster(option.resumeId)}
+                              className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-ink transition-colors hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
+                            >
+                              <CopySimple aria-hidden="true" size={16} />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {(masterResumeProcessingStatus === 'failed' ||
+                      masterResumeProcessingStatus === 'processing') && (
+                      <div className="mt-1 flex flex-col gap-2">
+                        <button
+                          type="button"
+                          className={buttonClass({ variant: 'outline', size: 'sm' })}
+                          onClick={onRetryMaster}
+                          disabled={isRetryingMaster}
+                        >
+                          {isRetryingMaster
+                            ? t('dashboard.retryingProcessing')
+                            : t('dashboard.retryProcessing')}
+                        </button>
+                        <button
+                          type="button"
+                          className={buttonClass({ variant: 'outline-destructive', size: 'sm' })}
+                          onClick={onDeleteMaster}
+                        >
+                          {t('dashboard.deleteAndReupload')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </article>
             </section>
@@ -294,47 +299,30 @@ export const SwissGrid = ({
             <section
               id="resume-library"
               aria-labelledby="dashboard-library-heading"
-              className="border border-line bg-canvas"
+              className="bg-canvas"
             >
-              <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
+              <div className="flex items-center justify-between gap-4 px-6 py-4">
                 <h2 id="dashboard-library-heading" className="font-serif text-xl font-bold">
-                  {t('dashboard.myResumes')}
+                  {t('dashboard.tailoredResume')}
                 </h2>
-                <Link
-                  href="/resume-wizard"
+                <button
+                  type="button"
                   className={buttonClass({ variant: 'warning', size: 'sm' })}
+                  onClick={onTailorNewOffer}
                 >
-                  <FilePlus aria-hidden="true" />
-                  {t('dashboard.createNew')}
-                </Link>
+                  <PencilSimpleLine aria-hidden="true" />
+                  {t('dashboard.tailorNewOffer')}
+                </button>
               </div>
               <h3 className="sr-only">{t('dashboard.modulesHeading')}</h3>
               <div className="@container">
-                <div className="grid grid-cols-1 gap-px bg-ink sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                   {children}
                 </div>
               </div>
             </section>
           </main>
         </div>
-
-        <footer className="z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas p-3 font-mono text-xs">
-          <CommunityLinks variant="strip" />
-          <div className="flex flex-wrap gap-2">
-            <Link href="/queue" className={buttonClass({ variant: 'outline', size: 'sm' })}>
-              <ListNumbers aria-hidden="true" />
-              {t('nav.queue')}
-            </Link>
-            <Link href="/tracker" className={buttonClass({ variant: 'outline', size: 'sm' })}>
-              <SquaresFour aria-hidden="true" />
-              {t('nav.applicationTracker')}
-            </Link>
-            <Link href="/settings" className={buttonClass({ variant: 'warning', size: 'sm' })}>
-              <Gear aria-hidden="true" />
-              {t('nav.settings')}
-            </Link>
-          </div>
-        </footer>
       </div>
     </PageFrame>
   );

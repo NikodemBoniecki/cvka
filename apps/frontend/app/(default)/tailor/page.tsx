@@ -686,10 +686,7 @@ export default function TailorPage() {
     keywords.filter((k) => !forcedKeywords.includes(k) && !keywordInText(k, previewText));
 
   return (
-    <PageFrame
-      width={currentStep === 1 ? 'narrow' : 'wide'}
-      className="my-auto"
-    >
+    <PageFrame width={currentStep === 1 ? 'narrow' : 'wide'} className="my-auto">
       <PageHeader className="p-6 md:p-6">
         <PageHeader.Back href="/dashboard">{t('common.back')}</PageHeader.Back>
         <PageHeader.Title>{t('tailor.heroTitle')}</PageHeader.Title>
@@ -840,10 +837,6 @@ export default function TailorPage() {
                 disabled={isLoading || promptLoading}
               />
             </div>
-
-            <FadePresence show={selectedPromptId === 'heavy'}>
-              <Alert tone="warning">{t('tailor.heavyWarning')}</Alert>
-            </FadePresence>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Dropdown

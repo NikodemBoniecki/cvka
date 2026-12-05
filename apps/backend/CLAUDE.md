@@ -16,7 +16,7 @@ Stack: FastAPI 0.162 · Python **3.14+** · Pydantic v2 / pydantic-settings · S
 | Crypto | Fernet encrypt/decrypt for ChatGPT sign-in tokens at rest (`data/.secret_key`, `chmod 600`, gitignored) | `app/crypto.py` |
 | Config cache | Shared, TTL-cached (5 min) read of `data/config.json`; `get_content_language()` | `app/config_cache.py` |
 | Database | Async SQLAlchemy facade (SQLite default, PostgreSQL via `DATABASE_URL`); tables `resumes`/`jobs`/`improvements`/`applications`; returns plain dicts; global `db` singleton | `app/database.py`, `app/models.py`, `app/db_engine.py`, `app/db_url.py` · [postgres-backend.md](../../docs/agent/features/postgres-backend.md) |
-| Tracker | Kanban application-tracker endpoints | `app/routers/applications.py`, `app/schemas/applications.py` |
+| Tracker (dormant) | Retained Kanban application-tracker implementation; routes are not mounted in the current MVP | `app/routers/applications.py`, `app/schemas/applications.py` |
 | LLM | LiteLLM wrapper: Router, retries, JSON extraction, timeouts, provider quirks | `app/llm.py` |
 | PDF | Headless Chromium render of frontend `/print/*` pages; lazy browser init | `app/pdf.py` |
 | Routers | HTTP endpoints (see below) | `app/routers/*.py` |
@@ -33,7 +33,7 @@ Stack: FastAPI 0.162 · Python **3.14+** · Pydantic v2 / pydantic-settings · S
 - `config.py` — `/config/llm-api-key` (GET/PUT active provider config), `/config/llm-test` (POST live health check), `/config/features` (optional extra generation is disabled), `/config/language` (content language fixed to Polish), `/config/prompts`, `/config/feature-prompts` (retained for future use), `/config/reset` (POST; confirmation token `{"confirm": "RESET_ALL_DATA"}` in the JSON **body**, not a query param).
 - `resumes.py` — the biggest router: `/resumes/upload`, `GET /resumes`, `/resumes/list`, `/resumes/improve` + `/improve/preview` + `/improve/confirm`, `PATCH /resumes/{id}`, `/{id}/pdf`, `/{id}/retry-processing`, cover-letter/outreach/title PATCH + on-demand generate, `/{id}/job-description`, `/{id}/cover-letter/pdf`.
 - `jobs.py` — `/jobs/upload` (batch JD text → job_ids), `GET /jobs/{id}`.
-- `applications.py` — tracker card CRUD (`/applications`, `/applications/{id}`, `/bulk`, `/bulk-delete`) on the plain router, plus `POST /applications/{id}/follow-up` on `ai_router` (`AIOperationRoute`: 504 on timeout, 422 on oversized input). It drafts a follow-up email from the card's job, resume, company, role and days since applying, and saves nothing.
+- `applications.py` — dormant tracker card CRUD and follow-up endpoints. This router is not mounted by `app/main.py` in the current MVP.
 - `ats.py` — `POST /ats/parse-check` (upload), `POST /resumes/{id}/parse-check` (own render + round trip).
 - `enrichment.py` — `/enrichment/analyze/{id}`, `/enhance`, `/apply/{id}`, `/regenerate`, `/apply-regenerated/{id}`.
 - `writing.py` — `POST /writing/check` (code-rule writing score, no LLM), `POST /writing/improve` (critique-and-rewrite on unsaved Builder data; saves nothing). `resumes.py` also has `GET /resumes/improve/progress/{id}` (SSE stages of a run started with that `progress_id`) and `POST /resumes/improve/apply-keywords` (forces chosen job keywords into a preview; returns a new preview).

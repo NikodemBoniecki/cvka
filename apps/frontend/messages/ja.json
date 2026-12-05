@@ -83,6 +83,9 @@
     "deleteResume": "履歴書を削除",
     "downloadPdf": "PDFをダウンロード",
     "tailorResume": "求人に合わせてカスタマイズ",
+    "tailorNewOffer": "新しい求人に合わせる",
+    "selectedForTailoring": "カスタマイズ対象として選択中",
+    "profileNamePlaceholder": "姓 名",
     "selectModule": "モジュールを選択",
     "modulesHeading": "履歴書モジュール",
     "masterResume": "マスター履歴書",
@@ -1424,20 +1427,14 @@
       "description": "ローカル保存が完了する前にページを移動または再読み込みすると、最新の進行状況が失われます。"
     },
     "entry": {
-      "kicker": "マスター履歴書の設定",
-      "title": "開始方法を選択",
-      "description": "既存の書類からマスター履歴書を作成するか、AI の案内で一歩ずつ作成します。",
+      "title": "メインの履歴書を作成",
       "upload": {
-        "kicker": "既存ファイル",
         "title": "履歴書をアップロード",
-        "description": "PDF、DOCX ファイルから始め、CVKA にマスタープロフィールへ解析させます。",
-        "action": "履歴書をアップロード"
+        "action": "ファイルを選択"
       },
       "wizard": {
-        "kicker": "AI ガイド",
-        "title": "AI ウィザードで作成",
-        "description": "焦点を絞った質問に答えると、ウィザードが質の高いマスター履歴書の初稿を組み立てます。",
-        "action": "ウィザードを開始"
+        "title": "AI作成",
+        "action": "開始"
       }
     },
     "created": {

@@ -20,9 +20,9 @@ INSTRUCTIONS = """\
 CVKA is a deterministic resume editor, validator and renderer. You are \
 the LLM: you write the content, these tools store, check and render it. Nothing \
 here deletes a resume or job, but update_resume, set_resume_title, \
-set_cover_letter, set_outreach_message, set_default_master, set_job_keywords and \
-update_application overwrite what is stored, and export_resume_pdf overwrites any \
-existing file at its output path. Check what is there before you pick a target; \
+set_cover_letter, set_outreach_message, set_default_master and set_job_keywords \
+overwrite what is stored, and export_resume_pdf overwrites any existing file at \
+its output path. Check what is there before you pick a target; \
 tailor_and_verify and save_tailored_resume add new versions without overwriting.
 
 Typical flow:

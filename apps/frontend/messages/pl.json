@@ -83,6 +83,9 @@
     "deleteResume": "Usuń CV",
     "downloadPdf": "Pobierz PDF",
     "tailorResume": "Dopasuj do oferty",
+    "tailorNewOffer": "Dopasuj do nowej oferty",
+    "selectedForTailoring": "Wybrane do dopasowywania",
+    "profileNamePlaceholder": "Imię Nazwisko",
     "selectModule": "Wybierz moduł",
     "modulesHeading": "Moduły CV",
     "masterResume": "Główne CV",
@@ -1423,20 +1426,14 @@
       "description": "Najnowszy postęp zostanie utracony, jeśli wyjdziesz lub odświeżysz stronę przed zapisaniem lokalnej kopii."
     },
     "entry": {
-      "kicker": "Tworzenie głównego CV",
-      "title": "Wybierz sposób rozpoczęcia",
-      "description": "Utwórz główne CV z istniejącego pliku albo przygotuj je krok po kroku z pomocą AI.",
+      "title": "Utwórz główne CV",
       "upload": {
-        "kicker": "Mam już plik",
         "title": "Prześlij CV",
-        "description": "Prześlij PDF lub DOCX, a CVKA odczyta dane i utworzy profil.",
-        "action": "Prześlij CV"
+        "action": "Wybierz plik"
       },
       "wizard": {
-        "kicker": "Z pomocą AI",
-        "title": "Utwórz CV z kreatorem AI",
-        "description": "Odpowiedz na kilka pytań, a kreator przygotuje pierwszą wersję głównego CV.",
-        "action": "Uruchom kreator"
+        "title": "Kreator AI",
+        "action": "Rozpocznij"
       }
     },
     "created": {

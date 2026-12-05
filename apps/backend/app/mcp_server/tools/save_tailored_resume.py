@@ -20,7 +20,6 @@ async def save_tailored_resume(
     job_id: str,
     resume_data: ResumeData,
     title: str | None = None,
-    track_application: bool = True,
 ) -> dict[str, Any]:
     """Save a tailored resume you wrote. Rejected if it breaks preservation rules."""
     source = await require_resume(source_resume_id)
@@ -34,7 +33,5 @@ async def save_tailored_resume(
             + "; ".join(report["violations"])
             + ". Run validate_tailored_resume for details."
         )
-    saved = await store_tailored_resume(
-        source, job, candidate, title, track_application
-    )
+    saved = await store_tailored_resume(source, job, candidate, title)
     return {**saved, "grounding_warnings": report["grounding_warnings"]}

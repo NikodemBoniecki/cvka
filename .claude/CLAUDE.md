@@ -6,7 +6,7 @@
 
 ## Project Overview
 
-CVKA is an AI-powered application for tailoring resumes to job descriptions, with a Kanban Application Tracker for managing the job-application pipeline.
+CVKA is an AI-powered application for tailoring resumes to job descriptions. The application tracker implementation is retained in the repository but disabled in the current MVP.
 
 | Layer | Stack |
 |-------|-------|
@@ -72,7 +72,7 @@ apps/
 │   │   ├── db_engine.py     # Async + sync SQLite engines (WAL/FK pragmas)
 │   │   ├── crypto.py        # Fernet encrypt/decrypt for API keys at rest
 │   │   ├── llm.py           # LiteLLM wrapper
-│   │   ├── routers/         # API endpoints (incl. applications.py = tracker)
+│   │   ├── routers/         # API endpoints (applications.py tracker router is dormant)
 │   │   ├── services/        # Business logic
 │   │   ├── schemas/         # Pydantic models (incl. applications.py)
 │   │   ├── prompts/         # LLM prompt templates
@@ -80,9 +80,9 @@ apps/
 │   └── data/                # resume_matcher.db (SQLite) + encrypted ChatGPT sign-in tokens
 │
 └── frontend/                # Next.js + React
-    ├── app/                 # Pages (dashboard, builder, tailor, tracker, print)
-    ├── components/          # UI components (incl. tracker/)
-    ├── lib/                 # Utilities, API client (incl. api/tracker.ts)
+    ├── app/                 # Pages (dashboard, builder, tailor, print; tracker redirects)
+    ├── components/          # UI components (tracker/ is dormant)
+    ├── lib/                 # Utilities, API client (api/tracker.ts is dormant)
     ├── hooks/               # Custom React hooks
     └── messages/            # i18n translations (en, es, fr, ja, ko, pt-BR, zh)
 ```

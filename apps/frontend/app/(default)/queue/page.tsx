@@ -538,9 +538,6 @@ export default function QueuePage() {
               description={t('tailor.promptDescription')}
               disabled={isAddingToQueue || isImportingUrl || promptLoading}
             />
-            {selectedPromptId === 'heavy' && (
-              <Alert tone="warning">{t('tailor.heavyWarning')}</Alert>
-            )}
           </div>
 
           <div className="space-y-2">

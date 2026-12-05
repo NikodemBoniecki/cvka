@@ -83,6 +83,9 @@
     "deleteResume": "Eliminar Currículum",
     "downloadPdf": "Descargar PDF",
     "tailorResume": "Personalizar para Empleo",
+    "tailorNewOffer": "Personalizar para una nueva oferta",
+    "selectedForTailoring": "Seleccionado para adaptar",
+    "profileNamePlaceholder": "Nombre Apellido",
     "selectModule": "Seleccionar módulo",
     "modulesHeading": "Módulos de currículum",
     "masterResume": "Currículum maestro",
@@ -1424,20 +1427,14 @@
       "description": "El progreso más reciente del asistente se perderá si sales o recargas antes de que la copia local se complete."
     },
     "entry": {
-      "kicker": "Configuración del currículum maestro",
-      "title": "Elige tu punto de partida",
-      "description": "Crea tu currículum maestro a partir de un documento existente o constrúyelo paso a paso con ayuda de IA.",
+      "title": "Crear CV principal",
       "upload": {
-        "kicker": "Archivo existente",
         "title": "Subir un currículum",
-        "description": "Empieza con un archivo PDF o DOCX y deja que CVKA lo convierta en tu perfil maestro.",
-        "action": "Subir currículum"
+        "action": "Elegir archivo"
       },
       "wizard": {
-        "kicker": "Guiado por IA",
-        "title": "Construir con el asistente de IA",
-        "description": "Responde preguntas enfocadas y deja que el asistente arme un primer borrador sólido de tu currículum maestro.",
-        "action": "Iniciar asistente"
+        "title": "Creador con IA",
+        "action": "Empezar"
       }
     },
     "created": {

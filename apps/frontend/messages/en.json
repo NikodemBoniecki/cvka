@@ -83,6 +83,9 @@
     "deleteResume": "Delete Resume",
     "downloadPdf": "Download PDF",
     "tailorResume": "Tailor for Job",
+    "tailorNewOffer": "Tailor for a new job",
+    "selectedForTailoring": "Selected for tailoring",
+    "profileNamePlaceholder": "First Last",
     "selectModule": "Select Module",
     "modulesHeading": "Resume modules",
     "masterResume": "Master Resume",
@@ -1423,20 +1426,14 @@
       "description": "Your latest wizard progress will be lost if you leave or reload before the local backup succeeds."
     },
     "entry": {
-      "kicker": "Master Resume Setup",
-      "title": "Choose your starting point",
-      "description": "Create your master resume from an existing document or build it step by step with AI guidance.",
+      "title": "Create a master resume",
       "upload": {
-        "kicker": "Existing File",
         "title": "Upload a resume",
-        "description": "Start from a PDF or DOCX file and let CVKA parse it into your master profile.",
-        "action": "Upload Resume"
+        "action": "Choose a file"
       },
       "wizard": {
-        "kicker": "AI Guided",
-        "title": "Build with AI wizard",
-        "description": "Answer focused prompts and let the wizard assemble a strong first master resume draft.",
-        "action": "Start Wizard"
+        "title": "AI builder",
+        "action": "Start"
       }
     },
     "created": {

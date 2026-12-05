@@ -5,6 +5,7 @@ import { ResumeUploadDialog } from '@/components/dashboard/resume-upload-dialog'
 import { AgentPromptDialog, type AgentTask } from '@/components/agent/agent-prompt-dialog';
 import { useAgentRefresh } from '@/hooks/use-agent-refresh';
 import { MasterResumeChoiceDialog } from '@/components/dashboard/master-resume-choice-dialog';
+import type { ResumeData } from '@/components/dashboard/resume-component';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Alert } from '@/components/ui/alert';
@@ -12,14 +13,13 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Card, CardTitle, CardDescription } from '@/components/ui/card';
 import { StatusIndicator, type StatusTone } from '@/components/ui/status-indicator';
-import { DefaultBadge } from '@/components/common/default-badge';
 import Link from 'next/link';
 import { useTranslations } from '@/lib/i18n';
 import { formatDate } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 
 // Optimized Imports for Performance (No Barrel Imports)
-import { SpinnerGap, ArrowsClockwise, Plus, Gear, Warning } from '@phosphor-icons/react';
+import { ArrowsClockwise, FileText, Plus } from '@phosphor-icons/react';
 
 import {
   fetchResume,
@@ -41,9 +41,6 @@ type ProcessingStatus = 'pending' | 'processing' | 'ready' | 'failed' | 'loading
 // keyboard. Tile action buttons sit above it (z-10) and stay outside the link.
 const TILE_LINK =
   'after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand-white';
-// Action tiles (initialize, add track) are one native button filling the Card.
-const TILE_BUTTON =
-  'flex flex-1 flex-col justify-between p-6 text-left md:p-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-white';
 // Tile highlight (owner ruling, round 2): hover, or keyboard focus anywhere inside a tile, fills
 // the tile 221 Orange with black text. There is no ink outline: Card interactive's
 // `hover:border-line` is overridden here so the 2px border stays transparent, and its 1px press-in
@@ -59,11 +56,6 @@ const TILE_WHITE_BORDER =
 // StatusIndicator (components/ui) colours its square and label itself, so the tile reaches in.
 const TILE_STATUS =
   'group-hover:[&>span:first-child]:bg-white group-hover:[&>span:last-child]:text-on-accent group-has-[:focus-visible]:[&>span:first-child]:bg-white group-has-[:focus-visible]:[&>span:last-child]:text-on-accent';
-// The ghost retry icon is ink: black on orange, and a darker orange (not panel) under the pointer.
-const TILE_GHOST_ICON = `${TILE_ON_ACCENT} group-hover:hover:bg-primary-hover group-hover:active:bg-primary-hover focus-visible:ring-brand-white`;
-// Tile action buttons (Set as default, Duplicate, Retry, Delete) float above the stretched link.
-// Focusing one fills its tile orange, where the Button primitive's primary ring would vanish.
-const TILE_ACTION = 'z-10 focus-visible:ring-brand-white';
 const STATUS_TONE: Record<ResumeListItem['processing_status'], StatusTone> = {
   ready: 'ready',
   processing: 'active',
@@ -72,11 +64,14 @@ const STATUS_TONE: Record<ResumeListItem['processing_status'], StatusTone> = {
 };
 // Monogram fills use only 221 Orange and warm white; black text stays readable on both.
 const MONOGRAM_FILLS = ['bg-primary', 'bg-ink', 'bg-success', 'bg-steel', 'bg-destructive'];
-const FILLER_FILLS = ['bg-panel', 'bg-panel-hover', 'bg-panel-hover', 'bg-panel'];
 
 export default function DashboardPage() {
   const { t, locale } = useTranslations();
   const [masterResumeId, setMasterResumeId] = useState<string | null>(null);
+  const [masterResumeData, setMasterResumeData] = useState<ResumeData | null>(null);
+  const [masterTemplateSettings, setMasterTemplateSettings] =
+    useState<ResumeListItem['template_settings']>(null);
+  const [switchingMasterId, setSwitchingMasterId] = useState<string | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('loading');
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [listError, setListError] = useState(false);
@@ -145,6 +140,8 @@ export default function DashboardPage() {
       statusRequestIdRef.current += 1;
       retryMasterRef.current = null;
       pollAttemptsRef.current = 0;
+      setMasterResumeData(null);
+      setMasterTemplateSettings(null);
       setIsRetrying(false);
     }
     activeMasterIdRef.current = resumeId;
@@ -178,6 +175,11 @@ export default function DashboardPage() {
         if (!background) setProcessingStatus('loading');
         const data = await fetchResume(resumeId);
         if (!isCurrent()) return;
+        const processedResume = data.processed_resume as ResumeData | null;
+        setMasterResumeData(
+          processedResume && hasMeaningfulResumeContent(processedResume) ? processedResume : null
+        );
+        setMasterTemplateSettings(data.template_settings ?? null);
         const savedStatus = data.raw_resume?.processing_status || 'pending';
         // Older backend versions accepted `{}` as a valid ResumeData object.
         // Surface that legacy state as failed so users can retry it safely.
@@ -260,7 +262,7 @@ export default function DashboardPage() {
 
         setOtherMasters(masters.filter((r) => r.resume_id !== resolvedMasterId));
         setDefaultMasterTitle(masterFromList?.title ?? null);
-        const filtered = data.filter((r) => !r.is_master && r.resume_id !== resolvedMasterId);
+        const filtered = data.filter((r) => !r.is_master && Boolean(r.parent_id));
         setTailoredResumes(filtered);
 
         // Only fetch job descriptions for resumes that are actually tailored
@@ -390,20 +392,22 @@ export default function DashboardPage() {
     if (!open) setReuploadReplacesDefault(false);
   };
 
-  const handleSetDefault = async (e: React.MouseEvent, resumeId: string) => {
-    e.stopPropagation();
+  const handleSelectMaster = async (resumeId: string) => {
+    if (resumeId === masterResumeId || switchingMasterId) return;
+    setSwitchingMasterId(resumeId);
     try {
       await setDefaultMasterResume(resumeId);
       localStorage.setItem('master_resume_id', resumeId);
       await loadTailoredResumes();
     } catch (err) {
-      console.error('Failed to set default master resume:', err);
+      console.error('Failed to switch the active master resume:', err);
       setActionError(t('resumeViewer.setDefaultError'));
+    } finally {
+      setSwitchingMasterId(null);
     }
   };
 
-  const handleDuplicate = async (e: React.MouseEvent, resumeId: string) => {
-    e.stopPropagation();
+  const handleDuplicate = async (resumeId: string) => {
     setIsDuplicating(true);
     try {
       await duplicateResume(resumeId);
@@ -431,8 +435,7 @@ export default function DashboardPage() {
     router.push('/resume-wizard');
   };
 
-  const handleRetryProcessing = async (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleRetryProcessing = async () => {
     if (!masterResumeId || retryMasterRef.current === masterResumeId) return;
     const resumeId = masterResumeId;
     retryMasterRef.current = resumeId;
@@ -475,8 +478,7 @@ export default function DashboardPage() {
     }
   };
 
-  const handleDeleteAndReupload = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleDeleteAndReupload = () => {
     setShowDeleteDialog(true);
   };
 
@@ -543,19 +545,19 @@ export default function DashboardPage() {
     return Math.abs(hash);
   };
 
-  const atMasterLimit = 1 + otherMasters.length >= MAX_MASTER_RESUMES;
-  const showAddTrackTile =
-    Boolean(masterResumeId) && !atMasterLimit && (isLlmConfigured || agentMode);
   const openMasterChoice = () =>
     agentMode ? setAgentTask('createMaster') : setIsMasterChoiceDialogOpen(true);
-  const totalCards =
-    1 + otherMasters.length + tailoredResumes.length + 1 + (showAddTrackTile ? 1 : 0);
-  const fillerCount = Math.max(0, (5 - (totalCards % 5)) % 5);
-  const extraFillerCount = 5;
+  const openTailorNewOffer = () => (agentMode ? setAgentTask('tailor') : router.push('/tailor'));
+  const masterResumeOptions = [
+    ...(masterResumeId
+      ? [{ resumeId: masterResumeId, title: defaultMasterTitle || t('dashboard.masterResume') }]
+      : []),
+    ...otherMasters.map((resume) => ({
+      resumeId: resume.resume_id,
+      title: resume.title || resume.filename || t('dashboard.masterTrack'),
+    })),
+  ].slice(0, MAX_MASTER_RESUMES);
   const statusDisplay = getStatusDisplay();
-  // A failed load with nothing to show: the alert alone, no tiles (an empty account looks different).
-  const emptyWithError =
-    listError && !masterResumeId && otherMasters.length === 0 && tailoredResumes.length === 0;
 
   return (
     <SwissGrid
@@ -576,351 +578,125 @@ export default function DashboardPage() {
         )
       }
       masterResumeId={masterResumeId}
-      masterResumeTitle={defaultMasterTitle}
       masterResumeStatus={masterResumeId ? statusDisplay.text : undefined}
+      masterResumeProcessingStatus={processingStatus}
+      masterResumeData={masterResumeData}
+      masterTemplateSettings={masterTemplateSettings}
+      masterResumeOptions={masterResumeOptions}
+      switchingMasterId={switchingMasterId}
+      onSelectMaster={handleSelectMaster}
+      onRetryMaster={handleRetryProcessing}
+      onDeleteMaster={handleDeleteAndReupload}
+      onDuplicateMaster={handleDuplicate}
+      isRetryingMaster={isRetrying}
+      isDuplicatingMaster={isDuplicating}
       onCreateResume={openMasterChoice}
+      onTailorNewOffer={openTailorNewOffer}
     >
-      {!emptyWithError && (
-        <>
-          {/* 1. Master Resume Logic */}
-          {!masterResumeId ? (
-            // LLM Not Configured or Upload State
-            !isLlmConfigured && !agentMode && !statusLoading ? (
-              <Link
-                href="/settings"
-                className="group/setup block h-full focus-visible:outline-none"
-              >
-                <Card
-                  variant="interactive"
-                  className="aspect-square h-full border-dashed border-warning bg-warning-tint hover:border-transparent hover:translate-x-0 hover:translate-y-0 hover:bg-primary hover:text-on-accent group-focus-visible/setup:z-20 group-focus-visible/setup:border-transparent group-focus-visible/setup:translate-x-0 group-focus-visible/setup:translate-y-0 group-focus-visible/setup:bg-primary group-focus-visible/setup:text-on-accent group-focus-visible/setup:ring-2 group-focus-visible/setup:ring-inset group-focus-visible/setup:ring-brand-white"
+      <>
+        {masterResumeId && (
+          <Card
+            variant="interactive"
+            className={cn('min-h-56', TILE_FILL)}
+            aria-label={t('dashboard.selectedForTailoring')}
+          >
+            <div className="flex flex-1 flex-col">
+              <div className="mb-6 flex items-start justify-between">
+                <div
+                  className={cn(
+                    'flex size-12 items-center justify-center border-2 border-line bg-primary text-on-accent',
+                    TILE_WHITE_BORDER
+                  )}
                 >
-                  <div className="flex-1 flex flex-col justify-between">
-                    <Warning
-                      aria-hidden="true"
-                      className="size-6 text-warning-text group-hover:text-on-accent group-focus-visible/setup:text-on-accent"
-                    />
-                    <div>
-                      <CardTitle className="text-lg uppercase text-warning-text mb-2 group-hover:text-on-accent group-focus-visible/setup:text-on-accent">
-                        {t('dashboard.setupRequiredTitle')}
-                      </CardTitle>
-                      <CardDescription className="text-warning-text text-xs group-hover:text-on-accent group-focus-visible/setup:text-on-accent">
-                        {t('dashboard.setupRequiredMessage')}
-                      </CardDescription>
-                      <div className="flex items-center gap-2 mt-4 text-warning-text group-hover:text-on-accent group-focus-visible/setup:text-on-accent">
-                        <Gear aria-hidden="true" className="size-4" />
-                        <span className="font-mono text-xs font-bold uppercase">
-                          {t('nav.goToSettings')}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              </Link>
-            ) : (
-              <Card
-                variant="interactive"
-                noPadding
-                className={cn('aspect-square h-full', TILE_FILL)}
-              >
-                <button
-                  type="button"
-                  className={TILE_BUTTON}
-                  aria-label={t('dashboard.initializeMasterResume')}
-                  onClick={openMasterChoice}
-                >
-                  <span
-                    className={cn(
-                      'size-12 border-2 border-line flex items-center justify-center mb-4',
-                      TILE_WHITE_BORDER
-                    )}
-                  >
-                    <Plus aria-hidden="true" className="size-6" />
-                  </span>
-                  <span className="block">
-                    <span className="block font-serif text-xl font-bold uppercase leading-none tracking-tight">
-                      {t('dashboard.initializeMasterResume')}
-                    </span>
-                    <span className={cn('mt-2 block font-mono text-sm text-steel', TILE_ON_ACCENT)}>
-                      {'// '}
-                      {t('dashboard.initializeSequence')}
-                    </span>
-                  </span>
-                </button>
-              </Card>
-            )
-          ) : (
-            // Master Resume Exists
-            <Card variant="interactive" className={cn('aspect-square h-full', TILE_FILL)}>
-              <div className="flex-1 flex flex-col h-full">
+                  <FileText aria-hidden="true" className="size-6" />
+                </div>
+                <StatusIndicator tone={statusDisplay.tone} className={TILE_STATUS}>
+                  {statusDisplay.text}
+                </StatusIndicator>
+              </div>
+              <CardTitle className="text-lg">
+                <Link href={`/resumes/${masterResumeId}`} className={TILE_LINK}>
+                  {defaultMasterTitle || t('dashboard.masterResume')}
+                </Link>
+              </CardTitle>
+              <CardDescription className={cn('mt-auto pt-4', TILE_ON_ACCENT)}>
+                {t('dashboard.selectedForTailoring')}
+              </CardDescription>
+            </div>
+          </Card>
+        )}
+
+        {/* Tailored CVs */}
+        {tailoredResumes.map((resume) => {
+          const title =
+            resume.title || resume.jobSnippet || resume.filename || t('dashboard.tailoredResume');
+          const monogramFill = MONOGRAM_FILLS[hashTitle(title) % MONOGRAM_FILLS.length];
+          return (
+            <Card
+              key={resume.resume_id}
+              variant="interactive"
+              className={cn('min-h-56', TILE_FILL)}
+            >
+              <div className="flex-1 flex flex-col">
                 <div className="flex justify-between items-start mb-6">
                   <div
                     className={cn(
-                      'size-12 border-2 border-line bg-primary text-on-accent flex items-center justify-center',
-                      TILE_WHITE_BORDER
+                      'size-12 border-2 border-line text-on-accent flex items-center justify-center',
+                      TILE_WHITE_BORDER,
+                      monogramFill
                     )}
                   >
-                    <span className="font-mono font-bold text-lg">M</span>
+                    <span className="font-mono font-bold">{getMonogram(title)}</span>
                   </div>
-                  {(processingStatus === 'failed' || processingStatus === 'processing') && (
-                    <span className="relative z-10 inline-flex">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className={cn('z-10', TILE_GHOST_ICON)}
-                        onClick={handleRetryProcessing}
-                        disabled={isRetrying}
-                        aria-label={t('dashboard.retryProcessing')}
-                        title={t('dashboard.retryProcessing')}
-                      >
-                        {isRetrying ? (
-                          <SpinnerGap aria-hidden="true" className="animate-spin" />
-                        ) : (
-                          <ArrowsClockwise aria-hidden="true" />
-                        )}
-                      </Button>
-                    </span>
-                  )}
+                  <StatusIndicator
+                    tone={STATUS_TONE[resume.processing_status]}
+                    className={TILE_STATUS}
+                  >
+                    {t(`dashboard.status.${resume.processing_status}`)}
+                  </StatusIndicator>
                 </div>
-
-                <div className="flex items-start gap-2">
-                  <CardTitle className="min-w-0 text-lg line-clamp-2">
-                    <Link href={`/resumes/${masterResumeId}`} className={TILE_LINK}>
-                      {defaultMasterTitle || t('dashboard.masterResume')}
-                    </Link>
-                  </CardTitle>
-                  <DefaultBadge className={TILE_WHITE_BORDER}>
-                    {t('dashboard.defaultBadge')}
-                  </DefaultBadge>
-                </div>
-
-                <div className="mt-auto pt-4 flex flex-col gap-2">
-                  <div className="flex items-center gap-2">
-                    {statusDisplay.busy && (
-                      <SpinnerGap
-                        aria-hidden="true"
-                        className={cn(
-                          'size-4 animate-spin',
-                          statusDisplay.tone === 'active' ? 'text-primary' : 'text-steel',
-                          TILE_ON_ACCENT
-                        )}
-                      />
+                <CardTitle className="text-lg">
+                  <Link
+                    href={`/resumes/${resume.resume_id}`}
+                    className={cn(
+                      'block font-serif text-base font-bold leading-tight mb-1 w-full line-clamp-2',
+                      TILE_LINK
                     )}
-                    <StatusIndicator tone={statusDisplay.tone} className={TILE_STATUS}>
-                      {t('dashboard.statusLine', { status: statusDisplay.text })}
-                    </StatusIndicator>
-                  </div>
-                  {(processingStatus === 'failed' || processingStatus === 'processing') && (
-                    <div className="relative z-10 flex w-fit max-w-full flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className={TILE_ACTION}
-                        onClick={handleRetryProcessing}
-                        disabled={isRetrying}
-                      >
-                        {isRetrying
-                          ? t('dashboard.retryingProcessing')
-                          : t('dashboard.retryProcessing')}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline-destructive"
-                        size="sm"
-                        className={TILE_ACTION}
-                        onClick={handleDeleteAndReupload}
-                      >
-                        {t('dashboard.deleteAndReupload')}
-                      </Button>
-                    </div>
-                  )}
-                </div>
+                  >
+                    {title}
+                  </Link>
+                </CardTitle>
+                <CardDescription
+                  className={cn('mt-auto pt-4 uppercase tabular-nums', TILE_ON_ACCENT)}
+                >
+                  {t('dashboard.edited', {
+                    date: formatEditedDate(resume.updated_at || resume.created_at),
+                  })}
+                </CardDescription>
               </div>
             </Card>
-          )}
+          );
+        })}
 
-          {/* 2. Other Master Resumes */}
-          {otherMasters.map((resume) => {
-            const title = resume.title || resume.filename || t('dashboard.masterTrack');
-            return (
-              <Card
-                key={resume.resume_id}
-                variant="interactive"
-                className={cn('aspect-square h-full', TILE_FILL)}
-              >
-                <div className="flex-1 flex flex-col">
-                  <div className="flex justify-between items-start mb-6">
-                    <div
-                      className={cn(
-                        'size-12 border-2 border-line bg-primary text-on-accent flex items-center justify-center',
-                        TILE_WHITE_BORDER
-                      )}
-                    >
-                      <span className="font-mono font-bold">M</span>
-                    </div>
-                    <StatusIndicator
-                      tone={STATUS_TONE[resume.processing_status]}
-                      className={TILE_STATUS}
-                    >
-                      {t(`dashboard.status.${resume.processing_status}`)}
-                    </StatusIndicator>
-                  </div>
-                  <CardTitle className="text-lg">
-                    <Link
-                      href={`/resumes/${resume.resume_id}`}
-                      className={cn(
-                        'block font-serif text-base font-bold leading-tight mb-1 w-full line-clamp-2',
-                        TILE_LINK
-                      )}
-                    >
-                      {title}
-                    </Link>
-                  </CardTitle>
-                  <div className="relative z-10 mt-auto flex w-fit max-w-full flex-wrap gap-2 pt-4">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className={TILE_ACTION}
-                      aria-label={t('dashboard.setDefault')}
-                      onClick={(e) => handleSetDefault(e, resume.resume_id)}
-                    >
-                      {t('dashboard.setDefault')}
-                    </Button>
-                    {!atMasterLimit && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className={TILE_ACTION}
-                        aria-label={t('dashboard.duplicate')}
-                        disabled={isDuplicating || resume.processing_status !== 'ready'}
-                        onClick={(e) => handleDuplicate(e, resume.resume_id)}
-                      >
-                        {t('dashboard.duplicate')}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-
-          {/* 3. Add Master Track */}
-          {showAddTrackTile && (
-            <Card variant="interactive" noPadding className={cn('aspect-square h-full', TILE_FILL)}>
-              <button
-                type="button"
-                className={TILE_BUTTON}
-                aria-label={t('dashboard.addMasterTrack')}
-                onClick={openMasterChoice}
-              >
-                <span className="flex items-center gap-2 font-serif text-lg font-bold uppercase leading-none tracking-tight">
-                  <Plus aria-hidden="true" className="size-4 shrink-0" />
-                  {t('dashboard.addMasterTrack')}
-                </span>
-                <span
-                  className={cn('block font-mono text-sm uppercase text-steel', TILE_ON_ACCENT)}
-                >
-                  {t('dashboard.masterLimitReached', { max: MAX_MASTER_RESUMES })}
-                </span>
-              </button>
-            </Card>
-          )}
-
-          {/* 4. Tailored Resumes */}
-          {tailoredResumes.map((resume) => {
-            const title =
-              resume.title || resume.jobSnippet || resume.filename || t('dashboard.tailoredResume');
-            const monogramFill = MONOGRAM_FILLS[hashTitle(title) % MONOGRAM_FILLS.length];
-            return (
-              <Card
-                key={resume.resume_id}
-                variant="interactive"
-                className={cn('aspect-square h-full', TILE_FILL)}
-              >
-                <div className="flex-1 flex flex-col">
-                  <div className="flex justify-between items-start mb-6">
-                    <div
-                      className={cn(
-                        'size-12 border-2 border-line text-on-accent flex items-center justify-center',
-                        TILE_WHITE_BORDER,
-                        monogramFill
-                      )}
-                    >
-                      <span className="font-mono font-bold">{getMonogram(title)}</span>
-                    </div>
-                    <StatusIndicator
-                      tone={STATUS_TONE[resume.processing_status]}
-                      className={TILE_STATUS}
-                    >
-                      {t(`dashboard.status.${resume.processing_status}`)}
-                    </StatusIndicator>
-                  </div>
-                  <CardTitle className="text-lg">
-                    <Link
-                      href={`/resumes/${resume.resume_id}`}
-                      className={cn(
-                        'block font-serif text-base font-bold leading-tight mb-1 w-full line-clamp-2',
-                        TILE_LINK
-                      )}
-                    >
-                      {title}
-                    </Link>
-                  </CardTitle>
-                  <CardDescription
-                    className={cn('mt-auto pt-4 uppercase tabular-nums', TILE_ON_ACCENT)}
-                  >
-                    {t('dashboard.edited', {
-                      date: formatEditedDate(resume.updated_at || resume.created_at),
-                    })}
-                  </CardDescription>
-                </div>
-              </Card>
-            );
-          })}
-
-          {/* 5. Create Tailored Resume: not a highlight target and no stretched click area. The
-              orange + button is the only control, with the Button primitive's own press-in and ring. */}
-          <Card className="aspect-square h-full">
-            <div className="flex-1 flex flex-col items-center justify-center text-center h-full">
-              <Button
-                type="button"
-                className="size-20"
-                onClick={() => (agentMode ? setAgentTask('tailor') : router.push('/tailor'))}
-                disabled={agentMode ? !masterResumeId || !hasReadyMaster : !isTailorEnabled}
-                aria-label={t('dashboard.createResume')}
-                title={t('dashboard.createResume')}
-              >
-                <Plus aria-hidden="true" className="size-8" />
-              </Button>
-              <p className="text-xs font-mono mt-4 uppercase text-steel">
-                {t('dashboard.createResume')}
-              </p>
-            </div>
-          </Card>
-
-          {/* 6. Fillers */}
-          {Array.from({ length: fillerCount }).map((_, index) => (
-            <Card
-              key={`filler-${index}`}
-              variant="ghost"
-              noPadding
-              className="hidden md:block bg-canvas aspect-square h-full opacity-50 pointer-events-none"
-            />
-          ))}
-
-          {Array.from({ length: extraFillerCount }).map((_, index) => (
-            <Card
-              key={`extra-filler-${index}`}
-              variant="ghost"
-              noPadding
-              className={`hidden md:block ${FILLER_FILLS[index % FILLER_FILLS.length]} aspect-square h-full opacity-70 pointer-events-none`}
-            />
-          ))}
-        </>
-      )}
+        {/* The action creates a new tailored CV from a job offer. */}
+        <Card className="min-h-56">
+          <div className="flex-1 flex flex-col items-center justify-center text-center h-full">
+            <Button
+              type="button"
+              className="size-20"
+              onClick={openTailorNewOffer}
+              disabled={agentMode ? !masterResumeId || !hasReadyMaster : !isTailorEnabled}
+              aria-label={t('dashboard.tailorNewOffer')}
+              title={t('dashboard.tailorNewOffer')}
+            >
+              <Plus aria-hidden="true" className="size-8" />
+            </Button>
+            <p className="text-xs font-mono mt-4 uppercase text-steel">
+              {t('dashboard.tailorNewOffer')}
+            </p>
+          </div>
+        </Card>
+      </>
 
       <AgentPromptDialog task={agentTask} onClose={() => setAgentTask(null)} />
       <MasterResumeChoiceDialog

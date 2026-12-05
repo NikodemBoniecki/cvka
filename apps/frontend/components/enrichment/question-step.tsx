@@ -115,7 +115,7 @@ export function QuestionStep({
 
       {/* Question */}
       <div className="flex-1">
-        <h2 id={questionId} className="font-serif text-xl font-bold mb-6 leading-tight">
+        <h2 id={questionId} className="font-serif text-xl font-bold mb-6 leading-tight text-ink">
           {question.question}
         </h2>
 

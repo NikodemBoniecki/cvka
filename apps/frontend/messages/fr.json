@@ -83,6 +83,9 @@
     "deleteResume": "Supprimer le CV",
     "downloadPdf": "Télécharger en PDF",
     "tailorResume": "Personnaliser pour un poste",
+    "tailorNewOffer": "Adapter à une nouvelle offre",
+    "selectedForTailoring": "Sélectionné pour l’adaptation",
+    "profileNamePlaceholder": "Prénom Nom",
     "selectModule": "Sélectionner un module",
     "modulesHeading": "Modules de CV",
     "masterResume": "CV principal",
@@ -1424,20 +1427,14 @@
       "description": "La progression la plus récente de l’assistant sera perdue si vous quittez ou rechargez la page avant la réussite de la sauvegarde locale."
     },
     "entry": {
-      "kicker": "Configuration du CV principal",
-      "title": "Choisissez votre point de départ",
-      "description": "Créez votre CV principal à partir d'un document existant ou construisez-le étape par étape avec l'aide de l'IA.",
+      "title": "Créer un CV principal",
       "upload": {
-        "kicker": "Fichier existant",
         "title": "Téléverser un CV",
-        "description": "Commencez avec un fichier PDF ou DOCX et laissez CVKA l'analyser dans votre profil principal.",
-        "action": "Téléverser un CV"
+        "action": "Choisir un fichier"
       },
       "wizard": {
-        "kicker": "Guidé par l'IA",
-        "title": "Créer avec l'assistant IA",
-        "description": "Répondez à des questions ciblées et laissez l'assistant assembler un premier brouillon solide de votre CV principal.",
-        "action": "Démarrer l'assistant"
+        "title": "Créateur IA",
+        "action": "Commencer"
       }
     },
     "created": {

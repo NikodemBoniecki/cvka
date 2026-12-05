@@ -83,6 +83,9 @@
     "deleteResume": "删除简历",
     "downloadPdf": "下载PDF",
     "tailorResume": "为职位定制",
+    "tailorNewOffer": "针对新职位进行定制",
+    "selectedForTailoring": "已选为定制简历",
+    "profileNamePlaceholder": "姓名",
     "selectModule": "选择模块",
     "modulesHeading": "简历模块",
     "masterResume": "主简历",
@@ -1424,20 +1427,14 @@
       "description": "如果在本地备份成功前离开或重新加载，向导的最新进度将会丢失。"
     },
     "entry": {
-      "kicker": "主简历设置",
-      "title": "选择你的起点",
-      "description": "从现有文档创建主简历，或在 AI 引导下逐步构建。",
+      "title": "创建主简历",
       "upload": {
-        "kicker": "现有文件",
         "title": "上传简历",
-        "description": "从 PDF 或 DOCX 文件开始，让 CVKA 将其解析为你的主档案。",
-        "action": "上传简历"
+        "action": "选择文件"
       },
       "wizard": {
-        "kicker": "AI 引导",
-        "title": "使用 AI 向导构建",
-        "description": "回答聚焦问题，让向导为你的主简历整理出扎实的初稿。",
-        "action": "启动向导"
+        "title": "AI 创建助手",
+        "action": "开始"
       }
     },
     "created": {

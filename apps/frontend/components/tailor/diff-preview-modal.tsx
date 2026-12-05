@@ -221,12 +221,6 @@ export function DiffPreviewModal({
                 {t('tailor.diffModal.warningMessage')}
               </Alert>
             )}
-
-            {heavyMode && (
-              <Alert tone="warning" className="mt-4">
-                {t('tailor.heavyWarning')}
-              </Alert>
-            )}
           </div>
 
           {placements && placements.length > 0 && (

@@ -47,6 +47,7 @@ TEMPLATES: list[str] = list(
 MAX_TITLE_LENGTH = 80
 MAX_DOCUMENT_BYTES = 4 * 1024 * 1024
 MAX_DIFF_PATHS = 25
+TRACKER_ENABLED = False
 
 AUTHORING_RULES = [
     "Keep personalInfo, employers, institutions, dates and entry counts identical to the source resume.",
@@ -295,9 +296,8 @@ async def store_tailored_resume(
     job: dict[str, Any],
     candidate: dict[str, Any],
     title: str | None,
-    track_application: bool,
 ) -> dict[str, Any]:
-    """Save a validated tailored resume, link it to the job and add a tracker card."""
+    """Save a validated tailored resume and link it to its job."""
     source_id = source["resume_id"]
     title = clean_title(title) or clean_title(job.get("role"))
     # The builder's last ATS score, as stored when preview confirmation saves a resume.
@@ -332,7 +332,7 @@ async def store_tailored_resume(
         ats_score=ats_record,
     )
     result = {**summary(tailored), "ats_score": ats_record}
-    if track_application:
+    if TRACKER_ENABLED:
         try:
             application = await db.create_application(
                 job_id=job["job_id"],
@@ -343,6 +343,6 @@ async def store_tailored_resume(
                 role=title or job.get("role"),
             )
             result["application_id"] = application["application_id"]
-        except Exception as e:  # noqa: BLE001 - tracker is non-critical
-            logger.warning("Failed to create tracker application: %s", e)
+        except Exception as e:  # noqa: BLE001 - tracker is optional
+            logger.warning("Failed to auto-create tracker application: %s", e)
     return result

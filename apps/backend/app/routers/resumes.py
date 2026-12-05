@@ -2430,13 +2430,6 @@ async def improve_resume_confirm_endpoint(
         )
         if claim.response is not None:
             data = ImproveResumeData.model_validate(claim.response)
-            await _auto_create_tracker_application(
-                job_id=request.job_id,
-                tailored_resume_id=data.resume_id,
-                master_resume_id=request.resume_id,
-                job=job,
-                title=None,
-            )
             return ImproveResumeResponse(request_id=data.request_id, data=data)
 
         language = get_content_language()
@@ -2566,13 +2559,6 @@ async def improve_resume_confirm_endpoint(
                 for keyword in _clean_keywords(request.master_skills_to_add)
                 if keyword in forced_keywords
             ],
-        )
-        await _auto_create_tracker_application(
-            job_id=request.job_id,
-            tailored_resume_id=result["resume_id"],
-            master_resume_id=request.resume_id,
-            job=job,
-            title=title,
         )
         data = ImproveResumeData.model_validate(result)
         return ImproveResumeResponse(request_id=data.request_id, data=data)
@@ -3064,15 +3050,6 @@ async def _execute_tailoring_pipeline_inner(
         },
         improvements=improvements,
         ats_score=ats_record,
-    )
-
-    _set_pipeline_stage(progress, "create_tracker_application")
-    await _auto_create_tracker_application(
-        job_id=job_id,
-        tailored_resume_id=tailored_resume["resume_id"],
-        master_resume_id=resume_id,
-        job=job,
-        title=title,
     )
 
     ats_score = _build_ats_score(

@@ -25,7 +25,6 @@ async def tailor_and_verify(
     title: str | None = None,
     print_settings: PageFitSettings | None = None,
     max_pages: MaxPages = None,
-    track_application: bool = True,
 ) -> dict[str, Any]:
     """Validate, save and verify a tailored resume you wrote, in one call.
 
@@ -41,9 +40,7 @@ async def tailor_and_verify(
     validation = tailoring_report(require_structured(source), candidate)
     if not validation["valid"]:
         return {"saved": False, "validation": validation}
-    saved = await store_tailored_resume(
-        source, job, candidate, title, track_application
-    )
+    saved = await store_tailored_resume(source, job, candidate, title)
     try:
         tailored = await require_resume(saved["resume_id"])
         report = await verify(
