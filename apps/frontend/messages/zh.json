@@ -913,7 +913,19 @@
     "atsScore": {
       "title": "ATS 评分明细",
       "keywordMatch": "关键词匹配",
-      "skillsCoverage": "技能覆盖",
+      "technicalSkillsCoverage": "技术技能覆盖",
+      "softSkillsCoverage": "软技能覆盖",
+      "info": "说明评分",
+      "overall": "总分",
+      "explain": {
+        "keyword_match": "简历中出现的职位描述相关词语比例；衡量措辞匹配，不代表经历质量。",
+        "technical_skills_coverage": "简历中具备的职位工具、技术和硬技能比例。",
+        "soft_skills_coverage": "简历中有依据的职位行为能力比例；经历描述中的具体行动是最有力的证明。",
+        "title_match": "职位名称与简历标题或摘要的匹配程度。",
+        "section_completeness": "联系方式以及摘要、经历、教育和技能等可见栏目是否齐全。",
+        "date_consistency": "采用主要日期格式的日期比例。无评分表示日期数量不足。",
+        "overall": "可用分项的加权平均值，不保证特定 ATS 结果或招聘决定。"
+      },
       "titleMatch": "职位名称匹配",
       "sectionCompleteness": "板块完整度",
       "dateConsistency": "日期格式一致性",

@@ -912,7 +912,19 @@
     "atsScore": {
       "title": "Szczegóły wyniku ATS",
       "keywordMatch": "Dopasowanie słów kluczowych",
-      "skillsCoverage": "Pokrycie umiejętności",
+      "technicalSkillsCoverage": "Pokrycie umiejętności technicznych",
+      "softSkillsCoverage": "Pokrycie umiejętności miękkich",
+      "info": "Wyjaśnij wynik",
+      "overall": "Wynik końcowy",
+      "explain": {
+        "keyword_match": "Odsetek istotnych fraz z oferty znalezionych w treści CV. Pokazuje dopasowanie języka, nie jakość doświadczenia.",
+        "technical_skills_coverage": "Odsetek narzędzi, technologii i twardych kompetencji z oferty, które występują w CV.",
+        "soft_skills_coverage": "Odsetek kompetencji behawioralnych z oferty, które są potwierdzone w treści CV. Najlepiej wykazywać je konkretnym działaniem w opisie pracy.",
+        "title_match": "Dopasowanie nazwy stanowiska z oferty do nagłówka lub podsumowania CV.",
+        "section_completeness": "Obecność danych kontaktowych oraz widocznych sekcji podsumowania, doświadczenia, edukacji i umiejętności.",
+        "date_consistency": "Udział dat zapisanych w dominującym formacie. Brak wyniku oznacza zbyt mało dat do oceny.",
+        "overall": "Ważona średnia ocen składowych. Nie jest gwarancją wyniku w konkretnym systemie ATS ani decyzji rekrutera."
+      },
       "titleMatch": "Dopasowanie stanowiska",
       "sectionCompleteness": "Kompletność sekcji",
       "dateConsistency": "Spójność dat",

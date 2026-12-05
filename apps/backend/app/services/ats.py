@@ -174,6 +174,25 @@ def _compute_skills_coverage(
     return min(100.0, (matched / len(jd_skills)) * 100)
 
 
+def _compute_category_coverage(
+    resume: dict[str, Any], job_keywords: dict[str, Any], category: str
+) -> float | None:
+    """Return literal resume coverage for one extracted competency category."""
+    categories = job_keywords.get("requirement_categories")
+    terms = categories.get(category) if isinstance(categories, dict) else None
+    terms = [term for term in (terms or []) if isinstance(term, str) and term.strip()]
+    if not terms:
+        return None
+    text = _extract_all_text(_rendered_content(resume)).lower()
+    matched = sum(
+        ats_term_matches_with_bridges(
+            term, text, _rendered_content(resume), job_keywords
+        )
+        for term in terms
+    )
+    return round(matched / len(terms) * 100, 1)
+
+
 def compute_title_match(
     resume: dict[str, Any], job_keywords: dict[str, Any]
 ) -> float | None:
@@ -438,12 +457,22 @@ def compute_ats_score(
     sub_scores: dict[str, float | None] = {
         "keyword_match": min(100.0, max(0.0, keyword_match_percentage)),
         "skills_coverage": _compute_skills_coverage(refined_resume, job_keywords),
+        "technical_skills_coverage": _compute_category_coverage(
+            refined_resume, job_keywords, "hard_skills_and_tools"
+        ),
+        "soft_skills_coverage": _compute_category_coverage(
+            refined_resume, job_keywords, "behavioral_traits"
+        ),
         "title_match": compute_title_match(refined_resume, job_keywords),
         "section_completeness": compute_section_completeness(refined_resume),
         "date_consistency": compute_date_consistency(refined_resume),
     }
 
-    scored = {key: value for key, value in sub_scores.items() if value is not None}
+    scored = {
+        key: value
+        for key, value in sub_scores.items()
+        if key in WEIGHTS and value is not None
+    }
     total_weight = sum(WEIGHTS[key] for key in scored)
     overall = (
         sum(value * WEIGHTS[key] for key, value in scored.items()) / total_weight

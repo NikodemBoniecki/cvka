@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
+import { Info } from '@phosphor-icons/react';
 import type { ATSScore, ATSSubScores } from '@/components/common/resume_previewer_context';
 import { Alert } from '@/components/ui/alert';
 import { useTranslations } from '@/lib/i18n';
@@ -48,9 +49,10 @@ function useCountUp(value: number, enabled: boolean): number {
 }
 
 // Display order; title_match and date_consistency are null when they couldn't be scored.
-const SUB_SCORE_LABEL_KEYS: Record<keyof ATSSubScores, string> = {
+const SUB_SCORE_LABEL_KEYS: Partial<Record<keyof ATSSubScores, string>> = {
   keyword_match: 'tailor.atsScore.keywordMatch',
-  skills_coverage: 'tailor.atsScore.skillsCoverage',
+  technical_skills_coverage: 'tailor.atsScore.technicalSkillsCoverage',
+  soft_skills_coverage: 'tailor.atsScore.softSkillsCoverage',
   title_match: 'tailor.atsScore.titleMatch',
   section_completeness: 'tailor.atsScore.sectionCompleteness',
   date_consistency: 'tailor.atsScore.dateConsistency',
@@ -82,13 +84,18 @@ function ScoreBar({ value }: { value: number }) {
   );
 }
 
-function SubScoreRow({ label, value }: { label: string; value: number }) {
+function SubScoreRow({ label, value }: { label: string; value: number | null }) {
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
         <span className="font-mono text-xs uppercase tracking-wider text-ink-soft">{label}</span>
-        <span className={cn('font-mono text-sm font-bold tabular-nums', BAND_TEXT[band(value)])}>
-          {Number.isFinite(value) ? value.toFixed(1) : '—'}%
+        <span
+          className={cn(
+            'font-mono text-sm font-bold tabular-nums',
+            value == null ? 'text-steel' : BAND_TEXT[band(value)]
+          )}
+        >
+          {value == null ? '—' : `${value.toFixed(1)}%`}
         </span>
       </div>
       <ScoreBar value={value} />
@@ -131,6 +138,7 @@ function KeywordList({
 
 export function ATSScoreCard({ atsScore, template, previousScore }: ATSScoreCardProps) {
   const { t } = useTranslations();
+  const [showInfo, setShowInfo] = useState(false);
   const { overall_score, sub_scores, missing_keywords, injectable_keywords, recommendations } =
     atsScore;
   const shownScore = useCountUp(overall_score, previousScore != null);
@@ -143,30 +151,63 @@ export function ATSScoreCard({ atsScore, template, previousScore }: ATSScoreCard
         <h2 id="ats-score-heading" className="font-serif text-xl font-bold text-ink">
           {t('tailor.atsScore.title')}
         </h2>
-        <p className="flex items-end gap-1">
-          {previousScore != null && previousScore !== overall_score && (
-            <span className="mb-1 mr-2 font-mono text-sm tabular-nums text-ink-soft">
-              {t('tailor.atsScore.was', { score: previousScore.toFixed(1) })}
-            </span>
-          )}
-          <span
-            className={cn(
-              'font-mono text-3xl font-bold tabular-nums',
-              BAND_TEXT[band(overall_score)]
-            )}
-            aria-label={overall_score.toFixed(1)}
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 border border-ink px-2 py-1 font-mono text-xs uppercase hover:bg-panel"
+            aria-expanded={showInfo}
+            aria-controls="ats-score-info"
+            onClick={() => setShowInfo((open) => !open)}
           >
-            {shownScore.toFixed(1)}
-          </span>
-          <span className="mb-1 font-mono text-sm text-steel">/100</span>
-        </p>
+            <Info aria-hidden="true" size={16} />
+            {t('tailor.atsScore.info')}
+          </button>
+          <p className="flex items-end gap-1">
+            {previousScore != null && previousScore !== overall_score && (
+              <span className="mb-1 mr-2 font-mono text-sm tabular-nums text-ink-soft">
+                {t('tailor.atsScore.was', { score: previousScore.toFixed(1) })}
+              </span>
+            )}
+            <span
+              className={cn(
+                'font-mono text-3xl font-bold tabular-nums',
+                BAND_TEXT[band(overall_score)]
+              )}
+              aria-label={overall_score.toFixed(1)}
+            >
+              {shownScore.toFixed(1)}
+            </span>
+            <span className="mb-1 font-mono text-sm text-steel">/100</span>
+          </p>
+        </div>
       </div>
+      {showInfo && (
+        <div
+          id="ats-score-info"
+          className="space-y-2 border border-ink bg-panel p-4 text-sm text-ink-soft"
+        >
+          {(Object.keys(SUB_SCORE_LABEL_KEYS) as (keyof ATSSubScores)[]).map((key) => (
+            <p key={key}>
+              <strong className="text-ink">{t(SUB_SCORE_LABEL_KEYS[key] ?? '')}:</strong>{' '}
+              {t(`tailor.atsScore.explain.${key}`)}
+            </p>
+          ))}
+          <p>
+            <strong className="text-ink">{t('tailor.atsScore.overall')}:</strong>{' '}
+            {t('tailor.atsScore.explain.overall')}
+          </p>
+        </div>
+      )}
       <ScoreBar value={overall_score} />
       <div className="space-y-3">
         {(Object.keys(SUB_SCORE_LABEL_KEYS) as (keyof ATSSubScores)[]).map((key) => {
-          const value = sub_scores[key];
-          if (value == null) return null;
-          return <SubScoreRow key={key} label={t(SUB_SCORE_LABEL_KEYS[key])} value={value} />;
+          const value =
+            key === 'technical_skills_coverage'
+              ? (sub_scores.technical_skills_coverage ?? sub_scores.skills_coverage)
+              : sub_scores[key];
+          const labelKey = SUB_SCORE_LABEL_KEYS[key];
+          if ((value == null && key !== 'soft_skills_coverage') || !labelKey) return null;
+          return <SubScoreRow key={key} label={t(labelKey)} value={value} />;
         })}
       </div>
       {template && isTwoColumnTemplate(template) && (

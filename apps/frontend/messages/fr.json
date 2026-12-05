@@ -913,7 +913,19 @@
     "atsScore": {
       "title": "Détail du score ATS",
       "keywordMatch": "Correspondance des mots-clés",
-      "skillsCoverage": "Couverture des compétences",
+      "technicalSkillsCoverage": "Couverture des compétences techniques",
+      "softSkillsCoverage": "Couverture des compétences comportementales",
+      "info": "Expliquer le score",
+      "overall": "Score global",
+      "explain": {
+        "keyword_match": "Part des expressions pertinentes de l’offre présentes dans le CV. Mesure la correspondance des termes, pas la qualité de l’expérience.",
+        "technical_skills_coverage": "Part des outils, technologies et compétences techniques de l’offre présents dans le CV.",
+        "soft_skills_coverage": "Part des compétences comportementales de l’offre étayées par le CV. Des actions concrètes dans les expériences constituent la meilleure preuve.",
+        "title_match": "Correspondance entre le poste et le titre ou le résumé du CV.",
+        "section_completeness": "Présence des coordonnées et des sections visibles résumé, expérience, formation et compétences.",
+        "date_consistency": "Part des dates utilisant le format dominant. L’absence de score signifie qu’il y a trop peu de dates.",
+        "overall": "Moyenne pondérée des composantes disponibles. Elle ne garantit ni le résultat d’un ATS précis ni une décision de recrutement."
+      },
       "titleMatch": "Correspondance du titre",
       "sectionCompleteness": "Complétude des sections",
       "dateConsistency": "Cohérence des dates",

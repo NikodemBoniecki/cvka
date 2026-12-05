@@ -913,7 +913,19 @@
     "atsScore": {
       "title": "ATSスコアの内訳",
       "keywordMatch": "キーワード一致",
-      "skillsCoverage": "スキルの網羅性",
+      "technicalSkillsCoverage": "技術スキルの網羅性",
+      "softSkillsCoverage": "ソフトスキルの網羅性",
+      "info": "スコアの説明",
+      "overall": "総合スコア",
+      "explain": {
+        "keyword_match": "求人票の関連語句が履歴書に含まれる割合です。経験の質ではなく語句の一致を測ります。",
+        "technical_skills_coverage": "求人票のツール、技術、専門スキルが履歴書に含まれる割合です。",
+        "soft_skills_coverage": "求人票の行動特性が履歴書で裏付けられている割合です。職務経験の具体的な行動が最も強い根拠です。",
+        "title_match": "求人職種と履歴書の見出しまたは要約の一致度です。",
+        "section_completeness": "連絡先と、表示されている要約、職歴、学歴、スキル欄の有無です。",
+        "date_consistency": "主要な形式で記載された日付の割合です。スコアなしは評価に十分な日付がないことを示します。",
+        "overall": "評価可能な項目の加重平均です。特定のATS結果や採用判断を保証しません。"
+      },
       "titleMatch": "職種名の一致",
       "sectionCompleteness": "セクションの充実度",
       "dateConsistency": "日付表記の一貫性",

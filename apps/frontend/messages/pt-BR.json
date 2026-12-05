@@ -913,7 +913,19 @@
     "atsScore": {
       "title": "Detalhamento da pontuação ATS",
       "keywordMatch": "Correspondência de palavras-chave",
-      "skillsCoverage": "Cobertura de habilidades",
+      "technicalSkillsCoverage": "Cobertura de habilidades técnicas",
+      "softSkillsCoverage": "Cobertura de habilidades interpessoais",
+      "info": "Explicar pontuação",
+      "overall": "Pontuação geral",
+      "explain": {
+        "keyword_match": "Parcela de expressões relevantes da vaga encontradas no currículo. Mede correspondência de termos, não a qualidade da experiência.",
+        "technical_skills_coverage": "Parcela de ferramentas, tecnologias e habilidades técnicas da vaga presentes no currículo.",
+        "soft_skills_coverage": "Parcela de competências comportamentais da vaga comprovadas no currículo. Ações concretas nas experiências são a melhor evidência.",
+        "title_match": "Correspondência do cargo com o título ou resumo do currículo.",
+        "section_completeness": "Presença de contato e das seções visíveis de resumo, experiência, educação e habilidades.",
+        "date_consistency": "Parcela de datas no formato predominante. Sem pontuação significa que há poucas datas para avaliar.",
+        "overall": "Média ponderada dos componentes disponíveis. Não garante resultado em um ATS específico nem decisão de contratação."
+      },
       "titleMatch": "Correspondência de cargo",
       "sectionCompleteness": "Completude das seções",
       "dateConsistency": "Consistência de datas",

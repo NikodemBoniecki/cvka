@@ -913,7 +913,19 @@
     "atsScore": {
       "title": "ATS 점수 상세",
       "keywordMatch": "키워드 일치",
-      "skillsCoverage": "기술 커버리지",
+      "technicalSkillsCoverage": "기술 역량 포함도",
+      "softSkillsCoverage": "소프트 스킬 포함도",
+      "info": "점수 설명",
+      "overall": "종합 점수",
+      "explain": {
+        "keyword_match": "채용 공고의 관련 표현이 이력서에 포함된 비율입니다. 경험의 질이 아니라 문구 일치를 측정합니다.",
+        "technical_skills_coverage": "공고의 도구, 기술 및 전문 역량이 이력서에 포함된 비율입니다.",
+        "soft_skills_coverage": "공고의 행동 역량이 이력서로 뒷받침되는 비율입니다. 경력 항목의 구체적인 행동이 가장 좋은 근거입니다.",
+        "title_match": "공고 직무와 이력서 제목 또는 요약의 일치도입니다.",
+        "section_completeness": "연락처와 표시되는 요약, 경력, 학력, 기술 섹션의 유무입니다.",
+        "date_consistency": "주된 형식으로 작성된 날짜의 비율입니다. 점수가 없으면 평가할 날짜가 부족합니다.",
+        "overall": "평가 가능한 항목의 가중 평균입니다. 특정 ATS 결과나 채용 결정을 보장하지 않습니다."
+      },
       "titleMatch": "직함 일치",
       "sectionCompleteness": "섹션 완성도",
       "dateConsistency": "날짜 형식 일관성",

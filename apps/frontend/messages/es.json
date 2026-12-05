@@ -913,7 +913,19 @@
     "atsScore": {
       "title": "Desglose de puntuación ATS",
       "keywordMatch": "Coincidencia de palabras clave",
-      "skillsCoverage": "Cobertura de habilidades",
+      "technicalSkillsCoverage": "Cobertura de habilidades técnicas",
+      "softSkillsCoverage": "Cobertura de habilidades interpersonales",
+      "info": "Explicar puntuación",
+      "overall": "Puntuación total",
+      "explain": {
+        "keyword_match": "Porcentaje de frases relevantes de la oferta encontradas en el CV; mide coincidencia textual, no la calidad de la experiencia.",
+        "technical_skills_coverage": "Porcentaje de herramientas, tecnologías y habilidades técnicas de la oferta presentes en el CV.",
+        "soft_skills_coverage": "Porcentaje de competencias conductuales de la oferta respaldadas por el CV; las acciones concretas en la experiencia son la mejor evidencia.",
+        "title_match": "Coincidencia del puesto con el encabezado o resumen del CV.",
+        "section_completeness": "Presencia de contacto y de las secciones visibles de resumen, experiencia, educación y habilidades.",
+        "date_consistency": "Porcentaje de fechas con el formato predominante. Sin puntuación significa que hay pocas fechas para evaluarlo.",
+        "overall": "Promedio ponderado de los componentes disponibles. No garantiza el resultado de un ATS específico ni una decisión de contratación."
+      },
       "titleMatch": "Coincidencia de título",
       "sectionCompleteness": "Completitud de secciones",
       "dateConsistency": "Consistencia de fechas",

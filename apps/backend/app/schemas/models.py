@@ -905,6 +905,8 @@ class ATSSubScores(BaseModel):
     skills_coverage: float = Field(
         default=0.0, ge=0.0, le=100.0, description="JD skills matched in resume (0–100)"
     )
+    technical_skills_coverage: float | None = Field(default=None, ge=0.0, le=100.0)
+    soft_skills_coverage: float | None = Field(default=None, ge=0.0, le=100.0)
     title_match: float | None = Field(
         default=None,
         ge=0.0,

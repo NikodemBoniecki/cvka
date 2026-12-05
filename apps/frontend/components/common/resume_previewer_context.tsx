@@ -52,6 +52,8 @@ export interface AdditionalInfo {
 export interface ATSSubScores {
   keyword_match: number;
   skills_coverage: number;
+  technical_skills_coverage?: number | null;
+  soft_skills_coverage?: number | null;
   /** Null when the job posting has no title. */
   title_match?: number | null;
   section_completeness: number;

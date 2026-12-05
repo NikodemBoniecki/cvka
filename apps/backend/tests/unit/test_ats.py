@@ -8,6 +8,7 @@ import pytest
 from app.services.ats import (
     WEIGHTS,
     _compute_skills_coverage,
+    _compute_category_coverage,
     compute_ats_score,
     compute_date_consistency,
     compute_section_completeness,
@@ -170,6 +171,30 @@ def test_semantic_bridge_counts_only_when_quoted_evidence_is_visible() -> None:
     assert calculate_keyword_match(resume, job) == 0.0
 
 
+def test_soft_and_technical_coverage_are_scored_separately() -> None:
+    resume = _resume(
+        summary="Resolved customer issues through clear communication.",
+        workExperience=[
+            {
+                "title": "Support",
+                "description": [
+                    "Resolved customer issues through clear communication."
+                ],
+            }
+        ],
+        additional={"technicalSkills": ["Python"]},
+    )
+    job = {
+        "requirement_categories": {
+            "hard_skills_and_tools": ["Python", "Docker"],
+            "behavioral_traits": ["clear communication", "problem solving"],
+        }
+    }
+    assert _compute_category_coverage(resume, job, "hard_skills_and_tools") == 50.0
+    assert _compute_category_coverage(resume, job, "behavioral_traits") == 50.0
+    assert _compute_category_coverage(resume, {}, "behavioral_traits") is None
+
+
 class TestDateConsistency:
     def test_single_format_scores_full(self) -> None:
         assert compute_date_consistency(_resume()) == 100.0
@@ -321,7 +346,7 @@ class TestComputeAtsScore:
 
     def test_all_sub_scores_reported(self) -> None:
         result = compute_ats_score(_resume(), JOB, 100.0, [], [])
-        assert set(result["sub_scores"]) == set(WEIGHTS)
+        assert set(WEIGHTS).issubset(result["sub_scores"])
         assert result["overall_score"] == 100.0
 
     def test_title_mismatch_lowers_overall_and_adds_tip(self) -> None:

@@ -912,7 +912,19 @@
     "atsScore": {
       "title": "ATS Score Breakdown",
       "keywordMatch": "Keyword Match",
-      "skillsCoverage": "Skills Coverage",
+      "technicalSkillsCoverage": "Technical Skills Coverage",
+      "softSkillsCoverage": "Soft Skills Coverage",
+      "info": "Explain score",
+      "overall": "Overall score",
+      "explain": {
+        "keyword_match": "Share of relevant phrases from the job description found in the resume. It measures wording overlap, not experience quality.",
+        "technical_skills_coverage": "Share of tools, technologies, and hard skills from the job description found in the resume.",
+        "soft_skills_coverage": "Share of behavioral requirements from the job description evidenced in the resume. Concrete actions in experience bullets are the strongest evidence.",
+        "title_match": "How closely the job title matches the resume headline or summary.",
+        "section_completeness": "Presence of contact details and visible summary, experience, education, and skills sections.",
+        "date_consistency": "Share of dates written in the dominant format. No score means there were too few dates to assess.",
+        "overall": "Weighted average of the available component scores. It does not guarantee a result in a specific ATS or a recruiter decision."
+      },
       "titleMatch": "Title Match",
       "sectionCompleteness": "Section Completeness",
       "dateConsistency": "Date Consistency",
