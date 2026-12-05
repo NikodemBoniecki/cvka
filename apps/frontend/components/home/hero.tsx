@@ -14,9 +14,9 @@ export default function Hero() {
   const dashboardLink = useBlockDissolveNavigate();
 
   return (
-    <section className="relative isolate h-screen w-full bg-canvas p-4 md:p-12 lg:p-24">
-      <BackgroundEffect />
-      <div className="relative z-10 flex h-full w-full flex-col items-center justify-center border border-ink text-primary bg-canvas shadow-sw-xl">
+    <section className="relative isolate h-screen w-full bg-canvas">
+      <BackgroundEffect effect="none" />
+      <div className="relative z-10 flex h-full w-full flex-col items-center justify-center bg-canvas text-primary">
         <h1 className="hero-enter mb-12 text-center selection:bg-primary selection:text-on-accent">
           <CvkaWordmark size="large" />
         </h1>

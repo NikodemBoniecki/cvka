@@ -10,8 +10,7 @@ import { useTranslations } from '@/lib/i18n';
 import { Button } from './button';
 
 /**
- * Swiss dialog: white panel, 1px ink border, 8px hard shadow, banded header and
- * footer, focus moved in, trapped, and returned on close.
+ * Rounded dark dialog with soft depth. Focus handling remains unchanged.
  */
 
 interface DialogContextValue {
@@ -280,7 +279,7 @@ const DialogContent: React.FC<DialogContentProps> = ({
               }}
               className={cn(
                 'relative flex max-h-[90vh] w-full flex-col overflow-hidden',
-                'rounded-none border border-ink bg-white shadow-sw-lg outline-none',
+                'rounded-2xl border border-line bg-paper shadow-sw-lg outline-none',
                 SIZE_CLASS[size],
                 className
               )}
@@ -315,7 +314,7 @@ interface DialogPartProps {
 const DialogHeader: React.FC<DialogPartProps> = ({ className, children }) => (
   <div
     className={cn(
-      'flex shrink-0 flex-col gap-2 border-b border-ink px-6 pt-6 pb-4 pr-14 text-left',
+      'flex shrink-0 flex-col gap-2 border-b border-line px-6 pt-6 pb-4 pr-14 text-left',
       className
     )}
   >
@@ -332,7 +331,7 @@ const DialogBody: React.FC<DialogPartProps> = ({ className, children }) => (
 const DialogFooter: React.FC<DialogPartProps> = ({ className, children }) => (
   <div
     className={cn(
-      'flex shrink-0 flex-row items-center justify-end gap-3 border-t border-ink bg-panel px-6 py-4',
+      'flex shrink-0 flex-row items-center justify-end gap-3 border-t border-line bg-panel px-6 py-4',
       className
     )}
   >
@@ -346,7 +345,7 @@ const DialogTitle: React.FC<DialogPartProps> = ({ className, children }) => {
     <h2
       id={titleId}
       className={cn(
-        'font-serif text-2xl font-bold uppercase leading-tight tracking-tight text-balance text-ink',
+        'font-serif text-2xl font-semibold leading-tight tracking-tight text-balance text-ink',
         className
       )}
     >

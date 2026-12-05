@@ -1867,7 +1867,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   return (
     <div className="h-screen w-full bg-canvas flex justify-center items-center p-2 md:p-4">
       {/* Main Container */}
-      <div className="w-full h-full border border-ink bg-canvas shadow-sw-lg flex flex-col">
+      <div className="w-full h-full border border-line bg-canvas shadow-sw-lg flex flex-col">
         {/* Header: one compact toolbar row (owner F2, builder only) */}
         <PageHeader className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-3 md:px-6 md:py-3 no-print">
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
@@ -2004,7 +2004,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
 
         {/* Agent mode: the agent saved a part the user is also editing. */}
         {agentUpdate && (
-          <div className="border-b border-ink px-6 py-3 no-print">
+          <div className="border-b border-line px-6 py-3 no-print">
             <Alert tone="warning" title={t('builder.agentUpdate.conflictTitle')}>
               <p>{t('builder.agentUpdate.conflictBody')}</p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -2129,7 +2129,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                     />
                   )}
 
-                  <div className="border-2 border-ink bg-white p-4">
+                  <div className="border-2 border-line bg-white p-4">
                     <h3 className="font-mono text-sm font-bold uppercase mb-2">
                       {t('builder.jdMatch.aboutTitle')}
                     </h3>
@@ -2138,7 +2138,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                     </p>
                   </div>
 
-                  <div className="border-2 border-ink bg-canvas p-4">
+                  <div className="border-2 border-line bg-canvas p-4">
                     <h3 className="font-mono text-sm font-bold uppercase mb-2">
                       {t('builder.jdMatch.highlightedKeywordsTitle')}
                     </h3>
@@ -2170,7 +2170,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                     )}
                   </div>
 
-                  <div className="border-2 border-ink bg-white p-4">
+                  <div className="border-2 border-line bg-white p-4">
                     <h3 className="font-mono text-sm font-bold uppercase mb-2">
                       {t('builder.jdMatch.tipsTitle')}
                     </h3>
@@ -2199,7 +2199,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
               {/* ATS Check Info Panel */}
               {activeTab === 'ats-check' && (
                 <div className="space-y-4">
-                  <div className="border-2 border-ink bg-white p-4">
+                  <div className="border-2 border-line bg-white p-4">
                     <h3 className="font-mono text-sm font-bold uppercase mb-2">
                       {t('builder.atsCheck.aboutTitle')}
                     </h3>
@@ -2207,7 +2207,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                       {t('builder.atsCheck.aboutDescription')}
                     </p>
                   </div>
-                  <div className="border-2 border-ink bg-canvas p-4">
+                  <div className="border-2 border-line bg-canvas p-4">
                     <h3 className="font-mono text-sm font-bold uppercase mb-2">
                       {t('builder.atsCheck.roundTripTitle')}
                     </h3>
@@ -2215,7 +2215,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                       {t('builder.atsCheck.roundTripDescription')}
                     </p>
                   </div>
-                  <div className="border-2 border-ink bg-white p-4">
+                  <div className="border-2 border-line bg-white p-4">
                     <h3 className="font-mono text-sm font-bold uppercase mb-2">
                       {t('builder.atsCheck.tipsTitle')}
                     </h3>
@@ -2448,8 +2448,8 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
           </DialogHeader>
           <DialogBody className="!min-h-0 !overflow-hidden !p-2">
             <div className="grid h-full min-h-0 grid-cols-1 grid-rows-4 gap-2 sm:grid-cols-2 sm:grid-rows-2">
-              <section className="flex min-h-0 min-w-0 flex-col border border-ink">
-                <h3 className="shrink-0 border-b border-ink px-3 py-2 font-mono text-xs font-bold uppercase">
+              <section className="flex min-h-0 min-w-0 flex-col border border-line">
+                <h3 className="shrink-0 border-b border-line px-3 py-2 font-mono text-xs font-bold uppercase">
                   CV źródłowe
                 </h3>
                 <div ref={originalCompareRef} className="min-h-0 flex-1">
@@ -2462,8 +2462,8 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   )}
                 </div>
               </section>
-              <section className="flex min-h-0 min-w-0 flex-col border border-ink">
-                <h3 className="shrink-0 border-b border-ink px-3 py-2 font-mono text-xs font-bold uppercase">
+              <section className="flex min-h-0 min-w-0 flex-col border border-line">
+                <h3 className="shrink-0 border-b border-line px-3 py-2 font-mono text-xs font-bold uppercase">
                   CV po zmianach{' '}
                   <span
                     className="ml-2 inline-block size-3 bg-diff-highlight align-middle"
@@ -2478,14 +2478,14 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   />
                 </div>
               </section>
-              <section className="flex min-h-0 min-w-0 flex-col border border-ink">
-                <h3 className="shrink-0 border-b border-ink px-3 py-2 font-mono text-xs font-bold uppercase">
+              <section className="flex min-h-0 min-w-0 flex-col border border-line">
+                <h3 className="shrink-0 border-b border-line px-3 py-2 font-mono text-xs font-bold uppercase">
                   Oferta pracy
                 </h3>
                 <div className="min-h-0 flex-1 space-y-4 overflow-auto p-4">
                   {comparisonOffer ? (
                     <>
-                      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink-soft pb-3">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line-soft pb-3">
                         <p className="font-serif text-lg font-semibold">
                           {[comparisonOffer.role, comparisonOffer.company]
                             .filter(Boolean)
@@ -2532,8 +2532,8 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   )}
                 </div>
               </section>
-              <section className="flex min-h-0 min-w-0 flex-col border border-ink">
-                <h3 className="shrink-0 border-b border-ink px-3 py-2 font-mono text-xs font-bold uppercase">
+              <section className="flex min-h-0 min-w-0 flex-col border border-line">
+                <h3 className="shrink-0 border-b border-line px-3 py-2 font-mono text-xs font-bold uppercase">
                   Rejestr zmian <span className="ml-2 tabular-nums">{resumeChanges.length}</span>
                 </h3>
                 <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4">
@@ -2541,7 +2541,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                     resumeChanges.map((change, index) => (
                       <article
                         key={`${change.section}-${change.item}-${change.field}-${index}`}
-                        className="border-b border-ink-soft pb-3 last:border-0"
+                        className="border-b border-line-soft pb-3 last:border-0"
                       >
                         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[0.6875rem] uppercase">
                           <span className="font-bold">{change.section}</span>
@@ -2549,7 +2549,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                           <span className="text-ink-soft">{change.field}</span>
                         </div>
                         <div className="grid gap-2 sm:grid-cols-2">
-                          <p className="min-w-0 whitespace-pre-wrap break-words border-l-2 border-ink-soft pl-2 text-sm text-ink-soft">
+                          <p className="min-w-0 whitespace-pre-wrap break-words border-l-2 border-line-soft pl-2 text-sm text-ink-soft">
                             <span className="mb-1 block font-mono text-[0.625rem] uppercase">
                               Było
                             </span>

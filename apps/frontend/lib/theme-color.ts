@@ -1,2 +1,2 @@
-/** Browser UI colour (<meta name="theme-color">). Must equal --sw-canvas; tests/swiss-contrast.test.ts checks it. */
-export const THEME_COLOR = '#000000';
+/** Browser UI colour (<meta name="theme-color">), matched to the Terrene canvas token. */
+export const THEME_COLOR = '#0d0c0c';

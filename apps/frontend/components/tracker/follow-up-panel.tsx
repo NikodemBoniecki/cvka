@@ -80,7 +80,7 @@ export function FollowUpPanel({ application, onMoved }: FollowUpPanelProps) {
   };
 
   return (
-    <section className="space-y-2 border-t border-ink pt-4">
+    <section className="space-y-2 border-t border-line pt-4">
       <Label>{t('tracker.followUp.title')}</Label>
       {days !== null && (
         <p className="text-sm text-ink-soft">

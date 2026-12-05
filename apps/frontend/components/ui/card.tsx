@@ -8,22 +8,22 @@ interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ({ className, variant = 'default', noPadding = false, ...props }, ref) => {
-    const baseStyles = 'rounded-none flex flex-col relative overflow-hidden';
+    const baseStyles = 'rounded-2xl flex flex-col relative overflow-hidden';
 
     const variants = {
-      default: 'bg-canvas',
+      default: 'bg-panel border border-line/30',
       // The card itself is not focusable, so it carries no focus ring: the link or button
       // inside owns the ring, and the tile reacts to it with has-[:focus-visible].
       interactive: cn(
-        'bg-canvas border-2 border-transparent cursor-pointer group',
+        'bg-panel border border-line/10 cursor-pointer group',
         'transition-[transform,box-shadow,border-color]',
-        'hover:z-20 hover:border-ink hover:translate-x-px hover:translate-y-px'
+        'hover:z-20 hover:border-line/25'
       ),
       raised: cn(
-        'bg-white border border-ink shadow-sw-nested transition-[transform,box-shadow]',
-        'hover:translate-x-px hover:translate-y-px hover:shadow-none'
+        'bg-panel border border-line/10 shadow-sw-nested transition-[transform,box-shadow]',
+        'hover:border-line/20'
       ),
-      outline: 'bg-canvas border-2 border-ink',
+      outline: 'bg-panel border border-line/15',
       ghost: 'bg-transparent border-none shadow-none',
     };
 

@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from 'next';
-import localFont from 'next/font/local';
 import {
-  JetBrains_Mono,
+  DM_Mono,
   Lato,
+  Manrope,
   Noto_Sans_JP,
   Noto_Sans_KR,
   Noto_Sans_SC,
@@ -11,16 +11,16 @@ import {
 import { THEME_COLOR } from '@/lib/theme-color';
 import './(default)/css/globals.css';
 
-const supreme = localFont({
-  src: '../public/fonts/221/Supreme-Variable.woff2',
-  variable: '--font-221-supreme',
-  weight: '100 800',
+const manrope = Manrope({
+  variable: '--font-terrene-manrope',
+  subsets: ['latin', 'latin-ext'],
   display: 'swap',
 });
 
-const jetBrainsMono = JetBrains_Mono({
-  variable: '--font-jetbrains',
-  subsets: ['latin'],
+const dmMono = DM_Mono({
+  variable: '--font-terrene-dm-mono',
+  weight: ['300', '400', '500'],
+  subsets: ['latin', 'latin-ext'],
   display: 'swap',
 });
 
@@ -96,7 +96,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pl-PL" className="h-full" suppressHydrationWarning>
       <body
-        className={`${supreme.variable} ${jetBrainsMono.variable} ${lato.variable} ${raleway.variable} ${notoSansSC.variable} ${notoSansKR.variable} ${notoSansJP.variable} antialiased bg-canvas text-ink-soft min-h-full`}
+        className={`${manrope.variable} ${dmMono.variable} ${lato.variable} ${raleway.variable} ${notoSansSC.variable} ${notoSansKR.variable} ${notoSansJP.variable} antialiased bg-canvas text-ink-soft min-h-full`}
       >
         {children}
       </body>

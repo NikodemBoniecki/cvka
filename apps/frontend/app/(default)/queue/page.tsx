@@ -596,7 +596,7 @@ export default function QueuePage() {
             </p>
           </div>
 
-          <fieldset className="space-y-3 border border-ink bg-white p-4 shadow-sw-nested">
+          <fieldset className="space-y-3 border border-line bg-white p-4 shadow-sw-nested">
             <legend className={cn('px-1', labelClass)}>{t('queue.form.detectedTitle')}</legend>
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
@@ -662,13 +662,13 @@ export default function QueuePage() {
 
           {activeQueueHeavyPreparation && (
             <section
-              className="space-y-4 border-2 border-ink p-4"
+              className="space-y-4 border-2 border-line p-4"
               aria-label={t('tailor.heavyQuestionsTitle')}
             >
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
               <p className="text-sm text-ink-soft">{t('tailor.heavyQuestionsHelp')}</p>
               {activeQueueHeavyPreparation.questions.map((question) => (
-                <div key={question.id} className="space-y-2 border border-ink p-3">
+                <div key={question.id} className="space-y-2 border border-line p-3">
                   <p className="text-sm font-medium">{question.question}</p>
                   <div className="flex flex-wrap gap-3" role="group" aria-label={question.question}>
                     {(['used', 'basic', 'none'] as const).map((level) => (
@@ -869,7 +869,7 @@ function QueueRow({
   const title = item.title || item.role || t('queue.monitor.untitled');
   const failure = item.error && FAILURE_CODES.has(item.error) ? item.error : 'failed';
   return (
-    <li className="space-y-2 border border-ink bg-white p-4 shadow-sw-nested">
+    <li className="space-y-2 border border-line bg-white p-4 shadow-sw-nested">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <p className="font-mono text-sm font-bold break-words text-ink">{title}</p>

@@ -2,46 +2,46 @@
 
 @source "../../../{app,components,hooks,lib,messages}/**/*.{js,ts,jsx,tsx,mdx}";
 
-/* 221 Studio palette — black, the brand orange and warm white are the only
-   interface colours. Hex values (oklch in
-   comments). tests/swiss-contrast.test.ts asserts WCAG 2.2 AA for every pairing
-   the UI uses; run it after any change. */
+/* Terrene palette copied into CVKA as local tokens. These values intentionally
+   live here so the app has no runtime or build-time dependency on Terrene. */
 :root {
-  --sw-canvas: #000000;
-  --sw-white: #fdf6f6;
+  --sw-canvas: #0d0c0c;
+  --sw-white: #f2ede6;
   --resume-page: #ffffff;
-  --sw-ink: #fdf6f6;
-  --sw-ink-soft: #fdf6f6;
-  --sw-steel: #fdf6f6;
-  --sw-paper: #000000;
-  --sw-panel: #000000;
-  --sw-panel-hover: #000000;
-  --sw-primary: #ff751f;
-  --sw-primary-hover: #ff751f;
-  --sw-success: #ff751f;
-  --sw-success-hover: #ff751f;
-  --sw-destructive: #fdf6f6;
-  --sw-destructive-hover: #fdf6f6;
-  --sw-warning: #ff751f;
-  --sw-warning-hover: #ff751f;
-  --sw-warning-text: #ff751f;
-  --sw-on-accent: #000000;
-  --sw-info-tint: #000000;
-  --sw-success-tint: #000000;
-  --sw-warning-tint: #000000;
-  --sw-destructive-tint: #000000;
-  --sw-highlight: #ff751f;
-  --sw-diff-highlight: #ffff00;
-  --sw-overlay: rgb(0 0 0 / 0.5); /* dialog backdrop */
+  --sw-ink: #f2ede6;
+  --sw-line: #1f1d1d;
+  --sw-ink-soft: #ccc8c2;
+  --sw-steel: #998f82;
+  --sw-paper: #141313;
+  --sw-panel: #1f1d1d;
+  --sw-panel-hover: rgb(242 237 230 / 0.06);
+  --sw-primary: rgb(242 237 230 / 0.75);
+  --sw-primary-hover: #f2ede6;
+  --sw-success: #b3a798;
+  --sw-success-hover: #998f82;
+  --sw-destructive: #ccc8c2;
+  --sw-destructive-hover: #b3a798;
+  --sw-warning: #998f82;
+  --sw-warning-hover: #80776c;
+  --sw-warning-text: #b3a798;
+  --sw-on-accent: #141313;
+  --sw-info-tint: rgb(242 237 230 / 0.06);
+  --sw-success-tint: rgb(179 167 152 / 0.1);
+  --sw-warning-tint: rgb(153 143 130 / 0.1);
+  --sw-destructive-tint: rgb(204 200 194 / 0.08);
+  --sw-highlight: #b3a798;
+  --sw-diff-highlight: #ccc8c2;
+  --sw-overlay: rgb(13 12 12 / 0.78);
 }
 
 @theme inline {
   --color-canvas: var(--sw-canvas);
-  --color-white: var(--sw-canvas);
+  --color-white: var(--sw-paper);
   --color-brand-white: var(--sw-white);
   --color-resume-page: var(--resume-page);
   --color-on-accent: var(--sw-on-accent);
   --color-ink: var(--sw-ink);
+  --color-line: var(--sw-line);
   --color-ink-soft: var(--sw-ink-soft);
   --color-steel: var(--sw-steel);
   --color-paper: var(--sw-paper);
@@ -64,38 +64,43 @@
   --color-diff-highlight: var(--sw-diff-highlight);
   --color-overlay: var(--sw-overlay);
 
-  /* Hard offset shadows — never blurred. Roles (spec §4.3, owner amendment 2026-10-10):
-     solid warm white for what floats or presses: sm = controls, default = menus,
-     lg = dialogs and page frame, xl = home hero, card = resume sheet.
-     nested = translucent warm white for every card, panel or box inside a page or dialog. */
-  --shadow-sw-sm: 2px 2px 0px 0px #fdf6f6;
-  --shadow-sw-default: 4px 4px 0px 0px #fdf6f6;
-  --shadow-sw-card: 6px 6px 0px 0px #fdf6f6;
-  --shadow-sw-lg: 8px 8px 0px 0px #fdf6f6;
-  --shadow-sw-xl: 12px 12px 0px 0px #fdf6f6;
-  --shadow-sw-nested: 4px 4px 0px 0px rgb(253 246 246 / 0.15);
+  /* Terrene uses flat surfaces without drop shadows. */
+  --shadow-sw-sm: none;
+  --shadow-sw-default: none;
+  --shadow-sw-card: none;
+  --shadow-sw-lg: none;
+  --shadow-sw-xl: none;
+  --shadow-sw-nested: none;
 
-  /* 221 Studio type: Supreme for display/body, JetBrains Mono for labels. */
-  --font-supreme: var(--font-221-supreme), 'Supreme', sans-serif;
-  --font-jetbrains-mono: var(--font-jetbrains), 'JetBrains Mono', ui-monospace, monospace;
-  --font-sans: var(--font-supreme);
-  --font-serif: var(--font-supreme);
-  --font-mono: var(--font-jetbrains-mono);
+  /* Terrene type: Manrope for UI copy, DM Mono for compact labels. */
+  --font-manrope: var(--font-terrene-manrope), 'Manrope', sans-serif;
+  --font-dm-mono: var(--font-terrene-dm-mono), 'DM Mono', ui-monospace, monospace;
+  --font-sans: var(--font-manrope);
+  --font-serif: var(--font-manrope);
+  --font-mono: var(--font-dm-mono);
+  --font-weight-bold: 550;
+  --font-weight-semibold: 550;
 
-  /* Motion (spec §7): one curve; the 100ms press tier is the default transition. */
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --default-transition-duration: 100ms;
-  --default-transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-expo: cubic-bezier(0.65, 0, 0.076, 1);
+  --default-transition-duration: 300ms;
+  --default-transition-timing-function: cubic-bezier(0.65, 0, 0.076, 1);
 }
 
-/* 221 black theme. */
+/* Terrene-inspired dark theme. */
 
 @layer base {
   * {
-    @apply border-ink outline-primary/50;
+    @apply border-line outline-primary/50;
   }
   body {
     @apply bg-canvas text-ink;
+    font-family: var(--font-manrope);
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
   }
 }
 

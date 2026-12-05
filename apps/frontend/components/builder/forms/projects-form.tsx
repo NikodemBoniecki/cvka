@@ -82,7 +82,7 @@ export const ProjectsForm: React.FC<ProjectsFormProps> = ({ data, onChange }) =>
       ) : (
         <SortableItemList id="projects-items" items={data} onReorder={onChange} animateItems>
           {(item) => (
-            <div className="p-6 border border-ink bg-paper relative group">
+            <div className="p-6 border border-line bg-paper relative group">
               <Button
                 variant="ghost"
                 size="icon"

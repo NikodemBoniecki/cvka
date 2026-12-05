@@ -4,13 +4,7 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * Swiss International Style Tabs Component
- *
- * Design Principles:
- * - Square corners (rounded-none) - Brutalist aesthetic
- * - Active tab joins its panel (white fill, no bottom border)
- * - Ink borders for high contrast
- * - Monospace uppercase text
+ * Rounded dark tabs using the local Terrene inspired palette.
  */
 
 export interface Tab {
@@ -57,7 +51,7 @@ export const RetroTabs: React.FC<RetroTabsProps> = ({
   };
 
   return (
-    <div role="tablist" {...aria} className={cn('flex gap-0 border-b border-ink', className)}>
+    <div role="tablist" {...aria} className={cn('flex gap-0 border-b border-line', className)}>
       {tabs.map((tab, i) => {
         const isActive = activeTab === tab.id;
         return (
@@ -85,7 +79,7 @@ export const RetroTabs: React.FC<RetroTabsProps> = ({
               }
             }}
             className={cn(
-              '-mb-px border border-b-0 border-ink px-4 py-2 font-mono text-xs uppercase tracking-wider transition-colors',
+              'rounded-t-lg border border-b-0 border-line px-4 py-2 font-mono text-xs tracking-normal transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
               isActive && 'border-b-brand-white bg-white font-bold text-ink',
               !isActive &&

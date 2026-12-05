@@ -662,7 +662,7 @@ export default function TailorPage() {
 
       <ol
         aria-label={t('tailor.steps.label')}
-        className="grid grid-cols-1 divide-y divide-ink border-b border-ink px-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+        className="grid grid-cols-1 divide-y divide-line border-b border-line px-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
       >
         {STEP_KEYS.map((key, index) => {
           const current = index === 0;
@@ -674,7 +674,7 @@ export default function TailorPage() {
             >
               <span
                 className={cn(
-                  'flex size-6 shrink-0 items-center justify-center border border-ink font-mono text-xs font-bold tabular-nums',
+                  'flex size-6 shrink-0 items-center justify-center border border-line font-mono text-xs font-bold tabular-nums',
                   current ? 'bg-primary text-on-accent' : 'text-ink'
                 )}
               >
@@ -846,13 +846,13 @@ export default function TailorPage() {
 
           {heavyPreparation && selectedPromptId === 'heavy' && (
             <section
-              className="space-y-4 border-2 border-ink p-4"
+              className="space-y-4 border-2 border-line p-4"
               aria-label={t('tailor.heavyQuestionsTitle')}
             >
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
               <p className="text-sm text-ink-soft">{t('tailor.heavyQuestionsHelp')}</p>
               {heavyPreparation.questions.map((question) => (
-                <div key={question.id} className="space-y-2 border border-ink p-3">
+                <div key={question.id} className="space-y-2 border border-line p-3">
                   <p className="text-sm font-medium">{question.question}</p>
                   <div className="flex flex-wrap gap-3" role="group" aria-label={question.question}>
                     {(['used', 'basic', 'none'] as const).map((level) => (

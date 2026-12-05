@@ -46,7 +46,7 @@ const TILE_BUTTON =
   'flex flex-1 flex-col justify-between p-6 text-left md:p-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-white';
 // Tile highlight (owner ruling, round 2): hover, or keyboard focus anywhere inside a tile, fills
 // the tile 221 Orange with black text. There is no ink outline: Card interactive's
-// `hover:border-ink` is overridden here so the 2px border stays transparent, and its 1px press-in
+// `hover:border-line` is overridden here so the 2px border stays transparent, and its 1px press-in
 // is cancelled. Focus adds a 2px inset white ring on the link or button (a primary ring would
 // vanish on the fill). Inherited text turns black with the tile; anything that sets its own
 // colour (secondary captions, spinner, status squares, monogram frames) opts in below so it
@@ -630,7 +630,7 @@ export default function DashboardPage() {
                 >
                   <span
                     className={cn(
-                      'size-12 border-2 border-ink flex items-center justify-center mb-4',
+                      'size-12 border-2 border-line flex items-center justify-center mb-4',
                       TILE_WHITE_BORDER
                     )}
                   >
@@ -655,7 +655,7 @@ export default function DashboardPage() {
                 <div className="flex justify-between items-start mb-6">
                   <div
                     className={cn(
-                      'size-12 border-2 border-ink bg-primary text-on-accent flex items-center justify-center',
+                      'size-12 border-2 border-line bg-primary text-on-accent flex items-center justify-center',
                       TILE_WHITE_BORDER
                     )}
                   >
@@ -753,7 +753,7 @@ export default function DashboardPage() {
                   <div className="flex justify-between items-start mb-6">
                     <div
                       className={cn(
-                        'size-12 border-2 border-ink bg-primary text-on-accent flex items-center justify-center',
+                        'size-12 border-2 border-line bg-primary text-on-accent flex items-center justify-center',
                         TILE_WHITE_BORDER
                       )}
                     >
@@ -844,7 +844,7 @@ export default function DashboardPage() {
                   <div className="flex justify-between items-start mb-6">
                     <div
                       className={cn(
-                        'size-12 border-2 border-ink text-on-accent flex items-center justify-center',
+                        'size-12 border-2 border-line text-on-accent flex items-center justify-center',
                         TILE_WHITE_BORDER,
                         monogramFill
                       )}

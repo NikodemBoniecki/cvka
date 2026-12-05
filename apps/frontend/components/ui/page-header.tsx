@@ -9,7 +9,7 @@ type Children = { children: React.ReactNode };
 function PageHeaderRoot({ className, children }: Children & { className?: string }) {
   return (
     <header
-      className={cn('relative z-30 shrink-0 border-b border-ink bg-canvas p-8 md:p-12', className)}
+      className={cn('relative z-30 shrink-0 border-b border-line bg-canvas p-8 md:p-12', className)}
     >
       {children}
     </header>
@@ -32,7 +32,7 @@ function Title({ children, className }: Children & { className?: string }) {
   return (
     <h1
       className={cn(
-        'font-serif text-4xl font-bold uppercase leading-none tracking-tight text-balance text-ink md:text-5xl',
+        'font-serif text-4xl font-semibold leading-none tracking-tight text-balance text-ink md:text-5xl',
         className
       )}
     >

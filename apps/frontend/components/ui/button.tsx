@@ -2,14 +2,12 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * Swiss button. 1px ink border, 2px hard shadow, press-in on hover
- * (translate 1px into the shadow). Transition timing comes from the theme
- * default (100ms ease-out-expo), see globals.css.
+ * Terrene-inspired capsule button with warm neutral fills and soft transitions.
  *
- * - default: 221 Orange, the one primary action per region
+ * - default: warm cream fill for the primary action
  * - destructive / outline-destructive: delete, remove
  * - success: confirm, complete
- * - warning: risky but reversible, orange fill with ink text
+ * - warning: risky but reversible, muted stone fill
  * - outline / secondary / ghost / link: everything else
  */
 export type ButtonVariant =
@@ -31,31 +29,30 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const BASE = cn(
-  'relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-none',
-  'font-mono text-sm font-medium uppercase tracking-wide',
-  'transition-[transform,box-shadow,background-color,color]',
+  'relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full',
+  'font-sans text-sm font-semibold tracking-normal backdrop-blur-[10px]',
+  'transition-[transform,box-shadow,background-color,color] duration-300',
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
   'disabled:pointer-events-none disabled:opacity-50',
   "[&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0"
 );
 
-const PRESS =
-  'shadow-sw-sm hover:translate-x-px hover:translate-y-px hover:shadow-none active:translate-x-[2px] active:translate-y-[2px]';
+const PRESS = 'hover:scale-[0.98] active:scale-[0.96]';
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  default: cn('border border-ink bg-primary text-on-accent hover:bg-primary-hover', PRESS),
+  default: cn('border border-transparent bg-primary text-on-accent hover:bg-primary-hover', PRESS),
   destructive: cn(
-    'border border-ink bg-destructive text-on-accent hover:bg-destructive-hover',
+    'border border-transparent bg-destructive text-on-accent hover:bg-destructive-hover',
     PRESS
   ),
   'outline-destructive': cn(
-    'border border-destructive bg-canvas text-destructive hover:bg-destructive-tint',
+    'border border-line/15 bg-canvas text-destructive hover:bg-destructive-tint',
     PRESS
   ),
-  success: cn('border border-ink bg-success text-on-accent hover:bg-success-hover', PRESS),
-  warning: cn('border border-ink bg-warning text-on-accent hover:bg-warning-hover', PRESS),
-  outline: cn('border border-ink bg-canvas text-ink hover:bg-panel', PRESS),
-  secondary: cn('border border-ink bg-panel text-ink hover:bg-panel-hover', PRESS),
+  success: cn('border border-transparent bg-success text-on-accent hover:bg-success-hover', PRESS),
+  warning: cn('border border-transparent bg-warning text-on-accent hover:bg-warning-hover', PRESS),
+  outline: cn('border border-line/15 bg-canvas text-ink hover:bg-panel', PRESS),
+  secondary: cn('border border-line/10 bg-panel text-ink hover:bg-panel-hover', PRESS),
   ghost: 'border-none bg-transparent text-ink shadow-none hover:bg-panel active:bg-panel-hover',
   link: 'h-auto border-none bg-transparent p-0 text-primary underline-offset-4 shadow-none hover:underline',
 };

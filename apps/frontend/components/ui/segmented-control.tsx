@@ -91,7 +91,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(item.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              'rounded-none border border-ink font-mono uppercase tracking-wider transition-colors',
+              'rounded-lg border border-line font-mono tracking-normal transition-colors',
               'focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
               keepsOutline ? 'focus-visible:ring-offset-4' : 'focus-visible:outline-none',
               'disabled:cursor-not-allowed disabled:opacity-50',

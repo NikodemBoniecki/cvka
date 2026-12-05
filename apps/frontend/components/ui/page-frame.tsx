@@ -9,20 +9,14 @@ import { cn } from '@/lib/utils';
 export type PageFrameWidth = 'narrow' | 'default' | 'wide';
 export type PageFrameHeight = 'auto' | 'screen';
 
-const WIDTH: Record<PageFrameWidth, string> = {
-  narrow: 'max-w-4xl',
-  default: 'max-w-[86rem]',
-  wide: 'max-w-[104rem]',
-};
-
 /**
- * The house page frame: cursor-reactive 221 waves behind the canvas (`effectIntensity` is `idle`
- * or `active`), 1px ink frame, 8px hard shadow. Server-safe.
+ * Full-viewport page shell. `width` remains as a compatibility hint for callers;
+ * the layout now always uses the available screen width.
  */
 export function PageFrame({
   width = 'default',
   height = 'auto',
-  effect = 'waves',
+  effect = 'none',
   effectIntensity = 'idle',
   className,
   children,
@@ -36,16 +30,16 @@ export function PageFrame({
 }) {
   return (
     <div
+      data-width={width}
       className={cn(
-        'relative isolate flex w-full items-start justify-center bg-canvas px-4 py-12 md:px-8',
+        'relative isolate flex w-full bg-canvas',
         height === 'screen' ? 'h-dvh overflow-hidden' : 'min-h-screen'
       )}
     >
       <BackgroundEffect effect={effect} intensity={effectIntensity} />
       <div
         className={cn(
-          'relative z-10 flex w-full flex-col border border-ink bg-canvas shadow-sw-lg',
-          WIDTH[width],
+          'relative z-10 flex min-h-0 w-full flex-col bg-canvas',
           height === 'screen' && 'max-h-full overflow-hidden',
           className
         )}

@@ -22,7 +22,7 @@ export function Alert({ tone = 'info', title, children, className, ref, ...props
     <div
       ref={ref}
       role={tone === 'error' || tone === 'warning' ? 'alert' : 'status'}
-      className={cn('rounded-none border-2 p-4', TONE[tone].box, className)}
+      className={cn('rounded-xl border p-4', TONE[tone].box, className)}
       {...props}
     >
       {title && (

@@ -79,7 +79,7 @@ export function TailorProgress({
   return (
     <section
       aria-labelledby="tailor-progress-heading"
-      className="space-y-3 border border-ink bg-white p-4 shadow-sw-nested"
+      className="space-y-3 border border-line bg-white p-4 shadow-sw-nested"
     >
       <div className="flex items-center justify-between gap-4">
         <h2
@@ -105,7 +105,7 @@ export function TailorProgress({
                 className={cn(
                   'flex size-6 shrink-0 items-center justify-center border',
                   state === 'done' && 'border-success bg-success-tint text-success',
-                  state === 'current' && 'border-ink bg-primary text-on-accent',
+                  state === 'current' && 'border-line bg-primary text-on-accent',
                   state === 'pending' && 'border-panel-hover bg-paper text-ink-soft'
                 )}
               >

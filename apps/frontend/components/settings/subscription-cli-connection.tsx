@@ -95,7 +95,7 @@ export function SubscriptionCliConnection({
   const pending = login?.phase === 'starting' || login?.phase === 'waiting';
 
   return (
-    <div className="space-y-3 border border-ink bg-white p-4 shadow-sw-nested">
+    <div className="space-y-3 border border-line bg-white p-4 shadow-sw-nested">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {login === null ? (
           <StatusIndicator tone="neutral">

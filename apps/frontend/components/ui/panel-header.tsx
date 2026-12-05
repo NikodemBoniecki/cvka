@@ -3,13 +3,13 @@ import { cn } from '@/lib/utils';
 
 export type PanelTone = 'input' | 'output' | 'neutral';
 
-const SQUARE: Record<PanelTone, string> = {
+const MARK: Record<PanelTone, string> = {
   input: 'bg-primary',
   output: 'bg-success',
   neutral: 'bg-ink',
 };
 
-/** Swiss panel header: role square + mono caption, optional right-hand actions. Server-safe. */
+/** Terrene-inspired panel header with a small role marker and optional actions. */
 export function PanelHeader({
   tone = 'neutral',
   title,
@@ -29,15 +29,15 @@ export function PanelHeader({
   return (
     <div
       className={cn(
-        'mb-4 flex items-center justify-between gap-4 border-b-2 border-ink pb-2',
+        'mb-4 flex items-center justify-between gap-4 border-b-2 border-line pb-2',
         className
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <span aria-hidden="true" className={cn('size-3 shrink-0', SQUARE[tone])} />
+        <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-full', MARK[tone])} />
         <Heading
           id={titleId}
-          className="truncate font-mono text-xs font-bold uppercase tracking-wider text-ink"
+          className="truncate font-mono text-xs font-medium tracking-normal text-ink"
         >
           {title}
         </Heading>

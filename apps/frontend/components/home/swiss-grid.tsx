@@ -71,13 +71,13 @@ export const SwissGrid = ({
 
   return (
     <PageFrame height="screen" width="wide" className="md:flex-row">
-      <aside className="z-30 flex shrink-0 flex-col border-b border-ink bg-canvas md:w-64 md:border-r md:border-b-0">
-        <Link href="/dashboard" className="flex items-center gap-3 border-b border-ink p-4">
+      <aside className="z-30 flex shrink-0 flex-col border-b border-line bg-paper md:w-64 md:border-r md:border-b-0">
+        <Link href="/dashboard" className="flex items-center gap-3 border-b border-line p-4">
           <Image src="/logo.svg" alt="221 Studio" width={42} height={20} className="h-5 w-auto" />
           <CvkaWordmark />
         </Link>
 
-        <div className="relative flex items-center gap-3 border-b border-ink p-4 md:flex-col md:py-8 md:text-center">
+        <div className="relative flex items-center gap-3 border-b border-line p-4 md:flex-col md:py-8 md:text-center">
           <UserCircle aria-hidden="true" className="size-12 shrink-0 text-primary md:size-16" />
           <div className="min-w-0 flex-1 md:flex-none">
             <p className="font-serif text-base font-bold">{t('dashboard.masterResume')}</p>
@@ -95,7 +95,7 @@ export const SwissGrid = ({
             href="/builder"
             aria-label={t('dashboard.editResume')}
             title={t('dashboard.editResume')}
-            className="flex size-9 shrink-0 items-center justify-center border border-ink text-primary hover:bg-primary hover:text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:absolute md:right-4 md:top-4"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line text-primary transition-colors hover:bg-primary hover:text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:absolute md:right-4 md:top-4"
           >
             <PencilSimpleLine aria-hidden="true" size={18} />
           </Link>
@@ -111,8 +111,8 @@ export const SwissGrid = ({
               href={href}
               aria-current={current ? 'page' : undefined}
               className={cn(
-                'flex shrink-0 items-center gap-3 border border-transparent px-3 py-3 font-mono text-xs uppercase transition-colors hover:border-ink hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-                current && 'border-ink bg-panel text-primary'
+                'flex shrink-0 items-center gap-3 rounded-lg border border-transparent px-3 py-3 font-mono text-xs transition-colors hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                current && 'bg-panel text-primary'
               )}
             >
               <Icon aria-hidden="true" size={18} />
@@ -121,7 +121,7 @@ export const SwissGrid = ({
           ))}
         </nav>
 
-        <div className="hidden border-t border-ink p-4 md:block">
+        <div className="hidden border-t border-line p-4 md:block">
           <CommunityLinks variant="strip" />
         </div>
       </aside>
@@ -129,7 +129,7 @@ export const SwissGrid = ({
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="flex-1 overflow-y-auto overflow-x-hidden">
           {banner && <div className="space-y-4 px-4 pt-4 md:px-8">{banner}</div>}
-          <main className="mx-auto w-full max-w-7xl p-4 md:p-8">
+          <main className="w-full p-4 md:p-8">
             <header className="mb-8">
               <h1 className="font-serif text-3xl font-bold tracking-tight md:text-4xl">
                 {t('dashboard.welcome')}!
@@ -143,9 +143,9 @@ export const SwissGrid = ({
             >
               <Link
                 href="/tailor"
-                className="group flex min-h-44 flex-col justify-between border border-ink bg-panel p-6 shadow-sw-nested transition-colors hover:bg-primary hover:text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="group flex min-h-44 flex-col justify-between rounded-2xl border border-line bg-panel p-6 shadow-sw-nested transition-colors hover:bg-primary hover:text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <span className="flex size-11 items-center justify-center border border-primary text-primary group-hover:border-on-accent group-hover:text-on-accent">
+                <span className="flex size-11 items-center justify-center rounded-xl border border-primary text-primary group-hover:border-on-accent group-hover:text-on-accent">
                   <PencilSimpleLine aria-hidden="true" size={22} />
                 </span>
                 <span>
@@ -160,9 +160,9 @@ export const SwissGrid = ({
 
               <Link
                 href="/tracker"
-                className="group flex min-h-44 flex-col justify-between border border-ink bg-panel p-6 shadow-sw-nested transition-colors hover:bg-primary hover:text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="group flex min-h-44 flex-col justify-between rounded-2xl border border-line bg-panel p-6 shadow-sw-nested transition-colors hover:bg-primary hover:text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <span className="flex size-11 items-center justify-center border border-primary text-primary group-hover:border-on-accent group-hover:text-on-accent">
+                <span className="flex size-11 items-center justify-center rounded-xl border border-primary text-primary group-hover:border-on-accent group-hover:text-on-accent">
                   <SquaresFour aria-hidden="true" size={22} />
                 </span>
                 <span>
@@ -175,7 +175,7 @@ export const SwissGrid = ({
                 </span>
               </Link>
 
-              <section className="flex min-h-44 flex-col justify-between gap-4 border border-primary bg-primary p-6 text-on-accent shadow-sw-nested sm:flex-row sm:items-center">
+              <section className="flex min-h-44 flex-col justify-between gap-4 rounded-2xl border border-primary bg-primary p-6 text-on-accent shadow-sw-nested sm:flex-row sm:items-center">
                 <div>
                   <h2 className="max-w-sm font-serif text-2xl font-bold leading-tight">
                     {t('dashboard.initializeMasterResume')}
@@ -186,8 +186,7 @@ export const SwissGrid = ({
                     className={buttonClass({
                       variant: 'outline',
                       size: 'sm',
-                      className:
-                        'mt-4 border-primary bg-canvas text-primary shadow-none transition-none hover:translate-x-0 hover:translate-y-0 hover:bg-canvas hover:text-primary hover:shadow-none active:translate-x-0 active:translate-y-0 active:shadow-none focus-visible:ring-primary',
+                      className: 'mt-4 border-primary bg-canvas text-primary hover:bg-panel',
                     })}
                     onClick={onCreateResume}
                   >
@@ -203,7 +202,7 @@ export const SwissGrid = ({
               aria-label={t('dashboard.myResumes')}
               className="mb-6 grid gap-4 lg:grid-cols-[1.25fr_1fr]"
             >
-              <article className="flex min-h-64 flex-col border border-ink bg-panel p-6 shadow-sw-nested md:p-6">
+              <article className="flex min-h-64 flex-col rounded-2xl border border-line bg-panel p-6 shadow-sw-nested md:p-6">
                 <h2 className="font-serif text-xl font-bold">{t('dashboard.myResumes')}</h2>
                 <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
                   {masterResumeId ? (
@@ -251,7 +250,7 @@ export const SwissGrid = ({
                 </div>
               </article>
 
-              <article className="flex min-h-64 flex-col border border-ink bg-panel p-6 shadow-sw-nested md:p-6">
+              <article className="flex min-h-64 flex-col rounded-2xl border border-line bg-panel p-6 shadow-sw-nested md:p-6">
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="font-serif text-xl font-bold">{t('nav.applicationTracker')}</h2>
                   <Link
@@ -295,9 +294,9 @@ export const SwissGrid = ({
             <section
               id="resume-library"
               aria-labelledby="dashboard-library-heading"
-              className="border border-ink bg-canvas"
+              className="border border-line bg-canvas"
             >
-              <div className="flex items-center justify-between gap-4 border-b border-ink px-6 py-4">
+              <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
                 <h2 id="dashboard-library-heading" className="font-serif text-xl font-bold">
                   {t('dashboard.myResumes')}
                 </h2>
@@ -319,7 +318,7 @@ export const SwissGrid = ({
           </main>
         </div>
 
-        <footer className="z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-ink bg-canvas p-3 font-mono text-xs">
+        <footer className="z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas p-3 font-mono text-xs">
           <CommunityLinks variant="strip" />
           <div className="flex flex-wrap gap-2">
             <Link href="/queue" className={buttonClass({ variant: 'outline', size: 'sm' })}>

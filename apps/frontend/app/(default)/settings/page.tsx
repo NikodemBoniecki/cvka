@@ -938,7 +938,7 @@ export default function SettingsPage() {
               <div className="@container">
                 <div className="grid grid-cols-2 @3xl:grid-cols-4 gap-4">
                   {/* LLM Status */}
-                  <div className="border border-ink bg-white p-4 shadow-sw-nested">
+                  <div className="border border-line bg-white p-4 shadow-sw-nested">
                     <div className="flex items-center gap-2 mb-2">
                       <HardDrives className="w-4 h-4 text-steel" />
                       <span className="font-mono text-xs uppercase text-steel">
@@ -953,7 +953,7 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Database Status */}
-                  <div className="border border-ink bg-white p-4 shadow-sw-nested">
+                  <div className="border border-line bg-white p-4 shadow-sw-nested">
                     <div className="flex items-center gap-2 mb-2">
                       <Database className="w-4 h-4 text-steel" />
                       <span className="font-mono text-xs uppercase text-steel">
@@ -966,7 +966,7 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Resumes Count */}
-                  <div className="border border-ink bg-white p-4 shadow-sw-nested">
+                  <div className="border border-line bg-white p-4 shadow-sw-nested">
                     <div className="flex items-center gap-2 mb-2">
                       <FileText className="w-4 h-4 text-steel" />
                       <span className="font-mono text-xs uppercase text-steel">
@@ -979,7 +979,7 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Jobs Count */}
-                  <div className="border border-ink bg-white p-4 shadow-sw-nested">
+                  <div className="border border-line bg-white p-4 shadow-sw-nested">
                     <div className="flex items-center gap-2 mb-2">
                       <Briefcase className="w-4 h-4 text-steel" />
                       <span className="font-mono text-xs uppercase text-steel">
@@ -997,7 +997,7 @@ export default function SettingsPage() {
             {/* Additional Stats Row */}
             {systemStatus && (
               <div className="grid grid-cols-2 gap-4">
-                <div className="border border-ink bg-white p-4 shadow-sw-nested">
+                <div className="border border-line bg-white p-4 shadow-sw-nested">
                   <div className="flex items-center gap-2 mb-2">
                     <span className="font-mono text-xs uppercase text-steel">
                       {t('settings.statusCards.improvements')}
@@ -1007,7 +1007,7 @@ export default function SettingsPage() {
                     {systemStatus.database_stats.total_improvements}
                   </span>
                 </div>
-                <div className="border border-ink bg-white p-4 shadow-sw-nested">
+                <div className="border border-line bg-white p-4 shadow-sw-nested">
                   <div className="flex items-center gap-2 mb-2">
                     <FileText className="w-4 h-4 text-steel" />
                     <span className="font-mono text-xs uppercase text-steel">
@@ -1255,7 +1255,7 @@ export default function SettingsPage() {
               {/* Saved per-provider keys — each provider keeps its own encrypted
                   key, so switching providers never wipes another's. */}
               {apiKeyStatuses.some((s) => s.configured) && (
-                <div className="space-y-2 border border-ink bg-paper p-3 shadow-sw-nested">
+                <div className="space-y-2 border border-line bg-paper p-3 shadow-sw-nested">
                   <p className="font-mono text-xs uppercase tracking-wider text-ink-soft">
                     {t('settings.apiKeys.savedTitle')}
                   </p>
@@ -1452,7 +1452,7 @@ export default function SettingsPage() {
                             <summary className="cursor-pointer font-mono text-xs uppercase tracking-wider text-ink-soft hover:text-ink">
                               {item.label}
                             </summary>
-                            <pre className="mt-1 whitespace-pre-wrap break-words rounded-none border border-ink bg-white p-3 font-mono text-xs text-ink-soft shadow-sw-nested">
+                            <pre className="mt-1 whitespace-pre-wrap break-words rounded-lg border border-line bg-white p-3 font-mono text-xs text-ink-soft shadow-sw-nested">
                               {item.value}
                             </pre>
                           </details>
@@ -1461,7 +1461,7 @@ export default function SettingsPage() {
                             <p className="font-mono text-xs uppercase tracking-wider text-ink-soft">
                               {item.label}
                             </p>
-                            <pre className="mt-1 whitespace-pre-wrap break-words rounded-none border border-ink bg-white p-3 font-mono text-xs text-ink-soft shadow-sw-nested">
+                            <pre className="mt-1 whitespace-pre-wrap break-words rounded-lg border border-line bg-white p-3 font-mono text-xs text-ink-soft shadow-sw-nested">
                               {item.value}
                             </pre>
                           </div>
@@ -1797,7 +1797,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Footer */}
-        <div className="bg-canvas p-4 border-t border-ink flex justify-between items-center">
+        <div className="bg-canvas p-4 border-t border-line flex justify-between items-center">
           <div className="flex items-center gap-2">
             <Image src="/logo.svg" alt="221 Studio" width={42} height={20} className="h-5 w-auto" />
             <CvkaWordmark className="text-primary" />

@@ -130,9 +130,12 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
   const photoInputRef = useRef<HTMLInputElement>(null);
   const latestSettings = useRef(settings);
   const photoRequest = useRef<symbol | null>(null);
-  React.useEffect(() => () => {
-    photoRequest.current = null;
-  }, []);
+  React.useEffect(
+    () => () => {
+      photoRequest.current = null;
+    },
+    []
+  );
   React.useEffect(() => {
     latestSettings.current = settings;
   }, [settings]);
@@ -318,7 +321,7 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
   };
 
   return (
-    <div className="border border-ink bg-white shadow-sw-nested">
+    <div className="border border-line bg-white shadow-sw-nested">
       {/* Header - Always Visible */}
       <button
         type="button"
@@ -342,7 +345,7 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
 
       {/* Expandable Content */}
       {isExpanded && (
-        <div id={contentId} className="border-t border-ink p-4 space-y-6">
+        <div id={contentId} className="border-t border-line p-4 space-y-6">
           {/* Template Selection */}
           <div>
             <h4
@@ -391,12 +394,17 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
               aria-labelledby={`${contentId}-background`}
               className="gap-2"
               value={settings.backgroundTheme ?? 'plain'}
-              onChange={(backgroundTheme: BackgroundTheme) => onChange({ ...settings, backgroundTheme })}
+              onChange={(backgroundTheme: BackgroundTheme) =>
+                onChange({ ...settings, backgroundTheme })
+              }
               items={BACKGROUND_THEMES.map((theme) => ({
                 value: theme,
                 label: (
                   <span className="flex items-center gap-2">
-                    <span aria-hidden="true" className="relative block size-6 shrink-0 border border-steel bg-white">
+                    <span
+                      aria-hidden="true"
+                      className="relative block size-6 shrink-0 border border-steel bg-white"
+                    >
                       <ResumeBackdrop theme={theme} />
                     </span>
                     {t(`builder.formatting.backgroundThemes.${theme}`)}
@@ -447,7 +455,7 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
                   {t(`builder.formatting.${field}`)}
                   <input
                     type="color"
-                    className="h-9 w-16 cursor-pointer border border-ink bg-canvas p-1"
+                    className="h-9 w-16 cursor-pointer border border-line bg-canvas p-1"
                     value={
                       settings[field] ??
                       (field === 'customAccentColor'
@@ -495,7 +503,7 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
                     type="button"
                     aria-label={t('builder.formatting.photo.crop')}
                     onClick={() => setCropOpen(true)}
-                    className="group relative w-[72px] shrink-0 overflow-hidden border border-ink"
+                    className="group relative w-[72px] shrink-0 overflow-hidden border border-line"
                     style={{
                       aspectRatio: `${RESUME_PHOTO_DIMENSIONS[settings.photo.size].width} / ${RESUME_PHOTO_DIMENSIONS[settings.photo.size].height}`,
                     }}
@@ -759,7 +767,7 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
                 </Label>
                 <select
                   id={`${contentId}-gdpr-scope`}
-                  className="w-full border border-ink bg-white px-3 py-2 text-sm"
+                  className="w-full border border-line bg-white px-3 py-2 text-sm"
                   value={settings.gdprConsent ?? 'current'}
                   onChange={(event) => updateGdpr(event.target.value as ResumeGdprConsent)}
                 >
@@ -936,7 +944,7 @@ function PhotoCropDialog({ open, dataUrl, size, initial, onClose, onSave }: Phot
           {dataUrl && (
             <div
               aria-label={t('builder.formatting.photo.cropHelp')}
-              className="relative max-w-full touch-none cursor-grab overflow-hidden border border-ink active:cursor-grabbing"
+              className="relative max-w-full touch-none cursor-grab overflow-hidden border border-line active:cursor-grabbing"
               style={{
                 width: cropFrameWidth,
                 aspectRatio: `${cropDimensions.width} / ${cropDimensions.height}`,

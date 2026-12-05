@@ -4,12 +4,7 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * Swiss International Style Toggle Switch Component
- *
- * Design Principles:
- * - Square thumb and track; the row label toggles the switch
- * - High contrast states
- * - Clear label and description
+ * Rounded Terrene-inspired switch with a warm neutral selected state.
  */
 
 export interface ToggleSwitchProps {
@@ -36,13 +31,13 @@ export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
     <div
       className={cn(
         'flex items-center justify-between gap-4',
-        variant === 'card' && 'border border-ink bg-white p-4 shadow-sw-nested',
+        variant === 'card' && 'rounded-xl border border-line/30 bg-panel p-4 shadow-sw-nested',
         disabled && 'cursor-not-allowed opacity-50',
         className
       )}
     >
       <label htmlFor={switchId} className={cn('min-w-0 flex-1', !disabled && 'cursor-pointer')}>
-        <span className="block font-mono text-sm font-bold uppercase tracking-wider text-ink">
+        <span className="block font-mono text-sm font-medium tracking-normal text-ink">
           {label}
         </span>
         {description && (
@@ -57,7 +52,7 @@ export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
         disabled={disabled}
         onClick={() => !disabled && onCheckedChange(!checked)}
         className={cn(
-          'relative inline-flex h-6 w-12 shrink-0 items-center border-2 border-ink transition-colors',
+          'relative inline-flex h-6 w-12 shrink-0 items-center rounded-full border border-line transition-colors',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
           'disabled:cursor-not-allowed',
           checked ? 'bg-primary' : 'bg-canvas'
@@ -66,7 +61,7 @@ export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
         <span
           aria-hidden="true"
           className={cn(
-            'pointer-events-none block h-4 w-4 border border-ink bg-brand-white transition-transform',
+            'pointer-events-none block h-4 w-4 rounded-full bg-brand-white transition-transform',
             checked ? 'translate-x-6' : 'translate-x-1'
           )}
         />
