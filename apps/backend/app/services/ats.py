@@ -146,9 +146,21 @@ def _compute_skills_coverage(
     Checks how many required_skills / preferred_skills from the JD appear
     in the resume's technicalSkills list (falls back to full-text search).
     """
+    raw_skills: list[Any] = []
+    for field in ("required_skills", "preferred_skills"):
+        values = job_keywords.get(field)
+        if isinstance(values, list):
+            raw_skills.extend(values)
+    seen_skills: set[str] = set()
     jd_skills: list[str] = []
-    jd_skills.extend(job_keywords.get("required_skills", []))
-    jd_skills.extend(job_keywords.get("preferred_skills", []))
+    for skill in raw_skills:
+        if not isinstance(skill, str):
+            continue
+        cleaned = skill.strip()
+        key = cleaned.casefold()
+        if cleaned and key not in seen_skills:
+            seen_skills.add(key)
+            jd_skills.append(cleaned)
 
     if not jd_skills:
         return 0.0

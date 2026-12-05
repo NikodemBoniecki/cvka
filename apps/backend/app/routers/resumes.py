@@ -1679,18 +1679,12 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
         source, resume.get("confirmed_skills"), get_content_language()
     )
     keywords = await extract_job_keywords(description)
-    plan = await analyze_heavy_offer(
-        grounded_source,
-        description,
-        get_content_language(),
-        scored_terms=job_keyword_terms(keywords),
-    )
-    plan["clarifying_questions"] = missing_heavy_questions(
+    questions = missing_heavy_questions(
         grounded_source, keywords, get_content_language()
     )
     return {
         "fingerprint": fingerprint,
-        "questions": plan["clarifying_questions"],
+        "questions": questions,
     }
 
 
@@ -2128,7 +2122,11 @@ async def _improve_preview_flow(
         prompt_id=prompt_id,
         ttl_seconds=settings.preview_ttl_seconds,
         improvements=improvements,
-        source_data=original_resume_data if bullet_selection is not None else None,
+        source_data=(
+            original_resume_data
+            if bullet_selection is not None or prompt_id == "heavy"
+            else None
+        ),
     )
     progress["stage"] = "calculate_diff"
     diff_summary, detailed_changes, diff_error = _calculate_diff_from_resume(
@@ -3307,7 +3305,7 @@ async def download_resume_pdf(
         backgroundTheme=backgroundTheme,
         lang=lang,
     )
-    processed = resume.get("processed_data")
+    processed = _get_original_resume_data(resume)
     if not isinstance(processed, dict):
         raise HTTPException(status_code=409, detail=UNPARSED_RESUME_PDF_DETAIL)
     _, link_issues = prepare_pdf_resume(processed)

@@ -558,3 +558,30 @@ class TestUploadResume:
         assert "Could not extract text from the uploaded file" in resp.json()["detail"]
         mock_db.create_resume_atomic_master.assert_not_called()
         mock_parse_resume_to_json.assert_not_called()
+
+
+async def test_download_pdf_uses_structured_builder_content_when_unparsed_data_is_empty(
+    client: AsyncClient, sample_resume: dict[str, Any]
+) -> None:
+    resume = {
+        "resume_id": "builder-resume",
+        "content": json.dumps(sample_resume),
+        "content_type": "json",
+        "processed_data": None,
+        "template_settings": {},
+    }
+    with (
+        patch("app.routers.resumes.db", new_callable=AsyncMock) as mock_db,
+        patch(
+            "app.routers.resumes.render_resume_pdf",
+            new_callable=AsyncMock,
+            return_value=b"%PDF-1.4 test",
+        ) as render_pdf,
+    ):
+        mock_db.get_resume.return_value = resume
+        async with client:
+            response = await client.get("/api/v1/resumes/builder-resume/pdf")
+
+    assert response.status_code == 200, response.text
+    assert response.content.startswith(b"%PDF")
+    render_pdf.assert_awaited_once()

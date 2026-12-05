@@ -111,11 +111,7 @@ async def test_prepare_text_returns_queue_questions_without_saving_a_job(
         patch(
             "app.routers.resumes.analyze_heavy_offer",
             new_callable=AsyncMock,
-            return_value={
-                "clarifying_questions": [
-                    {"id": "q1", "keyword": "SAP", "question": "Have you used SAP?"}
-                ]
-            },
+            side_effect=AssertionError("queue preparation does not need an ATS plan"),
         ),
     ):
         async with AsyncClient(
@@ -213,6 +209,15 @@ async def test_confirmed_skill_is_saved_and_not_asked_again(
             )
             assert preview.status_code == 200, preview.text
             data = preview.json()["data"]
+            stored_preview = await db.get_preview(data["preview_id"])
+            assert stored_preview is not None
+            assert stored_preview["source_data"]["additional"]["technicalSkills"]
+            assert any(
+                str(skill).startswith(expected_label)
+                for skill in stored_preview["source_data"]["additional"][
+                    "technicalSkills"
+                ]
+            )
             confirmed = await client.post(
                 "/api/v1/resumes/improve/confirm",
                 json={

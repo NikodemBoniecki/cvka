@@ -951,7 +951,7 @@ export default function TailorPage() {
               withSelection={
                 tailorLength.maxPages != null || tailorLength.maxBulletsPerEntry != null
               }
-              withRewrite={selectedPromptId !== 'nudge'}
+              withRewrite={selectedPromptId !== 'nudge' && selectedPromptId !== 'heavy'}
             />
           )}
 

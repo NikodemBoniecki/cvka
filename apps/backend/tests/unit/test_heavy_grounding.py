@@ -1,10 +1,12 @@
 """Heavy tailoring keeps source facts even when the offer asks for more."""
 
 import copy
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from app.services.heavy_grounding import (
+    audit_heavy,
     clarification_questions,
     clean_headline,
     confirmed_answers,
@@ -17,6 +19,33 @@ from app.services.heavy_grounding import (
 )
 from app.services.pdf_metadata import prepare_pdf_resume
 from app.services.resume_preservation import finalize_ai_resume
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("role_title", ["", None, 42])
+async def test_offer_plan_allows_an_offer_without_a_role_title(
+    role_title: object,
+) -> None:
+    from app.services.heavy_grounding import analyze_heavy_offer
+
+    plan = {
+        "clean_role_title": role_title,
+        "verifiable_requirements": [],
+        "conceptual_and_transferable": [],
+        "semantic_bridges": [],
+        "professional_skill_terms": [],
+        "skills_to_drop": [],
+        "clarifying_questions": [],
+        "entry_budgets": [],
+    }
+    with patch(
+        "app.services.heavy_grounding.complete_json",
+        new_callable=AsyncMock,
+        return_value=plan,
+    ):
+        result = await analyze_heavy_offer(_source(), "Requirements: SQL", "en")
+
+    assert result["clean_role_title"] == ""
 
 
 def _source() -> dict:
@@ -307,6 +336,76 @@ def test_deterministic_audit_restores_immutable_entry_anchors(
     assert len(issues) >= 3
 
 
+def test_deterministic_audit_normalizes_null_sections_and_keeps_styles_aligned() -> (
+    None
+):
+    source = _source()
+    candidate = copy.deepcopy(source)
+    candidate["workExperience"][0]["description"] = ["Processed 999 orders", ""]
+    candidate["workExperience"][0]["descriptionStyles"] = ["plain", "bullet"]
+    candidate["additional"] = None
+    candidate["customSections"] = None
+
+    checked, issues = deterministic_audit(
+        source, candidate, [], "", {"verifiable_requirements": []}
+    )
+
+    entry = checked["workExperience"][0]
+    assert entry["description"] == source["workExperience"][0]["description"]
+    assert len(entry["descriptionStyles"]) == len(entry["description"])
+    assert (
+        checked["additional"]["technicalSkills"]
+        == source["additional"]["technicalSkills"]
+    )
+    assert checked["customSections"] == {}
+    assert issues
+
+
+def test_deterministic_audit_accepts_null_description_without_crashing() -> None:
+    source = _source()
+    candidate = copy.deepcopy(source)
+    candidate["workExperience"][0]["description"] = None
+    candidate["workExperience"][0]["descriptionStyles"] = None
+
+    checked, issues = deterministic_audit(
+        source, candidate, [], "", {"verifiable_requirements": []}
+    )
+
+    assert checked["workExperience"][0]["description"] == []
+    assert checked["workExperience"][0]["descriptionStyles"] == []
+    assert issues
+
+
+@pytest.mark.asyncio
+async def test_empty_critic_violations_return_cleaned_headline_and_dashes() -> None:
+    source = _source()
+    candidate = copy.deepcopy(source)
+    candidate["personalInfo"]["title"] = "Cloud Engineer (m/f/d)"
+    candidate["workExperience"][0]["description"] = [
+        "Handled service work — documented the result."
+    ]
+    with (
+        patch(
+            "app.services.heavy_grounding.complete_json",
+            new_callable=AsyncMock,
+            return_value={"violations": []},
+        ),
+        patch("app.services.heavy_grounding.get_llm_config", return_value=None),
+        patch("app.services.heavy_grounding.get_model_name", return_value="test"),
+        patch("app.services.heavy_grounding.get_safe_max_tokens", return_value=8192),
+    ):
+        checked, issues = await audit_heavy(
+            source,
+            candidate,
+            [],
+            {"clean_role_title": "Cloud Engineer", "verifiable_requirements": []},
+        )
+
+    assert checked["personalInfo"]["title"] == "Cloud Engineer"
+    assert "—" not in checked["workExperience"][0]["description"][0]
+    assert issues
+
+
 async def test_critic_approved_synthesis_and_em_dash_cleanup(
     sample_resume: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -349,7 +448,11 @@ async def test_critic_approved_synthesis_and_em_dash_cleanup(
     assert "Team coordination" in checked["additional"]["technicalSkills"]
     assert "Git" in checked["additional"]["technicalSkills"]
     assert "—" not in checked["workExperience"][0]["description"][0]
-    assert violations == ["Removed an unrelated unsupported claim"]
+    assert violations == [
+        "Removed an unrelated unsupported claim",
+        "personalInfo.title: normalized headline",
+        "workExperience[1].description[0]: normalized dash punctuation",
+    ]
 
 
 def test_answer_about_studies_cannot_be_assigned_to_service_job() -> None:
@@ -402,7 +505,7 @@ def test_confirmed_q_answer_and_global_skill_preserve_grounded_rewrite() -> None
         checked["workExperience"][0]["description"]
         == candidate["workExperience"][0]["description"]
     )
-    assert not issues
+    assert issues == ["personalInfo.title: normalized headline"]
 
 
 def test_custom_item_experience_is_in_fact_base_and_audited() -> None:
@@ -552,7 +655,7 @@ def test_critic_vetted_transferable_skill_does_not_need_literal_source_words() -
         critic_approved_skills={"Problem solving"},
     )
     assert "Problem solving" in checked["additional"]["technicalSkills"]
-    assert issues == []
+    assert issues == ["personalInfo.title: normalized headline"]
 
 
 async def test_offer_plan_keeps_only_bridges_with_literal_cv_evidence(

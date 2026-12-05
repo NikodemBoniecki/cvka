@@ -496,8 +496,7 @@ async def analyze_heavy_offer(
         for index, row in enumerate(eligible_questions[:4])
     ]
     role_title = raw.get("clean_role_title")
-    if not isinstance(role_title, str) or not role_title.strip():
-        raise ValueError("Heavy ATS plan omitted the target role")
+    clean_role_title = role_title.strip() if isinstance(role_title, str) else ""
     valid_entries = {
         (section, str(entry.get("id")))
         for section, section_entries in _entry_sections(source)
@@ -528,7 +527,7 @@ async def analyze_heavy_offer(
             }
             else "mid_level"
         ),
-        "clean_role_title": role_title.strip(),
+        "clean_role_title": clean_role_title,
         "ats_score_terms": list(canonical_terms.values()),
         "verifiable_requirements": hard,
         "conceptual_and_transferable": conceptual,
@@ -694,6 +693,17 @@ def deterministic_audit(
     """Fail closed on unsupported named terms and invalid skills."""
     result = copy.deepcopy(candidate)
     issues: list[str] = []
+    for key in ("additional", "customSections", "personalInfo"):
+        if key in result and not isinstance(result[key], dict):
+            issues.append(f"{key}: normalized invalid section")
+            source_value = source.get(key)
+            result[key] = copy.deepcopy(
+                source_value if isinstance(source_value, dict) else {}
+            )
+        elif key not in result and isinstance(source.get(key), dict):
+            if source[key]:
+                issues.append(f"{key}: restored missing section")
+            result[key] = copy.deepcopy(source[key])
     approved_answers = confirmed_answers(answers)
     approved_source = " ".join(_source_texts(source))
     approved_global = " ".join(_source_texts(source) + _source_texts(approved_answers))
@@ -790,9 +800,27 @@ def deterministic_audit(
                     )
                 )
             )
-            rows = entry.get("description", [])
+            raw_rows = entry.get("description")
+            rows = raw_rows if isinstance(raw_rows, list) else []
+            if not isinstance(raw_rows, list):
+                issues.append(
+                    f"{section}[{entry.get('id')}].description: normalized invalid rows"
+                )
+            styles = entry.get("descriptionStyles")
+            has_aligned_styles = isinstance(styles, list) and len(styles) == len(rows)
+            if "descriptionStyles" in entry and not has_aligned_styles:
+                issues.append(
+                    f"{section}[{entry.get('id')}].descriptionStyles: normalized style count"
+                )
+            kept_rows: list[str] = []
+            kept_styles: list[str] = []
             for index, row in enumerate(rows):
                 if not isinstance(row, str):
+                    issues.append(
+                        f"{section}[{entry.get('id')}].description[{index}]: invalid row"
+                    )
+                    continue
+                if not row.strip():
                     continue
                 novel_numbers = (
                     set(re.findall(r"\d+(?:[.,]\d+)?%?", row)) - source_numbers
@@ -805,44 +833,65 @@ def deterministic_audit(
                     rows[index] = (
                         originals_rows[index] if index < len(originals_rows) else ""
                     )
-                    continue
-                unsupported = [
-                    term
-                    for term in hard
-                    if keyword_in_text(term, row)
-                    and not skill_phrase_matches(term, approved_entry)
-                    and (
-                        term.casefold() in basic_labels
-                        or not skill_phrase_matches(term, approved_source)
-                    )
-                ]
-                if unsupported:
-                    issues.append(
-                        f"{section}[{entry.get('id')}].description[{index}]: {', '.join(unsupported)}"
-                    )
-                    cleaned = row
-                    for term in unsupported:
-                        cleaned = re.sub(
-                            rf"(?<!\w){re.escape(term)}(?!\w)", "", cleaned, flags=re.I
+                    row = rows[index]
+                else:
+                    unsupported = [
+                        term
+                        for term in hard
+                        if keyword_in_text(term, row)
+                        and not skill_phrase_matches(term, approved_entry)
+                        and (
+                            term.casefold() in basic_labels
+                            or not skill_phrase_matches(term, approved_source)
                         )
-                    cleaned = re.sub(r"\s+", " ", cleaned)
-                    cleaned = re.sub(r"\s+([,.;:])", r"\1", cleaned).strip(" ,;:-")
-                    originals_rows = original.get("description") or []
-                    fallback = (
-                        originals_rows[index] if index < len(originals_rows) else ""
+                    ]
+                    if unsupported:
+                        issues.append(
+                            f"{section}[{entry.get('id')}].description[{index}]: {', '.join(unsupported)}"
+                        )
+                        cleaned = row
+                        for term in unsupported:
+                            cleaned = re.sub(
+                                rf"(?<!\w){re.escape(term)}(?!\w)",
+                                "",
+                                cleaned,
+                                flags=re.I,
+                            )
+                        cleaned = re.sub(r"\s+", " ", cleaned)
+                        cleaned = re.sub(r"\s+([,.;:])", r"\1", cleaned).strip(" ,;:-")
+                        originals_rows = original.get("description") or []
+                        fallback = (
+                            originals_rows[index] if index < len(originals_rows) else ""
+                        )
+                        source_words = set(re.findall(r"\w{4,}", fallback.casefold()))
+                        cleaned_words = set(re.findall(r"\w{4,}", cleaned.casefold()))
+                        supported_overlap = len(source_words & cleaned_words) / max(
+                            len(cleaned_words), 1
+                        )
+                        row = (
+                            cleaned
+                            if cleaned and cleaned != row and supported_overlap >= 0.3
+                            else fallback
+                            if fallback not in rows
+                            else ""
+                        )
+                if not row.strip():
+                    continue
+                kept_rows.append(row)
+                if "descriptionStyles" in entry:
+                    style = (
+                        styles[index]
+                        if has_aligned_styles
+                        else styles[index]
+                        if isinstance(styles, list) and index < len(styles)
+                        else "bullet"
                     )
-                    source_words = set(re.findall(r"\w{4,}", fallback.casefold()))
-                    cleaned_words = set(re.findall(r"\w{4,}", cleaned.casefold()))
-                    supported_overlap = len(source_words & cleaned_words) / max(
-                        len(cleaned_words), 1
+                    kept_styles.append(
+                        style if style in {"bullet", "plain"} else "bullet"
                     )
-                    if cleaned and cleaned != row and supported_overlap >= 0.3:
-                        rows[index] = cleaned
-                    else:
-                        rows[index] = fallback if fallback not in rows else ""
-            entry["description"] = [
-                row for row in rows if isinstance(row, str) and row.strip()
-            ]
+            entry["description"] = kept_rows
+            if "descriptionStyles" in entry:
+                entry["descriptionStyles"] = kept_styles
         present_ids = {
             entry.get("id") for entry in candidate_entries if isinstance(entry, dict)
         }
@@ -906,24 +955,57 @@ def deterministic_audit(
         issues.append(f"excess skill tags: {len(unique_skills) - 20}")
     additional["technicalSkills"] = unique_skills[:20]
     info = result.setdefault("personalInfo", {})
-    original_title = source.get("personalInfo", {}).get("title", "")
+    original_info = source.get("personalInfo")
+    original_title = (
+        original_info.get("title", "") if isinstance(original_info, dict) else ""
+    )
+    previous_title = str(info.get("title") or "")
     if plan and offer_role:
-        current = str(info.get("title") or "").strip()
-        role_prefix = current[: len(offer_role)]
-        trailing = current[len(offer_role) :].strip()
+        cleaned_offer = clean_headline(offer_role, offer_role, "")
+        current = clean_headline(previous_title, str(original_title), "")
+        role_prefix = current[: len(cleaned_offer)]
+        trailing = current[len(cleaned_offer) :].strip()
         info["title"] = (
-            offer_role
-            if role_prefix.casefold() == offer_role.casefold()
-            and trailing.startswith("(")
+            cleaned_offer
+            if current.casefold() == cleaned_offer.casefold()
+            or (
+                role_prefix.casefold() == cleaned_offer.casefold()
+                and trailing.startswith("(")
+            )
             else current
-            if keyword_in_text(offer_role, current)
-            else offer_role
+            if keyword_in_text(cleaned_offer, current)
+            else cleaned_offer
         )
     else:
-        info["title"] = clean_headline(
-            str(info.get("title") or ""), str(original_title), offer_role
-        )
+        info["title"] = clean_headline(previous_title, str(original_title), offer_role)
+    if info["title"] != previous_title:
+        issues.append("personalInfo.title: normalized headline")
     return result, issues
+
+
+def scrub_heavy_description_dashes(
+    resume: dict[str, Any],
+) -> tuple[dict[str, Any], list[str]]:
+    """Remove em/en dashes from Heavy experience and project descriptions."""
+    checked = copy.deepcopy(resume)
+    issues: list[str] = []
+    for section, entries in _entry_sections(checked):
+        for entry in entries:
+            rows = entry.get("description")
+            if not isinstance(rows, list):
+                continue
+            for index, row in enumerate(rows):
+                if not isinstance(row, str):
+                    continue
+                cleaned = re.sub(
+                    r"(?<!\d)–|–(?!\d)", ", ", scrub_em_dashes(row)
+                ).replace("–", "-")
+                if cleaned != row:
+                    rows[index] = cleaned
+                    issues.append(
+                        f"{section}[{entry.get('id')}].description[{index}]: normalized dash punctuation"
+                    )
+    return checked, issues
 
 
 async def audit_heavy(
@@ -964,7 +1046,9 @@ async def audit_heavy(
                 if isinstance(skill, str)
             },
         )
-        return (code_checked, code_issues) if code_issues else (candidate, [])
+        code_checked, dash_issues = scrub_heavy_description_dashes(code_checked)
+        issues = [*code_issues, *dash_issues]
+        return (code_checked, issues) if issues else (candidate, [])
     if not isinstance(raw, dict) or not isinstance(raw.get("resume"), dict):
         raise ValueError("Heavy factual audit did not return a resume")
     checked = validate_heavy_resume(raw["resume"], candidate)
@@ -993,15 +1077,5 @@ async def audit_heavy(
             if isinstance(skill, str)
         },
     )
-    for _, entries in _entry_sections(checked):
-        for entry in entries:
-            if isinstance(entry.get("description"), list):
-                entry["description"] = [
-                    re.sub(r"(?<!\d)–|–(?!\d)", ", ", scrub_em_dashes(row)).replace(
-                        "–", "-"
-                    )
-                    if isinstance(row, str)
-                    else row
-                    for row in entry["description"]
-                ]
-    return checked, [*violations, *code_issues]
+    checked, dash_issues = scrub_heavy_description_dashes(checked)
+    return checked, [*violations, *code_issues, *dash_issues]

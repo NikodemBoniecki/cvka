@@ -7,8 +7,8 @@ import pytest
 
 from app.services.ats import (
     WEIGHTS,
-    _compute_skills_coverage,
     _compute_category_coverage,
+    _compute_skills_coverage,
     compute_ats_score,
     compute_date_consistency,
     compute_section_completeness,
@@ -67,6 +67,27 @@ def test_alternative_industry_requirement_counts_either_branch() -> None:
     assert _compute_skills_coverage(resume, job) == 25.0
     resume["summary"] = "Completed retail projects."
     assert _compute_skills_coverage(resume, job) == 0.0
+
+
+def test_skills_coverage_ignores_null_lists_and_duplicate_terms() -> None:
+    resume = _resume(additional={"technicalSkills": ["SQL"]})
+
+    assert (
+        _compute_skills_coverage(
+            resume, {"required_skills": None, "preferred_skills": None}
+        )
+        == 0.0
+    )
+    assert (
+        _compute_skills_coverage(
+            resume,
+            {
+                "required_skills": ["SQL", None, "sql"],
+                "preferred_skills": [" SQL ", "AWS", "AWS"],
+            },
+        )
+        == 50.0
+    )
 
 
 class TestTitleMatch:
