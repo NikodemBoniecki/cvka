@@ -2,5 +2,6 @@
 # Keep the data created by the public 3310 instance when switching deployments.
 volumes:
   resume-data:
+    driver: !reset null
     external: true
     name: cvka-anonymous_resume-data
