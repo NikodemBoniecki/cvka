@@ -38,8 +38,10 @@
   "home": {
     "brandLine1": "CV",
     "brandLine2": "KA",
-    "docs": "Documentação",
-    "launchApp": "Abrir App"
+    "loginTitle": "Entrar",
+    "googleLogin": "Entrar com Google",
+    "linkedinLogin": "Entrar com LinkedIn",
+    "loginError": "Não foi possível entrar. Tente novamente."
   },
   "community": {
     "repository": "CVKA on GitHub",
@@ -61,6 +63,7 @@
     "builder": "Criar Currículo",
     "tailor": "Personalizar Currículo",
     "settings": "Configurações",
+    "signOut": "Sair",
     "backToDashboard": "Voltar ao Painel",
     "goToSettings": "Ir para Configurações",
     "applicationTracker": "Acompanhamento de candidaturas",
@@ -739,7 +742,8 @@
         "page_count": {
           "title": "Tamanho",
           "pass": "{pages} página(s).",
-          "warn": "{pages} páginas. Considere reduzir para duas páginas ou menos."
+          "warn": "{pages} páginas. Considere reduzir para duas páginas ou menos.",
+          "truncated": "Verificamos apenas as primeiras 10 páginas. As páginas seguintes não entram neste resultado."
         },
         "contact_info": {
           "title": "Dados de contato",
@@ -1000,13 +1004,32 @@
     },
     "writingScore": {
       "title": "Escrita",
-      "scoreNote": "Pontuado por regras fixas, então o número é o mesmo com qualquer provedor de IA.",
+      "scoreNote": "A análise automática avalia o texto. “Melhorar escrita” também inclui as observações do revisor de IA na pontuação.",
       "beforeAfter": "antes {before}",
       "rewritten": "{count} linhas reescritas",
-      "rejected": "{count} reescritas descartadas porque mudavam um fato",
+      "rejected": "{count} alterações sugeridas não foram aplicadas",
       "noFindings": "Nenhum problema de escrita encontrado.",
       "findingsTitle": "Linhas para revisar",
       "notesTitle": "Notas do revisor",
+      "jobKeywordCoverage": {
+        "title": "Correspondência de palavras-chave",
+        "summary": "{matched} de {total} palavras-chave da vaga aparecem no currículo.",
+        "missing": "Não encontradas"
+      },
+      "dimensions": {
+        "style": "Estilo e verbos de ação",
+        "specificity": "Detalhes concretos",
+        "concision": "Concisão"
+      },
+      "rejectionReasons": {
+        "invalid_change": "A edição era inválida.",
+        "not_targeted": "A edição estava fora das linhas analisadas.",
+        "duplicate": "A IA sugeriu várias edições para uma linha.",
+        "invalid_text": "O texto sugerido estava vazio ou não foi encontrado.",
+        "fact_check": "A edição alterava ou removia um número, nome, ferramenta ou habilidade.",
+        "hard_rule": "A edição criaria um problema grave de escrita.",
+        "apply_refused": "Não foi possível aplicar a edição com segurança."
+      },
       "severity": {
         "hard": "Corrigir",
         "soft": "Considerar"
@@ -1019,7 +1042,10 @@
         "ai_phrase": "Frase feita",
         "repeated_opener": "Início repetido",
         "long_bullet": "Linha longa",
-        "no_metric": "Sem número"
+        "no_metric": "Sem número",
+        "summary_length": "Tamanho do resumo (25–75 palavras)",
+        "summary_sentences": "Frases do resumo (2–4)",
+        "mixed_voice": "Estilo gramatical inconsistente"
       }
     },
     "forceKeywords": {
@@ -1110,6 +1136,7 @@
     },
     "llmConfiguration": {
       "selectedProvider": "SELECIONADO: {provider}",
+      "sharedManaged": "O provedor e o modelo são gerenciados pelo operador.",
       "chatgptName": "Plano do ChatGPT (Sign in with ChatGPT)",
       "chatgptShortName": "Plano ChatGPT",
       "modelLabel": "Modelo",

@@ -1,81 +1,62 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Hero from '@/components/home/hero';
+import { apiFetch } from '@/lib/api/client';
+
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
 
 vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t: (key: string) => key }) }));
+vi.mock('@/lib/api/client', () => ({ apiFetch: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
-const css = fs.readFileSync(
-  path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../app/(default)/css/globals.css'),
-  'utf8'
-);
+const response = (body: unknown, ok = true) => ({ ok, json: async () => body }) as Response;
 
-describe('Hero entrance', () => {
-  it('staggers the heading and the CTA row, and nothing finer', () => {
+describe('Login screen', () => {
+  beforeEach(() => {
+    router.replace.mockClear();
+    vi.mocked(apiFetch).mockImplementation(async (endpoint) =>
+      endpoint.endsWith('/auth/providers')
+        ? response({ auth_required: true, google: true, linkedin: true })
+        : response({}, false)
+    );
+  });
+
+  it('shows only the Google and LinkedIn sign-in actions', async () => {
     render(<Hero />);
-    const links = screen.getAllByRole('link');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('hero-enter');
-    expect(links[0].parentElement).toHaveClass('hero-enter', 'hero-enter-delay-2');
-    for (const link of links) expect(link.className).not.toContain('hero-enter');
+
+    expect(screen.getByRole('heading', { name: 'home.loginTitle' })).toBeInTheDocument();
+    const google = await screen.findByRole('button', { name: 'home.googleLogin' });
+    const linkedin = screen.getByRole('button', { name: 'home.linkedinLogin' });
+    await waitFor(() => {
+      expect(google).toBeEnabled();
+      expect(linkedin).toBeEnabled();
+    });
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(screen.getByRole('img', { name: '221Studio' })).toBeInTheDocument();
   });
 
-  it('links the Docs button to the docs section in a new tab', () => {
+  it('keeps provider actions unavailable until the server confirms configuration', async () => {
+    vi.mocked(apiFetch).mockImplementation(async (endpoint) =>
+      endpoint.endsWith('/auth/providers')
+        ? response({ auth_required: true, google: false, linkedin: false })
+        : response({}, false)
+    );
+
     render(<Hero />);
-    const docs = screen.getByRole('link', { name: 'home.docs' });
-    expect(docs).toHaveAttribute(
-      'href',
-      'https://github.com/NikodemBoniecki/cvka/blob/main/SETUP.md'
-    );
-    expect(docs).toHaveAttribute('target', '_blank');
-    expect(docs).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(await screen.findByRole('button', { name: 'home.googleLogin' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'home.linkedinLogin' })).toBeDisabled();
   });
 
-  it('adds a quiet row of community links under the buttons, with Launch App still the only primary', () => {
+  it('opens the local app directly when account login is disabled', async () => {
+    vi.mocked(apiFetch).mockImplementation(async (endpoint) =>
+      endpoint.endsWith('/auth/providers')
+        ? response({ auth_required: false, google: false, linkedin: false })
+        : response({}, false)
+    );
+
     render(<Hero />);
-    const launch = screen.getByRole('link', { name: 'home.launchApp' });
-    const follow = screen.getByRole('link', { name: 'community.repository' });
-    expect(follow).toHaveAttribute('href', 'https://github.com/NikodemBoniecki/cvka');
-    expect(screen.getByRole('link', { name: 'community.studio' })).toHaveAttribute(
-      'href',
-      'https://221studio.pl/'
-    );
-    // The row follows the button row, and its links are quiet text (steel, not a button fill).
-    expect(launch.parentElement!.compareDocumentPosition(follow)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
-    );
-    expect(follow).toHaveClass('text-steel');
-    expect(launch).toHaveClass('bg-primary');
-    expect(follow).not.toHaveClass('bg-primary');
-  });
 
-  it('sits on a plain Canvas background', () => {
-    const { container } = render(<Hero />);
-    expect(container.firstChild).toHaveClass('relative', 'isolate', 'bg-canvas');
-    expect(container.firstChild).not.toHaveClass('bg-blueprint');
-    expect(container.querySelector('canvas')).toBeNull();
-  });
-
-  it('keeps the xl shadow, which only the home hero frame carries', () => {
-    const { container } = render(<Hero />);
-    const frame = container.querySelector('.shadow-sw-xl');
-    expect(frame).not.toBeNull();
-    expect(frame!.className).not.toMatch(/shadow-sw-(?:nested|default|lg)/);
-  });
-
-  it('defines the one-shot expo keyframes in CSS and switches them off for reduced motion', () => {
-    expect(css).toMatch(
-      /\.hero-enter\s*\{\s*animation:\s*hero-enter 300ms cubic-bezier\(0\.16, 1, 0\.3, 1\) both;/
-    );
-    expect(css).toMatch(/\.hero-enter-delay-2\s*\{\s*animation-delay:\s*120ms;/);
-    expect(css).not.toContain('hero-enter-delay-1');
-    expect(css).toMatch(
-      /prefers-reduced-motion: reduce\)\s*\{\s*\.hero-enter\s*\{\s*animation:\s*none;/
-    );
-  });
-
-  it('no longer pulls in tw-animate-css', () => {
-    expect(css).not.toContain('tw-animate-css');
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/dashboard'));
   });
 });

@@ -381,6 +381,14 @@ def score(checks: list[Check], categories: set[str]) -> int:
     for check in checks:
         if check.category not in categories or check.status == "pass":
             continue
+        # These are advisory signals, not parseability problems. Keep their
+        # warnings visible, but do not lower the score for a decorative image
+        # or a longer CV. A document beyond the parser's page budget still costs
+        # points because the result is genuinely incomplete.
+        if check.id == "images" or (
+            check.id == "page_count" and not check.params.get("truncated", False)
+        ):
+            continue
         penalty = PENALTY[check.severity]
         total -= penalty if check.status == "fail" else penalty / 2
     return max(0, min(100, round(total)))

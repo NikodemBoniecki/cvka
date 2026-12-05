@@ -30,6 +30,8 @@ from playwright.async_api import (
     TimeoutError as PlaywrightTimeoutError,
 )
 
+from app.tenancy import current_session_cookie, current_tenant_id, unscoped_tenant_id
+
 logger = logging.getLogger(__name__)
 
 _T = TypeVar("_T")
@@ -620,6 +622,7 @@ async def _render_with_browser(
     pdf_margins: dict,
     work_deadline: float | None = None,
     total_deadline: float | None = None,
+    session_cookie: str | None = None,
 ) -> bytes:
     if work_deadline is None or total_deadline is None:
         work_deadline, total_deadline = _render_deadlines()
@@ -629,6 +632,25 @@ async def _render_with_browser(
     )
     render_error: BaseException | None = None
     try:
+        if session_cookie:
+            parsed_url = urlsplit(url)
+            cookie_origin = f"{parsed_url.scheme}://{parsed_url.netloc}"
+            await _await_before_deadline(
+                page.context.add_cookies(
+                    [
+                        {
+                            "name": "cvka_session",
+                            "value": session_cookie,
+                            "url": cookie_origin,
+                            "httpOnly": True,
+                            "secure": parsed_url.scheme == "https",
+                            "sameSite": "Lax",
+                        }
+                    ]
+                ),
+                work_deadline,
+                "session cookie",
+            )
         await _await_before_deadline(
             page.route("**/*", _same_origin_only(url, page, work_deadline)),
             work_deadline,
@@ -706,6 +728,7 @@ def _render_resume_pdf_sync(
     pdf_format: str,
     pdf_margins: dict,
     monotonic_deadline: float,
+    session_cookie: str | None = None,
 ) -> bytes:
     async def _run() -> bytes:
         remaining = max(0.0, monotonic_deadline - time.monotonic())
@@ -728,6 +751,7 @@ def _render_resume_pdf_sync(
                 pdf_margins,
                 work_deadline,
                 total_deadline,
+                **({"session_cookie": session_cookie} if session_cookie else {}),
             )
         finally:
             if browser is not None:
@@ -747,21 +771,16 @@ async def _render_resume_pdf_in_thread(
     pdf_format: str,
     pdf_margins: dict,
     total_deadline: float,
+    session_cookie: str | None = None,
 ) -> asyncio.Task[bytes]:
     """Start a fallback worker whose lifetime can outlast its awaiting request."""
     monotonic_deadline = time.monotonic() + max(
         0.0, total_deadline - asyncio.get_running_loop().time()
     )
-    return asyncio.create_task(
-        asyncio.to_thread(
-            _render_resume_pdf_sync,
-            url,
-            selector,
-            pdf_format,
-            pdf_margins,
-            monotonic_deadline,
-        )
-    )
+    args = (url, selector, pdf_format, pdf_margins, monotonic_deadline)
+    if session_cookie:
+        args = (*args, session_cookie)
+    return asyncio.create_task(asyncio.to_thread(_render_resume_pdf_sync, *args))
 
 
 def _raise_playwright_error(error: PlaywrightError, url: str) -> NoReturn:
@@ -1076,6 +1095,7 @@ async def _render_on_shared_browser(
     pdf_margins: dict,
     work_deadline: float,
     total_deadline: float,
+    session_cookie: str | None = None,
 ) -> bytes:
     """Render once, retrying only when the owned browser disconnected."""
     try:
@@ -1092,6 +1112,9 @@ async def _render_on_shared_browser(
                         pdf_margins,
                         work_deadline,
                         total_deadline,
+                        **(
+                            {"session_cookie": session_cookie} if session_cookie else {}
+                        ),
                     )
                 finally:
                     _release_browser_user(browser, users)
@@ -1113,6 +1136,7 @@ async def render_resume_pdf(
     page_size: str = "A4",
     selector: str = f".resume-print, {PRINT_ERROR_SELECTOR}",
     margins: Optional[dict] = None,
+    session_cookie: str | None = None,
 ) -> bytes:
     """Render a URL to PDF bytes.
 
@@ -1135,6 +1159,16 @@ async def render_resume_pdf(
     release_slot = True
     work_deadline, total_deadline = _render_deadlines()
     try:
+        session_cookie = session_cookie or current_session_cookie()
+        tenant_id = current_tenant_id()
+        if (
+            session_cookie is None
+            and tenant_id is not None
+            and tenant_id != unscoped_tenant_id()
+        ):
+            from app.routers.auth import create_internal_render_session
+
+            session_cookie = await create_internal_render_session(tenant_id)
         subprocess_supported = True
         if not _browser_is_connected(_browser):
             with _subprocess_lock:
@@ -1151,6 +1185,7 @@ async def render_resume_pdf(
                     pdf_margins,
                     work_deadline,
                     total_deadline,
+                    **({"session_cookie": session_cookie} if session_cookie else {}),
                 )
             except NotImplementedError:
                 with _subprocess_lock:
@@ -1159,7 +1194,12 @@ async def render_resume_pdf(
 
         if not subprocess_supported:
             worker = await _render_resume_pdf_in_thread(
-                url, selector, pdf_format, pdf_margins, total_deadline
+                url,
+                selector,
+                pdf_format,
+                pdf_margins,
+                total_deadline,
+                **({"session_cookie": session_cookie} if session_cookie else {}),
             )
             try:
                 return await _await_before_deadline(

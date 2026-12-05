@@ -3,12 +3,15 @@
 import asyncio
 import copy
 import io
+import zipfile
+import zlib
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from docx import Document
 from httpx import ASGITransport, AsyncClient, Response
+from PIL import Image
 
 from app.database import Database
 from app.main import app
@@ -21,24 +24,40 @@ def client() -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
 
 
-def _docx_bytes(text: str) -> bytes:
+def _docx_bytes(text: str, include_photo: bool = False) -> bytes:
     document = Document()
+    if include_photo:
+        portrait = io.BytesIO()
+        Image.new("RGB", (320, 400), color=(230, 80, 40)).save(portrait, format="JPEG")
+        document.add_picture(io.BytesIO(portrait.getvalue()))
     document.add_paragraph(text)
     stream = io.BytesIO()
     document.save(stream)
     return stream.getvalue()
 
 
-def _pdf_bytes(text: str = "") -> bytes:
+def _pdf_bytes(
+    text: str = "",
+    image_bytes: bytes | None = None,
+    photo_format: str = "JPEG",
+) -> bytes:
     """Build a small structurally valid one-page PDF without external tools."""
     escaped = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-    content = f"BT /F1 12 Tf 72 720 Td ({escaped}) Tj ET".encode() if text else b""
+    commands = []
+    if text:
+        commands.append(f"BT /F1 12 Tf 72 720 Td ({escaped}) Tj ET")
+    if image_bytes:
+        commands.append("q 100 0 0 125 100 600 cm /Im1 Do Q")
+    content = "\n".join(commands).encode()
+    resources = b"/Font << /F1 4 0 R >>"
+    if image_bytes:
+        resources += b" /XObject << /Im1 6 0 R >>"
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         (
             b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-            b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>"
+            b"/Resources << " + resources + b" >> /Contents 5 0 R >>"
         ),
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
         b"<< /Length "
@@ -47,6 +66,23 @@ def _pdf_bytes(text: str = "") -> bytes:
         + content
         + b"\nendstream",
     ]
+    if image_bytes:
+        if photo_format == "PNG":
+            photo = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+            image_bytes = zlib.compress(photo.tobytes())
+            image_filter = b"/FlateDecode"
+        else:
+            image_filter = b"/DCTDecode"
+        objects.append(
+            b"<< /Type /XObject /Subtype /Image /Width 320 /Height 400 "
+            b"/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter "
+            + image_filter
+            + b" /Length "
+            + str(len(image_bytes)).encode()
+            + b" >>\nstream\n"
+            + image_bytes
+            + b"\nendstream"
+        )
     pdf = bytearray(b"%PDF-1.4\n")
     offsets = [0]
     for number, body in enumerate(objects, start=1):
@@ -66,6 +102,32 @@ def _pdf_bytes(text: str = "") -> bytes:
         ).encode()
     )
     return bytes(pdf)
+
+
+def _docx_bytes_with_photo(text: str, image_bytes: bytes) -> bytes:
+    document = Document()
+    document.add_picture(io.BytesIO(image_bytes))
+    document.add_paragraph(text)
+    stream = io.BytesIO()
+    document.save(stream)
+    return stream.getvalue()
+
+
+def _docx_bytes_with_webp_photo(text: str, image_bytes: bytes) -> bytes:
+    """Store a WebP portrait in DOCX media so extraction exercises Pillow WebP."""
+    jpeg_stream = io.BytesIO()
+    Image.new("RGB", (320, 400), color=(200, 30, 180)).save(jpeg_stream, format="JPEG")
+    source = zipfile.ZipFile(
+        io.BytesIO(_docx_bytes_with_photo(text, jpeg_stream.getvalue()))
+    )
+    output = io.BytesIO()
+    with source, zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+        for member in source.infolist():
+            contents = source.read(member.filename)
+            if member.filename.startswith("word/media/"):
+                contents = image_bytes
+            archive.writestr(member, contents)
+    return output.getvalue()
 
 
 async def _retry(resume_id: str) -> Response:
@@ -226,7 +288,7 @@ async def test_upload_refuses_legacy_doc_with_a_clear_message(
 async def test_upload_accepts_valid_docx_container(
     client: AsyncClient, isolated_db: Database, sample_resume: dict[str, object]
 ) -> None:
-    """A valid DOCX reaches structured parsing and persists a ready resume."""
+    """A DOCX portrait is retained in the new resume's template settings."""
     with patch(
         "app.routers.resumes.parse_resume_to_json",
         new_callable=AsyncMock,
@@ -238,16 +300,28 @@ async def test_upload_accepts_valid_docx_container(
                 files={
                     "file": (
                         "resume.docx",
-                        _docx_bytes("Ada Lovelace, Python engineer"),
+                        _docx_bytes(
+                            "Ada Lovelace, Python engineer", include_photo=True
+                        ),
                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     )
                 },
+            )
+            loaded = await client.get(
+                "/api/v1/resumes", params={"resume_id": response.json()["resume_id"]}
             )
 
     assert response.status_code == 200
     assert response.json()["processing_status"] == "ready"
     parse_json.assert_awaited_once()
-    assert len(await isolated_db.list_resumes()) == 1
+    stored = (await isolated_db.list_resumes())[0]
+    photo = stored["template_settings"]["photo"]
+    assert photo["dataUrl"].startswith("data:image/webp;base64,")
+    assert photo["position"] == "right"
+    assert (
+        loaded.json()["data"]["template_settings"]["photo"]["dataUrl"]
+        == photo["dataUrl"]
+    )
 
 
 async def test_upload_accepts_valid_pdf_container(
@@ -275,6 +349,127 @@ async def test_upload_accepts_valid_pdf_container(
     assert response.json()["processing_status"] == "ready"
     parse_json.assert_awaited_once()
     assert len(await isolated_db.list_resumes()) == 1
+
+
+async def test_upload_preserves_pdf_photo_in_template_settings(
+    client: AsyncClient, isolated_db: Database, sample_resume: dict[str, object]
+) -> None:
+    """The portrait from the first PDF page is carried into the resume builder."""
+    portrait = io.BytesIO()
+    Image.new("RGB", (320, 400), color=(230, 80, 40)).save(portrait, format="JPEG")
+    with patch(
+        "app.routers.resumes.parse_resume_to_json",
+        new_callable=AsyncMock,
+        return_value=sample_resume,
+    ):
+        async with client:
+            response = await client.post(
+                "/api/v1/resumes/upload",
+                files={
+                    "file": (
+                        "resume.pdf",
+                        _pdf_bytes(
+                            "Ada Lovelace, Python engineer", portrait.getvalue()
+                        ),
+                        "application/pdf",
+                    )
+                },
+            )
+            loaded = await client.get(
+                "/api/v1/resumes", params={"resume_id": response.json()["resume_id"]}
+            )
+
+    assert response.status_code == 200
+    stored = (await isolated_db.list_resumes())[0]
+    photo = stored["template_settings"]["photo"]
+    assert photo["dataUrl"].startswith("data:image/webp;base64,")
+    assert (
+        loaded.json()["data"]["template_settings"]["photo"]["dataUrl"]
+        == photo["dataUrl"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("case_id", "filename", "photo_format"),
+    [
+        ("PDF_JPEG", "sample.pdf", "JPEG"),
+        ("PDF_PNG", "sample.pdf", "PNG"),
+        ("DOCX_JPEG", "sample.docx", "JPEG"),
+        ("DOCX_PNG", "sample.docx", "PNG"),
+        ("DOCX_WEBP", "sample.docx", "WEBP"),
+    ],
+)
+async def test_synthetic_cvs_keep_all_text_and_photo_formats(
+    client: AsyncClient,
+    isolated_db: Database,
+    sample_resume: dict[str, object],
+    case_id: str,
+    filename: str,
+    photo_format: str,
+) -> None:
+    """Five representative source-image encodings survive full CV upload."""
+    lines = [f"{case_id}_TEXT_{index:03d}" for index in range(80)]
+    source_text = "Synthetic CV " + " ".join(lines) + f" {case_id}_TEXT_END"
+    portrait = Image.new("RGB", (320, 400), color=(26, 129, 212))
+    photo_buffer = io.BytesIO()
+    portrait.save(photo_buffer, format=photo_format)
+    source_photo = photo_buffer.getvalue()
+
+    if filename.endswith(".pdf"):
+        document = _pdf_bytes(
+            source_text,
+            source_photo,
+            photo_format=photo_format,
+        )
+        content_type = "application/pdf"
+    else:
+        document = (
+            _docx_bytes_with_webp_photo(source_text, source_photo)
+            if photo_format == "WEBP"
+            else _docx_bytes_with_photo(source_text, source_photo)
+        )
+        content_type = (
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
+
+    parsed_resume = copy.deepcopy(sample_resume)
+    parsed_resume["personalInfo"]["name"] = f"Synthetic {case_id}"
+    parsed_resume["summary"] = f"{case_id}_STRUCTURED_BEGIN {case_id}_STRUCTURED_END"
+    structured_bullets = [f"{case_id}_BULLET_{index:03d}" for index in range(80)]
+    parsed_resume["workExperience"][0]["description"] = structured_bullets
+
+    with patch(
+        "app.routers.resumes.parse_resume_to_json",
+        new_callable=AsyncMock,
+        return_value=parsed_resume,
+    ):
+        async with client:
+            uploaded = await client.post(
+                "/api/v1/resumes/upload",
+                files={"file": (filename, document, content_type)},
+            )
+
+    assert uploaded.status_code == 200, (case_id, uploaded.text)
+    assert uploaded.json()["processing_status"] == "ready"
+    stored = await isolated_db.get_resume(uploaded.json()["resume_id"])
+    assert stored is not None
+    extracted_text = stored["original_markdown"]
+    normalized_text = extracted_text.replace("\\_", "_")
+    assert all(marker in normalized_text for marker in lines), case_id
+    assert f"{case_id}_TEXT_END" in normalized_text
+    assert stored["processed_data"]["summary"].endswith(f"{case_id}_STRUCTURED_END")
+    assert stored["processed_data"]["workExperience"][0]["description"] == (
+        structured_bullets
+    )
+
+    photo_data_url = stored["template_settings"]["photo"]["dataUrl"]
+    assert photo_data_url.startswith("data:image/webp;base64,")
+    from base64 import b64decode
+
+    with Image.open(io.BytesIO(b64decode(photo_data_url.split(",", 1)[1]))) as saved:
+        assert saved.size == (320, 400)
+        pixel = saved.getpixel((160, 200))
+        assert pixel[2] > 170, (case_id, pixel)
 
 
 async def test_upload_rejects_valid_pdf_without_extractable_text(

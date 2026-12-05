@@ -176,6 +176,11 @@ class Settings(BaseSettings):
     log_level: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "INFO"
     capture_heavy_prompt_traces: bool = False
     frontend_base_url: str = "http://localhost:3000"
+    auth_enabled: bool = False
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+    linkedin_oauth_client_id: str = ""
+    linkedin_oauth_client_secret: str = ""
     # Remote ChatGPT sign-in uses a user-side SSH loopback tunnel to relay the
     # OAuth callback to this instance. Keep disabled unless the public app is
     # protected by an access gate (for example, Cloudflare Access).

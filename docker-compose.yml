@@ -29,6 +29,11 @@ services:
     environment:
       # domain in reverse proxy
       - FRONTEND_BASE_URL=${FRONTEND_BASE_URL:-http://localhost:3000}
+      - AUTH_ENABLED=${AUTH_ENABLED:-false}
+      - GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-}
+      - GOOGLE_OAUTH_CLIENT_SECRET=${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      - LINKEDIN_OAUTH_CLIENT_ID=${LINKEDIN_OAUTH_CLIENT_ID:-}
+      - LINKEDIN_OAUTH_CLIENT_SECRET=${LINKEDIN_OAUTH_CLIENT_SECRET:-}
       # Optional remote ChatGPT OAuth through a user-side SSH loopback tunnel.
       # Enable only when the app's public domain is access-controlled.
       - CHATGPT_REMOTE_LOGIN_ENABLED=${CHATGPT_REMOTE_LOGIN_ENABLED:-false}

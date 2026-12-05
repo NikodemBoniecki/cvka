@@ -23,8 +23,17 @@ const BAND_TEXT: Record<Band, string> = {
 /** Writing score from the code rules, the lines to fix and the AI reviewer's notes. */
 export function WritingScoreCard({ writing, resume }: WritingScoreCardProps) {
   const { t } = useTranslations();
-  const { score, before_score, findings, critic_notes, rewritten_paths, rejected_rewrites } =
-    writing;
+  const {
+    score,
+    before_score,
+    findings,
+    critic_notes,
+    rewritten_paths,
+    rejected_rewrites,
+    rejection_reasons = [],
+    score_dimensions,
+    keyword_coverage: keywordCoverage,
+  } = writing;
 
   const byPath = new Map<string, WritingFinding[]>();
   for (const finding of findings) {
@@ -73,6 +82,47 @@ export function WritingScoreCard({ writing, resume }: WritingScoreCardProps) {
         )}
       </div>
 
+      {score_dimensions && (
+        <dl className="grid grid-cols-3 gap-3 border-y border-line py-3">
+          {(['style', 'specificity', 'concision'] as const).map((dimension) => (
+            <div key={dimension}>
+              <dt className="font-mono text-xs uppercase text-ink-soft">
+                {t(`tailor.writingScore.dimensions.${dimension}`)}
+              </dt>
+              <dd className="mt-1 font-mono text-lg font-bold tabular-nums">
+                {score_dimensions[dimension] == null ? '—' : `${score_dimensions[dimension]}/100`}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {keywordCoverage && (
+        <section className="space-y-2 border border-line bg-paper p-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="font-mono text-xs font-bold uppercase text-ink-soft">
+              {t('tailor.writingScore.jobKeywordCoverage.title')}
+            </h3>
+            <span className="font-mono text-sm font-bold tabular-nums">
+              {keywordCoverage.score}/100
+            </span>
+          </div>
+          <p className="text-sm text-ink-soft">
+            {t('tailor.writingScore.jobKeywordCoverage.summary', {
+              matched: keywordCoverage.matched_keywords.length,
+              total:
+                keywordCoverage.matched_keywords.length + keywordCoverage.missing_keywords.length,
+            })}
+          </p>
+          {keywordCoverage.missing_keywords.length > 0 && (
+            <p className="text-sm text-ink-soft">
+              {t('tailor.writingScore.jobKeywordCoverage.missing')}:{' '}
+              {keywordCoverage.missing_keywords.join(', ')}
+            </p>
+          )}
+        </section>
+      )}
+
       {(rewritten_paths.length > 0 || rejected_rewrites > 0) && (
         <ul className="space-y-1 font-mono text-xs uppercase tracking-wider text-ink-soft">
           {rewritten_paths.length > 0 && (
@@ -81,6 +131,18 @@ export function WritingScoreCard({ writing, resume }: WritingScoreCardProps) {
           {rejected_rewrites > 0 && (
             <li>{t('tailor.writingScore.rejected', { count: rejected_rewrites })}</li>
           )}
+        </ul>
+      )}
+
+      {rejection_reasons.length > 0 && (
+        <ul className="space-y-2 border-l-2 border-warning pl-3 text-sm text-ink-soft">
+          {rejection_reasons.map((rejection, index) => (
+            <li key={`${rejection.path}-${rejection.reason}-${index}`}>
+              <span className="font-mono text-xs uppercase text-ink">{where(rejection.path)}</span>
+              {': '}
+              {t(`tailor.writingScore.rejectionReasons.${rejection.reason}`)}
+            </li>
+          ))}
         </ul>
       )}
 

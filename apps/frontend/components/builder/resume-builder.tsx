@@ -2187,6 +2187,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
               {activeTab === 'writing' && (
                 <WritingPanel
                   resumeData={resumeData}
+                  jobKeywords={jobKeywords}
                   onApply={(data) => {
                     handleUpdate(data);
                     setResumeFormKey((key) => key + 1);

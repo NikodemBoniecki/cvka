@@ -3,6 +3,8 @@ import { render } from '@testing-library/react';
 
 import PrintCoverLetterPage from '@/app/print/cover-letter/[id]/page';
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+
 describe('print cover letter page', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

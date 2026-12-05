@@ -143,6 +143,47 @@ async def test_critic_no_outcome_targets_a_line_the_rules_passed() -> None:
 
 
 @pytest.mark.asyncio
+async def test_identical_rewrite_is_not_marked_as_rewritten_and_keeps_critic_note() -> (
+    None
+):
+    note = "Say who uses the search page."
+    llm = _llm(
+        {
+            "bullets": [
+                {
+                    "path": "workExperience[0].description[1]",
+                    "no_outcome": True,
+                    "weak_opener": False,
+                    "note": note,
+                }
+            ]
+        },
+        {"changes": [_change("workExperience[0].description[1]", PLAIN, PLAIN)]},
+    )
+    with patch("app.services.writing_loop.complete_json", llm):
+        result = await run_writing_loop(_resume(), language="en")
+
+    assert result.report.rewritten_paths == []
+    assert result.report.critic_notes[0].note == note
+    assert result.data["workExperience"][0]["description"][1] == PLAIN
+
+
+@pytest.mark.asyncio
+async def test_rewrite_with_a_hard_rule_is_rejected_before_application() -> None:
+    rewrite = "Responsible for implementing 12 services with Kubernetes"
+    llm = _llm(
+        {"bullets": []},
+        {"changes": [_change("workExperience[0].description[0]", WEAK, rewrite)]},
+    )
+    with patch("app.services.writing_loop.complete_json", llm):
+        result = await run_writing_loop(_resume(), language="en")
+
+    assert result.data["workExperience"][0]["description"][0] == WEAK
+    assert result.report.rejection_reasons[0].reason == "hard_rule"
+    assert result.report.rewritten_paths == []
+
+
+@pytest.mark.asyncio
 async def test_rewrite_disabled_still_critiques() -> None:
     llm = _llm(
         {
@@ -239,3 +280,36 @@ async def test_a_rewrite_with_a_shifted_path_is_matched_by_its_original() -> Non
         PLAIN,
     ]
     assert result.report.rewritten_paths == ["workExperience[0].description[0]"]
+
+
+@pytest.mark.asyncio
+async def test_critic_no_outcome_is_visible_in_findings_and_lowers_score() -> None:
+    resume = {
+        "summary": "",
+        "workExperience": [
+            {
+                "title": "Engineer",
+                "company": "Acme",
+                "description": ["Delivered the search platform to 3 teams"],
+                "descriptionStyles": ["bullet"],
+            }
+        ],
+    }
+    llm = _llm(
+        {
+            "bullets": [
+                {
+                    "path": "workExperience[0].description[0]",
+                    "no_outcome": True,
+                    "weak_opener": False,
+                    "note": "Name who uses the platform.",
+                }
+            ]
+        }
+    )
+    with patch("app.services.writing_loop.complete_json", llm):
+        result = await run_writing_loop(resume, language="en", rewrite=False)
+
+    assert result.report.score == 92
+    assert any(f.rule == "no_outcome" for f in result.report.findings)
+    assert result.report.critic_notes[0].note == "Name who uses the platform."

@@ -24,7 +24,11 @@ from app.schemas.writing_report import WritingReport
 from app.services.progress import tracked_progress
 from app.services.resume_preservation import finalize_ai_resume
 from app.services.writing_loop import finalized_writing_report, run_writing_loop
-from app.services.writing_quality import iter_writing_units, writing_report
+from app.services.writing_quality import (
+    detect_resume_language,
+    iter_writing_units,
+    writing_report,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +47,9 @@ def _changes(before: dict[str, Any], after: dict[str, Any]) -> list[WritingChang
 @router.post("/check", response_model=WritingReport)
 async def check_writing_endpoint(request: WritingCheckRequest) -> WritingReport:
     """Score a resume's writing with the code rules (no AI call)."""
-    return writing_report(request.resume_data.model_dump(), get_content_language())
+    source = request.resume_data.model_dump()
+    language = detect_resume_language(source, get_content_language())
+    return writing_report(source, language, request.job_keywords)
 
 
 @router.post("/improve", response_model=WritingImproveResponse)
@@ -57,7 +63,7 @@ async def improve_writing_endpoint(
     """
     source = request.resume_data.model_dump()
     require_source_size(source)
-    language = get_content_language()
+    language = detect_resume_language(source, get_content_language())
     with tracked_progress(request.progress_id, "critique_writing") as progress:
         try:
             loop = await asyncio.wait_for(
@@ -82,8 +88,17 @@ async def improve_writing_endpoint(
     improved = ResumeData.model_validate(
         finalize_ai_resume(source, loop.data)
     ).model_dump()
+    writing = finalized_writing_report(loop.report, improved, language, source)
+    if request.job_keywords:
+        writing = writing.model_copy(
+            update={
+                "keyword_coverage": writing_report(
+                    improved, language, request.job_keywords
+                ).keyword_coverage
+            }
+        )
     return WritingImproveResponse(
         improved_data=ResumeData.model_validate(improved),
-        writing=finalized_writing_report(loop.report, improved, language, source),
+        writing=writing,
         changes=_changes(source, improved),
     )

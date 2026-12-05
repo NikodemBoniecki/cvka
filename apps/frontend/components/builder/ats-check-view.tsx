@@ -148,10 +148,12 @@ export function AtsCheckView({
                       {t(`builder.atsCheck.checks.${check.id}.title`)}
                     </p>
                     <p className="text-sm text-ink-soft">
-                      {t(
-                        `builder.atsCheck.checks.${check.id}.${check.status}`,
-                        formatParams(check)
-                      )}
+                      {check.id === 'page_count' && check.params.truncated === true
+                        ? t('builder.atsCheck.checks.page_count.truncated')
+                        : t(
+                            `builder.atsCheck.checks.${check.id}.${check.status}`,
+                            formatParams(check)
+                          )}
                     </p>
                     {check.id === 'multi_column' &&
                       check.status !== 'pass' &&

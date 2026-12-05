@@ -12,7 +12,15 @@ from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.schema import CreateColumn
 
-from app.models import Base, Improvement, QueueItem, Resume, TailoringPreview
+from app.models import (
+    Application,
+    Base,
+    Improvement,
+    Job,
+    QueueItem,
+    Resume,
+    TailoringPreview,
+)
 
 __all__ = [
     "Base",
@@ -122,6 +130,30 @@ def _init_postgres(engine: Engine, schema: str | None) -> None:
         _add_missing_column(conn, QueueItem.__table__.c.heavy_strength, schema)
         _add_missing_column(conn, QueueItem.__table__.c.heavy_answers, schema)
         _add_missing_column(conn, TailoringPreview.__table__.c.prompt_id, schema)
+        for model in (
+            Resume,
+            Job,
+            Improvement,
+            TailoringPreview,
+            Application,
+            QueueItem,
+        ):
+            _add_missing_column(conn, model.__table__.c.user_id, schema)
+            conn.exec_driver_sql(
+                f"CREATE INDEX IF NOT EXISTS ix_{model.__tablename__}_user_id "
+                f"ON {model.__tablename__} (user_id)"
+            )
+        conn.exec_driver_sql("DROP INDEX IF EXISTS ux_resumes_single_default_master")
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX ux_resumes_single_default_master "
+            "ON resumes (is_default_master) "
+            "WHERE is_default_master AND user_id IS NULL"
+        )
+        conn.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ux_resumes_single_default_master_per_user "
+            "ON resumes (user_id, is_default_master) "
+            "WHERE is_default_master AND user_id IS NOT NULL"
+        )
 
 
 def init_models_sync(engine: Engine, schema: str | None = None) -> None:
@@ -144,6 +176,19 @@ def init_models_sync(engine: Engine, schema: str | None = None) -> None:
             conn.exec_driver_sql("ALTER TABLE resumes ADD COLUMN processing_token TEXT")
         if columns and "confirmed_skills" not in existing_columns:
             conn.exec_driver_sql("ALTER TABLE resumes ADD COLUMN confirmed_skills JSON")
+        for model in (
+            Resume,
+            Job,
+            Improvement,
+            TailoringPreview,
+            Application,
+            QueueItem,
+        ):
+            _add_missing_column(conn, model.__table__.c.user_id)
+            conn.exec_driver_sql(
+                f"CREATE INDEX IF NOT EXISTS ix_{model.__tablename__}_user_id "
+                f"ON {model.__tablename__} (user_id)"
+            )
 
         if columns and "is_master" in existing_columns:
             if "is_default_master" not in existing_columns:
@@ -160,9 +205,25 @@ def init_models_sync(engine: Engine, schema: str | None = None) -> None:
                     "ORDER BY created_at, resume_id LIMIT 1) "
                     "AND NOT EXISTS (SELECT 1 FROM resumes WHERE is_default_master = 1)"
                 )
+        resume_columns = {
+            column["name"]
+            for column in conn.exec_driver_sql("PRAGMA table_info(resumes)")
+            .mappings()
+            .all()
+        }
+        if "is_default_master" in resume_columns:
             conn.exec_driver_sql(
-                "CREATE UNIQUE INDEX IF NOT EXISTS ux_resumes_single_default_master "
-                "ON resumes (is_default_master) WHERE is_default_master = 1"
+                "DROP INDEX IF EXISTS ux_resumes_single_default_master"
+            )
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX ux_resumes_single_default_master "
+                "ON resumes (is_default_master) "
+                "WHERE is_default_master = 1 AND user_id IS NULL"
+            )
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ux_resumes_single_default_master_per_user "
+                "ON resumes (user_id, is_default_master) "
+                "WHERE is_default_master = 1 AND user_id IS NOT NULL"
             )
 
         _add_missing_column(conn, Improvement.__table__.c.ats_score)

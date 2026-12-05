@@ -17,6 +17,7 @@ import { resolveLocale } from '@/lib/i18n/locale';
 import { withLocalizedDefaultSections } from '@/lib/utils/section-helpers';
 import { ResumeBackdrop } from '@/components/resume/resume-backdrop';
 import { runningHeaderCss } from '@/lib/print/running-header';
+import { cookies } from 'next/headers';
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -92,7 +93,11 @@ async function fetchResumeData(
     draftToken && /^[a-f0-9]{32}$/.test(draftToken)
       ? `${API_BASE}/resumes/render-drafts/${draftToken}`
       : `${API_BASE}/resumes?resume_id=${encodeURIComponent(id)}`;
-  const res = await fetch(url, { cache: 'no-store' });
+  const sessionCookie = (await cookies()).get('cvka_session')?.value;
+  const res = await fetch(url, {
+    cache: 'no-store',
+    headers: sessionCookie ? { Cookie: `cvka_session=${sessionCookie}` } : undefined,
+  });
   if (!res.ok) {
     throw new Error(`Failed to load resume (status ${res.status}).`);
   }

@@ -30,6 +30,8 @@ os.environ["DATABASE_SCHEMA"] = ""
 # ChatGPT origin-guard tests model a LAN deployment (192.168.1.5) that opted in.
 _ORIGINAL_ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS")
 os.environ["ALLOWED_HOSTS"] = "test,t,192.168.1.5,other"
+_ORIGINAL_AUTH_ENABLED = os.environ.get("AUTH_ENABLED")
+os.environ["AUTH_ENABLED"] = "false"
 # Most tests exercise user-selected providers and mock every LLM boundary.
 # Keep the product's server-managed default from requiring real operator keys
 # during test collection, and make the fake key explicit for health/config paths.
@@ -60,6 +62,10 @@ def pytest_unconfigure(config: pytest.Config) -> None:
         os.environ.pop("ALLOWED_HOSTS", None)
     else:
         os.environ["ALLOWED_HOSTS"] = _ORIGINAL_ALLOWED_HOSTS
+    if _ORIGINAL_AUTH_ENABLED is None:
+        os.environ.pop("AUTH_ENABLED", None)
+    else:
+        os.environ["AUTH_ENABLED"] = _ORIGINAL_AUTH_ENABLED
     for key, value in _ORIGINAL_DATABASE_ENV.items():
         if value is None:
             os.environ.pop(key, None)

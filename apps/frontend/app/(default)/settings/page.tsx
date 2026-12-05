@@ -15,7 +15,7 @@ import {
   type PromptOption,
   type ReasoningEffort,
 } from '@/lib/api/config';
-import { API_URL } from '@/lib/api/client';
+import { API_URL, apiFetch } from '@/lib/api/client';
 import { CHATGPT_RETURN_OUTCOMES, type ChatGptReturnOutcome } from '@/lib/api/chatgpt';
 import { ChatGptConnection } from '@/components/settings/chatgpt-connection';
 import { useStatusCache } from '@/lib/context/status-cache';
@@ -104,6 +104,7 @@ export default function SettingsPage() {
   // LLM Config state
   const [provider, setProvider] = useState<LLMProvider>('openrouter');
   const [model, setModel] = useState(PROVIDER_INFO.openrouter.defaultModel);
+  const [sharedLlmConfig, setSharedLlmConfig] = useState(false);
   // Read once per mount (refs survive Strict Mode's effect replay).
   const chatGptReturnRef = useRef<ChatGptReturnOutcome | null | undefined>(undefined);
   const [chatGptReturn, setChatGptReturn] = useState<ChatGptReturnOutcome | null>(null);
@@ -248,12 +249,18 @@ export default function SettingsPage() {
       const returnedFromChatGpt = readChatGptReturn();
       if (returnedFromChatGpt) setChatGptReturn(returnedFromChatGpt);
       try {
-        const [llmConfig, promptConfig] = await Promise.all([
+        const [llmConfig, promptConfig, authModeResponse] = await Promise.all([
           fetchLlmConfig().catch(() => null),
           fetchPromptConfig().catch(() => null),
+          apiFetch('/auth/providers', { cache: 'no-store' }, 15_000).catch(() => null),
         ]);
 
         if (cancelled) return;
+
+        if (authModeResponse?.ok) {
+          const authMode = (await authModeResponse.json()) as { auth_required?: boolean };
+          setSharedLlmConfig(authMode.auth_required === true);
+        }
 
         if (llmConfig) {
           const providerFromBackend = llmConfig.provider;
@@ -331,11 +338,15 @@ export default function SettingsPage() {
     setError(null);
     setHealthCheck(null);
     try {
-      const result = await testLlmConnection({
-        provider,
-        model: model.trim() || PROVIDER_INFO[provider].defaultModel,
-        reasoning_effort: REASONING_EFFORT,
-      });
+      const result = await testLlmConnection(
+        sharedLlmConfig
+          ? undefined
+          : {
+              provider,
+              model: model.trim() || PROVIDER_INFO[provider].defaultModel,
+              reasoning_effort: REASONING_EFFORT,
+            }
+      );
       setHealthCheck(result);
       setStatus('idle');
     } catch (err) {
@@ -602,19 +613,27 @@ export default function SettingsPage() {
             <div className="grid gap-6">
               <div className="space-y-2">
                 <Label id="provider-label">{t('settings.providerLabel')}</Label>
-                <SegmentedControl
-                  aria-labelledby="provider-label"
-                  size="sm"
-                  className="grid grid-cols-2"
-                  items={[
-                    { value: 'openrouter', label: 'OpenRouter' },
-                    { value: 'chatgpt', label: t('settings.llmConfiguration.chatgptShortName') },
-                  ]}
-                  value={provider}
-                  onChange={handleProviderChange}
-                />
+                {sharedLlmConfig ? (
+                  <p className="font-mono text-sm text-ink">{providerInfo.name}</p>
+                ) : (
+                  <SegmentedControl
+                    aria-labelledby="provider-label"
+                    size="sm"
+                    className="grid grid-cols-2"
+                    items={[
+                      { value: 'openrouter', label: 'OpenRouter' },
+                      { value: 'chatgpt', label: t('settings.llmConfiguration.chatgptShortName') },
+                    ]}
+                    value={provider}
+                    onChange={handleProviderChange}
+                  />
+                )}
                 <p className="text-xs text-steel font-mono">
-                  {t('settings.llmConfiguration.selectedProvider', { provider: providerInfo.name })}
+                  {sharedLlmConfig
+                    ? t('settings.llmConfiguration.sharedManaged')
+                    : t('settings.llmConfiguration.selectedProvider', {
+                        provider: providerInfo.name,
+                      })}
                 </p>
               </div>
 
@@ -653,45 +672,48 @@ export default function SettingsPage() {
 
               {/* Action Buttons */}
               <div className="flex gap-4">
-                <Button
-                  type="button"
-                  onClick={handleSave}
-                  disabled={status === 'saving' || status === 'loading' || chatGptSaveBlocked}
-                  aria-describedby={chatGptSaveBlocked ? 'chatgpt-save-hint' : undefined}
-                  className="flex-1"
-                >
-                  <AnimatePresence mode="wait" initial={false}>
-                    <m.span
-                      key={saveState}
-                      className="inline-flex items-center gap-2"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1, transition: { duration: DURATION.swap } }}
-                      exit={{ opacity: 0, transition: { duration: DURATION.swap } }}
-                    >
-                      {saveState === 'saving' ? (
-                        <>
-                          <SpinnerGap aria-hidden="true" className="animate-spin" />
-                          {t('common.saving')}
-                        </>
-                      ) : saveState === 'saved' ? (
-                        <>
-                          <Check />
-                          {t('common.saved')}
-                        </>
-                      ) : (
-                        <>
-                          <FloppyDisk />
-                          {t('common.save')}
-                        </>
-                      )}
-                    </m.span>
-                  </AnimatePresence>
-                </Button>
+                {!sharedLlmConfig && (
+                  <Button
+                    type="button"
+                    onClick={handleSave}
+                    disabled={status === 'saving' || status === 'loading' || chatGptSaveBlocked}
+                    aria-describedby={chatGptSaveBlocked ? 'chatgpt-save-hint' : undefined}
+                    className="flex-1"
+                  >
+                    <AnimatePresence mode="wait" initial={false}>
+                      <m.span
+                        key={saveState}
+                        className="inline-flex items-center gap-2"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1, transition: { duration: DURATION.swap } }}
+                        exit={{ opacity: 0, transition: { duration: DURATION.swap } }}
+                      >
+                        {saveState === 'saving' ? (
+                          <>
+                            <SpinnerGap aria-hidden="true" className="animate-spin" />
+                            {t('common.saving')}
+                          </>
+                        ) : saveState === 'saved' ? (
+                          <>
+                            <Check />
+                            {t('common.saved')}
+                          </>
+                        ) : (
+                          <>
+                            <FloppyDisk />
+                            {t('common.save')}
+                          </>
+                        )}
+                      </m.span>
+                    </AnimatePresence>
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="outline"
                   onClick={handleTestConnection}
                   disabled={status === 'testing' || status === 'saving'}
+                  className={sharedLlmConfig ? 'flex-1' : undefined}
                 >
                   {status === 'testing' ? (
                     <>

@@ -38,8 +38,10 @@
   "home": {
     "brandLine1": "CV",
     "brandLine2": "KA",
-    "docs": "使用文档",
-    "launchApp": "启动应用"
+    "loginTitle": "登录",
+    "googleLogin": "使用 Google 登录",
+    "linkedinLogin": "使用 LinkedIn 登录",
+    "loginError": "登录失败，请重试。"
   },
   "community": {
     "repository": "CVKA on GitHub",
@@ -61,6 +63,7 @@
     "builder": "简历生成器",
     "tailor": "定制简历",
     "settings": "设置",
+    "signOut": "退出登录",
     "backToDashboard": "返回仪表板",
     "goToSettings": "前往设置",
     "applicationTracker": "申请追踪",
@@ -739,7 +742,8 @@
         "page_count": {
           "title": "篇幅",
           "pass": "{pages} 页。",
-          "warn": "共 {pages} 页。建议压缩到两页以内。"
+          "warn": "共 {pages} 页。建议压缩到两页以内。",
+          "truncated": "我们只检查了前 10 页，后续页面未包含在此结果中。"
         },
         "contact_info": {
           "title": "联系方式",
@@ -1000,13 +1004,32 @@
     },
     "writingScore": {
       "title": "文字",
-      "scoreNote": "由固定规则评分，因此无论使用哪个 AI 服务商，分数都相同。",
+      "scoreNote": "自动检查会评估文字。点击“改进写作”后，AI 审阅意见也会计入评分。",
       "beforeAfter": "之前 {before}",
       "rewritten": "已改写 {count} 行",
-      "rejected": "{count} 条改写因改变了事实而被舍弃",
+      "rejected": "未应用的修改建议：{count} 项",
       "noFindings": "未发现文字问题。",
       "findingsTitle": "需要查看的行",
       "notesTitle": "评审意见",
+      "jobKeywordCoverage": {
+        "title": "职位关键词匹配",
+        "summary": "简历包含职位关键词 {total} 项中的 {matched} 项。",
+        "missing": "未找到"
+      },
+      "dimensions": {
+        "style": "文风与行动动词",
+        "specificity": "具体信息",
+        "concision": "简洁度"
+      },
+      "rejectionReasons": {
+        "invalid_change": "修改无效。",
+        "not_targeted": "修改涉及未检查的内容。",
+        "duplicate": "AI 为同一行提供了多个修改。",
+        "invalid_text": "修改文本为空或找不到对应内容。",
+        "fact_check": "修改添加或删除了数字、名称、工具或技能。",
+        "hard_rule": "修改会引入严重的写作问题。",
+        "apply_refused": "无法安全应用此修改。"
+      },
       "severity": {
         "hard": "需修改",
         "soft": "可考虑"
@@ -1019,7 +1042,10 @@
         "ai_phrase": "套话",
         "repeated_opener": "开头重复",
         "long_bullet": "行过长",
-        "no_metric": "没有数字"
+        "no_metric": "没有数字",
+        "summary_length": "摘要长度（25–75 词）",
+        "summary_sentences": "摘要句数（2–4 句）",
+        "mixed_voice": "语法风格不一致"
       }
     },
     "forceKeywords": {
@@ -1110,6 +1136,7 @@
     },
     "llmConfiguration": {
       "selectedProvider": "已选择：{provider}",
+      "sharedManaged": "提供商和模型由运营方管理。",
       "chatgptName": "ChatGPT 订阅（使用 ChatGPT 登录）",
       "chatgptShortName": "ChatGPT 订阅",
       "modelLabel": "模型",

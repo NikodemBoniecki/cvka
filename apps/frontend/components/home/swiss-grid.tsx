@@ -1,14 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   CopySimple,
   FilePlus,
   Gear,
-  GoogleLogo,
   House,
   ListNumbers,
   PencilSimpleLine,
@@ -21,6 +21,7 @@ import type { ResumeData } from '@/components/dashboard/resume-component';
 import { buttonClass } from '@/components/ui/button';
 import { PageFrame } from '@/components/ui/page-frame';
 import { useTranslations } from '@/lib/i18n';
+import { apiFetch } from '@/lib/api/client';
 import type { TemplateSettings } from '@/lib/types/template-settings';
 import { cn } from '@/lib/utils';
 
@@ -67,6 +68,28 @@ export const SwissGrid = ({
   onTailorNewOffer,
 }: SwissGridProps) => {
   const { t } = useTranslations();
+  const router = useRouter();
+  const [accountEmail, setAccountEmail] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void apiFetch('/auth/me', { cache: 'no-store' }, 15_000)
+      .then(async (response) => {
+        if (response.ok && active) {
+          const account = (await response.json()) as { email?: string };
+          setAccountEmail(account.email ?? '');
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const signOut = async () => {
+    await apiFetch('/auth/logout', { method: 'POST' }, 15_000);
+    router.replace('/');
+  };
 
   const navItems = [
     { href: '/dashboard', label: t('nav.dashboard'), Icon: House, current: true },
@@ -86,10 +109,6 @@ export const SwissGrid = ({
         <div className="relative flex items-center gap-3 border-b border-line p-4 md:flex-col md:py-8 md:text-center">
           <div className="relative shrink-0">
             <UserCircle aria-hidden="true" className="size-12 text-primary md:size-16" />
-            <GoogleLogo
-              aria-hidden="true"
-              className="absolute -bottom-1 -right-1 size-5 rounded-full bg-canvas p-0.5 text-primary"
-            />
           </div>
           <div className="min-w-0 flex-1 md:flex-none">
             <p className="truncate font-serif text-base font-bold">
@@ -108,7 +127,7 @@ export const SwissGrid = ({
               href={href}
               aria-current={current ? 'page' : undefined}
               className={cn(
-                'flex shrink-0 items-center gap-3 rounded-lg border border-transparent px-3 py-3 font-mono text-xs transition-colors hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                'flex shrink-0 items-center gap-3 rounded-none border border-transparent px-3 py-3 font-mono text-xs transition-colors hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                 current && 'bg-panel text-primary'
               )}
             >
@@ -117,6 +136,19 @@ export const SwissGrid = ({
             </Link>
           ))}
         </nav>
+
+        {accountEmail && (
+          <div className="border-t border-line p-4">
+            <p className="truncate font-mono text-xs text-steel">{accountEmail}</p>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="mt-3 w-full text-left font-mono text-xs uppercase text-ink underline underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              {t('nav.signOut')}
+            </button>
+          </div>
+        )}
 
         <div className="hidden border-t border-line p-4 md:block">
           <CommunityLinks variant="strip" />
@@ -140,9 +172,9 @@ export const SwissGrid = ({
             >
               <Link
                 href="/tailor"
-                className="group flex min-h-44 flex-col justify-between rounded-2xl border border-primary bg-primary p-6 text-on-accent shadow-sw-nested transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="group flex min-h-44 flex-col justify-between rounded-none border border-primary bg-primary p-6 text-on-accent shadow-sw-nested transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <span className="flex size-11 items-center justify-center rounded-xl border border-on-accent text-on-accent">
+                <span className="flex size-11 items-center justify-center rounded-none border border-on-accent text-on-accent">
                   <PencilSimpleLine aria-hidden="true" size={22} />
                 </span>
                 <span>
@@ -153,7 +185,7 @@ export const SwissGrid = ({
                 </span>
               </Link>
 
-              <section className="flex min-h-44 flex-col justify-between gap-4 rounded-2xl border border-primary bg-primary p-6 text-on-accent shadow-sw-nested sm:flex-row sm:items-center">
+              <section className="flex min-h-44 flex-col justify-between gap-4 rounded-none border border-primary bg-primary p-6 text-on-accent shadow-sw-nested sm:flex-row sm:items-center">
                 <div>
                   <h2 className="max-w-sm font-serif text-2xl font-bold leading-tight">
                     {t('dashboard.initializeMasterResume')}
@@ -177,13 +209,13 @@ export const SwissGrid = ({
             </section>
 
             <section aria-label={t('dashboard.myResumes')} className="mb-6 grid gap-4">
-              <article className="flex min-h-64 flex-col rounded-2xl border border-line bg-panel p-6 shadow-sw-nested md:p-6">
+              <article className="flex min-h-64 flex-col rounded-none border border-line bg-panel p-6 shadow-sw-nested md:p-6">
                 <h2 className="font-serif text-xl font-bold">{t('dashboard.myResumes')}</h2>
                 <div className="grid flex-1 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4 py-4">
                   {masterResumeId ? (
                     <Link
                       href={`/resumes/${masterResumeId}`}
-                      className="group flex h-full w-full min-w-0 flex-col items-center justify-center gap-4 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      className="group flex h-full w-full min-w-0 flex-col items-center justify-center gap-4 rounded-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                       aria-label={t('dashboard.viewResume')}
                     >
                       {masterResumeData ? (
@@ -241,13 +273,13 @@ export const SwissGrid = ({
                             title={option?.title}
                             onClick={() => option && onSelectMaster?.(option.resumeId)}
                             className={cn(
-                              'flex min-h-9 min-w-0 flex-1 items-center gap-3 rounded-lg border px-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40',
+                              'flex min-h-9 min-w-0 flex-1 items-center gap-3 rounded-none border px-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40',
                               selected
                                 ? 'border-primary bg-primary text-on-accent'
                                 : 'border-line bg-canvas text-ink hover:bg-panel-hover'
                             )}
                           >
-                            <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-current font-mono text-xs font-bold">
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-none border border-current font-mono text-xs font-bold">
                               {index + 1}
                             </span>
                             <span className="min-w-0 truncate font-mono text-xs">
@@ -261,7 +293,7 @@ export const SwissGrid = ({
                               aria-label={`${t('dashboard.duplicate')}: ${option.title}`}
                               title={t('dashboard.duplicate')}
                               onClick={() => onDuplicateMaster(option.resumeId)}
-                              className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line bg-canvas text-ink transition-colors hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
+                              className="flex size-9 shrink-0 items-center justify-center rounded-none border border-line bg-canvas text-ink transition-colors hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
                             >
                               <CopySimple aria-hidden="true" size={16} />
                             </button>

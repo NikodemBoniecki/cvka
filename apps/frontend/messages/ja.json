@@ -38,8 +38,10 @@
   "home": {
     "brandLine1": "CV",
     "brandLine2": "KA",
-    "docs": "利用ドキュメント",
-    "launchApp": "アプリを起動"
+    "loginTitle": "ログイン",
+    "googleLogin": "Googleでログイン",
+    "linkedinLogin": "LinkedInでログイン",
+    "loginError": "ログインできませんでした。もう一度お試しください。"
   },
   "community": {
     "repository": "CVKA on GitHub",
@@ -61,6 +63,7 @@
     "builder": "履歴書ビルダー",
     "tailor": "履歴書をカスタマイズ",
     "settings": "設定",
+    "signOut": "ログアウト",
     "backToDashboard": "ダッシュボードに戻る",
     "goToSettings": "設定へ",
     "applicationTracker": "応募トラッカー",
@@ -739,7 +742,8 @@
         "page_count": {
           "title": "長さ",
           "pass": "{pages}ページ。",
-          "warn": "{pages}ページです。2ページ以内に収めることを検討してください。"
+          "warn": "{pages}ページです。2ページ以内に収めることを検討してください。",
+          "truncated": "最初の10ページのみを確認しました。それ以降はこの結果に含まれません。"
         },
         "contact_info": {
           "title": "連絡先",
@@ -1000,13 +1004,32 @@
     },
     "writingScore": {
       "title": "文章",
-      "scoreNote": "固定ルールで採点するため、どのAIプロバイダーでも同じ点数になります。",
+      "scoreNote": "自動チェックが文章を評価します。「文章を改善」を実行すると、AIレビュアーの指摘もスコアに反映されます。",
       "beforeAfter": "変更前 {before}",
       "rewritten": "{count}行を書き直しました",
-      "rejected": "事実が変わるため{count}件の書き直しを取り消しました",
+      "rejected": "適用されなかった変更案: {count} 件",
       "noFindings": "文章の問題は見つかりませんでした。",
       "findingsTitle": "確認する行",
       "notesTitle": "レビュアーのメモ",
+      "jobKeywordCoverage": {
+        "title": "求人キーワードとの一致",
+        "summary": "求人のキーワード {total} 件中 {matched} 件が含まれています。",
+        "missing": "未検出"
+      },
+      "dimensions": {
+        "style": "文体と行動を表す動詞",
+        "specificity": "具体性",
+        "concision": "簡潔さ"
+      },
+      "rejectionReasons": {
+        "invalid_change": "変更案が無効でした。",
+        "not_targeted": "確認対象外の行への変更でした。",
+        "duplicate": "同じ行に複数の変更案がありました。",
+        "invalid_text": "変更案の文章が空か、対象が見つかりませんでした。",
+        "fact_check": "数字、名称、ツール、またはスキルが追加・削除される変更でした。",
+        "hard_rule": "重大な文章上の問題を生む変更でした。",
+        "apply_refused": "安全に適用できない変更でした。"
+      },
       "severity": {
         "hard": "修正",
         "soft": "検討"
@@ -1019,7 +1042,10 @@
         "ai_phrase": "決まり文句",
         "repeated_opener": "同じ書き出し",
         "long_bullet": "長い行",
-        "no_metric": "数値なし"
+        "no_metric": "数値なし",
+        "summary_length": "概要の長さ（25～75語）",
+        "summary_sentences": "概要の文数（2～4文）",
+        "mixed_voice": "文法スタイルの不一致"
       }
     },
     "forceKeywords": {
@@ -1110,6 +1136,7 @@
     },
     "llmConfiguration": {
       "selectedProvider": "選択中: {provider}",
+      "sharedManaged": "プロバイダーとモデルは運営者が管理しています。",
       "chatgptName": "ChatGPT プラン（Sign in with ChatGPT）",
       "chatgptShortName": "ChatGPT プラン",
       "modelLabel": "モデル",

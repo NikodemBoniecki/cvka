@@ -7,6 +7,8 @@ vi.mock('@/components/dashboard/resume-component', () => ({
 
 import PrintResumePage from '@/app/print/resumes/[id]/page';
 
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+
 const TOKEN = 'a'.repeat(32);
 
 function jsonResponse(status: number, body: unknown) {

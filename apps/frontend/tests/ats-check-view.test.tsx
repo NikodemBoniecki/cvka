@@ -88,6 +88,41 @@ describe('AtsCheckView', () => {
     expect(screen.getByRole('button', { name: 'builder.atsCheck.rerunButton' })).toBeEnabled();
   });
 
+  it('renders the full extracted text, including content beyond 2000 characters', async () => {
+    const tail = 'NIKODEM_CV_LAST_SECTION_SENTINEL';
+    const extractedText = `${'CV detail '.repeat(300)}${tail}`;
+    checkResumeParse.mockResolvedValue({ ...report, extracted_text_preview: extractedText });
+    render(<AtsCheckView resumeId="r1" settings={DEFAULT_TEMPLATE_SETTINGS} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'builder.atsCheck.runButton' }));
+
+    expect(await screen.findByText(extractedText)).toBeInTheDocument();
+  });
+
+  it('explains when a document exceeds the ten-page analysis limit', async () => {
+    checkResumeParse.mockResolvedValue({
+      ...report,
+      page_count: 11,
+      checks: [
+        ...report.checks,
+        {
+          id: 'page_count',
+          category: 'layout',
+          severity: 'low',
+          status: 'warn',
+          params: { pages: 11, truncated: true },
+        },
+      ],
+    });
+    render(<AtsCheckView resumeId="r1" settings={DEFAULT_TEMPLATE_SETTINGS} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'builder.atsCheck.runButton' }));
+
+    expect(
+      await screen.findByText('builder.atsCheck.checks.page_count.truncated')
+    ).toBeInTheDocument();
+  });
+
   it('asks to save first when there is no resume id', () => {
     render(<AtsCheckView resumeId={null} settings={DEFAULT_TEMPLATE_SETTINGS} />);
     expect(screen.getByRole('alert')).toHaveTextContent('builder.atsCheck.saveFirst');

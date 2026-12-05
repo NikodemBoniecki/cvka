@@ -5,17 +5,22 @@ from pydantic import BaseModel, Field
 from app.schemas.models import ResumeData
 from app.schemas.writing_report import (
     CriticNote,
+    KeywordCoverage,
     KeywordPlacement,
+    RewriteRejection,
     WritingFinding,
     WritingReport,
     WritingRule,
+    WritingScoreDimensions,
 )
 
 __all__ = [
     "ApplyKeywordsRequest",
     "CriticNote",
     "ForcedKeyword",
+    "KeywordCoverage",
     "KeywordPlacement",
+    "RewriteRejection",
     "WritingChange",
     "WritingCheckRequest",
     "WritingFinding",
@@ -23,11 +28,13 @@ __all__ = [
     "WritingImproveResponse",
     "WritingReport",
     "WritingRule",
+    "WritingScoreDimensions",
 ]
 
 
 class WritingCheckRequest(BaseModel):
     resume_data: ResumeData
+    job_keywords: list[str] | None = Field(default=None, max_length=100)
 
 
 class WritingImproveRequest(BaseModel):
@@ -35,6 +42,7 @@ class WritingImproveRequest(BaseModel):
     progress_id: str | None = Field(
         default=None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$"
     )
+    job_keywords: list[str] | None = Field(default=None, max_length=100)
 
 
 class WritingChange(BaseModel):

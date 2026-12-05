@@ -48,8 +48,8 @@ import { TemplateThumbnail } from './template-selector';
 import { useTranslations } from '@/lib/i18n';
 
 const MAX_PHOTO_INPUT_BYTES = 10_000_000;
-const MAX_PHOTO_OUTPUT_BYTES = 1_500_000;
-const MAX_PHOTO_DIMENSION = 1200;
+const MAX_PHOTO_OUTPUT_BYTES = 350_000;
+const MAX_PHOTO_DIMENSION = 900;
 
 async function convertPhotoToWebp(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
@@ -59,7 +59,7 @@ async function convertPhotoToWebp(file: File): Promise<Blob> {
     if (!context) throw new Error('Canvas is unavailable');
 
     let scale = Math.min(1, MAX_PHOTO_DIMENSION / Math.max(bitmap.width, bitmap.height));
-    let quality = 0.82;
+    let quality = 0.9;
 
     for (let attempt = 0; attempt < 10; attempt += 1) {
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
@@ -77,11 +77,11 @@ async function convertPhotoToWebp(file: File): Promise<Blob> {
       if (blob.type !== 'image/webp') throw new Error('WebP is not supported');
       if (blob.size <= MAX_PHOTO_OUTPUT_BYTES) return blob;
 
-      if (quality > 0.52) {
-        quality = Math.max(0.5, quality - 0.12);
+      if (quality > 0.78) {
+        quality = Math.max(0.76, quality - 0.04);
       } else {
-        scale *= 0.82;
-        quality = 0.78;
+        scale *= 0.88;
+        quality = 0.86;
       }
     }
 

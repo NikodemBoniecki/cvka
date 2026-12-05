@@ -38,8 +38,10 @@
   "home": {
     "brandLine1": "CV",
     "brandLine2": "KA",
-    "docs": "Instrukcja",
-    "launchApp": "Otwórz aplikację"
+    "loginTitle": "Zaloguj się",
+    "googleLogin": "Zaloguj przez Google",
+    "linkedinLogin": "Zaloguj przez LinkedIn",
+    "loginError": "Logowanie nie powiodło się. Spróbuj ponownie."
   },
   "community": {
     "repository": "CVKA na GitHubie",
@@ -61,6 +63,7 @@
     "builder": "Kreator CV",
     "tailor": "Dopasuj CV",
     "settings": "Ustawienia",
+    "signOut": "Wyloguj się",
     "backToDashboard": "Wróć do panelu",
     "goToSettings": "Otwórz ustawienia",
     "applicationTracker": "Śledzenie aplikacji",
@@ -640,16 +643,16 @@
       "stay": "Keep Editing"
     },
     "atsCheck": {
-      "aboutTitle": "Co sprawdza analiza ATS",
-      "aboutDescription": "Wyświetlamy Twoje CV przy użyciu aktualnego szablonu i ustawień, a następnie odczytujemy je w taki sam sposób, jak robi to zwykły ekstraktor tekstu ATS. Nie jest zaangażowana żadna sztuczna inteligencja.",
-      "roundTripTitle": "Pełny cykl",
-      "roundTripDescription": "Porównuje wyodrębniony tekst z danymi z Twojego CV. Mierzy, jak wiernie ten render jest odczytywany, a nie dokładność konkretnego systemu ATS.",
+      "aboutTitle": "Jak system rekrutacyjny odczyta Twoje CV",
+      "aboutDescription": "Sprawdzamy PDF z bieżącego szablonu: czy tekst można zaznaczyć, czy sekcje są czytelne i czy łatwo znaleźć dane kontaktowe. Dzięki temu możesz poprawić układ przed wysłaniem CV. Analiza nie korzysta ze sztucznej inteligencji.",
+      "roundTripTitle": "Czy PDF zawiera wszystkie informacje?",
+      "roundTripDescription": "Porównujemy tekst odczytany z PDF z danymi zapisanymi w CV. Wynik pokazuje, ile informacji udało się odczytać i w jakiej kolejności. To ocena naszego pliku PDF, nie prognoza decyzji rekrutera ani działania każdego systemu ATS.",
       "tipsTitle": "Wskazówki",
       "tips": {
         "items": {
-          "singleColumn": "Szablony jednokolumnowe są odczytywane we właściwej kolejności.",
-          "standardHeadings": "Zachowaj standardowe nazwy sekcji, takie jak Doświadczenie, Wykształcenie i Umiejętności.",
-          "contactInBody": "Umieść dane kontaktowe w głównej treści CV."
+          "singleColumn": "Przy rekrutacji przez ATS wybierz szablon jednokolumnowy. Zmniejsza to ryzyko pomieszania treści.",
+          "standardHeadings": "Nazywaj sekcje prosto, np. Doświadczenie, Wykształcenie i Umiejętności.",
+          "contactInBody": "Wpisz telefon i e-mail w treści CV, a nie tylko w nagłówku lub stopce."
         }
       },
       "templateLabel": "Szablon: {template}",
@@ -660,12 +663,12 @@
       "saveFirst": "Aby przeprowadzić sprawdzenie, najpierw zapisz CV.",
       "unsavedNotice": "Niezapisane zmiany nie są uwzględniane. Kontrola wykorzystuje ostatnią zapisaną wersję.",
       "error": "Kontrola nie powiodła się. Upewnij się, że działają backend i frontend, a następnie spróbuj ponownie.",
-      "parseability": "Możliwość analizy składniowej",
-      "content": "Treść",
+      "parseability": "Czytelność PDF",
+      "content": "Odczyt treści",
       "extractability": {
-        "full": "Ekstrakcja tekstu: pełna",
-        "partial": "Ekstrakcja tekstu: częściowa",
-        "none": "Ekstrakcja tekstu: brak"
+        "full": "Tekst odczytany w całości",
+        "partial": "Nie udało się odczytać całego tekstu",
+        "none": "Nie udało się odczytać tekstu"
       },
       "status": {
         "pass": "ZALICZONO",
@@ -673,8 +676,8 @@
         "fail": "NIEPOWODZENIE"
       },
       "checksTitle": "Kontrole",
-      "contentRecall": "Przywołanie treści",
-      "orderFidelity": "Kolejność odczytu",
+      "contentRecall": "Odczytane informacje",
+      "orderFidelity": "Zachowana kolejność",
       "allFieldsFound": "Wszystkie pola znaleziono w odczytanym tekście.",
       "fieldsTruncated": "CV zawiera więcej pól, niż obejmuje analiza. Sprawdzono tylko pierwsze z nich; pozostałe nie są uwzględnione.",
       "fieldStatus": {
@@ -702,10 +705,10 @@
           "fail": "Nie udało się odczytać {count} znaków, więc tekst będzie nieczytelny dla systemu ATS."
         },
         "text_coverage": {
-          "title": "Tekst a obrazy",
-          "pass": "Każda strona zawiera tekst.",
-          "warn": "Strony {pages} zawierają głównie obrazy.",
-          "fail": "Każda strona zawiera głównie obrazy."
+          "title": "Czy tekst da się zaznaczyć?",
+          "pass": "Na każdej stronie da się zaznaczyć tekst.",
+          "warn": "Na stronach {pages} jest mało tekstu i dużo grafiki. Sprawdź, czy najważniejsze informacje da się zaznaczyć.",
+          "fail": "Nie udało się zaznaczyć tekstu na żadnej stronie. Jeśli CV jest skanem, wgraj wersję z zaznaczalnym tekstem."
         },
         "multi_column": {
           "title": "Kolejność odczytu",
@@ -731,14 +734,15 @@
           "fail": "Dane kontaktowe znajdują się wyłącznie w nagłówku lub stopce, które wiele systemów ATS ignoruje."
         },
         "images": {
-          "title": "Obrazy",
+          "title": "Zdjęcia i grafiki",
           "pass": "Nie znaleziono obrazów.",
-          "warn": "Znaleziono obrazy: {count}. System ATS nie odczyta tekstu umieszczonego na obrazie."
+          "warn": "Znaleźliśmy {count} grafik, np. zdjęcie lub logo. Sam obraz zwykle nie przeszkadza. ATS może jednak pominąć tekst umieszczony wewnątrz grafiki."
         },
         "page_count": {
-          "title": "Długość",
-          "pass": "Liczba stron: {pages}.",
-          "warn": "Liczba stron: {pages}. Rozważ skrócenie CV do dwóch stron."
+          "title": "Liczba stron",
+          "pass": "Liczba stron CV: {pages}.",
+          "warn": "CV ma {pages} stron. To wskazówka, nie błąd. Dłuższe CV może być uzasadnione doświadczeniem lub akademickim charakterem dokumentu.",
+          "truncated": "Sprawdziliśmy tylko pierwsze 10 stron. Dalsza część CV nie jest uwzględniona w wyniku."
         },
         "contact_info": {
           "title": "Dane kontaktowe",
@@ -999,13 +1003,32 @@
     },
     "writingScore": {
       "title": "Jakość tekstu",
-      "scoreNote": "Wynik opiera się na stałych regułach i jest taki sam dla każdego dostawcy AI.",
+      "scoreNote": "Automatyczna analiza ocenia tekst. Po „Popraw tekst” recenzent AI może dodatkowo wpłynąć na wynik.",
       "beforeAfter": "wcześniej: {before}",
       "rewritten": "Przepisano wiersze: {count}",
-      "rejected": "Odrzucono przeredagowane wersje zmieniające fakty: {count}",
+      "rejected": "Nie zastosowano proponowanych zmian: {count}",
       "noFindings": "Nie znaleziono problemów z tekstem.",
       "findingsTitle": "Wiersze do sprawdzenia",
       "notesTitle": "Uwagi recenzenta",
+      "jobKeywordCoverage": {
+        "title": "Dopasowanie słów z oferty",
+        "summary": "CV zawiera {matched} z {total} słów kluczowych z oferty.",
+        "missing": "Brakujące"
+      },
+      "dimensions": {
+        "style": "Styl i czasowniki akcji",
+        "specificity": "Konkretne informacje",
+        "concision": "Zwięzłość"
+      },
+      "rejectionReasons": {
+        "invalid_change": "Propozycja była nieprawidłowa.",
+        "not_targeted": "Zmiana dotyczyła wiersza spoza sprawdzanych.",
+        "duplicate": "AI zaproponowało kilka zmian dla tego samego wiersza.",
+        "invalid_text": "Proponowany tekst był pusty lub nie można go było znaleźć.",
+        "fact_check": "Zmiana dodała lub usunęła liczbę, nazwę, narzędzie albo umiejętność.",
+        "hard_rule": "Zmiana wprowadziłaby poważny problem z tekstem.",
+        "apply_refused": "Nie udało się bezpiecznie zastosować zmiany."
+      },
       "severity": {
         "hard": "Popraw",
         "soft": "Rozważ"
@@ -1018,7 +1041,10 @@
         "ai_phrase": "Sztampowe sformułowanie",
         "repeated_opener": "Powtarzający się początek",
         "long_bullet": "Zbyt długi punkt",
-        "no_metric": "Brak liczby"
+        "no_metric": "Brak liczby",
+        "summary_length": "Długość podsumowania (25–75 słów)",
+        "summary_sentences": "Liczba zdań w podsumowaniu (2–4)",
+        "mixed_voice": "Niespójna forma gramatyczna"
       }
     },
     "forceKeywords": {
@@ -1109,6 +1135,7 @@
     },
     "llmConfiguration": {
       "selectedProvider": "WYBRANO: {provider}",
+      "sharedManaged": "Dostawca i model są zarządzane przez operatora.",
       "chatgptName": "Plan ChatGPT (zaloguj się za pomocą ChatGPT)",
       "chatgptShortName": "Plan ChatGPT",
       "modelLabel": "Model",

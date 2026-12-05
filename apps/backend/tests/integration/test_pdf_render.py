@@ -18,9 +18,10 @@ be launched.
 
 import socket
 import threading
-from collections.abc import Iterator
+from collections.abc import Awaitable, Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
@@ -30,6 +31,7 @@ from app.pdf import (
     PDFRenderError,
     _raise_playwright_error,
     _render_page_to_pdf,
+    _render_with_browser,
     _resolve_pdf_format,
     _resolve_pdf_margins,
     close_pdf_renderer,
@@ -41,6 +43,58 @@ from app.pdf import (
 RESUME_PRINT_DATA_URL = (
     "data:text/html,<html><body><div class='resume-print'>Hello PDF</div></body></html>"
 )
+
+
+@pytest.mark.asyncio
+async def test_internal_render_cookie_uses_one_playwright_locator(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Playwright rejects cookies that specify both url and path."""
+
+    class FakeContext:
+        async def add_cookies(self, cookies: list[dict[str, object]]) -> None:
+            for cookie in cookies:
+                assert bool(cookie.get("url")) != bool(cookie.get("path"))
+
+    class FakePage:
+        context = FakeContext()
+
+        async def route(self, *_args: object) -> None:
+            pass
+
+        async def route_web_socket(self, *_args: object) -> None:
+            pass
+
+        async def close(self) -> None:
+            pass
+
+    class FakeBrowser:
+        async def new_page(self) -> FakePage:
+            return FakePage()
+
+    async def await_immediately(
+        awaitable: Awaitable[Any], *_args: object, **_kwargs: object
+    ) -> Any:
+        return await awaitable
+
+    async def render_page(*_args: object) -> bytes:
+        return b"%PDF-test"
+
+    monkeypatch.setattr("app.pdf._await_before_deadline", await_immediately)
+    monkeypatch.setattr("app.pdf._render_page_to_pdf", render_page)
+
+    result = await _render_with_browser(
+        FakeBrowser(),
+        "https://cvka.221studio.pl/print/resumes/test",
+        ".resume-print",
+        "A4",
+        {},
+        work_deadline=1,
+        total_deadline=2,
+        session_cookie="internal-session",
+    )
+
+    assert result == b"%PDF-test"
 
 
 def _refused_url():

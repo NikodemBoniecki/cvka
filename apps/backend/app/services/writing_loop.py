@@ -10,7 +10,7 @@ import copy
 import json
 import logging
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from app.ai_budget import AIOperationDeadlineExceeded
 from app.ai_limits import PromptSizeError
@@ -23,7 +23,13 @@ from app.prompts.writing import (
     WRITING_RUBRIC,
 )
 from app.schemas.models import ImproveDiffResult, ResumeChange
-from app.schemas.writing import CriticNote, WritingFinding, WritingReport
+from app.schemas.writing import (
+    CriticNote,
+    RewriteRejection,
+    WritingFinding,
+    WritingReport,
+    WritingScoreDimensions,
+)
 from app.services.improver import _resolve_path, _sanitize_user_input, apply_diffs
 from app.services.writing_quality import (
     check_writing,
@@ -33,6 +39,7 @@ from app.services.writing_quality import (
     path_for_original,
     scrub_em_dashes,
     writing_score,
+    writing_score_dimensions,
 )
 
 logger = logging.getLogger(__name__)
@@ -40,6 +47,11 @@ logger = logging.getLogger(__name__)
 # The critic and the rewrite see at most this many lines; long resumes keep
 # their first lines, which carry the most recent work.
 MAX_LINES = 60
+
+
+def _excerpt(text: str, limit: int = 120) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
 @dataclass
@@ -196,6 +208,30 @@ async def run_writing_loop(
             raise
         logger.warning("Writing critique failed, using code rules only: %s", e)
 
+    initial_findings = list(findings)
+    current_texts = dict(iter_writing_units(current))
+    existing = {(finding.path, finding.rule) for finding in initial_findings}
+    for path, item in critic.items():
+        if item["no_outcome"] and (path, "no_outcome") not in existing:
+            initial_findings.append(
+                WritingFinding(
+                    path=path,
+                    rule="no_outcome",
+                    severity="soft",
+                    excerpt=_excerpt(current_texts.get(path, "")),
+                )
+            )
+        if item["weak_opener"] and (path, "weak_opener") not in existing:
+            initial_findings.append(
+                WritingFinding(
+                    path=path,
+                    rule="weak_opener",
+                    severity="hard",
+                    excerpt=_excerpt(current_texts.get(path, "")),
+                )
+            )
+    before_score = writing_score(current, initial_findings)
+
     targets: list[tuple[str, str, list[str]]] = []
     texts = dict(iter_writing_units(current))
     candidate_paths = hard_paths(findings) + [
@@ -209,7 +245,22 @@ async def run_writing_loop(
             targets.append((path, texts[path], problems))
 
     rewritten: list[str] = []
-    rejected = 0
+    rejection_reasons: list[RewriteRejection] = []
+
+    def reject(
+        path: str,
+        reason: Literal[
+            "invalid_change",
+            "not_targeted",
+            "duplicate",
+            "invalid_text",
+            "fact_check",
+            "hard_rule",
+            "apply_refused",
+        ],
+    ) -> None:
+        rejection_reasons.append(RewriteRejection(path=path, reason=reason))
+
     if rewrite and targets:
         if progress is not None:
             progress["stage"] = "rewrite_writing"
@@ -231,33 +282,77 @@ async def run_writing_loop(
                     "path": path_for_original(current, change.original, change.path)
                 }
             )
-            if (
-                change.action != "replace"
-                or change.path not in target_paths
-                or not isinstance(change.value, str)
-                or any(c.path == change.path for c in accepted)
-            ):
-                rejected += 1
+            if change.action != "replace":
+                reject(change.path, "invalid_change")
+                continue
+            if change.path not in target_paths:
+                reject(change.path, "not_targeted")
+                continue
+            if any(c.path == change.path for c in accepted):
+                reject(change.path, "duplicate")
+                continue
+            if not isinstance(change.value, str):
+                reject(change.path, "invalid_text")
                 continue
             before, resolved = _resolve_path(current, change.path)
             after = scrub_em_dashes(change.value)
             if not resolved or not isinstance(before, str) or not after:
-                rejected += 1
+                reject(change.path, "invalid_text")
+                continue
+            if after.strip() == before.strip():
+                # An unchanged proposal is neither a rewrite nor a rejection.
                 continue
             violations = fact_violations(before, after, known_terms=terms)
             if violations:
                 logger.info(
                     "Writing rewrite dropped at %s: %s", change.path, violations
                 )
-                rejected += 1
+                reject(change.path, "fact_check")
+                continue
+            # A rewrite cannot trade one hard problem for another. Use the same
+            # language-aware deterministic checks before applying the diff.
+            candidate_checks = check_writing(
+                {"summary": after}
+                if change.path == "summary"
+                else {"workExperience": [{"description": [after]}]},
+                language,
+            )
+            if any(finding.severity == "hard" for finding in candidate_checks):
+                reject(change.path, "hard_rule")
                 continue
             accepted.append(change.model_copy(update={"value": after}))
         if accepted:
             current, applied, refused = apply_diffs(current, accepted)
             rewritten = [change.path for change in applied]
-            rejected += len(refused)
+            rejection_reasons.extend(
+                RewriteRejection(path=change.path, reason="apply_refused")
+                for change in refused
+            )
 
     final_findings = check_writing(current, language)
+    final_paths = {(finding.path, finding.rule) for finding in final_findings}
+    final_texts = dict(iter_writing_units(current))
+    for path, item in critic.items():
+        if path in rewritten or path not in final_texts:
+            continue
+        if item["no_outcome"] and (path, "no_outcome") not in final_paths:
+            final_findings.append(
+                WritingFinding(
+                    path=path,
+                    rule="no_outcome",
+                    severity="soft",
+                    excerpt=_excerpt(final_texts[path]),
+                )
+            )
+        if item["weak_opener"] and (path, "weak_opener") not in final_paths:
+            final_findings.append(
+                WritingFinding(
+                    path=path,
+                    rule="weak_opener",
+                    severity="hard",
+                    excerpt=_excerpt(final_texts[path]),
+                )
+            )
     notes = [
         CriticNote(path=path, note=item["note"])
         for path, item in critic.items()
@@ -265,10 +360,13 @@ async def run_writing_loop(
     ]
     report = WritingReport(
         score=writing_score(current, final_findings),
+        before_score=before_score,
         findings=final_findings,
         critic_notes=notes,
         rewritten_paths=rewritten,
-        rejected_rewrites=rejected,
+        rejected_rewrites=len(rejection_reasons),
+        rejection_reasons=rejection_reasons,
+        score_dimensions=writing_score_dimensions(current, final_findings),
     )
     return WritingLoopResult(data=current, report=report)
 
@@ -285,16 +383,31 @@ def finalized_writing_report(
     the loop did not run, and then only the code rules report.
     """
     findings = check_writing(data, language)
-    before = (
-        writing_score(baseline, check_writing(baseline, language))
-        if baseline is not None
-        else None
-    )
     base = report or WritingReport()
+    before = (
+        base.before_score
+        if report is not None
+        else (
+            writing_score(baseline, check_writing(baseline, language))
+            if baseline is not None
+            else None
+        )
+    )
+    findings.extend(
+        finding
+        for finding in base.findings
+        if finding.rule in {"no_outcome", "weak_opener"}
+        and finding.path not in base.rewritten_paths
+        and finding.path in dict(iter_writing_units(data))
+        and (finding.path, finding.rule) not in {(f.path, f.rule) for f in findings}
+    )
     return base.model_copy(
         update={
             "score": writing_score(data, findings),
             "findings": findings,
             "before_score": before,
+            "score_dimensions": WritingScoreDimensions(
+                **writing_score_dimensions(data, findings)
+            ),
         }
     )

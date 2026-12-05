@@ -2,6 +2,7 @@
 
 from app.services.writing_quality import (
     check_writing,
+    detect_resume_language,
     fact_violations,
     hard_paths,
     iter_writing_units,
@@ -23,14 +24,88 @@ def _rules(data: dict, language: str = "en") -> set[tuple[str, str]]:
     return {(f.path, f.rule) for f in check_writing(data, language)}
 
 
-def test_units_cover_summary_and_bullets_but_skip_plain_rows() -> None:
+def test_units_cover_summary_and_all_description_rows() -> None:
     data = _resume(
         "Built X", "Heading", summary="Engineer.", styles=["bullet", "plain"]
     )
     assert list(iter_writing_units(data)) == [
         ("summary", "Engineer."),
         ("workExperience[0].description[0]", "Built X"),
+        ("workExperience[0].description[1]", "Heading"),
     ]
+
+
+def test_plain_paragraph_is_checked_without_bullet_only_rules() -> None:
+    data = _resume(
+        "Odpowiedzialny za obsługę klientów",
+        "Wdrażanie systemu raportowego",
+        styles=["plain", "plain"],
+    )
+    rules = _rules(data, "pl")
+    assert ("workExperience[0].description[0]", "weak_opener") in rules
+    assert ("workExperience[0].description[0]", "no_metric") not in rules
+    assert ("workExperience[0].description[1]", "no_metric") not in rules
+    assert writing_report(data, "pl").score is not None
+
+
+def test_plain_paragraphs_participate_in_grammatical_voice_check() -> None:
+    data = _resume(
+        "Wdrożyłem system raportowy dla zespołu",
+        "Wdrażanie systemu raportowego dla zespołu",
+        styles=["bullet", "plain"],
+    )
+    assert _rules(data, "pl") >= {("workExperience[0].description[1]", "mixed_voice")}
+
+
+def test_language_detection_uses_resume_text_and_configured_fallback() -> None:
+    polish = _resume(
+        "Prowadziłem zajęcia i rozwijałem umiejętności programowania dla uczniów"
+    )
+    english = _resume("Led workshops and developed programming skills for students")
+    assert detect_resume_language(polish, "en") == "pl"
+    assert detect_resume_language(english, "pl") == "en"
+
+
+def test_polish_rules_cover_openers_cliches_metrics_length_and_mixed_voice() -> None:
+    long_bullet = "Prowadziłem " + " ".join(["warsztaty"] * 40)
+    data = _resume(
+        "Odpowiedzialny za obsługę klientów",
+        "Pomoc przy wdrożeniu systemu",
+        "Pomoc przy organizacji wydarzeń",
+        "Pomoc przy szkoleniu zespołu",
+        "Dynamiczny specjalista szukający nowych wyzwań",
+        "Wdrożyłem system raportowy dla zespołu",
+        "Wdrażanie systemu raportowego dla zespołu",
+        long_bullet,
+    )
+
+    findings = check_writing(data, "pl")
+    rules = {(finding.path, finding.rule) for finding in findings}
+
+    assert ("workExperience[0].description[0]", "weak_opener") in rules
+    assert ("workExperience[0].description[1]", "weak_opener") in rules
+    assert ("workExperience[0].description[4]", "ai_phrase") in rules
+    assert ("workExperience[0].description[1]", "no_metric") in rules
+    assert ("workExperience[0].description[7]", "long_bullet") in rules
+    assert ("workExperience[0].description[2]", "repeated_opener") in rules
+    assert ("workExperience[0].description[6]", "mixed_voice") in rules
+
+
+def test_fact_check_accepts_common_polish_case_endings_for_names() -> None:
+    assert (
+        fact_violations(
+            "Współpraca z Microsoftem przy migracji danych",
+            "Migracja danych do Microsoft",
+        )
+        == []
+    )
+    assert (
+        fact_violations(
+            "Pracowałem w systemie SAP przy automatyzacji raportów",
+            "Automatyzowałem raporty w SAP-ie",
+        )
+        == []
+    )
 
 
 def test_em_dash_and_double_hyphen_are_hard() -> None:

@@ -47,6 +47,15 @@ def _text_doc(text: str) -> ExtractedDocument:
     return ExtractedDocument(kind="pdf", text=text, page_count=1)
 
 
+def test_report_returns_full_extracted_text() -> None:
+    text = "NIKODEM BONIECKI\n" + ("Doświadczenie i umiejętności. " * 100)
+
+    report = build_report(_text_doc(text), source="render")
+
+    assert len(text) > 2_000
+    assert report.extracted_text_preview == text
+
+
 def _docx(build: Any) -> bytes:
     document = Document()
     build(document)
@@ -235,6 +244,26 @@ async def test_cv_mode_lifts_the_page_count_warning_but_not_truncation() -> None
     )
     checks = run_checks(truncated, {"cv_mode": True})
     assert _status(checks, "page_count") == "warn"
+
+
+def test_images_and_resume_length_warnings_do_not_lower_score() -> None:
+    doc = ExtractedDocument(kind="pdf", text="Readable CV text", page_count=3, images=1)
+
+    checks = run_checks(doc, {})
+
+    assert _status(checks, "images") == "warn"
+    assert _status(checks, "page_count") == "warn"
+    assert score(checks, {"layout"}) == 100
+
+    truncated = ExtractedDocument(
+        kind="pdf",
+        text="Readable CV text",
+        page_count=MAX_PARSE_CHECK_PAGES + 1,
+        truncated=True,
+        images=1,
+    )
+    truncated_checks = run_checks(truncated, {})
+    assert score(truncated_checks, {"layout"}) == 98
 
 
 async def test_two_column_template_over_three_pages_is_still_detected() -> None:

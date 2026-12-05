@@ -7,6 +7,8 @@ from unittest.mock import AsyncMock, patch
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
+from app.schemas.writing import WritingReport
+from app.services.writing_loop import WritingLoopResult
 
 WEAK = "Responsible for the migration from monolith to microservices"
 
@@ -18,6 +20,19 @@ def _client() -> AsyncClient:
 def _resume(sample_resume: dict[str, Any]) -> dict[str, Any]:
     data = copy.deepcopy(sample_resume)
     data["workExperience"][0]["description"][1] = WEAK
+    return data
+
+
+def _polish_resume(sample_resume: dict[str, Any]) -> dict[str, Any]:
+    data = copy.deepcopy(sample_resume)
+    data["summary"] = (
+        "Student informatyki z doświadczeniem w obsłudze klientów i tworzeniu aplikacji."
+    )
+    data["workExperience"][0]["description"] = [
+        "Odpowiedzialny za przygotowanie raportów",
+        "Pomoc przy wdrożeniu nowego systemu",
+    ]
+    data["workExperience"][0]["descriptionStyles"] = ["bullet", "bullet"]
     return data
 
 
@@ -38,6 +53,46 @@ async def test_check_scores_with_code_rules(
         "severity": "hard",
         "excerpt": WEAK,
     } in body["findings"]
+
+
+async def test_check_detects_polish_when_global_content_language_is_english(
+    isolated_db: Any, sample_resume: dict[str, Any]
+) -> None:
+    with patch("app.routers.writing.get_content_language", return_value="en"):
+        async with _client() as client:
+            resp = await client.post(
+                "/api/v1/writing/check",
+                json={"resume_data": _polish_resume(sample_resume)},
+            )
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert any(
+        finding["rule"] == "weak_opener"
+        and finding["path"] == "workExperience[0].description[0]"
+        for finding in body["findings"]
+    )
+    assert any(finding["rule"] == "no_metric" for finding in body["findings"])
+
+
+async def test_improve_uses_detected_resume_language_not_global_setting(
+    isolated_db: Any, sample_resume: dict[str, Any]
+) -> None:
+    resume = _polish_resume(sample_resume)
+    loop = AsyncMock(
+        return_value=WritingLoopResult(data=resume, report=WritingReport(score=100))
+    )
+    with (
+        patch("app.routers.writing.get_content_language", return_value="en"),
+        patch("app.routers.writing.run_writing_loop", loop),
+    ):
+        async with _client() as client:
+            resp = await client.post(
+                "/api/v1/writing/improve", json={"resume_data": resume}
+            )
+
+    assert resp.status_code == 200, resp.text
+    assert loop.await_args.kwargs["language"] == "pl"
 
 
 async def test_improve_returns_rewritten_data_and_changes(

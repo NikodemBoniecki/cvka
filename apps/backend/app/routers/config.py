@@ -50,6 +50,15 @@ router = APIRouter(prefix="/config", tags=["Configuration"])
 ACTIVE_LLM_PROVIDERS = frozenset({"openrouter", "chatgpt"})
 
 
+def _require_single_user_mode() -> None:
+    """Keep file-backed operator settings from being changed by public accounts."""
+    if settings.auth_enabled:
+        raise HTTPException(
+            status_code=403,
+            detail="Shared deployment settings can only be changed by the operator.",
+        )
+
+
 def _get_config_path() -> Path:
     """Get path to config storage file."""
     return get_config_path()
@@ -106,6 +115,7 @@ async def update_llm_config(
     background_tasks: BackgroundTasks,
 ) -> LLMConfigResponse:
     """Save the selected shared OpenRouter or locally signed-in ChatGPT plan."""
+    _require_single_user_mode()
     stored = _load_config()
     provider = request.provider or stored.get("provider", DEFAULT_LLM_PROVIDER)
     if provider == "default":
@@ -211,6 +221,12 @@ async def test_llm_connection(request: LLMConfigRequest | None = None) -> dict:
             },
         )
 
+    # In authenticated deployments, users may test the operator-managed
+    # OpenRouter connection. Testing a shared ChatGPT plan remains restricted
+    # to single-user/operator mode.
+    if test_provider != "openrouter":
+        _require_single_user_mode()
+
     if request and request.api_base:
         raise HTTPException(
             status_code=422,
@@ -263,6 +279,7 @@ async def update_feature_config(
     _request: FeatureConfigRequest,
 ) -> FeatureConfigResponse:
     """Keep optional generated documents disabled, including stale saved flags."""
+    _require_single_user_mode()
     return FeatureConfigResponse()
 
 
@@ -290,6 +307,7 @@ async def update_language_config(
     request: LanguageConfigRequest,
 ) -> LanguageConfigResponse:
     """Update language configuration."""
+    _require_single_user_mode()
     stored = _load_config()
 
     # Validate and update UI language
@@ -339,6 +357,7 @@ async def update_prompt_config(
     request: PromptConfigRequest,
 ) -> PromptConfigResponse:
     """Update prompt configuration for resume tailoring."""
+    _require_single_user_mode()
     stored = _load_config()
     options = _get_prompt_options()
     option_ids = {option.id for option in options}
@@ -396,6 +415,7 @@ async def update_feature_prompts(
     override — persisted as ``""`` so runtime resolution falls back to the
     built-in default.
     """
+    _require_single_user_mode()
     stored = _load_config()
 
     if request.cover_letter_prompt is not None:

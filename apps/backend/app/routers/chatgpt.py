@@ -12,7 +12,7 @@ import logging
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from app import chatgpt_auth, chatgpt_inference
@@ -20,7 +20,20 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/config/chatgpt", tags=["ChatGPT plan"])
+
+def _require_single_user_mode() -> None:
+    """Keep the shared ChatGPT token store unavailable to public accounts."""
+    if settings.auth_enabled:
+        raise HTTPException(
+            status_code=404, detail="ChatGPT account login is unavailable."
+        )
+
+
+router = APIRouter(
+    prefix="/config/chatgpt",
+    tags=["ChatGPT plan"],
+    dependencies=[Depends(_require_single_user_mode)],
+)
 callback_router = APIRouter(tags=["ChatGPT plan"])
 
 
@@ -121,6 +134,11 @@ def _callback_port(request: Request) -> int:
 
 def _require_login_origin(request: Request) -> None:
     """Allow remote OAuth starts only for the configured, trusted app origin."""
+    if settings.auth_enabled:
+        raise HTTPException(
+            status_code=404,
+            detail="ChatGPT account login is unavailable in shared-account mode.",
+        )
     origin = _caller_origin(request)
     if origin is None and _is_loopback(request.client.host if request.client else None):
         _require_loopback(request)
@@ -160,6 +178,10 @@ async def start_chatgpt_login(request: Request) -> dict[str, str]:
 @callback_router.get(chatgpt_auth.CALLBACK_PATH, include_in_schema=False)
 async def chatgpt_callback(request: Request) -> RedirectResponse:
     """OpenAI's redirect target. Finishes sign-in, then returns to Settings."""
+    if settings.auth_enabled:
+        raise HTTPException(
+            status_code=404, detail="ChatGPT account login is unavailable."
+        )
     _require_loopback(request)
     try:
         outcome = await chatgpt_auth.complete_login(dict(request.query_params))

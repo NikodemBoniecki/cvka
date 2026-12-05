@@ -13,6 +13,7 @@ from app.ai_budget import operation_budget
 from app.ai_limits import PromptSizeError
 from app.config import settings
 from app.database import DatabaseBusyError, db
+from app.tenancy import reset_tenant_id, set_tenant_id, unscoped_tenant_id
 
 logger = logging.getLogger(__name__)
 
@@ -214,7 +215,11 @@ class QueueManager:
             self._wake.clear()
             try:
                 if not recovered:
-                    count = await db.requeue_interrupted_queue_items()
+                    scope_token = set_tenant_id(unscoped_tenant_id())
+                    try:
+                        count = await db.requeue_interrupted_queue_items()
+                    finally:
+                        reset_tenant_id(scope_token)
                     recovered = True
                     if count:
                         logger.info("Requeued %d interrupted tailoring item(s).", count)
@@ -226,8 +231,19 @@ class QueueManager:
 
     async def drain(self) -> None:
         """Process pending items until none is left, cooling down after each one."""
-        while (item := await db.claim_next_queue_item()) is not None:
-            await self._process_item(item)
+        while True:
+            scope_token = set_tenant_id(unscoped_tenant_id())
+            try:
+                item = await db.claim_next_queue_item()
+            finally:
+                reset_tenant_id(scope_token)
+            if item is None:
+                break
+            owner_token = set_tenant_id(item.get("owner_id"))
+            try:
+                await self._process_item(item)
+            finally:
+                reset_tenant_id(owner_token)
             if item["rate_limit_seconds"] > 0:
                 await self._cooldown(item["rate_limit_seconds"])
 

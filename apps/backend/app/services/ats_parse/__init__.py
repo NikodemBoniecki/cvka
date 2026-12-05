@@ -10,8 +10,6 @@ from app.services.ats_parse.models import ParseCheckReport
 from app.services.ats_parse.roundtrip import compute_roundtrip
 from app.services.page_fit import print_margins, resume_print_url
 
-PREVIEW_CHARACTERS = 2_000
-
 
 def build_report(
     doc: ExtractedDocument,
@@ -47,7 +45,7 @@ def build_report(
             compute_roundtrip(resume_data, doc.text, template) if resume_data else None
         ),
         template=template,
-        extracted_text_preview=doc.text[:PREVIEW_CHARACTERS],
+        extracted_text_preview=doc.text,
     )
 
 

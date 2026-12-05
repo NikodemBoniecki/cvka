@@ -1,17 +1,12 @@
-"""Writing-quality rules, the writing score and the rewrite fact check. No LLM.
-
-The rules see the summary and every work and project bullet, the rows the
-rewrite loop can change. English resumes get the English rules; Polish resumes
-also get a deterministic check against purpose-clause openers. Other languages
-get the em dash rule and AI critique.
-"""
+"""Writing-quality rules, language detection, scoring and rewrite fact checks."""
 
 import re
+import unicodedata
 from collections.abc import Iterable, Iterator
 from typing import Any
 
 from app.prompts.refinement import AI_PHRASE_BLACKLIST
-from app.schemas.writing import WritingFinding, WritingReport
+from app.schemas.writing import KeywordCoverage, WritingFinding, WritingReport
 from app.services.resume_preservation import _novel_numbers
 from app.services.text_match import keyword_in_text
 
@@ -41,6 +36,22 @@ _POLISH_PURPOSE_OPENER_RE = re.compile(
     r"^\W*(?:aby|żeby|w\s+celu|po\s+to\s*,?\s*(?:aby|żeby|by))\b",
     re.IGNORECASE,
 )
+_POLISH_WEAK_OPENER_RE = re.compile(
+    r"^\W*(?:"
+    r"odpowiedzialn\w*\s+za|"
+    r"pomoc\s+(?:w|przy)|"
+    r"wsparcie\s+(?:w|przy)|"
+    r"wspieranie|"
+    r"udzia\w*\s+w|"
+    r"uczestnictw\w*\s+w|"
+    r"zajmowan\w*\s+się|"
+    r"wykonywan\w*|"
+    r"prac[aeęy]?\s+nad|"
+    r"do\s+moich\s+obowiązków\s+należa\w*|"
+    r"(?:pomagał|pomagałam|pomagali|wspierał|wspierałam|wspierali)\w*\s+(?:w|przy)"
+    r")\b",
+    re.IGNORECASE,
+)
 _FIRST_PERSON_RE = re.compile(r"\bI\b|\b(?i:me|my|mine|myself)\b")
 _AI_PHRASES = sorted(
     (p for p in AI_PHRASE_BLACKLIST if re.search(r"[a-z]", p)), key=len, reverse=True
@@ -48,6 +59,8 @@ _AI_PHRASES = sorted(
 _DIGIT_RE = re.compile(r"\d")
 _LONG_BULLET_WORDS = 35
 _REPEATED_OPENER_LIMIT = 3
+_SUMMARY_MIN_WORDS = 25
+_SUMMARY_MAX_WORDS = 75
 
 _HARD_PENALTY = 40
 _SOFT_PENALTY = 10
@@ -58,6 +71,83 @@ _METRIC_PENALTY = 5
 _WORD_RE = re.compile(r"[^\W_][\w+#./&-]*", re.UNICODE)
 _NON_WORD_RUN_RE = re.compile(r"\W*")
 _SENTENCE_BREAK_RE = re.compile(r"[.!?;:]\s|\n")
+_PL_DIACRITICS_RE = re.compile(r"[ąćęłńóśźż]", re.IGNORECASE)
+_PL_LANGUAGE_HINTS = {
+    "oraz",
+    "dla",
+    "przy",
+    "przez",
+    "wsparcie",
+    "wdrożenie",
+    "wdrożenia",
+    "zarządzanie",
+    "tworzenie",
+    "doświadczenie",
+    "umiejętności",
+    "wykształcenie",
+    "odpowiedzialny",
+    "odpowiedzialna",
+    "prowadziłem",
+    "prowadziłam",
+    "obsługa",
+    "koordynowałem",
+    "koordynowałam",
+    "zajęcia",
+    "pracowałem",
+    "pracowałam",
+    "rozwijałem",
+    "rozwijałam",
+    "projektowanie",
+    "sprzedaż",
+    "języka",
+}
+_EN_LANGUAGE_HINTS = {
+    "the",
+    "and",
+    "with",
+    "for",
+    "managed",
+    "developed",
+    "implemented",
+    "built",
+    "led",
+    "using",
+    "experience",
+    "skills",
+    "responsible",
+    "engineer",
+    "worked",
+    "created",
+    "designed",
+    "delivered",
+    "support",
+    "team",
+    "project",
+    "education",
+}
+_POLISH_AI_PHRASE_RES = tuple(
+    re.compile(pattern, re.IGNORECASE)
+    for pattern in (
+        r"dynamiczn\w*(?:\s+(?:środowisk\w*|zespoł\w*))?",
+        r"innowacyjn\w*\s+rozwiązan\w*",
+        r"zorientowan\w*\s+na\s+(?:wynik\w*|cel\w*)",
+        r"synergi\w*",
+        r"kluczow\w*\s+gracz\w*",
+        r"myśleni\w*\s+poza\s+schemat\w*",
+        r"kreatywn\w*\s+(?:i\s+)?dynamiczn\w*",
+        r"szukam\s+nowych\s+wyzwań",
+    )
+)
+_PL_FIRST_PERSON_PAST_RE = re.compile(
+    r"\b[\wąćęłńóśźż]+(?:łem|łam|liśmy|łyśmy)\b", re.IGNORECASE
+)
+_PL_PERSONAL_PRESENT_OPEN_RE = re.compile(
+    r"^\W*[\wąćęłńóśźż]+(?:uję|am|ę)\b", re.IGNORECASE
+)
+_PL_NOMINAL_OPEN_RE = re.compile(
+    r"^\W*[\wąćęłńóśźż]+(?:anie|enie|owanie|acja)\b",
+    re.IGNORECASE,
+)
 
 
 def _is_bullet(styles: Any, index: int) -> bool:
@@ -67,7 +157,7 @@ def _is_bullet(styles: Any, index: int) -> bool:
 
 
 def iter_writing_units(data: dict[str, Any]) -> Iterator[tuple[str, str]]:
-    """Yield (path, text) for the summary and every work and project bullet."""
+    """Yield (path, text) for the summary and all work/project description rows."""
     summary = data.get("summary")
     if isinstance(summary, str) and summary.strip():
         yield "summary", summary
@@ -81,10 +171,40 @@ def iter_writing_units(data: dict[str, Any]) -> Iterator[tuple[str, str]]:
             rows = entry.get("description")
             if not isinstance(rows, list):
                 continue
-            styles = entry.get("descriptionStyles")
             for j, row in enumerate(rows):
-                if isinstance(row, str) and row.strip() and _is_bullet(styles, j):
+                if isinstance(row, str) and row.strip():
                     yield f"{section}[{i}].description[{j}]", row
+
+
+def _ascii_fold(text: str) -> str:
+    return "".join(
+        char
+        for char in unicodedata.normalize("NFKD", text.casefold())
+        if not unicodedata.combining(char)
+    )
+
+
+_PL_LANGUAGE_HINTS_FOLDED = {_ascii_fold(word) for word in _PL_LANGUAGE_HINTS}
+
+
+def detect_resume_language(data: dict[str, Any], fallback: str = "en") -> str:
+    """Detect Polish or English from resume text; use the configured language on ties."""
+    sample = " ".join(text for _, text in iter_writing_units(data))
+    if len(sample.strip()) < 30:
+        return fallback
+    words = re.findall(r"[a-ząćęłńóśźż]+", sample.casefold())
+    folded_words = [_ascii_fold(word) for word in words]
+    polish_hits = sum(
+        word in _PL_LANGUAGE_HINTS or folded in _PL_LANGUAGE_HINTS_FOLDED
+        for word, folded in zip(words, folded_words)
+    )
+    english_hits = sum(word in _EN_LANGUAGE_HINTS for word in words)
+    polish_hits += 2 * len(_PL_DIACRITICS_RE.findall(sample))
+    if polish_hits > english_hits:
+        return "pl"
+    if english_hits > polish_hits:
+        return "en"
+    return fallback
 
 
 def path_for_original(data: dict[str, Any], original: Any, fallback: str) -> str:
@@ -118,11 +238,46 @@ def _entry_key(path: str) -> str:
     return path.split(".description", 1)[0]
 
 
+def _is_bullet_path(data: dict[str, Any], path: str) -> bool:
+    match = re.fullmatch(
+        r"(workExperience|personalProjects)\[(\d+)\]\.description\[(\d+)\]",
+        path,
+    )
+    if not match:
+        return False
+    section, entry_index, row_index = match.groups()
+    entries = data.get(section)
+    if not isinstance(entries, list) or int(entry_index) >= len(entries):
+        return False
+    entry = entries[int(entry_index)]
+    if not isinstance(entry, dict):
+        return False
+    return _is_bullet(entry.get("descriptionStyles"), int(row_index))
+
+
+def _polish_voice(text: str) -> str | None:
+    first = text.strip().split(maxsplit=1)[0] if text.strip() else ""
+    if _PL_FIRST_PERSON_PAST_RE.search(text) or _PL_PERSONAL_PRESENT_OPEN_RE.match(
+        text
+    ):
+        return "personal"
+    if _PL_NOMINAL_OPEN_RE.match(first):
+        return "nominal"
+    return None
+
+
+def _summary_sentence_count(text: str) -> int:
+    return len([part for part in re.split(r"[.!?]+", text) if part.strip()])
+
+
 def check_writing(data: dict[str, Any], language: str = "en") -> list[WritingFinding]:
     """Return the rule findings for every writing unit of ``data``."""
-    english = language == "en"
+    english = language.startswith("en")
+    polish = language.startswith("pl")
+    supported_rules = english or polish
     findings: list[WritingFinding] = []
     openers: dict[str, dict[str, list[str]]] = {}
+    voices: list[tuple[str, str]] = []
     for path, text in iter_writing_units(data):
         excerpt = _excerpt(text)
 
@@ -133,28 +288,48 @@ def check_writing(data: dict[str, Any], language: str = "en") -> list[WritingFin
 
         if EM_DASH_RE.search(text):
             add("em_dash", "hard")
-        is_bullet = path != "summary"
-        if is_bullet and language == "pl" and _POLISH_PURPOSE_OPENER_RE.search(text):
+        is_summary = path == "summary"
+        is_bullet = _is_bullet_path(data, path)
+        if (
+            not is_summary
+            and polish
+            and (
+                _POLISH_PURPOSE_OPENER_RE.search(text)
+                or _POLISH_WEAK_OPENER_RE.search(text)
+            )
+        ):
             add("weak_opener", "hard")
-        if not english:
-            continue
-        if is_bullet and _WEAK_OPENER_RE.search(text):
+        if not is_summary and english and _WEAK_OPENER_RE.search(text):
             add("weak_opener", "hard")
-        if _FIRST_PERSON_RE.search(text):
+        if english and _FIRST_PERSON_RE.search(text):
             add("first_person", "soft")
         lowered = text.casefold()
-        if any(keyword_in_text(phrase, lowered) for phrase in _AI_PHRASES):
+        if (
+            english and any(keyword_in_text(phrase, lowered) for phrase in _AI_PHRASES)
+        ) or (
+            polish and any(pattern.search(text) for pattern in _POLISH_AI_PHRASE_RES)
+        ):
             add("ai_phrase", "soft")
-        if is_bullet and len(text.split()) > _LONG_BULLET_WORDS:
+        if is_bullet and supported_rules and len(text.split()) > _LONG_BULLET_WORDS:
             add("long_bullet", "soft")
-        if is_bullet and not _DIGIT_RE.search(text):
+        if is_bullet and supported_rules and not _DIGIT_RE.search(text):
             add("no_metric", "soft")
+        if polish and not is_summary:
+            voice = _polish_voice(text)
+            if voice:
+                voices.append((path, voice))
         if is_bullet:
             word = _first_word(text)
-            if word:
+            if word and is_bullet and supported_rules:
                 openers.setdefault(_entry_key(path), {}).setdefault(word, []).append(
                     path
                 )
+        elif is_summary and supported_rules:
+            word_count = len(text.split())
+            if not _SUMMARY_MIN_WORDS <= word_count <= _SUMMARY_MAX_WORDS:
+                add("summary_length", "soft")
+            if not 2 <= _summary_sentence_count(text) <= 4:
+                add("summary_sentences", "soft")
 
     texts = dict(iter_writing_units(data))
     for by_word in openers.values():
@@ -169,17 +344,50 @@ def check_writing(data: dict[str, Any], language: str = "en") -> list[WritingFin
                             excerpt=_excerpt(texts.get(path, "")),
                         )
                     )
+    if polish and voices:
+        counts = {
+            voice: sum(candidate == voice for _, candidate in voices)
+            for voice in {v for _, v in voices}
+        }
+        if len(counts) > 1:
+            dominant = (
+                "personal"
+                if counts.get("personal", 0) >= counts.get("nominal", 0)
+                else "nominal"
+            )
+            texts = dict(iter_writing_units(data))
+            for path, voice in voices:
+                if voice != dominant:
+                    findings.append(
+                        WritingFinding(
+                            path=path,
+                            rule="mixed_voice",
+                            severity="soft",
+                            excerpt=_excerpt(texts.get(path, "")),
+                        )
+                    )
     return findings
 
 
-def writing_score(data: dict[str, Any], findings: list[WritingFinding]) -> int | None:
-    """Mean per-unit score, 0 to 100. ``None`` when there is nothing to score."""
-    paths = [path for path, _ in iter_writing_units(data)]
+def _score_for_paths(paths: list[str], findings: list[WritingFinding]) -> int | None:
     if not paths:
         return None
     penalties = dict.fromkeys(paths, 0)
+    findings_by_path: dict[str, list[WritingFinding]] = {}
+    for finding in findings:
+        if finding.path in penalties:
+            findings_by_path.setdefault(finding.path, []).append(finding)
     for finding in findings:
         if finding.path not in penalties:
+            continue
+        if finding.rule == "no_outcome":
+            # The AI critic adds a small penalty only when deterministic rules
+            # have not already penalized that line.
+            if any(
+                other.rule != "no_outcome" for other in findings_by_path[finding.path]
+            ):
+                continue
+            penalties[finding.path] += 8
             continue
         if finding.severity == "hard":
             penalties[finding.path] += _HARD_PENALTY
@@ -191,10 +399,50 @@ def writing_score(data: dict[str, Any], findings: list[WritingFinding]) -> int |
     return round(total / len(paths))
 
 
-def writing_report(data: dict[str, Any], language: str = "en") -> WritingReport:
+def writing_score(data: dict[str, Any], findings: list[WritingFinding]) -> int | None:
+    """Mean per-unit score, 0 to 100. ``None`` when there is nothing to score."""
+    return _score_for_paths([path for path, _ in iter_writing_units(data)], findings)
+
+
+def writing_score_dimensions(
+    data: dict[str, Any], findings: list[WritingFinding]
+) -> dict[str, int | None]:
+    """Return separate deterministic scores for style, specificity and concision."""
+    units = [path for path, _ in iter_writing_units(data)]
+    groups = {
+        "style": {
+            "em_dash",
+            "weak_opener",
+            "first_person",
+            "ai_phrase",
+            "repeated_opener",
+            "mixed_voice",
+        },
+        "specificity": {"no_metric", "no_outcome"},
+        "concision": {"long_bullet", "summary_length", "summary_sentences"},
+    }
+    return {
+        name: _score_for_paths(
+            units,
+            [finding for finding in findings if finding.rule in rules],
+        )
+        for name, rules in groups.items()
+    }
+
+
+def writing_report(
+    data: dict[str, Any],
+    language: str = "en",
+    job_keywords: list[str] | None = None,
+) -> WritingReport:
     """Rule findings and score for ``data``, with no critic notes."""
     findings = check_writing(data, language)
-    return WritingReport(score=writing_score(data, findings), findings=findings)
+    return WritingReport(
+        score=writing_score(data, findings),
+        findings=findings,
+        score_dimensions=writing_score_dimensions(data, findings),
+        keyword_coverage=keyword_coverage(data, job_keywords),
+    )
 
 
 def hard_paths(findings: Iterable[WritingFinding]) -> list[str]:
@@ -223,8 +471,9 @@ def _fact_tokens(text: str) -> set[str]:
         token = match.group(0).rstrip(".-/")
         if len(token) < 2:
             continue
+        acronym_core = token.split("-", 1)[0]
         tool_like = bool(re.search(r"[\d+#]|\w[./]\w", token))
-        acronym = token.isupper() and any(c.isalpha() for c in token)
+        acronym = acronym_core.isupper() and any(c.isalpha() for c in acronym_core)
         capitalized = token[0].isupper() and not _starts_sentence(text[: match.start()])
         if tool_like or acronym or capitalized:
             tokens.add(token.casefold())
@@ -233,6 +482,102 @@ def _fact_tokens(text: str) -> set[str]:
 
 def _word_set(text: str) -> set[str]:
     return {m.group(0).rstrip(".-/").casefold() for m in _WORD_RE.finditer(text)}
+
+
+_POLISH_CASE_ENDINGS = (
+    "owie",
+    "ami",
+    "ach",
+    "ego",
+    "emu",
+    "om",
+    "ów",
+    "em",
+    "ie",
+    "ą",
+    "ę",
+    "a",
+    "y",
+    "i",
+    "u",
+)
+
+
+def _fact_forms(token: str) -> set[str]:
+    """Conservative token forms for common Polish case endings and hyphenated forms."""
+    token = token.casefold().strip(".-/")
+    forms = {token}
+    if "-" in token:
+        head = token.split("-", 1)[0]
+        if len(head) >= 3:
+            forms.add(head)
+    for ending in _POLISH_CASE_ENDINGS:
+        if token.endswith(ending) and len(token) - len(ending) >= 4:
+            forms.add(token[: -len(ending)])
+    return forms
+
+
+def _has_fact_form(token: str, words: set[str]) -> bool:
+    forms = _fact_forms(token)
+    return any(forms.intersection(_fact_forms(word)) for word in words)
+
+
+def _contains_fact_phrase(term: str, text: str) -> bool:
+    expected = [
+        match.group(0).strip(".-/").casefold() for match in _WORD_RE.finditer(term)
+    ]
+    actual = [
+        match.group(0).strip(".-/").casefold() for match in _WORD_RE.finditer(text)
+    ]
+    if not expected or len(expected) > len(actual):
+        return False
+    return any(
+        all(
+            _has_fact_form(word, {actual[index + offset]})
+            for offset, word in enumerate(expected)
+        )
+        for index in range(len(actual) - len(expected) + 1)
+    )
+
+
+def keyword_coverage(
+    data: dict[str, Any], keywords: list[str] | None
+) -> KeywordCoverage | None:
+    """Check optional job keywords against resume prose, skills and education."""
+    terms = list(
+        dict.fromkeys(
+            keyword.strip()
+            for keyword in keywords or []
+            if isinstance(keyword, str) and keyword.strip()
+        )
+    )[:100]
+    if not terms:
+        return None
+    text_parts = [value for _, value in iter_writing_units(data)]
+    additional = data.get("additional")
+    if isinstance(additional, dict):
+        for key in ("technicalSkills", "languages", "certificationsTraining", "awards"):
+            values = additional.get(key)
+            if isinstance(values, list):
+                text_parts.extend(value for value in values if isinstance(value, str))
+    education = data.get("education")
+    if isinstance(education, list):
+        for entry in education:
+            if isinstance(entry, dict):
+                text_parts.extend(
+                    value
+                    for key in ("institution", "degree", "description")
+                    if isinstance((value := entry.get(key)), str)
+                )
+    text = " ".join(text_parts)
+    matched, missing = [], []
+    for term in terms:
+        (matched if _contains_fact_phrase(term, text) else missing).append(term)
+    return KeywordCoverage(
+        score=round(len(matched) / len(terms) * 100),
+        matched_keywords=matched,
+        missing_keywords=missing,
+    )
 
 
 def fact_violations(
@@ -261,26 +606,31 @@ def fact_violations(
 
     before_words = _word_set(before)
     after_words = _word_set(after)
-    dropped = {t for t in _fact_tokens(before) if t not in after_words}
+    dropped = {t for t in _fact_tokens(before) if not _has_fact_form(t, after_words)}
     added = {
         t
         for t in _fact_tokens(after)
-        if t not in before_words and t not in allowed_words
+        if not _has_fact_form(t, before_words) and not _has_fact_form(t, allowed_words)
     }
     if dropped:
         violations.append("dropped_term:" + ",".join(sorted(dropped)))
     if added:
         violations.append("added_term:" + ",".join(sorted(added)))
 
-    allowed_keys = {term.strip().casefold() for term in allowed}
     for term in known_terms:
         if not isinstance(term, str) or not term.strip():
             continue
-        in_before = keyword_in_text(term, before)
-        in_after = keyword_in_text(term, after)
+        in_before = _contains_fact_phrase(term, before)
+        in_after = _contains_fact_phrase(term, after)
         if in_before and not in_after:
             violations.append(f"dropped_skill:{term}")
-        elif in_after and not in_before and term.strip().casefold() not in allowed_keys:
+        elif (
+            in_after
+            and not in_before
+            and not any(
+                _contains_fact_phrase(term, allowed_term) for allowed_term in allowed
+            )
+        ):
             violations.append(f"added_skill:{term}")
     return list(dict.fromkeys(violations))
 

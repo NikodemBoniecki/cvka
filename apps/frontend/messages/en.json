@@ -38,8 +38,10 @@
   "home": {
     "brandLine1": "CV",
     "brandLine2": "KA",
-    "docs": "Docs",
-    "launchApp": "Launch App"
+    "loginTitle": "Sign in",
+    "googleLogin": "Sign in with Google",
+    "linkedinLogin": "Sign in with LinkedIn",
+    "loginError": "Sign-in failed. Please try again."
   },
   "community": {
     "repository": "CVKA on GitHub",
@@ -61,6 +63,7 @@
     "builder": "Resume Builder",
     "tailor": "Tailor Resume",
     "settings": "Settings",
+    "signOut": "Sign out",
     "backToDashboard": "Back to Dashboard",
     "goToSettings": "Go to Settings",
     "applicationTracker": "Application Tracker",
@@ -738,7 +741,8 @@
         "page_count": {
           "title": "Length",
           "pass": "{pages} page(s).",
-          "warn": "{pages} pages. Consider trimming to two pages or fewer."
+          "warn": "{pages} pages. Consider trimming to two pages or fewer.",
+          "truncated": "We checked only the first 10 pages. Later pages aren't included in this result."
         },
         "contact_info": {
           "title": "Contact details",
@@ -999,13 +1003,32 @@
     },
     "writingScore": {
       "title": "Writing",
-      "scoreNote": "Scored by fixed rules, so the number is the same with every AI provider.",
+      "scoreNote": "The automatic review checks the writing. Improve writing adds AI reviewer findings to the score.",
       "beforeAfter": "was {before}",
       "rewritten": "{count} lines rewritten",
-      "rejected": "{count} rewrites dropped because they changed a fact",
+      "rejected": "{count} proposed edits were not applied",
       "noFindings": "No writing problems found.",
       "findingsTitle": "Lines to look at",
       "notesTitle": "Reviewer notes",
+      "jobKeywordCoverage": {
+        "title": "Job keyword coverage",
+        "summary": "Matched {matched} of {total} keywords from the offer.",
+        "missing": "Not found"
+      },
+      "dimensions": {
+        "style": "Style and action verbs",
+        "specificity": "Specific details",
+        "concision": "Brevity"
+      },
+      "rejectionReasons": {
+        "invalid_change": "The edit was invalid.",
+        "not_targeted": "The edit was outside the reviewed lines.",
+        "duplicate": "The AI returned multiple edits for one line.",
+        "invalid_text": "The proposed text was empty or could not be found.",
+        "fact_check": "The edit changed or removed a number, name, tool or skill.",
+        "hard_rule": "The edit introduced a serious writing issue.",
+        "apply_refused": "The edit could not be applied safely."
+      },
       "severity": {
         "hard": "Fix",
         "soft": "Consider"
@@ -1018,7 +1041,10 @@
         "ai_phrase": "Stock phrase",
         "repeated_opener": "Repeated opener",
         "long_bullet": "Long line",
-        "no_metric": "No number"
+        "no_metric": "No number",
+        "summary_length": "Summary length (25–75 words)",
+        "summary_sentences": "Summary sentence count (2–4)",
+        "mixed_voice": "Mixed grammatical style"
       }
     },
     "forceKeywords": {
@@ -1109,6 +1135,7 @@
     },
     "llmConfiguration": {
       "selectedProvider": "SELECTED: {provider}",
+      "sharedManaged": "The provider and model are managed by the operator.",
       "chatgptName": "ChatGPT plan (Sign in with ChatGPT)",
       "chatgptShortName": "ChatGPT plan",
       "modelLabel": "Model",

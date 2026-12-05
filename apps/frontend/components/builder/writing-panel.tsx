@@ -22,6 +22,7 @@ const CHECK_DEBOUNCE_MS = 800;
 
 interface WritingPanelProps {
   resumeData: ResumeData;
+  jobKeywords?: string[] | null;
   /** Puts the accepted rewrite into the editor (it then saves like any edit). */
   onApply: (data: ResumeData) => void;
   /** In agent mode the agent rewrites: the button asks for a prompt instead. */
@@ -29,8 +30,29 @@ interface WritingPanelProps {
   onAgentPrompt: () => void;
 }
 
+function writingFingerprintFor(resume: ResumeData, jobKeywords?: string[] | null): string {
+  return JSON.stringify({
+    summary: resume.summary ?? '',
+    workExperience: (resume.workExperience ?? []).map((entry) => ({
+      description: entry.description ?? [],
+      descriptionStyles: entry.descriptionStyles ?? [],
+    })),
+    personalProjects: (resume.personalProjects ?? []).map((entry) => ({
+      description: entry.description ?? [],
+      descriptionStyles: entry.descriptionStyles ?? [],
+    })),
+    jobKeywords: jobKeywords ?? null,
+  });
+}
+
 /** Writing score for the resume being edited, and the Improve writing action. */
-export function WritingPanel({ resumeData, onApply, agentMode, onAgentPrompt }: WritingPanelProps) {
+export function WritingPanel({
+  resumeData,
+  jobKeywords,
+  onApply,
+  agentMode,
+  onAgentPrompt,
+}: WritingPanelProps) {
   const { t } = useTranslations();
   // Without an AI provider Improve writing is unavailable (unknown status: allow and report errors).
   const statusCache = useOptionalStatusCache();
@@ -44,28 +66,44 @@ export function WritingPanel({ resumeData, onApply, agentMode, onAgentPrompt }: 
   const [error, setError] = useState<string | null>(null);
   // The resume the proposal was made from; applying it over later edits would lose them.
   const requestedFrom = useRef<string | null>(null);
-  const currentJson = JSON.stringify(resumeData);
+  const resumeDataRef = useRef(resumeData);
+  const jobKeywordsRef = useRef(jobKeywords);
+  const skipCheckForFingerprint = useRef<string | null>(null);
+  const writingFingerprint = writingFingerprintFor(resumeData, jobKeywords);
 
   useEffect(() => {
-    let cancelled = false;
+    resumeDataRef.current = resumeData;
+    jobKeywordsRef.current = jobKeywords;
+  }, [resumeData, jobKeywords]);
+
+  useEffect(() => {
+    if (skipCheckForFingerprint.current === writingFingerprint) {
+      skipCheckForFingerprint.current = null;
+      return;
+    }
+    const controller = new AbortController();
     const timer = setTimeout(() => {
-      checkWriting(resumeData).then(
+      checkWriting(resumeDataRef.current, {
+        signal: controller.signal,
+        jobKeywords: jobKeywordsRef.current,
+      }).then(
         (next) => {
-          if (cancelled) return;
+          if (controller.signal.aborted) return;
           setReport(next);
           setCheckFailed(false);
         },
         (err) => {
+          if (controller.signal.aborted) return;
           console.error('Writing check failed:', err);
-          if (!cancelled) setCheckFailed(true);
+          setCheckFailed(true);
         }
       );
     }, CHECK_DEBOUNCE_MS);
     return () => {
-      cancelled = true;
+      controller.abort();
       clearTimeout(timer);
     };
-  }, [resumeData]);
+  }, [writingFingerprint]);
 
   useEffect(() => {
     if (!improving) return;
@@ -83,11 +121,11 @@ export function WritingPanel({ resumeData, onApply, agentMode, onAgentPrompt }: 
     setError(null);
     setProposal(null);
     setStage(null);
-    requestedFrom.current = currentJson;
+    requestedFrom.current = writingFingerprint;
     const progressId = newProgressId();
     const stop = subscribeToProgress(progressId, setStage);
     try {
-      setProposal(await improveWriting(resumeData, progressId));
+      setProposal(await improveWriting(resumeData, progressId, jobKeywords));
     } catch (err) {
       console.error('Improve writing failed:', err);
       setError(t('builder.writing.error'));
@@ -99,11 +137,16 @@ export function WritingPanel({ resumeData, onApply, agentMode, onAgentPrompt }: 
 
   const handleApply = () => {
     if (!proposal) return;
-    if (requestedFrom.current !== currentJson) {
+    if (requestedFrom.current !== writingFingerprint) {
       setError(t('builder.writing.changedMeanwhile'));
       setProposal(null);
       return;
     }
+    const improvedFingerprint = writingFingerprintFor(proposal.improved_data, jobKeywords);
+    skipCheckForFingerprint.current =
+      improvedFingerprint === writingFingerprint ? null : improvedFingerprint;
+    setReport(proposal.writing);
+    setCheckFailed(false);
     onApply(proposal.improved_data);
     setProposal(null);
   };

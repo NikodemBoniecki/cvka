@@ -22,6 +22,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from app.tenancy import TenantOwned
+
 
 def _utcnow_iso() -> str:
     """Return the current UTC time as an ISO-8601 string.
@@ -37,7 +39,7 @@ class Base(DeclarativeBase):
     """Declarative base shared by every table."""
 
 
-class Resume(Base):
+class Resume(Base, TenantOwned):
     """A resume document (master or tailored)."""
 
     __tablename__ = "resumes"
@@ -78,13 +80,21 @@ class Resume(Base):
             "ux_resumes_single_default_master",
             "is_default_master",
             unique=True,
-            sqlite_where=text("is_default_master = 1"),
-            postgresql_where=text("is_default_master"),
+            sqlite_where=text("is_default_master = 1 AND user_id IS NULL"),
+            postgresql_where=text("is_default_master AND user_id IS NULL"),
+        ),
+        Index(
+            "ux_resumes_single_default_master_per_user",
+            "user_id",
+            "is_default_master",
+            unique=True,
+            sqlite_where=text("is_default_master = 1 AND user_id IS NOT NULL"),
+            postgresql_where=text("is_default_master AND user_id IS NOT NULL"),
         ),
     )
 
 
-class Job(Base):
+class Job(Base, TenantOwned):
     """A job description.
 
     Only the stable columns are first-class; everything the pipeline attaches
@@ -103,7 +113,7 @@ class Job(Base):
     metadata_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
 
-class Improvement(Base):
+class Improvement(Base, TenantOwned):
     """A tailoring result linking an original resume, a tailored resume, and a job."""
 
     __tablename__ = "improvements"
@@ -120,7 +130,7 @@ class Improvement(Base):
     created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
 
 
-class TailoringPreview(Base):
+class TailoringPreview(Base, TenantOwned):
     """An accepted preview, bounded confirmation claim and immutable result."""
 
     __tablename__ = "tailoring_previews"
@@ -158,7 +168,7 @@ class TailoringPreview(Base):
     response_data: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
 
-class Application(Base):
+class Application(Base, TenantOwned):
     """A Kanban application-tracker card."""
 
     __tablename__ = "applications"
@@ -184,7 +194,7 @@ class Application(Base):
     updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
 
 
-class QueueItem(Base):
+class QueueItem(Base, TenantOwned):
     """An individual job tailoring request in the sequential processing queue."""
 
     __tablename__ = "queue_items"
@@ -209,3 +219,48 @@ class QueueItem(Base):
     heavy_answers: Mapped[list | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
     updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+
+
+class User(Base):
+    """An account created by an external OpenID Connect provider."""
+
+    __tablename__ = "users"
+
+    user_id: Mapped[str] = mapped_column(String, primary_key=True)
+    email: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    display_name: Mapped[str] = mapped_column(String, default="")
+    created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+
+
+class OAuthIdentity(Base):
+    """A provider subject linked to one CVKA account."""
+
+    __tablename__ = "oauth_identities"
+    __table_args__ = (UniqueConstraint("provider", "subject"),)
+
+    identity_id: Mapped[str] = mapped_column(String, primary_key=True)
+    provider: Mapped[str] = mapped_column(String)
+    subject: Mapped[str] = mapped_column(String)
+    user_id: Mapped[str] = mapped_column(String, index=True)
+
+
+class OAuthAttempt(Base):
+    """Short-lived PKCE transaction consumed by exactly one OAuth callback."""
+
+    __tablename__ = "oauth_attempts"
+
+    state_hash: Mapped[str] = mapped_column(String, primary_key=True)
+    provider: Mapped[str] = mapped_column(String)
+    nonce: Mapped[str] = mapped_column(String)
+    verifier: Mapped[str] = mapped_column(String)
+    expires_at: Mapped[str] = mapped_column(String, index=True)
+
+
+class LoginSession(Base):
+    """Revocable browser session; only a hash of the cookie is persisted."""
+
+    __tablename__ = "login_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, index=True)
+    expires_at: Mapped[str] = mapped_column(String, index=True)

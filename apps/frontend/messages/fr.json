@@ -38,8 +38,10 @@
   "home": {
     "brandLine1": "CV",
     "brandLine2": "KA",
-    "docs": "Documentation",
-    "launchApp": "Lancer l'application"
+    "loginTitle": "Se connecter",
+    "googleLogin": "Continuer avec Google",
+    "linkedinLogin": "Continuer avec LinkedIn",
+    "loginError": "La connexion a échoué. Réessayez."
   },
   "community": {
     "repository": "CVKA on GitHub",
@@ -61,6 +63,7 @@
     "builder": "Créateur de CV",
     "tailor": "Personnaliser le CV",
     "settings": "Paramètres",
+    "signOut": "Se déconnecter",
     "backToDashboard": "Retour au tableau de bord",
     "goToSettings": "Accéder aux paramètres",
     "applicationTracker": "Suivi des candidatures",
@@ -739,7 +742,8 @@
         "page_count": {
           "title": "Longueur",
           "pass": "{pages} page(s).",
-          "warn": "{pages} pages. Pensez à réduire à deux pages ou moins."
+          "warn": "{pages} pages. Pensez à réduire à deux pages ou moins.",
+          "truncated": "Seules les 10 premières pages ont été vérifiées. La suite n'est pas incluse dans ce résultat."
         },
         "contact_info": {
           "title": "Coordonnées",
@@ -1000,13 +1004,32 @@
     },
     "writingScore": {
       "title": "Rédaction",
-      "scoreNote": "Noté par des règles fixes : le score est le même avec chaque fournisseur d'IA.",
+      "scoreNote": "Le contrôle automatique analyse le texte. « Améliorer le texte » ajoute les remarques du relecteur IA au score.",
       "beforeAfter": "avant {before}",
       "rewritten": "{count} lignes réécrites",
-      "rejected": "{count} réécritures écartées car elles changeaient un fait",
+      "rejected": "{count} modifications proposées n’ont pas été appliquées",
       "noFindings": "Aucun problème de rédaction trouvé.",
       "findingsTitle": "Lignes à revoir",
       "notesTitle": "Notes du relecteur",
+      "jobKeywordCoverage": {
+        "title": "Correspondance des mots-clés",
+        "summary": "{matched} mots-clés sur {total} de l’offre sont présents.",
+        "missing": "Non trouvés"
+      },
+      "dimensions": {
+        "style": "Style et verbes d’action",
+        "specificity": "Détails concrets",
+        "concision": "Concision"
+      },
+      "rejectionReasons": {
+        "invalid_change": "La modification était invalide.",
+        "not_targeted": "La modification concernait une ligne hors du contrôle.",
+        "duplicate": "L’IA a proposé plusieurs modifications pour une ligne.",
+        "invalid_text": "Le texte proposé était vide ou introuvable.",
+        "fact_check": "La modification a changé ou supprimé un nombre, un nom, un outil ou une compétence.",
+        "hard_rule": "La modification aurait introduit un problème rédactionnel majeur.",
+        "apply_refused": "La modification n’a pas pu être appliquée en toute sécurité."
+      },
       "severity": {
         "hard": "À corriger",
         "soft": "À envisager"
@@ -1019,7 +1042,10 @@
         "ai_phrase": "Formule toute faite",
         "repeated_opener": "Début répété",
         "long_bullet": "Ligne longue",
-        "no_metric": "Sans chiffre"
+        "no_metric": "Sans chiffre",
+        "summary_length": "Longueur du résumé (25–75 mots)",
+        "summary_sentences": "Phrases du résumé (2–4)",
+        "mixed_voice": "Style grammatical incohérent"
       }
     },
     "forceKeywords": {
@@ -1110,6 +1136,7 @@
     },
     "llmConfiguration": {
       "selectedProvider": "SÉLECTIONNÉ : {provider}",
+      "sharedManaged": "Le fournisseur et le modèle sont gérés par l’opérateur.",
       "chatgptName": "Forfait ChatGPT (Se connecter avec ChatGPT)",
       "chatgptShortName": "Forfait ChatGPT",
       "modelLabel": "Modèle",

@@ -72,6 +72,30 @@ async def test_upload_docx(client: AsyncClient) -> None:
     assert "Jane Doe" in res.json()["extracted_text_preview"]
 
 
+async def test_upload_docx_returns_text_beyond_preview_size(
+    client: AsyncClient,
+) -> None:
+    tail = "NIKODEM_CV_LAST_SECTION_SENTINEL"
+    document = Document()
+    for index in range(80):
+        document.add_paragraph(
+            f"Experience {index}: " + ("verified resume detail " * 8)
+        )
+    document.add_paragraph(tail)
+    buffer = io.BytesIO()
+    document.save(buffer)
+
+    response = await client.post(
+        "/api/v1/ats/parse-check",
+        files={"file": ("long-cv.docx", buffer.getvalue(), DOCX)},
+    )
+
+    assert response.status_code == 200
+    extracted_text = response.json()["extracted_text_preview"]
+    assert len(extracted_text) > 2_000
+    assert extracted_text.endswith(tail)
+
+
 @pytest.mark.parametrize(
     ("name", "content", "mime", "status"),
     [
@@ -130,7 +154,11 @@ async def test_rendered_resume_matches_pdf_route_and_round_trips(
     route_url = urlsplit(route_render.await_args.args[0])
     assert check_url.path == route_url.path
     assert parse_qs(check_url.query) == parse_qs(route_url.query)
-    assert check_render.await_args.kwargs == route_render.await_args.kwargs
+    assert (
+        check_render.await_args.kwargs.get("margins")
+        == route_render.await_args.kwargs["margins"]
+    )
+    assert route_render.await_args.kwargs["session_cookie"] is None
 
 
 async def test_cv_mode_lifts_the_long_resume_warning(

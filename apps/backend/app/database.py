@@ -48,6 +48,7 @@ from app.preview import (
     job_fingerprint,
     resume_fingerprint,
 )
+from app.tenancy import current_tenant_id
 
 logger = logging.getLogger(__name__)
 
@@ -279,8 +280,10 @@ class Database:
         }
 
     @staticmethod
-    def _queue_item_to_dict(row: QueueItem) -> dict[str, Any]:
-        return {
+    def _queue_item_to_dict(
+        row: QueueItem, *, include_owner: bool = False
+    ) -> dict[str, Any]:
+        item = {
             "item_id": row.item_id,
             "resume_id": row.resume_id,
             "job_description": row.job_description,
@@ -300,6 +303,9 @@ class Database:
             "created_at": row.created_at,
             "updated_at": row.updated_at,
         }
+        if include_owner:
+            item["owner_id"] = row.user_id
+        return item
 
     # -- Resume operations --------------------------------------------------
 
@@ -1523,10 +1529,13 @@ class Database:
                 await session.execute(delete(Resume))
                 await session.commit()
 
-            uploads_dir = settings.data_dir / "uploads"
-            if uploads_dir.exists():
-                shutil.rmtree(uploads_dir)
-                uploads_dir.mkdir(parents=True, exist_ok=True)
+            # Upload staging is shared by the legacy single-user flow. A signed-in
+            # account reset must never remove another account's staging files.
+            if current_tenant_id() is None:
+                uploads_dir = settings.data_dir / "uploads"
+                if uploads_dir.exists():
+                    shutil.rmtree(uploads_dir)
+                    uploads_dir.mkdir(parents=True, exist_ok=True)
 
     # -- Tailoring queue -----------------------------------------------------
 
@@ -1629,7 +1638,7 @@ class Database:
             row.status = "processing"
             row.updated_at = _now()
             await session.commit()
-            return self._queue_item_to_dict(row)
+            return self._queue_item_to_dict(row, include_owner=True)
 
     async def requeue_interrupted_queue_items(self) -> int:
         """Return items a previous run left ``processing`` to ``pending``. Returns count."""

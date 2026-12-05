@@ -18,6 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.ai_budget import operation_error_content
+from app.auth_middleware import AuthenticationMiddleware
 from app.config import settings
 from app.database import DatabaseBusyError, db
 from app.host_guard import HostGuardMiddleware
@@ -34,6 +35,7 @@ from app.routers import (
     resumes_router,
     writing_router,
 )
+from app.routers.auth import router as auth_router
 from app.routers.resumes import drain_processing_cleanup_tasks
 
 
@@ -136,9 +138,11 @@ app.add_middleware(
 )
 # Added last so it runs first: reject requests for hosts this app does not serve.
 app.add_middleware(HostGuardMiddleware, allowed_hosts=settings.effective_allowed_hosts)
+app.add_middleware(AuthenticationMiddleware)
 
 # Include routers
 app.include_router(health_router, prefix="/api/v1")
+app.include_router(auth_router, prefix="/api/v1")
 app.include_router(config_router, prefix="/api/v1")
 app.include_router(resumes_router, prefix="/api/v1")
 app.include_router(jobs_router, prefix="/api/v1")

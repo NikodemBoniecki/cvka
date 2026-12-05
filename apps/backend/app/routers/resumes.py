@@ -43,6 +43,7 @@ from app.preview import (
     resume_fingerprint,
 )
 from app.prompts import DEFAULT_IMPROVE_PROMPT_ID, IMPROVE_PROMPT_OPTIONS
+from app.routers.auth import SESSION_COOKIE_NAME
 from app.schemas import (
     ATSScore,
     ATSScoreRecord,
@@ -123,6 +124,7 @@ from app.services.parser import (
     DocumentPageLimitError,
     DocumentPasswordError,
     DocumentResourceLimitError,
+    extract_resume_photo,
     has_meaningful_resume_content,
     parse_document,
     parse_resume_to_json,
@@ -1433,6 +1435,21 @@ async def upload_resume(
     # original_markdown is preserved permanently for date reference even after
     # builder saves overwrite `content` with JSON.
     require_source_size(markdown_content)
+    photo_data_url = await extract_resume_photo(content, file.filename or "resume.pdf")
+    template_settings = (
+        {
+            "photo": {
+                "dataUrl": photo_data_url,
+                "position": "right",
+                "size": "medium",
+                "zoom": 1,
+                "cropX": 0,
+                "cropY": 0,
+            }
+        }
+        if photo_data_url
+        else None
+    )
     try:
         resume = await db.create_resume_atomic_master(
             content=markdown_content,
@@ -1441,6 +1458,7 @@ async def upload_resume(
             processed_data=None,
             processing_status="processing",
             original_markdown=markdown_content,
+            template_settings=template_settings,
         )
     except MasterResumeLimitError as e:
         logger.info("Upload rejected: %s", e)
@@ -3207,6 +3225,7 @@ async def update_resume_endpoint(
 @router.get("/{resume_id}/pdf")
 async def download_resume_pdf(
     resume_id: str,
+    request: Request,
     template: ResumeTemplate = Query("swiss-single"),
     pageSize: str = Query("A4", pattern="^(A4|LETTER)$"),
     marginTop: int = Query(10, ge=5, le=25),
@@ -3298,7 +3317,13 @@ async def download_resume_pdf(
 
     # Render PDF with margins applied to every page
     try:
-        pdf_bytes = await render_resume_pdf(url, pageSize, margins=pdf_margins)
+        session_cookie = request.cookies.get(SESSION_COOKIE_NAME)
+        pdf_bytes = await render_resume_pdf(
+            url,
+            pageSize,
+            margins=pdf_margins,
+            session_cookie=session_cookie,
+        )
     except PDFRenderError as e:
         raise HTTPException(status_code=503, detail=str(e))
 
@@ -3968,6 +3993,7 @@ async def get_job_description_for_resume(resume_id: str) -> dict:
 @router.get("/{resume_id}/cover-letter/pdf")
 async def download_cover_letter_pdf(
     resume_id: str,
+    request: Request,
     pageSize: str = Query("A4", pattern="^(A4|LETTER)$"),
     lang: str | None = Query(None, pattern="^[a-z]{2}(-[A-Z]{2})?$"),
 ) -> Response:
@@ -3995,8 +4021,12 @@ async def download_cover_letter_pdf(
 
     # Render PDF with cover letter selector
     try:
+        session_cookie = request.cookies.get(SESSION_COOKIE_NAME)
         pdf_bytes = await render_resume_pdf(
-            url, pageSize, selector=f".cover-letter-print, {PRINT_ERROR_SELECTOR}"
+            url,
+            pageSize,
+            selector=f".cover-letter-print, {PRINT_ERROR_SELECTOR}",
+            session_cookie=session_cookie,
         )
     except PDFRenderError as e:
         raise HTTPException(status_code=503, detail=str(e))

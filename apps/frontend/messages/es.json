@@ -38,8 +38,10 @@
   "home": {
     "brandLine1": "CV",
     "brandLine2": "KA",
-    "docs": "Guía de uso",
-    "launchApp": "Iniciar app"
+    "loginTitle": "Inicia sesión",
+    "googleLogin": "Iniciar sesión con Google",
+    "linkedinLogin": "Iniciar sesión con LinkedIn",
+    "loginError": "No se pudo iniciar sesión. Inténtalo de nuevo."
   },
   "community": {
     "repository": "CVKA on GitHub",
@@ -61,6 +63,7 @@
     "builder": "Constructor de CV",
     "tailor": "Personalizar CV",
     "settings": "Configuración",
+    "signOut": "Cerrar sesión",
     "backToDashboard": "Volver al Panel",
     "goToSettings": "Ir a Configuración",
     "applicationTracker": "Seguimiento de candidaturas",
@@ -739,7 +742,8 @@
         "page_count": {
           "title": "Extensión",
           "pass": "{pages} página(s).",
-          "warn": "{pages} páginas. Considera reducirlo a dos páginas o menos."
+          "warn": "{pages} páginas. Considera reducirlo a dos páginas o menos.",
+          "truncated": "Solo comprobamos las primeras 10 páginas. Las siguientes no se incluyen en el resultado."
         },
         "contact_info": {
           "title": "Datos de contacto",
@@ -1000,13 +1004,32 @@
     },
     "writingScore": {
       "title": "Redacción",
-      "scoreNote": "Puntuado con reglas fijas, así que la cifra es la misma con cualquier proveedor de IA.",
+      "scoreNote": "La revisión automática analiza el texto. «Mejorar redacción» añade al resultado las observaciones del revisor de IA.",
       "beforeAfter": "antes {before}",
       "rewritten": "{count} líneas reescritas",
-      "rejected": "{count} reescrituras descartadas porque cambiaban un hecho",
+      "rejected": "No se aplicaron {count} cambios propuestos",
       "noFindings": "No se encontraron problemas de redacción.",
       "findingsTitle": "Líneas a revisar",
       "notesTitle": "Notas del revisor",
+      "jobKeywordCoverage": {
+        "title": "Coincidencia con palabras clave",
+        "summary": "Coinciden {matched} de {total} palabras clave de la oferta.",
+        "missing": "No encontradas"
+      },
+      "dimensions": {
+        "style": "Estilo y verbos de acción",
+        "specificity": "Detalles concretos",
+        "concision": "Brevedad"
+      },
+      "rejectionReasons": {
+        "invalid_change": "La edición no era válida.",
+        "not_targeted": "La edición estaba fuera de las líneas revisadas.",
+        "duplicate": "La IA propuso varias ediciones para una línea.",
+        "invalid_text": "El texto propuesto estaba vacío o no se encontró.",
+        "fact_check": "La edición cambió o eliminó un número, nombre, herramienta o habilidad.",
+        "hard_rule": "La edición habría introducido un problema grave de redacción.",
+        "apply_refused": "No se pudo aplicar la edición de forma segura."
+      },
       "severity": {
         "hard": "Corregir",
         "soft": "Considerar"
@@ -1019,7 +1042,10 @@
         "ai_phrase": "Frase hecha",
         "repeated_opener": "Inicio repetido",
         "long_bullet": "Línea larga",
-        "no_metric": "Sin cifra"
+        "no_metric": "Sin cifra",
+        "summary_length": "Longitud del resumen (25–75 palabras)",
+        "summary_sentences": "Oraciones del resumen (2–4)",
+        "mixed_voice": "Estilo gramatical incoherente"
       }
     },
     "forceKeywords": {
@@ -1110,6 +1136,7 @@
     },
     "llmConfiguration": {
       "selectedProvider": "SELECCIONADO: {provider}",
+      "sharedManaged": "El proveedor y el modelo están gestionados por el operador.",
       "chatgptName": "Plan de ChatGPT (Iniciar sesión con ChatGPT)",
       "chatgptShortName": "Plan ChatGPT",
       "modelLabel": "Modelo",

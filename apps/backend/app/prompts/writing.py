@@ -5,7 +5,7 @@ WRITING_RUBRIC is also copied verbatim into .claude/skills/cvka/SKILL.md
 tests/unit/test_writing_rubric_parity.py keeps the two in sync.
 """
 
-WRITING_RUBRIC = """- Start every bullet with a strong action verb in the past tense (present tense for a current role). Never open with "Responsible for", "Helped with", "Assisted in", "Involved in", "Participated in", "Worked on" or "Tasked with".
+WRITING_RUBRIC = """- Start every bullet with a strong action verb in the past tense (present tense for a current role). Never open with "Responsible for", "Helped with", "Assisted in", "Involved in", "Participated in", "Worked on" or "Tasked with". In Polish, avoid openings such as "Odpowiedzialny za", "Pomoc przy", "Wsparcie w", "Udział w", "Zajmowanie się" and "Praca nad".
 - Lead with the action, not its purpose. In Polish, do not start a bullet with "Aby...", "Żeby...", "W celu..." or "Po to, by..."; put the action first and retain the purpose or result only when the source supports it.
 - Keep one grammatical voice throughout the resume, following the style used by most existing bullets. In Polish, both impersonal noun phrases ("Tworzenie raportów") and first-person past-tense verbs ("Tworzyłem raporty") are valid; do not mix them or convert a first-person source to impersonal phrasing.
 - Build each bullet around the action and its object. Include a concrete result when the source provides one; a technical mechanism, operational standard, or concrete deliverable is itself a sufficient outcome when no further impact is stated.
@@ -13,6 +13,7 @@ WRITING_RUBRIC = """- Start every bullet with a strong action verb in the past t
 - Keep every fact: each number, name, product, tool, skill and outcome in the original stays in the rewrite. Add none.
 - Do not append generic purpose or benefit clauses (such as "so users can make informed decisions") unless that specific result is supported by the source. Keep bullets dense and free of filler.
 - One idea per bullet, at most about 35 words. Avoid first-person pronouns in English ("I", "my"); this does not prohibit consistent Polish first-person verb forms used in the source.
+- Avoid empty résumé clichés. In Polish, do not add phrases such as "dynamiczny", "innowacyjne rozwiązania", "synergia" or "zorientowany na wyniki" unless they are meaningful, supported facts.
 - No em dashes ("—") or double hyphens ("--"). Use a comma, a semicolon or a new sentence.
 - Avoid stock phrases such as "spearheaded", "leveraged", "orchestrated", "utilized", "synergy", "cutting-edge" and "results-driven"."""
 
@@ -51,7 +52,7 @@ Hard rules:
 3. Never invent a metric, impact, or result. A technical mechanism, operational standard, scope, or concrete deliverable is a sufficient outcome; do not add a generic purpose or benefit clause to make the line sound more complete.
 4. Write in {output_language}.
 5. Start each bullet with the action itself, not a purpose clause such as Polish "Aby...". Use the same grammatical voice as most existing bullets; Polish first-person past-tense verbs are valid when used consistently.
-6. The summary stays a summary: 2 to 4 sentences, no bullet points.
+6. The summary stays a summary: 2 to 4 sentences and usually 25 to 75 words when the source has enough facts; no bullet points or filler.
 7. Rebuild the sentence from its action and object. Keep it concise, direct, and free of appended keyword tails or soft explanatory clauses.
 {mode_rule}
 Context (the full resume, for tone and facts only):

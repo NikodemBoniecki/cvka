@@ -124,6 +124,34 @@ describe('WritingScoreCard', () => {
     );
     expect(screen.getByText('tailor.writingScore.noFindings')).toBeInTheDocument();
   });
+
+  it('uses the project name for findings and rejected rewrites', () => {
+    render(
+      <WritingScoreCard
+        resume={resume}
+        writing={{
+          ...writing,
+          findings: [
+            {
+              path: 'personalProjects[0].description[0]',
+              rule: 'no_metric',
+              severity: 'soft',
+              excerpt: 'Wrote a CLI',
+            },
+          ],
+          critic_notes: [],
+          rejection_reasons: [{ path: 'personalProjects[0].description[0]', reason: 'fact_check' }],
+        }}
+      />
+    );
+
+    expect(
+      screen.getAllByText('tailor.forceKeywords.where.bullet {"entry":"CLI","line":1}')
+    ).toHaveLength(2);
+    expect(
+      screen.getByText(/tailor\.writingScore\.rejectionReasons\.fact_check/)
+    ).toBeInTheDocument();
+  });
 });
 
 describe('KeywordForcingPanel', () => {

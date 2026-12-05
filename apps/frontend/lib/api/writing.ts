@@ -1,4 +1,4 @@
-import { apiPost, DEFAULT_TIMEOUT_MS } from './client';
+import { apiFetch, apiPost, DEFAULT_TIMEOUT_MS } from './client';
 import type { ResumeData } from '@/components/dashboard/resume-component';
 
 export type WritingRule =
@@ -9,7 +9,19 @@ export type WritingRule =
   | 'ai_phrase'
   | 'repeated_opener'
   | 'long_bullet'
-  | 'no_metric';
+  | 'no_metric'
+  | 'summary_length'
+  | 'summary_sentences'
+  | 'mixed_voice';
+
+export type RewriteRejectionReason =
+  | 'invalid_change'
+  | 'not_targeted'
+  | 'duplicate'
+  | 'invalid_text'
+  | 'fact_check'
+  | 'hard_rule'
+  | 'apply_refused';
 
 /** One problem in one line; `path` is e.g. `workExperience[0].description[2]` or `summary`. */
 export interface WritingFinding {
@@ -24,7 +36,24 @@ export interface CriticNote {
   note: string;
 }
 
-/** Writing quality. `score` comes from the code rules only, so it is the same with every AI provider. */
+export interface RewriteRejection {
+  path: string;
+  reason: RewriteRejectionReason;
+}
+
+export interface WritingScoreDimensions {
+  style: number | null;
+  specificity: number | null;
+  concision: number | null;
+}
+
+export interface KeywordCoverage {
+  score: number;
+  matched_keywords: string[];
+  missing_keywords: string[];
+}
+
+/** Writing quality from deterministic rules, plus any findings confirmed by the AI critic. */
 export interface WritingReport {
   score: number | null;
   before_score: number | null;
@@ -32,6 +61,9 @@ export interface WritingReport {
   critic_notes: CriticNote[];
   rewritten_paths: string[];
   rejected_rewrites: number;
+  rejection_reasons?: RewriteRejection[];
+  score_dimensions?: WritingScoreDimensions;
+  keyword_coverage?: KeywordCoverage | null;
 }
 
 export interface WritingChange {
@@ -52,8 +84,19 @@ async function readError(res: Response, fallback: string): Promise<Error> {
 }
 
 /** Scores a resume's writing with the code rules (no AI call). */
-export async function checkWriting(resumeData: ResumeData): Promise<WritingReport> {
-  const res = await apiPost('/writing/check', { resume_data: resumeData });
+export async function checkWriting(
+  resumeData: ResumeData,
+  options: { signal?: AbortSignal; jobKeywords?: string[] | null } = {}
+): Promise<WritingReport> {
+  const res = await apiFetch('/writing/check', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      resume_data: resumeData,
+      ...(options.jobKeywords?.length ? { job_keywords: options.jobKeywords } : {}),
+    }),
+    signal: options.signal,
+  });
   if (!res.ok) throw await readError(res, `Writing check failed (status ${res.status}).`);
   return res.json() as Promise<WritingReport>;
 }
@@ -61,11 +104,16 @@ export async function checkWriting(resumeData: ResumeData): Promise<WritingRepor
 /** Critiques the resume and rewrites weak lines without adding facts. Saves nothing. */
 export async function improveWriting(
   resumeData: ResumeData,
-  progressId?: string
+  progressId?: string,
+  jobKeywords?: string[] | null
 ): Promise<WritingImproveResult> {
   const res = await apiPost(
     '/writing/improve',
-    { resume_data: resumeData, ...(progressId ? { progress_id: progressId } : {}) },
+    {
+      resume_data: resumeData,
+      ...(progressId ? { progress_id: progressId } : {}),
+      ...(jobKeywords?.length ? { job_keywords: jobKeywords } : {}),
+    },
     DEFAULT_TIMEOUT_MS
   );
   if (!res.ok) throw await readError(res, `Improve writing failed (status ${res.status}).`);
