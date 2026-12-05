@@ -73,19 +73,18 @@ const BAND_FILL: Record<Band, string> = {
 const clampWidth = (value: number) =>
   Number.isFinite(value) ? Math.min(Math.max(value, 0), 100) : 0;
 
-function ScoreBar({ value }: { value: number | null | undefined }) {
-  const score = value ?? 0;
+function ScoreBar({ value }: { value: number }) {
   return (
     <div className="h-2 w-full border border-ink bg-white">
       <div
-        className={cn('h-full', BAND_FILL[band(score)])}
-        style={{ width: `${clampWidth(score)}%` }}
+        className={cn('h-full', BAND_FILL[band(value)])}
+        style={{ width: `${clampWidth(value)}%` }}
       />
     </div>
   );
 }
 
-function SubScoreRow({ label, value }: { label: string; value: number | null | undefined }) {
+function SubScoreRow({ label, value }: { label: string; value: number | null }) {
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">

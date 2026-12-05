@@ -495,7 +495,7 @@ def _merge_entries(
                 fixed_rows=fixed_rows,
                 allow_restructured_rows=allow_restructured_rows,
                 allow_novel_claims=allow_novel_claims
-                and section in {"workExperience", "personalProjects", "customItems"},
+                and section in {"workExperience", "personalProjects"},
             )
             merged["description"] = rows
             if has_style_metadata:
@@ -595,7 +595,6 @@ def _merge_custom_sections(
     allow_review_claims: bool,
     allow_appended_rows: bool,
     allow_restructured_rows: bool = False,
-    allow_novel_claims: bool = False,
 ) -> dict[str, Any]:
     if not isinstance(source, dict):
         return {}
@@ -621,7 +620,6 @@ def _merge_custom_sections(
             allow_review_claims=allow_review_claims,
             allow_appended_rows=allow_appended_rows,
             allow_restructured_rows=allow_restructured_rows,
-            allow_novel_claims=allow_novel_claims,
         )
         result[key] = merged_section
     return result
@@ -645,9 +643,9 @@ def finalize_ai_resume(
 
     Weakly grounded rewrites remain when ``allow_review_claims`` is true so a
     preview can present them for explicit confirmation. ``allow_novel_claims``
-    applies to the summary and work/project/item descriptions;
+    applies to the summary and work/project descriptions;
     ``allow_entry_identity_rewrite`` applies only to work and project entries.
-    Education retains its normal preservation rules.
+    Education and custom sections retain their normal preservation rules.
     Entries in ``fixed_row_sections`` never keep appended rows, and a multi-line
     rewrite of one of their rows stays one row.
     """
@@ -704,7 +702,6 @@ def finalize_ai_resume(
         allow_review_claims=allow_review_claims,
         allow_appended_rows=allow_appended_rows,
         allow_restructured_rows=allow_restructured_rows,
-        allow_novel_claims=allow_novel_claims,
     )
     if "sectionMeta" in source:
         result["sectionMeta"] = copy.deepcopy(source["sectionMeta"])

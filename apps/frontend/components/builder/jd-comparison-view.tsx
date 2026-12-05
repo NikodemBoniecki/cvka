@@ -102,7 +102,6 @@ export function JDComparisonView({
           <HighlightedResumeView
             resumeData={resumeData}
             keywords={keywords}
-            matchedKeywords={stats.matchedKeywords}
             forcedKeywords={forcedKeywords}
           />
         </div>
