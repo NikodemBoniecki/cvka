@@ -1035,7 +1035,7 @@
         "soft": "À envisager"
       },
       "rules": {
-        "em_dash": "Tiret cadratin",
+        "em_dash": "Tiret long",
         "weak_opener": "Début faible",
         "no_outcome": "Sans résultat",
         "first_person": "Première personne",

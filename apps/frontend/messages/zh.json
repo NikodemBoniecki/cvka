@@ -1035,7 +1035,7 @@
         "soft": "可考虑"
       },
       "rules": {
-        "em_dash": "破折号",
+        "em_dash": "长破折号",
         "weak_opener": "开头无力",
         "no_outcome": "没有结果",
         "first_person": "第一人称",

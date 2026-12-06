@@ -1035,7 +1035,7 @@
         "soft": "Considerar"
       },
       "rules": {
-        "em_dash": "Raya",
+        "em_dash": "Raya larga",
         "weak_opener": "Inicio débil",
         "no_outcome": "Sin resultado",
         "first_person": "Primera persona",

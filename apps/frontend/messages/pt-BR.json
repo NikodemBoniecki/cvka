@@ -1035,7 +1035,7 @@
         "soft": "Considerar"
       },
       "rules": {
-        "em_dash": "Travessão",
+        "em_dash": "Travessão longo",
         "weak_opener": "Início fraco",
         "no_outcome": "Sem resultado",
         "first_person": "Primeira pessoa",

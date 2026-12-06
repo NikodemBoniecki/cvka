@@ -1034,7 +1034,7 @@
         "soft": "Consider"
       },
       "rules": {
-        "em_dash": "Em dash",
+        "em_dash": "Long dash",
         "weak_opener": "Weak opener",
         "no_outcome": "No outcome",
         "first_person": "First person",

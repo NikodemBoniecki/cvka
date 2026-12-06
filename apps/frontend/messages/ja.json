@@ -1035,7 +1035,7 @@
         "soft": "検討"
       },
       "rules": {
-        "em_dash": "エムダッシュ",
+        "em_dash": "長いダッシュ",
         "weak_opener": "弱い書き出し",
         "no_outcome": "成果がない",
         "first_person": "一人称",

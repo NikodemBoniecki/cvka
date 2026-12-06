@@ -1034,7 +1034,7 @@
         "soft": "Rozważ"
       },
       "rules": {
-        "em_dash": "Pauza em",
+        "em_dash": "Długi myślnik",
         "weak_opener": "Słaby początek",
         "no_outcome": "Brak rezultatu",
         "first_person": "Pierwsza osoba",
