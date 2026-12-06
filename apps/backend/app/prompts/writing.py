@@ -41,7 +41,7 @@ Output only this JSON:
   ]
 }}"""
 
-WRITING_REWRITE_PROMPT = """Rewrite the listed resume lines so they meet the rubric. Output only JSON.
+WRITING_REWRITE_PROMPT = """Rewrite the listed resume lines so they meet the rubric. Fix every listed problem on every line, not just the first or most severe one. Output only JSON.
 
 Rubric:
 {rubric}
@@ -54,6 +54,7 @@ Hard rules:
 5. Start each bullet with the action itself, not a purpose clause such as Polish "Aby...". Use the same grammatical voice as most existing bullets; Polish first-person past-tense verbs are valid when used consistently.
 6. The summary stays a summary: 2 to 4 sentences and usually 25 to 75 words when the source has enough facts; no bullet points or filler.
 7. Rebuild the sentence from its action and object. Keep it concise, direct, and free of appended keyword tails or soft explanatory clauses.
+8. Treat the problems column as the complete checklist for that line. Resolve every listed rule and critic suggestion together. If a suggestion conflicts with the source facts or another hard rule, preserve the facts and explain that in the reason.
 {mode_rule}
 Context (the full resume, for tone and facts only):
 {resume}

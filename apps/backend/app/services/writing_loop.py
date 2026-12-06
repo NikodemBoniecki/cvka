@@ -1,7 +1,7 @@
 """Critique-and-rewrite loop that improves resume writing without new facts.
 
-One pass: code rules plus an AI critic find problems; lines with a hard
-finding (em dash, weak opener, no outcome) get one AI rewrite as verified
+Code rules plus an AI critic find problems; every line with a finding gets one
+AI rewrite that addresses all findings on that line. Rewrites are verified
 diffs; every rewrite must pass the fact check or it is dropped; the code rules
 then score the result. The loop never adds bullets and never invents numbers.
 """
@@ -34,7 +34,6 @@ from app.services.improver import _resolve_path, _sanitize_user_input, apply_dif
 from app.services.writing_quality import (
     check_writing,
     fact_violations,
-    hard_paths,
     iter_writing_units,
     path_for_original,
     scrub_em_dashes,
@@ -168,13 +167,18 @@ def _known_terms(data: dict[str, Any], extra: list[str]) -> list[str]:
 def _problems(
     path: str, findings: list[WritingFinding], critic: dict[str, dict[str, Any]]
 ) -> list[str]:
-    problems = [f.rule for f in findings if f.path == path and f.severity == "hard"]
+    # Soft findings are still actionable writing issues. Passing only hard
+    # findings here meant the button silently ignored most of the report.
+    problems = [f.rule for f in findings if f.path == path]
     item = critic.get(path)
     if item:
         if item["no_outcome"]:
-            problems.append("no_outcome")
+            if "no_outcome" not in problems:
+                problems.append("no_outcome")
         if item["weak_opener"] and "weak_opener" not in problems:
             problems.append("weak_opener")
+        if item["note"]:
+            problems.append(f"critic_suggestion: {_sanitize_user_input(item['note'])}")
     return problems
 
 
@@ -188,7 +192,7 @@ async def run_writing_loop(
     progress: dict[str, str] | None = None,
     raise_errors: bool = False,
 ) -> WritingLoopResult:
-    """Critique ``data`` and rewrite the lines with hard findings once.
+    """Critique ``data`` and rewrite every line with findings once.
 
     By default a failed AI call never fails the caller: the loop keeps the
     data it had and reports what the code rules found. ``raise_errors`` makes
@@ -234,10 +238,10 @@ async def run_writing_loop(
 
     targets: list[tuple[str, str, list[str]]] = []
     texts = dict(iter_writing_units(current))
-    candidate_paths = hard_paths(findings) + [
+    candidate_paths = [finding.path for finding in findings] + [
         path
         for path, item in critic.items()
-        if item["no_outcome"] or item["weak_opener"]
+        if item["no_outcome"] or item["weak_opener"] or item["note"]
     ]
     for path in list(dict.fromkeys(candidate_paths))[:MAX_LINES]:
         problems = _problems(path, findings, critic)

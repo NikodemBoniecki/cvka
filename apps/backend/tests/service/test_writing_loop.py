@@ -41,6 +41,40 @@ def _llm(*responses: dict) -> AsyncMock:
 
 
 @pytest.mark.asyncio
+async def test_rewrites_a_line_with_all_soft_findings() -> None:
+    original = (
+        "Leveraged the internal search page to improve workflows across multiple "
+        "teams while maintaining documentation and coordinating ongoing operational "
+        "updates with engineering partners throughout each release cycle and "
+        "responding to requests from other departments across the wider organization"
+    )
+    rewritten = (
+        "Used the internal search page to coordinate operational updates and "
+        "maintain release documentation with engineering partners"
+    )
+    resume = {
+        "workExperience": [
+            {
+                "description": [original],
+                "descriptionStyles": ["bullet"],
+            }
+        ]
+    }
+    llm = _llm(
+        {"bullets": []},
+        {"changes": [_change("workExperience[0].description[0]", original, rewritten)]},
+    )
+    with patch("app.services.writing_loop.complete_json", llm):
+        result = await run_writing_loop(resume, language="en")
+
+    prompt = llm.await_args_list[1].kwargs["prompt"]
+    assert "ai_phrase" in prompt
+    assert "long_bullet" in prompt
+    assert result.data["workExperience"][0]["description"][0] == rewritten
+    assert result.report.rewritten_paths == ["workExperience[0].description[0]"]
+
+
+@pytest.mark.asyncio
 async def test_rewrites_a_weak_opener_and_keeps_its_facts() -> None:
     llm = _llm(
         {"bullets": []},
@@ -135,8 +169,9 @@ async def test_critic_no_outcome_targets_a_line_the_rules_passed() -> None:
         result = await run_writing_loop(_resume(), language="en", known_terms=[])
 
     prompt = llm.await_args_list[1].kwargs["prompt"]
-    assert "workExperience[0].description[1] | no_outcome |" in prompt
+    assert "workExperience[0].description[1] | no_outcome," in prompt
     assert "workExperience[0].description[0] | weak_opener |" in prompt
+    assert "critic_suggestion: Say who uses the search page." in prompt
     assert "workExperience[0].description[1]" in result.report.rewritten_paths
     # A rewritten line's note is not shown any more.
     assert result.report.critic_notes == []
