@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from difflib import SequenceMatcher
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
@@ -37,11 +38,61 @@ router = APIRouter(route_class=AIOperationRoute, prefix="/writing", tags=["Writi
 
 def _changes(before: dict[str, Any], after: dict[str, Any]) -> list[WritingChange]:
     old = dict(iter_writing_units(before))
-    return [
+    new = dict(iter_writing_units(after))
+    changes: list[WritingChange] = []
+    handled_prefixes: set[str] = set()
+    for section in ("workExperience", "personalProjects"):
+        before_entries = before.get(section, [])
+        after_entries = after.get(section, [])
+        if not isinstance(before_entries, list) or not isinstance(after_entries, list):
+            continue
+        for entry_index, (old_entry, new_entry) in enumerate(
+            zip(before_entries, after_entries, strict=False)
+        ):
+            if not isinstance(old_entry, dict) or not isinstance(new_entry, dict):
+                continue
+            old_rows = old_entry.get("description", [])
+            new_rows = new_entry.get("description", [])
+            if not isinstance(old_rows, list) or not isinstance(new_rows, list):
+                continue
+            if len(old_rows) == len(new_rows):
+                continue
+            prefix = f"{section}[{entry_index}].description["
+            handled_prefixes.add(prefix)
+            matcher = SequenceMatcher(a=old_rows, b=new_rows, autojunk=False)
+            for (
+                operation,
+                old_start,
+                old_end,
+                new_start,
+                new_end,
+            ) in matcher.get_opcodes():
+                if operation == "equal":
+                    continue
+                row_index = (
+                    old_start if old_start < len(old_rows) else max(0, old_start - 1)
+                )
+                path = f"{section}[{entry_index}].description[{row_index}]"
+                changes.append(
+                    WritingChange(
+                        path=path,
+                        before="\n".join(
+                            str(row) for row in old_rows[old_start:old_end]
+                        ),
+                        after="\n".join(
+                            str(row) for row in new_rows[new_start:new_end]
+                        ),
+                    )
+                )
+
+    changes.extend(
         WritingChange(path=path, before=old[path], after=text)
-        for path, text in iter_writing_units(after)
-        if path in old and old[path] != text
-    ]
+        for path, text in new.items()
+        if path in old
+        and old[path] != text
+        and not any(path.startswith(prefix) for prefix in handled_prefixes)
+    )
+    return changes
 
 
 @router.post("/check", response_model=WritingReport)
@@ -86,7 +137,7 @@ async def improve_writing_endpoint(
                 detail="Failed to improve the writing. Please try again.",
             ) from e
     improved = ResumeData.model_validate(
-        finalize_ai_resume(source, loop.data)
+        finalize_ai_resume(source, loop.data, allow_restructured_rows=True)
     ).model_dump()
     writing = finalized_writing_report(loop.report, improved, language, source)
     if request.job_keywords:

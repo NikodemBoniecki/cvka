@@ -1227,7 +1227,7 @@ class ResumeChange(BaseModel):
     path: str = Field(
         description="Dot+bracket path, e.g. 'workExperience[0].description[1]'"
     )
-    action: Literal["replace", "append", "reorder", "condense", "add_skill"]
+    action: Literal["replace", "split", "append", "reorder", "condense", "add_skill"]
     original: str | list[str] | None = Field(
         default=None,
         description="Current text at path for verification. May be a list of current "

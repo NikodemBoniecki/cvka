@@ -101,6 +101,79 @@ async def test_rewrites_a_weak_opener_and_keeps_its_facts() -> None:
 
 
 @pytest.mark.asyncio
+async def test_splits_a_flagged_wall_of_text_into_two_fact_checked_bullets() -> None:
+    original = (
+        "Built the booking system and trained staff on it, then managed customer calls"
+    )
+    first = "Built the booking system and trained staff on it"
+    second = "Managed customer calls"
+    resume = {
+        "workExperience": [
+            {
+                "description": [original, "Handled weekly reports"],
+                "descriptionStyles": ["plain", "bullet"],
+            }
+        ]
+    }
+    llm = _llm(
+        {
+            "bullets": [
+                {
+                    "path": "workExperience[0].description[0]",
+                    "split_recommended": True,
+                    "note": "Separate the system work from customer calls.",
+                }
+            ]
+        },
+        {
+            "changes": [
+                {
+                    "path": "workExperience[0].description[0]",
+                    "action": "split",
+                    "original": original,
+                    "value": [first, second],
+                    "reason": "Separate unrelated responsibilities.",
+                }
+            ]
+        },
+    )
+
+    with patch("app.services.writing_loop.complete_json", llm):
+        result = await run_writing_loop(resume, language="en")
+
+    entry = result.data["workExperience"][0]
+    assert entry["description"] == [first, second, "Handled weekly reports"]
+    assert entry["descriptionStyles"] == ["plain", "plain", "bullet"]
+    assert result.report.rewritten_paths == ["workExperience[0].description[0]"]
+    assert not any(f.rule == "split_recommended" for f in result.report.findings)
+
+
+@pytest.mark.asyncio
+async def test_rejects_split_action_without_critic_flag() -> None:
+    original = "Built the booking system and trained staff on it"
+    llm = _llm(
+        {"bullets": []},
+        {
+            "changes": [
+                {
+                    "path": "workExperience[0].description[0]",
+                    "action": "split",
+                    "original": original,
+                    "value": ["Built the booking system", "Trained staff on it"],
+                    "reason": "Separate responsibilities.",
+                }
+            ]
+        },
+    )
+    with patch("app.services.writing_loop.complete_json", llm):
+        result = await run_writing_loop(_resume(), language="en")
+
+    assert result.data["workExperience"][0]["description"][0] == WEAK
+    assert result.report.rejected_rewrites == 1
+    assert result.report.rejection_reasons[0].reason == "not_targeted"
+
+
+@pytest.mark.asyncio
 async def test_drops_a_rewrite_that_invents_a_number() -> None:
     llm = _llm(
         {"bullets": []},

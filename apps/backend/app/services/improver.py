@@ -441,6 +441,16 @@ _BULLET_LIST_PATH_RE = re.compile(
 )
 
 
+def _description_row_sort_key(path: str) -> tuple[str, int, int]:
+    match = re.fullmatch(
+        r"(workExperience|personalProjects)\[(\d+)\]\.description\[(\d+)\]",
+        path,
+    )
+    if not match:
+        return ("", -1, -1)
+    return (match.group(1), int(match.group(2)), int(match.group(3)))
+
+
 def _bullet_order(source_rows: list[Any], proposed: list[Any]) -> list[int] | None:
     """Indices of ``source_rows`` in the order of ``proposed``, or None.
 
@@ -508,6 +518,7 @@ def apply_diffs(
     fixed_row_sections: tuple[str, ...] = (),
     allow_bullet_reorder: bool = False,
     allow_work_title_rewrite: bool = False,
+    allow_bullet_split: bool = False,
     require_skill_evidence: bool = False,
 ) -> tuple[dict[str, Any], list[ResumeChange], list[ResumeChange]]:
     """Apply verified diffs to original resume.
@@ -544,7 +555,17 @@ def apply_diffs(
         )
     bullet_orders: list[tuple[ResumeChange, list[int]]] = []
 
-    for change in changes:
+    ordered_changes = changes
+    if allow_bullet_split:
+        # Splits insert rows, so process higher indices first and keep all
+        # other diff paths anchored to the source resume.
+        ordered_changes = sorted(
+            changes,
+            key=lambda change: _description_row_sort_key(change.path),
+            reverse=True,
+        )
+
+    for change in ordered_changes:
         path = change.path
         action = change.action
 
@@ -624,6 +645,34 @@ def apply_diffs(
             if not _set_at_path(result, path, change.value):
                 rejected.append(change)
                 continue
+            applied.append(change)
+
+        elif action == "split":
+            match = re.fullmatch(
+                r"(workExperience|personalProjects)\[(\d+)\]\.description\[(\d+)\]",
+                path,
+            )
+            split_rows = change.value
+            if (
+                not allow_bullet_split
+                or not match
+                or not isinstance(actual_value, str)
+                or not _verify_original_matches(actual_value, change.original)
+                or not isinstance(split_rows, list)
+                or not 2 <= len(split_rows) <= 3
+                or not all(isinstance(row, str) and row.strip() for row in split_rows)
+            ):
+                logger.info("Diff rejected (invalid bullet split): %s", path)
+                rejected.append(change)
+                continue
+
+            section, entry_index, row_index = match.groups()
+            entry = result[section][int(entry_index)]
+            entry["description"][int(row_index) : int(row_index) + 1] = split_rows
+            styles = entry.get("descriptionStyles")
+            if isinstance(styles, list) and int(row_index) < len(styles):
+                style = styles[int(row_index)]
+                styles[int(row_index) : int(row_index) + 1] = [style] * len(split_rows)
             applied.append(change)
 
         elif action == "append":

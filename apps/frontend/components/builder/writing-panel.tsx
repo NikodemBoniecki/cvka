@@ -217,10 +217,12 @@ export function WritingPanel({
                   <p className="font-mono text-xs uppercase tracking-wider text-ink-soft">
                     {where(change.path)}
                   </p>
-                  <del className="mt-1 block text-sm text-destructive line-through">
+                  <del className="mt-1 block whitespace-pre-line text-sm text-destructive line-through">
                     {change.before}
                   </del>
-                  <ins className="block text-sm text-ink no-underline">{change.after}</ins>
+                  <ins className="block whitespace-pre-line text-sm text-ink no-underline">
+                    {change.after}
+                  </ins>
                 </li>
               ))}
             </ul>

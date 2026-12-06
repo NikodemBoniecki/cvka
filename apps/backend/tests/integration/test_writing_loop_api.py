@@ -200,6 +200,74 @@ async def test_writing_improve_returns_ai_macro_flags_after_finalization() -> No
     assert ("workExperience[0].description[0]", "contextual_fluff") in findings
 
 
+async def test_writing_improve_splits_flagged_bullet_and_reports_full_change() -> None:
+    original = (
+        "Built the booking system and trained staff on it, then managed customer calls"
+    )
+    first = "Built the booking system and trained staff on it"
+    second = "Managed customer calls"
+    llm = AsyncMock(
+        side_effect=[
+            {
+                "bullets": [
+                    {
+                        "path": "workExperience[0].description[0]",
+                        "split_recommended": True,
+                        "note": "Separate system work from customer calls.",
+                    }
+                ]
+            },
+            {
+                "changes": [
+                    {
+                        "path": "workExperience[0].description[0]",
+                        "action": "split",
+                        "original": original,
+                        "value": [first, second],
+                        "reason": "Separate unrelated responsibilities.",
+                    }
+                ]
+            },
+        ]
+    )
+    with patch("app.services.writing_loop.complete_json", llm):
+        async with _client() as client:
+            response = await client.post(
+                "/api/v1/writing/improve",
+                json={
+                    "resume_data": {
+                        "workExperience": [
+                            {
+                                "title": "Coordinator",
+                                "description": [original, "Handled weekly reports"],
+                                "descriptionStyles": ["plain", "bullet"],
+                            }
+                        ]
+                    }
+                },
+            )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["improved_data"]["workExperience"][0]["description"] == [
+        first,
+        second,
+        "Handled weekly reports",
+    ], result["improved_data"]["workExperience"][0]
+    assert result["improved_data"]["workExperience"][0]["descriptionStyles"] == [
+        "plain",
+        "plain",
+        "bullet",
+    ]
+    assert result["changes"] == [
+        {
+            "path": "workExperience[0].description[0]",
+            "before": original,
+            "after": f"{first}\n{second}",
+        }
+    ]
+
+
 async def test_preview_rewrites_weak_bullet_and_confirm_accepts_it(
     isolated_db: Any, sample_resume: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:

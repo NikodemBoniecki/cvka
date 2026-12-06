@@ -63,7 +63,8 @@ Hard rules:
 5. Start each bullet with the action itself, not a purpose clause such as Polish "Aby...". Use the same grammatical voice as most existing bullets; Polish first-person past-tense verbs are valid when used consistently.
 6. The summary stays a summary: 2 to 4 sentences and usually 25 to 75 words when the source has enough facts; no bullet points or filler.
 7. Rebuild the sentence from its action and object. Keep it concise, direct, and free of appended keyword tails or soft explanatory clauses.
-8. Treat the problems column as the complete checklist for that line. Resolve every listed rule and critic suggestion together. If a suggestion conflicts with the source facts or another hard rule, preserve the facts and explain that in the reason.
+8. When problems include split_recommended, split the original into 2 or 3 separate strings with action "split". Preserve every fact across the new bullets; do not use split unless that flag is listed.
+9. Treat the problems column as the complete checklist for that line. Resolve every listed rule and critic suggestion together. If a suggestion conflicts with the source facts or another hard rule, preserve the facts and explain that in the reason.
 {mode_rule}
 Context (the full resume, for tone and facts only):
 {resume}
@@ -74,7 +75,8 @@ Lines to rewrite (path | problems | text):
 Output this exact JSON:
 {{
   "changes": [
-    {{"path": "workExperience[0].description[1]", "action": "replace", "original": "the exact original text", "value": "the rewritten line", "reason": "what the rewrite fixed"}}
+    {{"path": "workExperience[0].description[1]", "action": "replace", "original": "the exact original text", "value": "the rewritten line", "reason": "what the rewrite fixed"}},
+    {{"path": "workExperience[0].description[2]", "action": "split", "original": "the exact original text", "value": ["first focused bullet", "second focused bullet"], "reason": "separate unrelated responsibilities"}}
   ]
 }}"""
 

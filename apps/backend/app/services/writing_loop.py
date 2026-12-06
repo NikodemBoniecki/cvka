@@ -314,7 +314,7 @@ async def run_writing_loop(
                     "path": path_for_original(current, change.original, change.path)
                 }
             )
-            if change.action != "replace":
+            if change.action not in ("replace", "split"):
                 reject(change.path, "invalid_change")
                 continue
             if change.path not in target_paths:
@@ -323,18 +323,35 @@ async def run_writing_loop(
             if any(c.path == change.path for c in accepted):
                 reject(change.path, "duplicate")
                 continue
-            if not isinstance(change.value, str):
+            path_problems = _problems(change.path, findings, critic)
+            is_flagged_split = "split_recommended" in path_problems
+            if change.action == "split" and not is_flagged_split:
+                reject(change.path, "not_targeted")
+                continue
+            if change.action == "replace" and not isinstance(change.value, str):
+                reject(change.path, "invalid_text")
+                continue
+            if change.action == "split" and (
+                not isinstance(change.value, list)
+                or not 2 <= len(change.value) <= 3
+                or not all(isinstance(row, str) and row.strip() for row in change.value)
+            ):
                 reject(change.path, "invalid_text")
                 continue
             before, resolved = _resolve_path(current, change.path)
-            after = scrub_em_dashes(change.value)
-            if not resolved or not isinstance(before, str) or not after:
+            after = (
+                [scrub_em_dashes(row) for row in change.value]
+                if change.action == "split" and isinstance(change.value, list)
+                else scrub_em_dashes(change.value)
+            )
+            after_text = " ".join(after) if isinstance(after, list) else after
+            if not resolved or not isinstance(before, str) or not after_text:
                 reject(change.path, "invalid_text")
                 continue
-            if after.strip() == before.strip():
+            if after_text.strip() == before.strip():
                 # An unchanged proposal is neither a rewrite nor a rejection.
                 continue
-            violations = fact_violations(before, after, known_terms=terms)
+            violations = fact_violations(before, after_text, known_terms=terms)
             if violations:
                 logger.info(
                     "Writing rewrite dropped at %s: %s", change.path, violations
@@ -343,18 +360,24 @@ async def run_writing_loop(
                 continue
             # A rewrite cannot trade one hard problem for another. Use the same
             # language-aware deterministic checks before applying the diff.
-            candidate_checks = check_writing(
-                {"summary": after}
-                if change.path == "summary"
-                else {"workExperience": [{"description": [after]}]},
-                language,
-            )
+            candidate_checks = [
+                finding
+                for candidate in (after if isinstance(after, list) else [after])
+                for finding in check_writing(
+                    {"summary": candidate}
+                    if change.path == "summary"
+                    else {"workExperience": [{"description": [candidate]}]},
+                    language,
+                )
+            ]
             if any(finding.severity == "hard" for finding in candidate_checks):
                 reject(change.path, "hard_rule")
                 continue
             accepted.append(change.model_copy(update={"value": after}))
         if accepted:
-            current, applied, refused = apply_diffs(current, accepted)
+            current, applied, refused = apply_diffs(
+                current, accepted, allow_bullet_split=True
+            )
             rewritten = [change.path for change in applied]
             rejection_reasons.extend(
                 RewriteRejection(path=change.path, reason="apply_refused")
