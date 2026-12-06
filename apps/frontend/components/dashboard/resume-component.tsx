@@ -1,23 +1,14 @@
 import React from 'react';
 import Image from 'next/image';
-import {
-  ResumeSingleColumn,
-  ResumeTwoColumn,
-  ResumeModern,
-  ResumeModernTwoColumn,
-  ResumeLatex,
-  ResumeClean,
-  ResumeVivid,
-  ResumeVividSingle,
-  ResumeModernDeedy,
-  ResumeDeedy,
-} from '@/components/resume';
+import { ResumeA4Collection } from '@/components/resume/resume-a4-collection';
 import {
   type TemplateSettings,
   type TemplateType,
+  normalizeTemplateType,
   DEFAULT_TEMPLATE_SETTINGS,
   RESUME_PHOTO_DIMENSIONS,
-  normalizeThemeColor,
+  TEMPLATE_PHOTO_POSITIONS,
+  TEMPLATE_PHOTO_SIDEBAR_DESIGNS,
   settingsToCssVars,
 } from '@/lib/types/template-settings';
 import baseStyles from '@/components/resume/styles/_base.module.css';
@@ -57,6 +48,20 @@ export interface PersonalInfo {
   website?: string;
   linkedin?: string;
   github?: string;
+  dateOfBirth?: string;
+  gitlab?: string;
+  behance?: string;
+  dribbble?: string;
+  instagram?: string;
+  tiktok?: string;
+  youtube?: string;
+  x?: string;
+  orcid?: string;
+  googleScholar?: string;
+  researchGate?: string;
+  whatsapp?: string;
+  telegram?: string;
+  customFields?: Array<{ id: string; label: string; value: string }>;
 }
 
 export interface Experience {
@@ -66,6 +71,8 @@ export interface Experience {
   company?: string;
   location?: string;
   years?: string;
+  workMode?: 'onsite' | 'hybrid' | 'remote';
+  employmentType?: 'full_time' | 'part_time' | 'internship' | 'volunteer' | 'b2b' | 'freelance';
   description?: string[];
   descriptionStyles?: ('bullet' | 'plain')[];
 }
@@ -91,6 +98,7 @@ export interface Project {
 
 export interface AdditionalInfo {
   technicalSkills?: string[];
+  softSkills?: string[];
   languages?: string[];
   certificationsTraining?: string[];
   awards?: string[];
@@ -98,9 +106,24 @@ export interface AdditionalInfo {
 
 export interface AdditionalSectionLabels {
   technicalSkills: string;
+  softSkills?: string;
   languages: string;
   certifications: string;
   awards: string;
+}
+
+export type ExperienceWorkMode = 'onsite' | 'hybrid' | 'remote';
+export type ExperienceEmploymentType =
+  | 'full_time'
+  | 'part_time'
+  | 'internship'
+  | 'volunteer'
+  | 'b2b'
+  | 'freelance';
+
+export interface ExperienceMetadataLabels {
+  workModes: Record<ExperienceWorkMode, string>;
+  employmentTypes: Record<ExperienceEmploymentType, string>;
 }
 
 export interface ResumeSectionHeadings {
@@ -114,6 +137,7 @@ export interface ResumeSectionHeadings {
   awards: string;
   links: string;
   earlierExperience?: string;
+  experienceMetadata?: ExperienceMetadataLabels;
 }
 
 export interface ResumeFallbackLabels {
@@ -138,6 +162,7 @@ export interface SectionMeta {
 export interface CustomSectionItem {
   id: number;
   title?: string; // Primary title
+  url?: string; // Optional link attached to the title
   subtitle?: string; // Secondary info (company, institution, etc.)
   location?: string;
   years?: string;
@@ -185,34 +210,29 @@ interface ResumeProps {
  * Main wrapper component that delegates rendering to template-specific components.
  * Applies CSS custom properties from settings for consistent styling.
  *
- * Templates:
- * - swiss-single: Traditional single-column layout (default)
- * - swiss-two-column: Two-column layout with experience sidebar
- * - modern: Single-column with user-selectable accent colors
- * - modern-two-column: Two-column layout with modern colorful accents
+ * Current templates are rendered by the A4 collection component.
  */
 const Resume: React.FC<ResumeProps> = ({
   resumeData,
-  template = 'swiss-single',
+  template = 'harvard-classic',
   settings,
   additionalSectionLabels,
   sectionHeadings,
-  fallbackLabels,
+  fallbackLabels: _fallbackLabels,
   locale,
 }) => {
   // Merge provided settings with defaults
   const mergedSettings: TemplateSettings = {
     ...DEFAULT_TEMPLATE_SETTINGS,
     ...settings,
+    backgroundTheme: 'plain',
     margins: { ...DEFAULT_TEMPLATE_SETTINGS.margins, ...settings?.margins },
     spacing: { ...DEFAULT_TEMPLATE_SETTINGS.spacing, ...settings?.spacing },
     fontSize: { ...DEFAULT_TEMPLATE_SETTINGS.fontSize, ...settings?.fontSize },
   };
 
-  // If template is provided as prop but not in settings, use the prop
-  if (template && !settings?.template) {
-    mergedSettings.template = template;
-  }
+  // Map historical template IDs to the closest current design before rendering.
+  mergedSettings.template = normalizeTemplateType(settings?.template ?? template);
 
   // Convert settings to CSS variables
   const cssVars = settingsToCssVars(mergedSettings, locale);
@@ -222,20 +242,17 @@ const Resume: React.FC<ResumeProps> = ({
       : mergedSettings.gdprConsent === 'current_future'
         ? 'Wyrażam zgodę na przetwarzanie moich danych osobowych dla potrzeb niezbędnych do realizacji procesu tej oraz przyszłych rekrutacji (zgodnie z ustawą z dnia 10 maja 2018 roku o ochronie danych osobowych (Dz. Ustaw z 2018, poz. 1000) oraz zgodnie z Rozporządzeniem Parlamentu Europejskiego i Rady (UE) 2016/679 z dnia 27 kwietnia 2016 r. w sprawie ochrony osób fizycznych w związku z przetwarzaniem danych osobowych i w sprawie swobodnego przepływu takich danych oraz uchylenia dyrektywy 95/46/WE (RODO)).'
         : null;
-  const photoDimensions = mergedSettings.photo
-    ? RESUME_PHOTO_DIMENSIONS[mergedSettings.photo.size]
-    : undefined;
+  const visiblePhoto = mergedSettings.hidePhoto ? null : mergedSettings.photo;
+  const photoInsideSidebar = TEMPLATE_PHOTO_SIDEBAR_DESIGNS.has(mergedSettings.template);
+  const photoPosition = TEMPLATE_PHOTO_POSITIONS[mergedSettings.template];
+  const photoDimensions = visiblePhoto ? RESUME_PHOTO_DIMENSIONS[visiblePhoto.size] : undefined;
   const photoHeight = photoDimensions?.height;
   const photoWidth = photoDimensions?.width;
 
   return (
     <div
       className={`${baseStyles['resume-body']} relative bg-resume-page text-black w-full mx-auto resume-template-${mergedSettings.template}`}
-      data-photo-position={mergedSettings.photo?.position}
-      data-resume-background={
-        mergedSettings.backgroundTheme && mergedSettings.backgroundTheme !== 'plain' ? '' : undefined
-      }
-      data-custom-accent={normalizeThemeColor(mergedSettings.customAccentColor) ? '' : undefined}
+      data-photo-position={!photoInsideSidebar && visiblePhoto ? photoPosition : undefined}
       style={
         {
           ...cssVars,
@@ -244,21 +261,20 @@ const Resume: React.FC<ResumeProps> = ({
         } as React.CSSProperties
       }
     >
-      {mergedSettings.photo?.dataUrl && photoWidth && photoHeight && (
+      {visiblePhoto?.dataUrl && photoWidth && photoHeight && !photoInsideSidebar && (
         <div
           className="absolute z-10 overflow-hidden"
+          data-resume-photo
           style={{
             top: 'var(--margin-top)',
-            [mergedSettings.photo.position]:
-              mergedSettings.photo.position === 'left'
-                ? 'var(--margin-left)'
-                : 'var(--margin-right)',
+            [photoPosition]:
+              photoPosition === 'left' ? 'var(--margin-left)' : 'var(--margin-right)',
             width: photoWidth,
             height: photoHeight,
           }}
         >
           <Image
-            src={mergedSettings.photo.dataUrl}
+            src={visiblePhoto.dataUrl}
             alt={resumeData.personalInfo?.name || 'Zdjęcie'}
             width={photoWidth}
             height={photoHeight}
@@ -266,98 +282,25 @@ const Resume: React.FC<ResumeProps> = ({
             draggable={false}
             className="size-full object-cover"
             style={{
-              transform: `scale(${mergedSettings.photo.zoom ?? 1}) translate(${-(mergedSettings.photo.cropX ?? 0)}%, ${-(mergedSettings.photo.cropY ?? 0)}%)`,
+              transform: `scale(${visiblePhoto.zoom ?? 1}) translate(${-(visiblePhoto.cropX ?? 0)}%, ${-(visiblePhoto.cropY ?? 0)}%)`,
               transformOrigin: 'center',
             }}
           />
         </div>
       )}
-      {mergedSettings.template === 'swiss-single' && (
-        <ResumeSingleColumn
-          earlierExperienceLabel={sectionHeadings?.earlierExperience}
-          data={resumeData}
-          showContactIcons={mergedSettings.showContactIcons}
-          additionalSectionLabels={additionalSectionLabels}
-        />
-      )}
-      {mergedSettings.template === 'swiss-two-column' && (
-        <ResumeTwoColumn
-          earlierExperienceLabel={sectionHeadings?.earlierExperience}
-          data={resumeData}
-          showContactIcons={mergedSettings.showContactIcons}
-          sectionHeadings={sectionHeadings}
-        />
-      )}
-      {mergedSettings.template === 'modern' && (
-        <ResumeModern
-          earlierExperienceLabel={sectionHeadings?.earlierExperience}
-          data={resumeData}
-          showContactIcons={mergedSettings.showContactIcons}
-          additionalSectionLabels={additionalSectionLabels}
-        />
-      )}
-      {mergedSettings.template === 'modern-two-column' && (
-        <ResumeModernTwoColumn
-          earlierExperienceLabel={sectionHeadings?.earlierExperience}
-          data={resumeData}
-          showContactIcons={mergedSettings.showContactIcons}
-          sectionHeadings={sectionHeadings}
-          fallbackLabels={fallbackLabels}
-        />
-      )}
-      {mergedSettings.template === 'latex' && (
-        <ResumeLatex
-          earlierExperienceLabel={sectionHeadings?.earlierExperience}
-          data={resumeData}
-          showContactIcons={mergedSettings.showContactIcons}
-          additionalSectionLabels={additionalSectionLabels}
-        />
-      )}
-      {mergedSettings.template === 'clean' && (
-        <ResumeClean
-          earlierExperienceLabel={sectionHeadings?.earlierExperience}
-          data={resumeData}
-          showContactIcons={mergedSettings.showContactIcons}
-          additionalSectionLabels={additionalSectionLabels}
-        />
-      )}
-      {mergedSettings.template === 'vivid' && (
-        <ResumeVivid
-          earlierExperienceLabel={sectionHeadings?.earlierExperience}
-          data={resumeData}
-          showContactIcons={mergedSettings.showContactIcons}
-          sectionHeadings={sectionHeadings}
-          fallbackLabels={fallbackLabels}
-        />
-      )}
-      {mergedSettings.template === 'vivid-single' && (
-        <ResumeVividSingle
-          earlierExperienceLabel={sectionHeadings?.earlierExperience}
-          data={resumeData}
-          showContactIcons={mergedSettings.showContactIcons}
-          sectionHeadings={sectionHeadings}
-          fallbackLabels={fallbackLabels}
-        />
-      )}
-      {mergedSettings.template === 'modern-deedy' && (
-        <ResumeModernDeedy
-          earlierExperienceLabel={sectionHeadings?.earlierExperience}
-          data={resumeData}
-          showContactIcons={mergedSettings.showContactIcons}
-          additionalSectionLabels={additionalSectionLabels}
-        />
-      )}
-      {mergedSettings.template === 'deedy' && (
-        <ResumeDeedy
-          earlierExperienceLabel={sectionHeadings?.earlierExperience}
-          data={resumeData}
-          sectionHeadings={sectionHeadings}
-          additionalSectionLabels={additionalSectionLabels}
-          fallbackLabels={fallbackLabels}
-        />
-      )}
+      <ResumeA4Collection
+        template={mergedSettings.template}
+        theme={mergedSettings.theme}
+        photo={visiblePhoto}
+        data={resumeData}
+        showContactIcons={mergedSettings.showContactIcons}
+        additionalSectionLabels={additionalSectionLabels}
+        sectionHeadings={sectionHeadings}
+        experienceMetadataLabels={sectionHeadings?.experienceMetadata}
+        earlierExperienceLabel={sectionHeadings?.earlierExperience}
+      />
       {gdprText && (
-        <footer className="mt-5 break-inside-avoid border-t border-black/20 pt-2 text-[8px] leading-[1.25] text-black/75">
+        <footer className="mt-5 min-h-[12mm] break-inside-avoid border-t border-[#666] pt-2 text-[9.5px] leading-[1.25] text-[#666]">
           {gdprText}
         </footer>
       )}

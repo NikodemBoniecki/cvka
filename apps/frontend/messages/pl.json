@@ -137,7 +137,11 @@
     "setDefault": "Ustaw jako domyślne",
     "duplicate": "Duplikuj",
     "addMasterTrack": "Dodaj główną ścieżkę",
-    "masterLimitReached": "Możesz mieć maksymalnie {max} głównych CV"
+    "masterLimitReached": "Możesz mieć maksymalnie {max} głównych CV",
+    "profilePhoto": {
+      "upload": "Zmień zdjęcie profilowe",
+      "remove": "Usuń zdjęcie profilowe"
+    }
   },
   "builder": {
     "panels": {
@@ -208,22 +212,23 @@
       "certificationLinkHint": "Wpisz nazwę certyfikatu i jego URL w osobnych polach. Nazwa będzie klikalna w CV i PDF.",
       "technicalSkillsHint": "Pogrupuj umiejętności w jednym wierszu, np. „Laboratorium: PCR, qPCR”. Wiersz zawierający tylko --- rozpoczyna nowy wiersz.",
       "placeholders": {
-        "technicalSkills": "React\nTypeScript\nNode.js",
+        "technicalSkills": "np. Python, Excel, obsługa wózka widłowego",
         "languages": "Polski\nAngielski",
         "certifications": "AWS Solution Architect\nGoogle Analytics",
-        "awards": "Employee of the Month\nHackathon Winner"
+        "awards": "Employee of the Month\nHackathon Winner",
+        "softSkills": "np. komunikacja, organizacja pracy, współpraca"
       }
     },
     "customSections": {
-      "dialogTitle": "Dodaj własną sekcję",
-      "dialogDescription": "Dodaj sekcję CV z własną nazwą i typem.",
+      "dialogTitle": "Dodaj sekcję",
+      "dialogDescription": "Wybierz gotową sekcję albo utwórz własną.",
       "sectionNameLabel": "Nazwa sekcji",
       "sectionNamePlaceholder": "np. Publikacje, Wolontariat, Certyfikaty",
       "sectionTypeLabel": "Typ sekcji",
-      "addCustomSectionButton": "Dodaj własną sekcję",
+      "addCustomSectionButton": "Dodaj sekcję",
       "sectionTypes": {
-        "textBlockLabel": "Text Block",
-        "textBlockDescription": "Single text area (like Summary)",
+        "textBlockLabel": "Blok tekstu",
+        "textBlockDescription": "Jedno pole tekstowe, np. podsumowanie",
         "itemListLabel": "Lista pozycji",
         "itemListDescription": "Wiele pozycji ze szczegółami (takimi jak Doświadczenie)",
         "stringListLabel": "Lista umiejętności",
@@ -237,7 +242,31 @@
       "itemsLabel": "Pozycje",
       "itemsPlaceholder": "Wprowadź pozycje, po jednej w wierszu",
       "unknownSectionType": "Nieznany typ sekcji: {type}",
-      "unknownDefaultSection": "Nieznana domyślna sekcja: {section}"
+      "unknownDefaultSection": "Nieznana domyślna sekcja: {section}",
+      "catalog": {
+        "basic": "Sekcje podstawowe",
+        "additional": "Sekcje dodatkowe",
+        "custom": "Własna sekcja",
+        "added": "Dodano",
+        "addCustom": "Dodaj sekcję",
+        "sections": {
+          "languages": "Języki obce",
+          "courses": "Kursy i szkolenia",
+          "certificates": "Certyfikaty i uprawnienia",
+          "projects": "Projekty / portfolio",
+          "achievements": "Osiągnięcia i sukcesy",
+          "internships": "Praktyki i staże",
+          "volunteering": "Wolontariat i działalność społeczna",
+          "publications": "Publikacje i patenty",
+          "conferences": "Konferencje i wystąpienia",
+          "awards": "Nagrody i wyróżnienia",
+          "studentActivities": "Działalność studencka",
+          "organizations": "Organizacje branżowe",
+          "references": "Referencje",
+          "interests": "Zainteresowania i hobby",
+          "availability": "Dodatkowe informacje / dyspozycyjność"
+        }
+      }
     },
     "sectionHeader": {
       "renameSection": "Zmień nazwę sekcji",
@@ -250,7 +279,9 @@
       "deleteSection": "Usuń sekcję",
       "duplicateSection": "Powiel sekcję",
       "deleteTitle": "Usuń sekcję",
-      "deleteDescription": "Czy na pewno usunąć „{name}”? Tej operacji nie można cofnąć."
+      "deleteDescription": "Czy na pewno usunąć „{name}”? Tej operacji nie można cofnąć.",
+      "collapseSection": "Zwiń sekcję",
+      "expandSection": "Rozwiń sekcję"
     },
     "previewTabs": {
       "resume": "CV",
@@ -385,7 +416,8 @@
         "organization": "Organizacja",
         "location": "Lokalizacja",
         "years": "Lata",
-        "descriptionPoints": "Punkty opisu"
+        "descriptionPoints": "Punkty opisu",
+        "link": "Link"
       },
       "actions": {
         "addPoint": "Dodaj punkt",
@@ -393,11 +425,12 @@
         "reorderPoint": "Przeciągnij, aby zmienić kolejność punktu"
       },
       "placeholders": {
-        "title": "Title",
-        "organization": "Organization",
-        "location": "Location",
+        "title": "np. Kurs pierwszej pomocy",
+        "organization": "np. Akademia XYZ",
+        "location": "np. Warszawa",
         "years": "Styczeń 2020 r. – obecnie",
-        "description": "Opisz swój wkład..."
+        "description": "Opisz swój wkład...",
+        "link": "https://przyklad.pl/certyfikat"
       },
       "noEntries": "// BRAK WPISÓW {label}",
       "addFirstItem": "Dodaj pierwszą etykietę {label}"
@@ -407,19 +440,41 @@
         "addJob": "Dodaj stanowisko",
         "addFirstJob": "Dodaj pierwsze stanowisko pracy",
         "condense": {
-          "label": "Skróć (wcześniejsze stanowisko)",
-          "description": "Wyświetl jako jeden wiersz w sekcji „Wcześniejsze doświadczenie”. Punkty są ukryte."
+          "label": "Skróć wpis",
+          "description": "W CV zostaną stanowisko, firma i daty.",
+          "bulletsNotice": "Opis punktowy jest zachowany."
         },
         "fields": {
           "jobTitle": "Nazwa stanowiska",
           "company": "Firma"
         },
         "placeholders": {
-          "jobTitle": "Starszy programista",
-          "company": "Tech Corp",
-          "location": "Zdalnie / Miasto",
-          "years": "Jan 2020 - Present",
-          "description": "Opisz swoje osiągnięcie..."
+          "jobTitle": "np. Starszy programista",
+          "company": "np. Przykładowa firma",
+          "location": "np. Poznań / praca zdalna",
+          "years": "np. styczeń 2020 – obecnie",
+          "description": "np. Opisz swoje osiągnięcie..."
+        },
+        "workMode": {
+          "label": "Tryb pracy",
+          "placeholder": "Wybierz tryb pracy",
+          "options": {
+            "onsite": "Stacjonarnie",
+            "hybrid": "Hybrydowo",
+            "remote": "Zdalnie"
+          }
+        },
+        "employmentType": {
+          "label": "Forma zatrudnienia",
+          "placeholder": "Wybierz formę zatrudnienia",
+          "options": {
+            "fullTime": "Pełny etat",
+            "partTime": "Część etatu",
+            "internship": "Staż / praktyki",
+            "volunteer": "Wolontariat",
+            "b2b": "B2B",
+            "freelance": "Freelance"
+          }
         }
       },
       "education": {
@@ -515,8 +570,6 @@
         "rose": "Róż",
         "palm": "Palma o zachodzie"
       },
-      "customAccentColor": "Własny kolor akcentu",
-      "customTextColor": "Własny kolor tekstu",
       "accentColor": "Kolor akcentu",
       "accentColors": {
         "blue": "Blue",
@@ -527,19 +580,19 @@
       "pageSize": "Rozmiar strony",
       "margins": "Marginesy (mm)",
       "margin": {
-        "top": "Top",
+        "top": "Góra",
         "bottom": "Dół",
-        "left": "Lewa strona",
-        "right": "Prawa strona"
+        "left": "Lewa",
+        "right": "Prawa"
       },
       "spacing": "Rozstaw",
       "spacingSection": "Sekcja",
-      "spacingItems": "Items",
+      "spacingItems": "Elementy",
       "spacingLines": "Linie",
       "fontSize": "Rozmiar czcionki",
       "baseFontSize": "Podstawa",
       "headerScale": "Nagłówki",
-      "headerFontFamily": "Headers",
+      "headerFontFamily": "Nagłówki",
       "bodyFontFamily": "Treść",
       "fontNames": {
         "serif": "Serif",
@@ -559,20 +612,18 @@
         "processing": "Optymalizuję zdjęcie…",
         "processingFailed": "Nie udało się przekonwertować zdjęcia do WebP. Spróbuj z innym obrazem.",
         "previewAlt": "Podgląd zdjęcia do CV",
-        "position": "Pozycja zdjęcia",
-        "positions": {
-          "left": "Lewa",
-          "right": "Prawa"
-        },
         "size": "Rozmiar zdjęcia",
         "sizes": {
-          "small": "Małe · 4 × 4 cm",
-          "medium": "Średnie · 5 × 5,5 cm",
-          "large": "Duże · 6 × 7 cm"
+          "compact": "Kompaktowe · 26 × 26 mm",
+          "small": "Małe · 28 × 28 mm",
+          "medium": "Średnie · 32 × 32 mm",
+          "large": "Duże · 35 × 35 mm",
+          "portrait": "Portretowe · 38 × 44 mm"
         },
         "crop": "Kadrowanie",
         "cropHelp": "Przeciągnij zdjęcie bezpośrednio w kadrze i ustaw powiększenie.",
-        "zoom": "Powiększenie"
+        "zoom": "Powiększenie",
+        "hide": "Ukryj zdjęcie"
       },
       "gdpr": {
         "title": "Klauzula RODO",
@@ -591,19 +642,61 @@
       "effectiveHeaderFont": "Czcionka nagłówka",
       "effectiveBodyFont": "Czcionka treści",
       "compactHint": "Tryb kompaktowy zmniejsza odstępy i wysokość wierszy. Marginesy i podstawowy rozmiar czcionki pozostają niezmienione.",
-      "resetDefaults": "Przywróć ustawienia domyślne"
+      "resetDefaults": "Przywróć ustawienia domyślne",
+      "advancedLayout": "Dostosuj układ (zaawansowane)",
+      "densityTitle": "Gęstość układu",
+      "density": {
+        "compact": "Kompaktowy",
+        "standard": "Standardowy",
+        "spacious": "Luźny"
+      },
+      "fitOnePage": "Dopasuj do 1 strony",
+      "fitOnePageHelp": "Zmniejsz marginesy i odstępy, aby spróbować zmieścić CV na jednej stronie A4.",
+      "alreadyOnePage": "CV mieści się na 1 stronie"
     },
     "personalInfoForm": {
       "placeholders": {
-        "name": "Jan Kowalski",
-        "title": "Inżynier oprogramowania",
-        "email": "john@example.com",
-        "phone": "+1 (555) 000-0000",
-        "location": "Miasto, kraj",
+        "name": "np. Anna Nowak",
+        "title": "np. Specjalista ds. obsługi klienta",
+        "email": "np. anna.nowak@domena.pl",
+        "phone": "np. +48 500 600 700",
+        "location": "np. Warszawa",
         "website": "portfolio.com",
         "linkedin": "linkedin.com/in/john",
-        "github": "github.com/john"
-      }
+        "github": "github.com/john",
+        "dateOfBirth": "np. 01.01.1990"
+      },
+      "fields": {
+        "linkedin": "LinkedIn",
+        "website": "Portfolio / WWW",
+        "dateOfBirth": "Data urodzenia",
+        "github": "GitHub",
+        "gitlab": "GitLab",
+        "behance": "Behance",
+        "dribbble": "Dribbble",
+        "instagram": "Instagram",
+        "tiktok": "TikTok",
+        "youtube": "YouTube",
+        "x": "X",
+        "orcid": "ORCID",
+        "googleScholar": "Google Scholar",
+        "researchGate": "ResearchGate",
+        "whatsapp": "WhatsApp",
+        "telegram": "Telegram"
+      },
+      "groups": {
+        "professional": "IT i profile zawodowe",
+        "creative": "Kreatywne i media społecznościowe",
+        "science": "Medycyna i nauka",
+        "contact": "Dodatkowy kontakt"
+      },
+      "moreFields": "Więcej pól",
+      "customField": "Własne pole",
+      "customLabel": "Etykieta",
+      "customValue": "Wartość lub link",
+      "removeField": "Usuń pole: {field}",
+      "addField": "Dodaj pole",
+      "allAdded": "Wszystkie pola dodane"
     },
     "leftPanel": {
       "editorPanel": "Panel edytora",
@@ -1317,13 +1410,30 @@
       "name": "Twoje imię i nazwisko"
     },
     "additional": {
-      "technicalSkills": "Umiejętności techniczne"
+      "technicalSkills": "Umiejętności twarde",
+      "softSkills": "Umiejętności miękkie"
     },
     "additionalLabels": {
-      "technicalSkills": "Umiejętności techniczne",
+      "technicalSkills": "Umiejętności twarde:",
       "languages": "Języki",
       "certifications": "Certyfikaty",
-      "awards": "Nagrody"
+      "awards": "Nagrody",
+      "softSkills": "Umiejętności miękkie:"
+    },
+    "experienceMetadata": {
+      "workModes": {
+        "onsite": "Stacjonarnie",
+        "hybrid": "Hybrydowo",
+        "remote": "Zdalnie"
+      },
+      "employmentTypes": {
+        "fullTime": "Pełny etat",
+        "partTime": "Część etatu",
+        "internship": "Staż / praktyki",
+        "volunteer": "Wolontariat",
+        "b2b": "B2B",
+        "freelance": "Freelance"
+      }
     }
   },
   "coverLetter": {

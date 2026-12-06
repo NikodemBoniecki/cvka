@@ -137,7 +137,11 @@
     "setDefault": "デフォルトに設定",
     "duplicate": "複製",
     "addMasterTrack": "マスタートラックを追加",
-    "masterLimitReached": "マスター履歴書は最大{max}件まで"
+    "masterLimitReached": "マスター履歴書は最大{max}件まで",
+    "profilePhoto": {
+      "upload": "プロフィール写真を変更",
+      "remove": "プロフィール写真を削除"
+    }
   },
   "builder": {
     "panels": {
@@ -208,22 +212,23 @@
       "certificationLinkHint": "証明書名とURLをそれぞれの欄に入力してください。CVとPDFでは名前をクリックできます。",
       "technicalSkillsHint": "「ラボ：PCR、qPCR」のように1行に書くと、スキルをグループにできます。--- だけの行で次の段に移ります。",
       "placeholders": {
-        "technicalSkills": "React\nTypeScript\nNode.js",
+        "technicalSkills": "例：Python、Excel、フォークリフト操作",
         "languages": "日本語\n英語",
         "certifications": "AWS Solution Architect\nGoogle Analytics",
-        "awards": "月間MVP\nハッカソン優勝"
+        "awards": "月間MVP\nハッカソン優勝",
+        "softSkills": "例：コミュニケーション、計画力、協働"
       }
     },
     "customSections": {
-      "dialogTitle": "カスタムセクションを追加",
-      "dialogDescription": "任意の名前とタイプで新しいセクションを作成します。",
+      "dialogTitle": "セクションを追加",
+      "dialogDescription": "既成のセクションを選ぶか、独自のセクションを作成します。",
       "sectionNameLabel": "セクション名",
       "sectionNamePlaceholder": "例：出版、ボランティア、資格",
       "sectionTypeLabel": "セクションタイプ",
-      "addCustomSectionButton": "カスタムセクションを追加",
+      "addCustomSectionButton": "セクションを追加",
       "sectionTypes": {
         "textBlockLabel": "テキストブロック",
-        "textBlockDescription": "単一のテキスト欄（概要など）",
+        "textBlockDescription": "職務プロフィールなどのテキスト欄",
         "itemListLabel": "項目リスト",
         "itemListDescription": "詳細を含む複数エントリ（職歴など）",
         "stringListLabel": "シンプルリスト",
@@ -237,7 +242,31 @@
       "itemsLabel": "項目",
       "itemsPlaceholder": "1行につき1項目を入力",
       "unknownSectionType": "不明なセクションタイプ：{type}",
-      "unknownDefaultSection": "不明なデフォルトセクション：{section}"
+      "unknownDefaultSection": "不明なデフォルトセクション：{section}",
+      "catalog": {
+        "basic": "基本セクション",
+        "additional": "追加セクション",
+        "custom": "カスタムセクション",
+        "added": "追加済み",
+        "addCustom": "セクションを追加",
+        "sections": {
+          "languages": "語学",
+          "courses": "講座・研修",
+          "certificates": "資格・免許",
+          "projects": "プロジェクト / ポートフォリオ",
+          "achievements": "実績",
+          "internships": "インターンシップ",
+          "volunteering": "ボランティア・社会活動",
+          "publications": "出版物・特許",
+          "conferences": "カンファレンス・登壇",
+          "awards": "受賞歴",
+          "studentActivities": "学生団体・活動",
+          "organizations": "業界団体",
+          "references": "推薦者",
+          "interests": "趣味・関心",
+          "availability": "その他の情報 / 勤務可能条件"
+        }
+      }
     },
     "sectionHeader": {
       "renameSection": "セクション名を変更",
@@ -250,7 +279,9 @@
       "deleteSection": "セクションを削除",
       "duplicateSection": "セクションを複製",
       "deleteTitle": "セクションを削除",
-      "deleteDescription": "「{name}」を削除しますか？この操作は元に戻せません。"
+      "deleteDescription": "「{name}」を削除しますか？この操作は元に戻せません。",
+      "collapseSection": "セクションを折りたたむ",
+      "expandSection": "セクションを展開"
     },
     "previewTabs": {
       "resume": "履歴書",
@@ -385,7 +416,8 @@
         "organization": "組織",
         "location": "場所",
         "years": "期間",
-        "descriptionPoints": "説明ポイント"
+        "descriptionPoints": "説明ポイント",
+        "link": "リンク"
       },
       "actions": {
         "addPoint": "ポイントを追加",
@@ -397,7 +429,8 @@
         "organization": "組織",
         "location": "場所",
         "years": "2020年1月 - 現在",
-        "description": "あなたの貢献を説明..."
+        "description": "あなたの貢献を説明...",
+        "link": "https://example.com/certificate"
       },
       "noEntries": "// {label} の項目はありません",
       "addFirstItem": "最初の{label}を追加"
@@ -407,8 +440,9 @@
         "addJob": "職歴を追加",
         "addFirstJob": "最初の職歴を追加",
         "condense": {
-          "label": "簡略表示（以前の職歴）",
-          "description": "「以前の職歴」の下に1行で表示します。箇条書きは非表示になります。"
+          "label": "職歴を短く表示",
+          "description": "職種、会社名、期間を履歴書に表示します。",
+          "bulletsNotice": "説明の箇条書きは保存されます。"
         },
         "fields": {
           "jobTitle": "職種",
@@ -420,6 +454,27 @@
           "location": "リモート / 都市",
           "years": "2020年1月 - 現在",
           "description": "実績を説明..."
+        },
+        "workMode": {
+          "label": "勤務形態",
+          "placeholder": "勤務形態を選択",
+          "options": {
+            "onsite": "出社",
+            "hybrid": "ハイブリッド",
+            "remote": "リモート"
+          }
+        },
+        "employmentType": {
+          "label": "雇用形態",
+          "placeholder": "雇用形態を選択",
+          "options": {
+            "fullTime": "フルタイム",
+            "partTime": "パートタイム",
+            "internship": "インターン・実習",
+            "volunteer": "ボランティア",
+            "b2b": "B2B",
+            "freelance": "フリーランス"
+          }
         }
       },
       "education": {
@@ -515,8 +570,6 @@
         "rose": "ローズ",
         "palm": "夕暮れのヤシ"
       },
-      "customAccentColor": "カスタムアクセント色",
-      "customTextColor": "カスタム文字色",
       "accentColor": "アクセントカラー",
       "accentColors": {
         "blue": "青",
@@ -559,21 +612,18 @@
         "processing": "写真を最適化中…",
         "processingFailed": "写真をWebPに変換できませんでした。別の画像をお試しください。",
         "previewAlt": "写真のプレビュー",
-        "position": "写真の位置",
-        "positions": {
-          "left": "左",
-          "center": "中央",
-          "right": "右"
-        },
         "size": "写真のサイズ",
         "sizes": {
-          "small": "小 · 4 × 4 cm",
-          "medium": "中 · 5 × 5.5 cm",
-          "large": "大 · 6 × 7 cm"
+          "compact": "コンパクト · 26 × 26 mm",
+          "small": "小 · 28 × 28 mm",
+          "medium": "中 · 32 × 32 mm",
+          "large": "大 · 35 × 35 mm",
+          "portrait": "縦長 · 38 × 44 mm"
         },
         "crop": "Crop",
         "cropHelp": "Drag the photo to adjust the crop.",
-        "zoom": "Zoom"
+        "zoom": "Zoom",
+        "hide": "写真を非表示"
       },
       "gdpr": {
         "title": "個人情報保護条項",
@@ -592,7 +642,17 @@
       "effectiveHeaderFont": "見出しフォント",
       "effectiveBodyFont": "本文フォント",
       "compactHint": "コンパクトモードでは間隔と行間が詰まります。余白と本文フォントサイズは維持されます。",
-      "resetDefaults": "デフォルトに戻す"
+      "resetDefaults": "デフォルトに戻す",
+      "advancedLayout": "レイアウトを調整（詳細）",
+      "densityTitle": "レイアウトの密度",
+      "density": {
+        "compact": "コンパクト",
+        "standard": "標準",
+        "spacious": "ゆったり"
+      },
+      "fitOnePage": "1ページに収める",
+      "fitOnePageHelp": "レイアウトを詰めて、履歴書をA4の1ページに収めます。",
+      "alreadyOnePage": "すでに1ページに収まっています"
     },
     "personalInfoForm": {
       "placeholders": {
@@ -603,8 +663,40 @@
         "location": "都市、国",
         "website": "portfolio.com",
         "linkedin": "linkedin.com/in/taro",
-        "github": "github.com/taro"
-      }
+        "github": "github.com/taro",
+        "dateOfBirth": "例：1990.01.01"
+      },
+      "fields": {
+        "linkedin": "LinkedIn",
+        "website": "ポートフォリオ / Webサイト",
+        "dateOfBirth": "生年月日",
+        "github": "GitHub",
+        "gitlab": "GitLab",
+        "behance": "Behance",
+        "dribbble": "Dribbble",
+        "instagram": "Instagram",
+        "tiktok": "TikTok",
+        "youtube": "YouTube",
+        "x": "X",
+        "orcid": "ORCID",
+        "googleScholar": "Google Scholar",
+        "researchGate": "ResearchGate",
+        "whatsapp": "WhatsApp",
+        "telegram": "Telegram"
+      },
+      "groups": {
+        "professional": "IT・職業プロフィール",
+        "creative": "クリエイティブ・SNS",
+        "science": "医療・研究",
+        "contact": "その他の連絡先"
+      },
+      "moreFields": "その他の項目",
+      "customField": "カスタム項目",
+      "customLabel": "ラベル",
+      "customValue": "値またはリンク",
+      "removeField": "{field}を削除",
+      "addField": "項目を追加",
+      "allAdded": "すべて追加済み"
     },
     "leftPanel": {
       "editorPanel": "編集パネル",
@@ -1318,13 +1410,30 @@
       "name": "あなたの名前"
     },
     "additional": {
-      "technicalSkills": "技術スキル"
+      "technicalSkills": "ハードスキル",
+      "softSkills": "ソフトスキル"
     },
     "additionalLabels": {
-      "technicalSkills": "技術スキル：",
+      "technicalSkills": "ハードスキル:",
       "languages": "言語：",
       "certifications": "資格：",
-      "awards": "受賞歴："
+      "awards": "受賞歴：",
+      "softSkills": "ソフトスキル:"
+    },
+    "experienceMetadata": {
+      "workModes": {
+        "onsite": "出社",
+        "hybrid": "ハイブリッド",
+        "remote": "リモート"
+      },
+      "employmentTypes": {
+        "fullTime": "フルタイム",
+        "partTime": "パートタイム",
+        "internship": "インターン・実習",
+        "volunteer": "ボランティア",
+        "b2b": "B2B",
+        "freelance": "フリーランス"
+      }
     }
   },
   "coverLetter": {

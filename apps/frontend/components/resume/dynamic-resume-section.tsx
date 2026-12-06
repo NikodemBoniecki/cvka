@@ -7,6 +7,7 @@ import type {
 } from '@/components/dashboard/resume-component';
 import { formatDateRange } from '@/lib/utils';
 import { DescriptionList } from './description-list';
+import { CertificationLinkList, parseCertificationEntry } from './certification-link';
 import { RESUME_SECTION, RESUME_SECTION_TITLE, resumeItem } from './page-break-attrs';
 import baseStyles from './styles/_base.module.css';
 
@@ -46,8 +47,11 @@ export const DynamicResumeSection: React.FC<DynamicResumeSectionProps> = ({
   titleClassName = baseStyles['resume-section-title'],
   subtitleClassName = baseStyles['resume-item-subtitle'],
 }) => {
-  // Get the custom section data
-  const customSection = resumeData.customSections?.[sectionMeta.key];
+  // Old resumes stored languages, certificates, awards and projects in their
+  // shared sections. Treat those values as their own sections until the user
+  // edits or removes them, without rewriting the saved resume on read.
+  const customSection =
+    resumeData.customSections?.[sectionMeta.key] ?? getLegacyPresetSection(sectionMeta, resumeData);
 
   if (!customSection) return null;
 
@@ -58,20 +62,59 @@ export const DynamicResumeSection: React.FC<DynamicResumeSectionProps> = ({
       <h3 {...RESUME_SECTION_TITLE} className={titleClassName}>
         {sectionMeta.displayName}
       </h3>
-      {renderContent(sectionMeta.sectionType, customSection, subtitleClassName)}
+      {renderContent(sectionMeta, customSection, subtitleClassName)}
     </div>
   );
 };
+
+function getLegacyPresetSection(
+  sectionMeta: SectionMeta,
+  resumeData: ResumeData
+): CustomSection | undefined {
+  switch (sectionMeta.key) {
+    case 'preset:languages':
+      return { sectionType: 'stringList', strings: resumeData.additional?.languages ?? [] };
+    case 'preset:certificates':
+      return {
+        sectionType: 'itemList',
+        items: (resumeData.additional?.certificationsTraining ?? []).map((entry, index) => {
+          const parsed = parseCertificationEntry(entry);
+          return {
+            id: index + 1,
+            title: parsed.name,
+            url: parsed.url || undefined,
+            description: [],
+          };
+        }),
+      };
+    case 'preset:awards':
+      return { sectionType: 'stringList', strings: resumeData.additional?.awards ?? [] };
+    case 'preset:projects':
+      return {
+        sectionType: 'itemList',
+        items: (resumeData.personalProjects ?? []).map((project) => ({
+          id: project.id,
+          title: project.name,
+          subtitle: project.role,
+          years: project.years,
+          description: project.description ?? [],
+          descriptionStyles: project.descriptionStyles,
+        })),
+      };
+    default:
+      return undefined;
+  }
+}
 
 /**
  * Render section content based on type
  */
 function renderContent(
-  sectionType: SectionMeta['sectionType'],
+  sectionMeta: SectionMeta,
   customSection: CustomSection,
   subtitleClassName: string
 ) {
-  switch (sectionType) {
+  switch (sectionMeta.sectionType) {
     case 'text':
       return <TextSectionContent text={customSection.text || ''} />;
     case 'itemList':
@@ -82,7 +125,12 @@ function renderContent(
         />
       );
     case 'stringList':
-      return <StringListSectionContent strings={customSection.strings || []} />;
+      return (
+        <StringListSectionContent
+          strings={customSection.strings || []}
+          certifications={sectionMeta.key === 'preset:certificates'}
+        />
+      );
     default:
       return null;
   }
@@ -108,42 +156,78 @@ const ItemListSectionContent: React.FC<{
 
   return (
     <div className={baseStyles['resume-items']}>
-      {items.map((item) => (
-        <div key={item.id} {...resumeItem(item.description)} className={baseStyles['resume-item']}>
-          {/* Title and Years Row */}
-          <div className={`flex justify-between items-baseline ${baseStyles['resume-row-tight']}`}>
-            <h4 className={baseStyles['resume-item-title']}>{item.title}</h4>
-            {item.years && (
-              <span className={`${baseStyles['resume-meta-sm']} shrink-0 ml-4`}>
-                {formatDateRange(item.years)}
-              </span>
-            )}
-          </div>
-
-          {/* Subtitle and Location Row */}
-          {(item.subtitle || item.location) && (
+      {items.map((item) => {
+        const url = getSafeExternalUrl(item.url);
+        return (
+          <div
+            key={item.id}
+            {...resumeItem(item.description)}
+            className={baseStyles['resume-item']}
+          >
+            {/* Title and Years Row */}
             <div
-              className={`flex justify-between items-center ${baseStyles['resume-row']} ${subtitleClassName}`}
+              className={`flex justify-between items-baseline ${baseStyles['resume-row-tight']}`}
             >
-              {item.subtitle && <span>{item.subtitle}</span>}
-              {item.location && <span>{item.location}</span>}
+              <h4 className={baseStyles['resume-item-title']}>
+                {url ? (
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline underline-offset-2 decoration-current/40 hover:decoration-current"
+                  >
+                    {item.title}
+                  </a>
+                ) : (
+                  item.title
+                )}
+              </h4>
+              {item.years && (
+                <span className={`${baseStyles['resume-meta-sm']} shrink-0 ml-4`}>
+                  {formatDateRange(item.years)}
+                </span>
+              )}
             </div>
-          )}
 
-          {/* Description Points */}
-          <DescriptionList items={item.description} styles={item.descriptionStyles} />
-        </div>
-      ))}
+            {/* Subtitle and Location Row */}
+            {(item.subtitle || item.location) && (
+              <div
+                className={`flex justify-between items-center ${baseStyles['resume-row']} ${subtitleClassName}`}
+              >
+                {item.subtitle && <span>{item.subtitle}</span>}
+                {item.location && <span>{item.location}</span>}
+              </div>
+            )}
+
+            {/* Description Points */}
+            <DescriptionList items={item.description} styles={item.descriptionStyles} />
+          </div>
+        );
+      })}
     </div>
   );
 };
 
+function getSafeExternalUrl(value?: string): string | undefined {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * String List Section Content (like Skills)
  */
-const StringListSectionContent: React.FC<{ strings: string[] }> = ({ strings }) => {
+const StringListSectionContent: React.FC<{ strings: string[]; certifications?: boolean }> = ({
+  strings,
+  certifications = false,
+}) => {
   if (strings.length === 0) return null;
 
+  if (certifications) return <CertificationLinkList items={strings} />;
   return <div className={baseStyles['resume-text-sm']}>{strings.join(', ')}</div>;
 };
 

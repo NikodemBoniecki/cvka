@@ -2960,12 +2960,12 @@ async def _execute_tailoring_pipeline_inner(
             font_size = {}
         page_fit = PageFitSettings.model_validate(
             {
-                "template": saved_settings.get("template", "swiss-single"),
+                "template": saved_settings.get("template", "harvard-classic"),
                 "pageSize": saved_settings.get("pageSize", "A4"),
-                "marginTop": margins.get("top", 10),
-                "marginBottom": margins.get("bottom", 10),
-                "marginLeft": margins.get("left", 10),
-                "marginRight": margins.get("right", 10),
+                "marginTop": margins.get("top", 15),
+                "marginBottom": margins.get("bottom", 15),
+                "marginLeft": margins.get("left", 15),
+                "marginRight": margins.get("right", 15),
                 "sectionSpacing": spacing.get("section", 3),
                 "itemSpacing": spacing.get("item", 2),
                 "lineHeight": spacing.get("lineHeight", 3),
@@ -2976,8 +2976,6 @@ async def _execute_tailoring_pipeline_inner(
                 "compactMode": saved_settings.get("compactMode", False),
                 "showContactIcons": saved_settings.get("showContactIcons", False),
                 "accentColor": saved_settings.get("accentColor", "blue"),
-                "customAccentColor": saved_settings.get("customAccentColor"),
-                "customTextColor": saved_settings.get("customTextColor"),
                 "backgroundTheme": saved_settings.get("backgroundTheme"),
                 "lang": language,
             }
@@ -3226,12 +3224,12 @@ async def update_resume_endpoint(
 async def download_resume_pdf(
     resume_id: str,
     request: Request,
-    template: ResumeTemplate = Query("swiss-single"),
+    template: ResumeTemplate = Query("harvard-classic"),
     pageSize: str = Query("A4", pattern="^(A4|LETTER)$"),
-    marginTop: int = Query(10, ge=5, le=25),
-    marginBottom: int = Query(10, ge=5, le=25),
-    marginLeft: int = Query(10, ge=5, le=25),
-    marginRight: int = Query(10, ge=5, le=25),
+    marginTop: int = Query(15, ge=5, le=25),
+    marginBottom: int = Query(15, ge=5, le=25),
+    marginLeft: int = Query(15, ge=5, le=25),
+    marginRight: int = Query(15, ge=5, le=25),
     sectionSpacing: int = Query(3, ge=1, le=5),
     itemSpacing: int = Query(2, ge=1, le=5),
     lineHeight: int = Query(3, ge=1, le=5),
@@ -3242,16 +3240,13 @@ async def download_resume_pdf(
     compactMode: bool = Query(False),
     showContactIcons: bool = Query(False),
     accentColor: str = Query("blue", pattern="^(blue|green|orange|red)$"),
-    customAccentColor: str | None = Query(None, pattern=r"^#[0-9a-fA-F]{6}$"),
-    customTextColor: str | None = Query(None, pattern=r"^#[0-9a-fA-F]{6}$"),
     backgroundTheme: BackgroundTheme | None = Query(None),
     lang: str | None = Query(None, pattern="^[a-z]{2}(-[A-Z]{2})?$"),
 ) -> Response:
     """Generate a PDF for a resume using headless Chromium.
 
     Accepts template settings for customization:
-    - template: swiss-single, swiss-two-column, modern, modern-two-column, latex, clean, vivid,
-      vivid-single, modern-deedy, or deedy
+    - template: one of the 20 current A4 CV layouts
     - pageSize: A4 or LETTER
     - marginTop/Bottom/Left/Right: page margins in mm (5-25)
     - sectionSpacing: gap between sections (1-5)
@@ -3291,8 +3286,6 @@ async def download_resume_pdf(
         compactMode=compactMode,
         showContactIcons=showContactIcons,
         accentColor=accentColor,
-        customAccentColor=customAccentColor,
-        customTextColor=customTextColor,
         backgroundTheme=backgroundTheme,
         lang=lang,
     )

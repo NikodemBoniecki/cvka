@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ResumeBackdrop } from '@/components/resume/resume-backdrop';
 import Resume, { type ResumeData } from '@/components/dashboard/resume-component';
 import { useLanguage } from '@/lib/context/language-context';
 import { PAGE_DIMENSIONS, getContentAreaPx, mmToPx } from '@/lib/constants/page-dimensions';
@@ -118,7 +117,6 @@ export function ResumePageThumbnails({ resumeData, settings }: ResumePageThumbna
               className="absolute left-0 top-0 origin-top-left"
               style={{ width: pageWidth, height: pageHeight, transform: `scale(${scale})` }}
             >
-              <ResumeBackdrop theme={pageSettings.backgroundTheme} />
               <div
                 className="absolute overflow-hidden"
                 style={{

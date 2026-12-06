@@ -189,6 +189,7 @@ export const normalizeResumeForSave = (resume: ResumeData): ResumeData => {
       ? {
           ...resume.additional,
           technicalSkills: normalizeStringList(resume.additional.technicalSkills),
+          softSkills: normalizeStringList(resume.additional.softSkills),
           languages: normalizeStringList(resume.additional.languages),
           certificationsTraining: normalizeStringList(resume.additional.certificationsTraining),
           awards: normalizeStringList(resume.additional.awards),

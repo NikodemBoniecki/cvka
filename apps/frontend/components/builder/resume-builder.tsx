@@ -63,7 +63,12 @@ import { AtsScorePanel } from './ats-score-panel';
 import { RegenerateWizard } from './regenerate-wizard';
 import { useRegenerateWizard } from '@/hooks/use-regenerate-wizard';
 import { useTranslations } from '@/lib/i18n';
-import { DEFAULT_TEMPLATE_SETTINGS, type TemplateSettings } from '@/lib/types/template-settings';
+import {
+  DEFAULT_TEMPLATE_SETTINGS,
+  normalizeTemplateType,
+  type TemplateSettings,
+  normalizeMarginSettings,
+} from '@/lib/types/template-settings';
 import { withLocalizedDefaultSections } from '@/lib/utils/section-helpers';
 import { useLanguage } from '@/lib/context/language-context';
 import { buildResumeFilename, downloadBlobAsFile, openUrlInNewTab } from '@/lib/utils/download';
@@ -146,6 +151,7 @@ const buildInitialData = (t: Translate): ResumeData => ({
   personalProjects: [],
   additional: {
     technicalSkills: [],
+    softSkills: [],
     languages: [],
     certificationsTraining: [],
     awards: [],
@@ -278,6 +284,12 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   // keeps the defaults.
   const [templateSettings, setTemplateSettings] =
     useState<TemplateSettings>(DEFAULT_TEMPLATE_SETTINGS);
+  const [previewPageCount, setPreviewPageCount] = useState(1);
+  const [isPreviewPageCountCalculating, setIsPreviewPageCountCalculating] = useState(true);
+  const onPreviewPageCountChange = useCallback((pageCount: number, calculating: boolean) => {
+    setPreviewPageCount(pageCount);
+    setIsPreviewPageCountCalculating(calculating);
+  }, []);
   const [formattingSaveFailed, setFormattingSaveFailed] = useState(false);
   const pendingFormattingRef = useRef<{
     resumeId: string;
@@ -635,13 +647,40 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
           // Store resume title for downloads
           setResumeTitle(data.title ?? null);
           const savedTemplateSettings = data.template_settings;
+          const currentTemplateSettings = {
+            ...(savedTemplateSettings ?? {}),
+          } as TemplateSettings & {
+            customAccentColor?: unknown;
+            customTextColor?: unknown;
+          };
+          delete currentTemplateSettings.customAccentColor;
+          delete currentTemplateSettings.customTextColor;
+          const savedPhoto = savedTemplateSettings?.photo as
+            | (NonNullable<TemplateSettings['photo']> & { position?: string })
+            | null
+            | undefined;
+          const photo = savedPhoto
+            ? (Object.fromEntries(
+                Object.entries(savedPhoto).filter(([key]) => key !== 'position')
+              ) as TemplateSettings['photo'])
+            : null;
           setTemplateSettings({
             ...DEFAULT_TEMPLATE_SETTINGS,
-            ...savedTemplateSettings,
-            margins: { ...DEFAULT_TEMPLATE_SETTINGS.margins, ...savedTemplateSettings?.margins },
+            ...currentTemplateSettings,
+            template: normalizeTemplateType(currentTemplateSettings.template),
+            backgroundTheme: 'plain',
+            margins: normalizeMarginSettings(savedTemplateSettings?.margins),
             spacing: { ...DEFAULT_TEMPLATE_SETTINGS.spacing, ...savedTemplateSettings?.spacing },
-            fontSize: { ...DEFAULT_TEMPLATE_SETTINGS.fontSize, ...savedTemplateSettings?.fontSize },
-            photo: savedTemplateSettings?.photo ?? null,
+            fontSize: {
+              ...DEFAULT_TEMPLATE_SETTINGS.fontSize,
+              ...savedTemplateSettings?.fontSize,
+              bodyFont:
+                savedTemplateSettings?.fontSize?.bodyFont === 'mono'
+                  ? 'sans-serif'
+                  : (savedTemplateSettings?.fontSize?.bodyFont ??
+                    DEFAULT_TEMPLATE_SETTINGS.fontSize.bodyFont),
+            },
+            photo,
             gdprConsent: savedTemplateSettings?.gdprConsent ?? 'current',
           });
           setFormattingSaveFailed(false);
@@ -2053,6 +2092,8 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                       key={resumeId}
                       settings={templateSettings}
                       onChange={handleSettingsChange}
+                      pageCount={previewPageCount}
+                      isPageCountCalculating={isPreviewPageCountCalculating}
                     />
                     <ResumeForm
                       key={resumeFormKey}
@@ -2289,6 +2330,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                 <PaginatedPreview
                   resumeData={localizedResumeDataForPreview}
                   settings={templateSettings}
+                  onPageCountChange={onPreviewPageCountChange}
                 />
               )}
 

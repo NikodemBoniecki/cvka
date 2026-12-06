@@ -137,7 +137,11 @@
     "setDefault": "Set as default",
     "duplicate": "Duplicate",
     "addMasterTrack": "Add master track",
-    "masterLimitReached": "Up to {max} master resumes"
+    "masterLimitReached": "Up to {max} master resumes",
+    "profilePhoto": {
+      "upload": "Change profile photo",
+      "remove": "Remove profile photo"
+    }
   },
   "builder": {
     "panels": {
@@ -208,22 +212,23 @@
       "certificationLinkHint": "Enter the certificate name and its URL in the two fields. The name becomes clickable in the CV and PDF.",
       "technicalSkillsHint": "Group skills on one line, like “Lab: PCR, qPCR”. A line with only --- starts a new row.",
       "placeholders": {
-        "technicalSkills": "React\nTypeScript\nNode.js",
+        "technicalSkills": "e.g. Python, Excel, forklift operation",
         "languages": "English\nSpanish",
         "certifications": "AWS Solution Architect\nGoogle Analytics",
-        "awards": "Employee of the Month\nHackathon Winner"
+        "awards": "Employee of the Month\nHackathon Winner",
+        "softSkills": "e.g. communication, organization, collaboration"
       }
     },
     "customSections": {
-      "dialogTitle": "Add Custom Section",
-      "dialogDescription": "Create a new section for your resume with a custom name and type.",
+      "dialogTitle": "Add a section",
+      "dialogDescription": "Choose a ready-made section or create your own.",
       "sectionNameLabel": "Section Name",
       "sectionNamePlaceholder": "e.g., Publications, Volunteer Work, Certifications",
       "sectionTypeLabel": "Section Type",
-      "addCustomSectionButton": "Add Custom Section",
+      "addCustomSectionButton": "Add a section",
       "sectionTypes": {
-        "textBlockLabel": "Text Block",
-        "textBlockDescription": "Single text area (like Summary)",
+        "textBlockLabel": "Text block",
+        "textBlockDescription": "One text field, such as a profile summary",
         "itemListLabel": "Item List",
         "itemListDescription": "Multiple entries with details (like Experience)",
         "stringListLabel": "Skill List",
@@ -237,7 +242,31 @@
       "itemsLabel": "Items",
       "itemsPlaceholder": "Enter items, one per line",
       "unknownSectionType": "Unknown section type: {type}",
-      "unknownDefaultSection": "Unknown default section: {section}"
+      "unknownDefaultSection": "Unknown default section: {section}",
+      "catalog": {
+        "basic": "Core sections",
+        "additional": "Additional sections",
+        "custom": "Custom section",
+        "added": "Added",
+        "addCustom": "Add section",
+        "sections": {
+          "languages": "Languages",
+          "courses": "Courses and training",
+          "certificates": "Certificates and licenses",
+          "projects": "Projects / portfolio",
+          "achievements": "Achievements",
+          "internships": "Internships",
+          "volunteering": "Volunteering / community work",
+          "publications": "Publications and patents",
+          "conferences": "Conferences and speaking",
+          "awards": "Awards and honors",
+          "studentActivities": "Student activities",
+          "organizations": "Professional organizations",
+          "references": "References",
+          "interests": "Interests and hobbies",
+          "availability": "Additional information / availability"
+        }
+      }
     },
     "sectionHeader": {
       "renameSection": "Rename section",
@@ -250,7 +279,9 @@
       "deleteSection": "Delete section",
       "duplicateSection": "Duplicate section",
       "deleteTitle": "Delete Section",
-      "deleteDescription": "Are you sure you want to delete \"{name}\"? This action cannot be undone."
+      "deleteDescription": "Are you sure you want to delete \"{name}\"? This action cannot be undone.",
+      "collapseSection": "Collapse section",
+      "expandSection": "Expand section"
     },
     "previewTabs": {
       "resume": "RESUME",
@@ -385,7 +416,8 @@
         "organization": "Organization",
         "location": "Location",
         "years": "Years",
-        "descriptionPoints": "Description Points"
+        "descriptionPoints": "Description Points",
+        "link": "Link"
       },
       "actions": {
         "addPoint": "Add Point",
@@ -397,7 +429,8 @@
         "organization": "Organization",
         "location": "Location",
         "years": "Jan 2020 - Present",
-        "description": "Describe your contribution..."
+        "description": "Describe your contribution...",
+        "link": "https://example.com/certificate"
       },
       "noEntries": "// NO {label} ENTRIES",
       "addFirstItem": "Add First {label}"
@@ -407,8 +440,9 @@
         "addJob": "Add Job",
         "addFirstJob": "Add First Job",
         "condense": {
-          "label": "Condense (earlier role)",
-          "description": "Show as one line under Earlier experience. Bullets are hidden."
+          "label": "Shorten entry",
+          "description": "The CV will show the role, company and dates.",
+          "bulletsNotice": "Description bullets are kept."
         },
         "fields": {
           "jobTitle": "Job Title",
@@ -420,6 +454,27 @@
           "location": "Remote / City",
           "years": "Jan 2020 - Present",
           "description": "Describe your achievement..."
+        },
+        "workMode": {
+          "label": "Work mode",
+          "placeholder": "Select a work mode",
+          "options": {
+            "onsite": "On-site",
+            "hybrid": "Hybrid",
+            "remote": "Remote"
+          }
+        },
+        "employmentType": {
+          "label": "Employment type",
+          "placeholder": "Select an employment type",
+          "options": {
+            "fullTime": "Full-time",
+            "partTime": "Part-time",
+            "internship": "Internship / placement",
+            "volunteer": "Volunteer",
+            "b2b": "B2B",
+            "freelance": "Freelance"
+          }
         }
       },
       "education": {
@@ -515,8 +570,6 @@
         "rose": "Rose",
         "palm": "Palm Sunset"
       },
-      "customAccentColor": "Custom accent",
-      "customTextColor": "Custom text color",
       "accentColor": "Accent Color",
       "accentColors": {
         "blue": "Blue",
@@ -559,20 +612,18 @@
         "processing": "Optimizing photo…",
         "processingFailed": "Couldn't convert this photo to WebP. Try another image.",
         "previewAlt": "Resume photo preview",
-        "position": "Photo position",
-        "positions": {
-          "left": "Left",
-          "right": "Right"
-        },
         "size": "Photo size",
         "sizes": {
-          "small": "Small · 4 × 4 cm",
-          "medium": "Medium · 5 × 5.5 cm",
-          "large": "Large · 6 × 7 cm"
+          "compact": "Compact · 26 × 26 mm",
+          "small": "Small · 28 × 28 mm",
+          "medium": "Medium · 32 × 32 mm",
+          "large": "Large · 35 × 35 mm",
+          "portrait": "Portrait · 38 × 44 mm"
         },
         "crop": "Crop",
         "cropHelp": "Drag the photo inside the crop frame and adjust the zoom.",
-        "zoom": "Zoom"
+        "zoom": "Zoom",
+        "hide": "Hide photo"
       },
       "gdpr": {
         "title": "GDPR clause",
@@ -591,7 +642,17 @@
       "effectiveHeaderFont": "Header Font",
       "effectiveBodyFont": "Body Font",
       "compactHint": "Compact mode tightens spacing and line height. Margins and base font size stay literal.",
-      "resetDefaults": "Reset to Defaults"
+      "resetDefaults": "Reset to Defaults",
+      "advancedLayout": "Adjust layout (advanced)",
+      "densityTitle": "Layout density",
+      "density": {
+        "compact": "Compact",
+        "standard": "Standard",
+        "spacious": "Spacious"
+      },
+      "fitOnePage": "Fit to one page",
+      "fitOnePageHelp": "Use a tighter layout to try to fit the CV on one A4 page.",
+      "alreadyOnePage": "Already fits on one page"
     },
     "personalInfoForm": {
       "placeholders": {
@@ -602,8 +663,40 @@
         "location": "City, Country",
         "website": "portfolio.com",
         "linkedin": "linkedin.com/in/john",
-        "github": "github.com/john"
-      }
+        "github": "github.com/john",
+        "dateOfBirth": "e.g. 01.01.1990"
+      },
+      "fields": {
+        "linkedin": "LinkedIn",
+        "website": "Portfolio / Website",
+        "dateOfBirth": "Date of birth",
+        "github": "GitHub",
+        "gitlab": "GitLab",
+        "behance": "Behance",
+        "dribbble": "Dribbble",
+        "instagram": "Instagram",
+        "tiktok": "TikTok",
+        "youtube": "YouTube",
+        "x": "X",
+        "orcid": "ORCID",
+        "googleScholar": "Google Scholar",
+        "researchGate": "ResearchGate",
+        "whatsapp": "WhatsApp",
+        "telegram": "Telegram"
+      },
+      "groups": {
+        "professional": "IT & professional profiles",
+        "creative": "Creative & social media",
+        "science": "Medicine & research",
+        "contact": "Additional contact"
+      },
+      "moreFields": "More fields",
+      "customField": "Custom field",
+      "customLabel": "Label",
+      "customValue": "Value or link",
+      "removeField": "Remove {field}",
+      "addField": "Add a field",
+      "allAdded": "All fields added"
     },
     "leftPanel": {
       "editorPanel": "Editor Panel",
@@ -1317,13 +1410,30 @@
       "name": "Your Name"
     },
     "additional": {
-      "technicalSkills": "Technical Skills"
+      "technicalSkills": "Hard skills",
+      "softSkills": "Soft skills"
     },
     "additionalLabels": {
-      "technicalSkills": "Technical Skills:",
+      "technicalSkills": "Hard skills:",
       "languages": "Languages:",
       "certifications": "Certifications:",
-      "awards": "Awards:"
+      "awards": "Awards:",
+      "softSkills": "Soft skills:"
+    },
+    "experienceMetadata": {
+      "workModes": {
+        "onsite": "On-site",
+        "hybrid": "Hybrid",
+        "remote": "Remote"
+      },
+      "employmentTypes": {
+        "fullTime": "Full-time",
+        "partTime": "Part-time",
+        "internship": "Internship / placement",
+        "volunteer": "Volunteer",
+        "b2b": "B2B",
+        "freelance": "Freelance"
+      }
     }
   },
   "coverLetter": {

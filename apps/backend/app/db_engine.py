@@ -20,6 +20,7 @@ from app.models import (
     QueueItem,
     Resume,
     TailoringPreview,
+    User,
 )
 
 __all__ = [
@@ -130,6 +131,8 @@ def _init_postgres(engine: Engine, schema: str | None) -> None:
         _add_missing_column(conn, QueueItem.__table__.c.heavy_strength, schema)
         _add_missing_column(conn, QueueItem.__table__.c.heavy_answers, schema)
         _add_missing_column(conn, TailoringPreview.__table__.c.prompt_id, schema)
+        _add_missing_column(conn, User.__table__.c.profile_picture_url, schema)
+        _add_missing_column(conn, User.__table__.c.profile_photo_data_url, schema)
         for model in (
             Resume,
             Job,
@@ -233,6 +236,8 @@ def init_models_sync(engine: Engine, schema: str | None = None) -> None:
         _add_missing_column(conn, QueueItem.__table__.c.heavy_strength)
         _add_missing_column(conn, QueueItem.__table__.c.heavy_answers)
         _add_missing_column(conn, TailoringPreview.__table__.c.prompt_id)
+        _add_missing_column(conn, User.__table__.c.profile_picture_url)
+        _add_missing_column(conn, User.__table__.c.profile_photo_data_url)
 
         preview_columns = (
             conn.exec_driver_sql("PRAGMA table_info(tailoring_previews)")

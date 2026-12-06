@@ -28,6 +28,20 @@ interface ProcessedResume {
     website?: string | null;
     linkedin?: string | null;
     github?: string | null;
+    dateOfBirth?: string | null;
+    gitlab?: string | null;
+    behance?: string | null;
+    dribbble?: string | null;
+    instagram?: string | null;
+    tiktok?: string | null;
+    youtube?: string | null;
+    x?: string | null;
+    orcid?: string | null;
+    googleScholar?: string | null;
+    researchGate?: string | null;
+    whatsapp?: string | null;
+    telegram?: string | null;
+    customFields?: Array<{ id: string; label: string; value: string }>;
   };
   summary?: string;
   workExperience?: Array<{
@@ -36,6 +50,15 @@ interface ProcessedResume {
     company?: string;
     location?: string | null;
     years?: string;
+    workMode?: 'onsite' | 'hybrid' | 'remote' | null;
+    employmentType?:
+      | 'full_time'
+      | 'part_time'
+      | 'internship'
+      | 'volunteer'
+      | 'b2b'
+      | 'freelance'
+      | null;
     description?: string[];
     descriptionStyles?: ('bullet' | 'plain')[];
   }>;
@@ -58,6 +81,7 @@ interface ProcessedResume {
   }>;
   additional?: {
     technicalSkills?: string[];
+    softSkills?: string[];
     languages?: string[];
     certificationsTraining?: string[];
     awards?: string[];
@@ -85,9 +109,8 @@ export interface PageFitSettings {
   compactMode: boolean;
   showContactIcons: boolean;
   accentColor: string;
-  customAccentColor?: string;
-  customTextColor?: string;
   backgroundTheme?: TemplateSettings['backgroundTheme'];
+  theme?: TemplateSettings['theme'];
   lang?: string;
 }
 
@@ -126,9 +149,8 @@ export function toPageFitSettings(settings: TemplateSettings, locale?: string): 
     compactMode: settings.compactMode,
     showContactIcons: settings.showContactIcons,
     accentColor: settings.accentColor,
-    ...(settings.customAccentColor ? { customAccentColor: settings.customAccentColor } : {}),
-    ...(settings.customTextColor ? { customTextColor: settings.customTextColor } : {}),
     ...(settings.backgroundTheme ? { backgroundTheme: settings.backgroundTheme } : {}),
+    ...(settings.theme ? { theme: settings.theme } : {}),
     ...(locale ? { lang: locale } : {}),
   };
 }
@@ -422,11 +444,8 @@ export function getResumePdfUrl(
     params.set('compactMode', String(settings.compactMode));
     params.set('showContactIcons', String(settings.showContactIcons));
     params.set('accentColor', settings.accentColor);
-    if (settings.customAccentColor) params.set('customAccentColor', settings.customAccentColor);
-    if (settings.customTextColor) params.set('customTextColor', settings.customTextColor);
-    if (settings.backgroundTheme) params.set('backgroundTheme', settings.backgroundTheme);
   } else {
-    params.set('template', 'swiss-single');
+    params.set('template', 'harvard-classic');
     params.set('pageSize', 'A4');
   }
   if (locale) {
@@ -483,7 +502,9 @@ export async function updateOutreachMessage(resumeId: string, content: string): 
 
 /** Renames a resume by updating its title */
 export async function renameResume(resumeId: string, title: string): Promise<void> {
-  const res = await apiPatch(`/resumes/${encodeURIComponent(resumeId)}/title`, { title });
+  const res = await apiPatch(`/resumes/${encodeURIComponent(resumeId)}/title`, {
+    title,
+  });
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     throw new Error(`Failed to rename resume (status ${res.status}): ${text}`);
@@ -500,7 +521,18 @@ export async function updateResumeTemplateSettings(
   settings: TemplateSettings,
   order: { session: string; revision: number }
 ): Promise<void> {
-  const body = JSON.stringify({ ...settings, ...order });
+  const currentSettings = Object.fromEntries(
+    Object.entries(settings).filter(
+      ([key]) => key !== 'customAccentColor' && key !== 'customTextColor'
+    )
+  );
+  const savedPhoto = currentSettings.photo;
+  if (savedPhoto) {
+    currentSettings.photo = Object.fromEntries(
+      Object.entries(savedPhoto).filter(([key]) => key !== 'position')
+    );
+  }
+  const body = JSON.stringify({ ...currentSettings, ...order });
   // Chromium limits keepalive request bodies (including all outstanding
   // keepalive requests) to roughly 64 KiB. A resume photo is stored as a data
   // URL and is commonly much larger, so send those saves as normal requests.
@@ -635,7 +667,10 @@ export async function retryProcessing(
   if (res.status === 409) {
     // Another attempt owns the row. Observe it instead of labeling it failed.
     const current = await fetchResume(resumeId);
-    return { resume_id: resumeId, processing_status: current.raw_resume.processing_status };
+    return {
+      resume_id: resumeId,
+      processing_status: current.raw_resume.processing_status,
+    };
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
@@ -755,7 +790,12 @@ export async function addJobToQueue(
   jobReqId?: string,
   promptId?: string,
   sourceUrl?: string,
-  heavyAnswers?: Array<{ id: string; keyword: string; level: 'used' | 'basic'; context: string }>,
+  heavyAnswers?: Array<{
+    id: string;
+    keyword: string;
+    level: 'used' | 'basic';
+    context: string;
+  }>,
   heavySourceFingerprint?: string
 ): Promise<QueueItem> {
   const res = await apiPost('/jobs/queue', {

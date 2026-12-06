@@ -23,10 +23,12 @@ interface GenericItemFormProps {
   showSubtitle?: boolean;
   showLocation?: boolean;
   showYears?: boolean;
+  showLink?: boolean;
   titlePlaceholder?: string;
   subtitlePlaceholder?: string;
   locationPlaceholder?: string;
   yearsPlaceholder?: string;
+  linkPlaceholder?: string;
   descriptionPlaceholder?: string;
 }
 
@@ -45,10 +47,12 @@ export const GenericItemForm: React.FC<GenericItemFormProps> = ({
   showSubtitle = true,
   showLocation = true,
   showYears = true,
+  showLink = true,
   titlePlaceholder,
   subtitlePlaceholder,
   locationPlaceholder,
   yearsPlaceholder,
+  linkPlaceholder,
   descriptionPlaceholder,
 }) => {
   const { t } = useTranslations();
@@ -64,6 +68,7 @@ export const GenericItemForm: React.FC<GenericItemFormProps> = ({
   const finalLocationPlaceholder =
     locationPlaceholder ?? t('builder.genericItemForm.placeholders.location');
   const finalYearsPlaceholder = yearsPlaceholder ?? t('builder.genericItemForm.placeholders.years');
+  const finalLinkPlaceholder = linkPlaceholder ?? t('builder.genericItemForm.placeholders.link');
   const finalDescriptionPlaceholder =
     descriptionPlaceholder ?? t('builder.genericItemForm.placeholders.description');
 
@@ -74,6 +79,7 @@ export const GenericItemForm: React.FC<GenericItemFormProps> = ({
       {
         id: newId,
         title: '',
+        url: '',
         subtitle: '',
         location: '',
         years: '',
@@ -165,6 +171,20 @@ export const GenericItemForm: React.FC<GenericItemFormProps> = ({
                     placeholder={finalTitlePlaceholder}
                   />
                 </div>
+                {showLink && (
+                  <div className="space-y-2">
+                    <Label htmlFor={`${fieldId}-${item.id}-link`}>
+                      {t('builder.genericItemForm.fields.link')}
+                    </Label>
+                    <Input
+                      id={`${fieldId}-${item.id}-link`}
+                      type="url"
+                      value={item.url || ''}
+                      onChange={(e) => handleChange(item.id, 'url', e.target.value)}
+                      placeholder={finalLinkPlaceholder}
+                    />
+                  </div>
+                )}
                 {showSubtitle && (
                   <div className="space-y-2">
                     <Label htmlFor={`${fieldId}-${item.id}-subtitle`}>

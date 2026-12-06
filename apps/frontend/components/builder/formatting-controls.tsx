@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { CaretDown, CaretUp, ArrowCounterClockwise } from '@phosphor-icons/react';
+import { ArrowCounterClockwise } from '@phosphor-icons/react';
 import {
   type TemplateSettings,
   type TemplateType,
@@ -22,8 +22,6 @@ import {
   type SpacingLevel,
   type HeaderFontFamily,
   type BodyFontFamily,
-  type AccentColor,
-  type ResumePhotoPosition,
   type ResumePhotoSize,
   type ResumeGdprConsent,
   DEFAULT_TEMPLATE_SETTINGS,
@@ -37,15 +35,15 @@ import {
   COMPACT_MULTIPLIER,
   COMPACT_LINE_HEIGHT_MULTIPLIER,
   TEMPLATE_OPTIONS,
-  BACKGROUND_THEMES,
-  TEMPLATE_BACKGROUNDS,
-  type BackgroundTheme,
+  A4_COLLECTION_TEMPLATES,
+  TEMPLATE_THEMES,
+  TEMPLATE_THEME_COLORS,
+  TEMPLATE_PHOTO_DEFAULTS,
   PAGE_SIZE_INFO,
-  ACCENT_COLOR_MAP,
 } from '@/lib/types/template-settings';
-import { ResumeBackdrop } from '@/components/resume/resume-backdrop';
 import { TemplateThumbnail } from './template-selector';
 import { useTranslations } from '@/lib/i18n';
+import { DisclosureCaret } from '@/components/ui/disclosure-caret';
 
 const MAX_PHOTO_INPUT_BYTES = 10_000_000;
 const MAX_PHOTO_OUTPUT_BYTES = 350_000;
@@ -106,7 +104,17 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 interface FormattingControlsProps {
   settings: TemplateSettings;
   onChange: (settings: TemplateSettings) => void;
+  pageCount?: number;
+  isPageCountCalculating?: boolean;
 }
+
+type LayoutDensity = 'compact' | 'standard' | 'spacious';
+
+const DENSITY_PRESETS: Record<LayoutDensity, { margin: number; spacing: SpacingLevel }> = {
+  compact: { margin: 11, spacing: 2 },
+  standard: { margin: 15, spacing: 3 },
+  spacious: { margin: 17, spacing: 4 },
+};
 
 /**
  * Formatting Controls Panel
@@ -121,7 +129,12 @@ interface FormattingControlsProps {
  *
  * Swiss design: Square buttons, monospace labels, high contrast
  */
-export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings, onChange }) => {
+export const FormattingControls: React.FC<FormattingControlsProps> = ({
+  settings,
+  onChange,
+  pageCount = 1,
+  isPageCountCalculating = true,
+}) => {
   const { t } = useTranslations();
   const [isExpanded, setIsExpanded] = useState(true);
   const [photoError, setPhotoError] = useState<string | null>(null);
@@ -152,20 +165,66 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
     `${value.toFixed(2).replace(/\.00$/, '').replace(/0$/, '')}rem`;
 
   const handleTemplateChange = (template: TemplateType) => {
-    // Single-typeface templates (latex/clean) seed their signature fonts on selection
-    // so they match their reference look by default; both font controls stay live.
+    // Seed each selected template's signature fonts while keeping the font controls live.
     onChange({
       ...applyTemplatePreset(settings, template),
-      backgroundTheme:
-        settings.backgroundTheme == null ||
-        settings.backgroundTheme === TEMPLATE_BACKGROUNDS[settings.template]
-          ? TEMPLATE_BACKGROUNDS[template]
-          : settings.backgroundTheme,
+      backgroundTheme: 'plain',
+      theme: A4_COLLECTION_TEMPLATES.has(template) ? (settings.theme ?? 'default') : 'default',
+      margins: DEFAULT_TEMPLATE_SETTINGS.margins,
+      photo:
+        settings.photo && TEMPLATE_PHOTO_DEFAULTS[template]
+          ? { ...settings.photo, size: TEMPLATE_PHOTO_DEFAULTS[template] }
+          : settings.photo,
+      hidePhoto: template === 'ats-pure-minimal',
     });
   };
 
   const handlePageSizeChange = (pageSize: PageSize) => {
     onChange({ ...settings, pageSize });
+  };
+
+  const handleDensityChange = (density: LayoutDensity) => {
+    const preset = DENSITY_PRESETS[density];
+    onChange({
+      ...settings,
+      margins: {
+        top: preset.margin,
+        bottom: preset.margin,
+        left: preset.margin,
+        right: preset.margin,
+      },
+      spacing: {
+        section: preset.spacing,
+        item: preset.spacing,
+        lineHeight: density === 'spacious' ? 4 : 3,
+      },
+      compactMode: false,
+    });
+  };
+
+  const handleFitToOnePage = () => {
+    if (pageCount <= 1 || isPageCountCalculating) return;
+    if (
+      settings.margins.top <= 11 &&
+      settings.margins.bottom <= 11 &&
+      settings.margins.left <= 11 &&
+      settings.margins.right <= 11 &&
+      settings.spacing.section <= 2 &&
+      settings.spacing.item <= 2
+    ) {
+      onChange({
+        ...settings,
+        margins: { top: 10, bottom: 10, left: 10, right: 10 },
+        spacing: { section: 1, item: 1, lineHeight: 2 },
+        fontSize: {
+          ...settings.fontSize,
+          base: Math.max(1, settings.fontSize.base - 1) as SpacingLevel,
+        },
+        compactMode: false,
+      });
+      return;
+    }
+    handleDensityChange('compact');
   };
 
   const handleMarginChange = (key: keyof TemplateSettings['margins'], value: number) => {
@@ -203,16 +262,8 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
     });
   };
 
-  const handleCompactModeToggle = (compactMode: boolean) => {
-    onChange({ ...settings, compactMode });
-  };
-
   const handleShowContactIconsToggle = (showContactIcons: boolean) => {
     onChange({ ...settings, showContactIcons });
-  };
-
-  const handleAccentColorChange = (accentColor: AccentColor) => {
-    onChange({ ...settings, accentColor, customAccentColor: null });
   };
 
   const handlePhotoUpload = async (file?: File) => {
@@ -238,8 +289,10 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
         ...settings,
         photo: {
           dataUrl,
-          position: settings.photo?.position ?? 'right',
-          size: settings.photo?.size ?? 'medium',
+          size:
+            settings.photo?.size ??
+            TEMPLATE_PHOTO_DEFAULTS[latestSettings.current.template] ??
+            'medium',
           zoom: settings.photo?.zoom ?? 1,
           cropX: settings.photo?.cropX ?? 0,
           cropY: settings.photo?.cropY ?? 0,
@@ -268,52 +321,6 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
     onChange(DEFAULT_TEMPLATE_SETTINGS);
   };
 
-  const templateLabels = React.useMemo(
-    () => ({
-      'swiss-single': {
-        name: t('builder.formatting.templates.swissSingle.name'),
-        description: t('builder.formatting.templates.swissSingle.description'),
-      },
-      'swiss-two-column': {
-        name: t('builder.formatting.templates.swissTwoColumn.name'),
-        description: t('builder.formatting.templates.swissTwoColumn.description'),
-      },
-      modern: {
-        name: t('builder.formatting.templates.modern.name'),
-        description: t('builder.formatting.templates.modern.description'),
-      },
-      'modern-two-column': {
-        name: t('builder.formatting.templates.modernTwoColumn.name'),
-        description: t('builder.formatting.templates.modernTwoColumn.description'),
-      },
-      latex: {
-        name: t('builder.formatting.templates.latex.name'),
-        description: t('builder.formatting.templates.latex.description'),
-      },
-      clean: {
-        name: t('builder.formatting.templates.clean.name'),
-        description: t('builder.formatting.templates.clean.description'),
-      },
-      vivid: {
-        name: t('builder.formatting.templates.vivid.name'),
-        description: t('builder.formatting.templates.vivid.description'),
-      },
-      'vivid-single': {
-        name: t('builder.formatting.templates.vividSingle.name'),
-        description: t('builder.formatting.templates.vividSingle.description'),
-      },
-      'modern-deedy': {
-        name: t('builder.formatting.templates.modernDeedy.name'),
-        description: t('builder.formatting.templates.modernDeedy.description'),
-      },
-      deedy: {
-        name: t('builder.formatting.templates.deedy.name'),
-        description: t('builder.formatting.templates.deedy.description'),
-      },
-    }),
-    [t]
-  );
-
   const getFontLabel = (font: HeaderFontFamily | BodyFontFamily) => {
     if (font === 'sans-serif') return t('builder.formatting.fontNames.sans');
     if (font === 'serif') return t('builder.formatting.fontNames.serif');
@@ -336,462 +343,221 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
             {t('builder.formatting.panelTitle')}
           </span>
         </span>
-        {isExpanded ? (
-          <CaretUp aria-hidden="true" className="size-4 text-steel" />
-        ) : (
-          <CaretDown aria-hidden="true" className="size-4 text-steel" />
-        )}
+        <DisclosureCaret expanded={isExpanded} className="text-steel" />
       </button>
 
       {/* Expandable Content */}
       {isExpanded && (
-        <div id={contentId} className="border-t border-line p-4 space-y-6">
-          {/* Template Selection */}
-          <div>
-            <h4
-              id={`${contentId}-template`}
-              className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft"
-            >
-              {t('builder.formatting.template')}
-            </h4>
-            <SegmentedControl
-              variant="outline"
-              size="sm"
-              aria-labelledby={`${contentId}-template`}
-              className="gap-3"
-              value={settings.template}
-              onChange={handleTemplateChange}
-              items={TEMPLATE_OPTIONS.map((template) => ({
-                value: template.id,
-                title: templateLabels[template.id].description,
-                label: (
-                  // Fixed-width tile (owner F3): every tile matches the thumbnail and
-                  // the name wraps onto at most two balanced lines.
-                  <span className="flex w-24 flex-col items-center gap-2">
-                    <TemplateThumbnail
-                      type={template.id}
-                      isActive={settings.template === template.id}
-                    />
-                    <span className="flex min-h-8 items-center justify-center whitespace-normal text-balance text-center font-bold leading-tight">
-                      {templateLabels[template.id].name}
-                    </span>
-                  </span>
-                ),
-              }))}
-            />
-          </div>
-
-          <fieldset>
-            <legend
-              id={`${contentId}-background`}
-              className="mb-3 font-mono text-xs font-bold uppercase tracking-wider text-ink-soft"
-            >
-              {t('builder.formatting.backgroundTitle')}
-            </legend>
-            <SegmentedControl
-              size="sm"
-              variant="outline"
-              aria-labelledby={`${contentId}-background`}
-              className="gap-2"
-              value={settings.backgroundTheme ?? 'plain'}
-              onChange={(backgroundTheme: BackgroundTheme) =>
-                onChange({ ...settings, backgroundTheme })
-              }
-              items={BACKGROUND_THEMES.map((theme) => ({
-                value: theme,
-                label: (
-                  <span className="flex items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="relative block size-6 shrink-0 border border-steel bg-white"
-                    >
-                      <ResumeBackdrop theme={theme} />
-                    </span>
-                    {t(`builder.formatting.backgroundThemes.${theme}`)}
-                  </span>
-                ),
-              }))}
-            />
-          </fieldset>
-
-          {/* Accent Color Selection - Visible for Modern templates */}
-          {(settings.template === 'modern' ||
-            settings.template === 'modern-two-column' ||
-            settings.template === 'vivid' ||
-            settings.template === 'vivid-single') && (
+        <div id={contentId} className="border-t border-line p-4 space-y-5">
+          <div className="space-y-5">
+            {/* Template Selection */}
             <div>
               <h4
-                id={`${contentId}-accent`}
+                id={`${contentId}-template`}
                 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft"
               >
-                {t('builder.formatting.accentColor')}
+                {t('builder.formatting.template')}
               </h4>
               <SegmentedControl
+                variant="outline"
                 size="sm"
-                aria-labelledby={`${contentId}-accent`}
-                value={settings.accentColor}
-                onChange={handleAccentColorChange}
-                items={(Object.keys(ACCENT_COLOR_MAP) as AccentColor[]).map((color) => ({
-                  value: color,
-                  label: (
-                    <span className="flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="size-4 border border-steel"
-                        style={{ backgroundColor: ACCENT_COLOR_MAP[color].primary }}
-                      />
-                      {t(`builder.formatting.accentColors.${color}`)}
-                    </span>
-                  ),
-                }))}
+                aria-labelledby={`${contentId}-template`}
+                className="gap-3"
+                value={settings.template}
+                onChange={handleTemplateChange}
+                items={TEMPLATE_OPTIONS.map((template) => {
+                  return {
+                    value: template.id,
+                    title: template.description,
+                    label: (
+                      // Fixed-width tile (owner F3): every tile matches the thumbnail and
+                      // the name wraps onto at most two balanced lines.
+                      <span className="flex w-24 flex-col items-center gap-2">
+                        <TemplateThumbnail
+                          type={template.id}
+                          isActive={settings.template === template.id}
+                        />
+                        <span className="flex min-h-8 flex-col items-center justify-center whitespace-normal text-balance text-center font-bold leading-tight">
+                          {template.category && (
+                            <span className="text-[8px] font-normal uppercase tracking-wide text-ink-soft">
+                              {template.category === 'classic'
+                                ? 'Klasyczne / ATS'
+                                : template.category === 'business'
+                                  ? 'Biznesowe'
+                                  : template.category === 'creative'
+                                    ? 'Kreatywne'
+                                    : 'Pierwsza praca / usługi'}
+                            </span>
+                          )}
+                          <span>
+                            {template.name}
+                            {template.atsFriendly && (
+                              <span className="ml-1 rounded-sm border border-line px-1 text-[8px] uppercase tracking-wide text-ink-soft">
+                                ATS
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                      </span>
+                    ),
+                  };
+                })}
               />
             </div>
-          )}
 
-          <div className="flex flex-wrap gap-4">
-            {(['customAccentColor', 'customTextColor'] as const).map((field) => (
-              <div key={field} className="flex flex-wrap items-end gap-2">
-                <label className="grid gap-2 text-sm font-bold">
-                  {t(`builder.formatting.${field}`)}
-                  <input
-                    type="color"
-                    className="h-9 w-16 cursor-pointer border border-line bg-canvas p-1"
-                    value={
-                      settings[field] ??
-                      (field === 'customAccentColor'
-                        ? ACCENT_COLOR_MAP[settings.accentColor].primary
-                        : '#1f2937')
-                    }
-                    onChange={(event) =>
-                      onChange({ ...settings, [field]: event.currentTarget.value })
-                    }
-                  />
-                </label>
-                {settings[field] && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-label={`${t('common.reset')} · ${t(`builder.formatting.${field}`)}`}
-                    onClick={() => onChange({ ...settings, [field]: null })}
-                  >
-                    {t('common.reset')}
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {/* Resume photo */}
-          <section className="space-y-4 border-t border-paper pt-4">
-            <div>
-              <h4 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft">
-                {t('builder.formatting.photo.title')}
-              </h4>
-              <input
-                ref={photoInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="sr-only"
-                aria-label={t('builder.formatting.photo.upload')}
-                disabled={isPhotoProcessing}
-                onChange={(event) => void handlePhotoUpload(event.target.files?.[0])}
-              />
-              <div className="flex items-center gap-3">
-                {settings.photo?.dataUrl && (
-                  <button
-                    type="button"
-                    aria-label={t('builder.formatting.photo.crop')}
-                    onClick={() => setCropOpen(true)}
-                    className="group relative w-[72px] shrink-0 overflow-hidden border border-line"
-                    style={{
-                      aspectRatio: `${RESUME_PHOTO_DIMENSIONS[settings.photo.size].width} / ${RESUME_PHOTO_DIMENSIONS[settings.photo.size].height}`,
-                    }}
-                  >
-                    <Image
-                      src={settings.photo.dataUrl}
-                      alt={t('builder.formatting.photo.previewAlt')}
-                      width={Math.round(
-                        (72 * RESUME_PHOTO_DIMENSIONS[settings.photo.size].width) /
-                          RESUME_PHOTO_DIMENSIONS[settings.photo.size].height
-                      )}
-                      height={72}
-                      unoptimized
-                      draggable={false}
-                      className="pointer-events-none h-full w-full object-cover"
-                      style={{
-                        transform: `scale(${settings.photo.zoom ?? 1}) translate(${-(settings.photo.cropX ?? 0)}%, ${-(settings.photo.cropY ?? 0)}%)`,
-                      }}
-                    />
-                    <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-1 py-0.5 text-center text-[10px] text-paper opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                      {t('builder.formatting.photo.crop')}
-                    </span>
-                  </button>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={isPhotoProcessing}
-                    onClick={() => photoInputRef.current?.click()}
-                  >
-                    {t(
-                      isPhotoProcessing
-                        ? 'builder.formatting.photo.processing'
-                        : settings.photo
-                          ? 'builder.formatting.photo.change'
-                          : 'builder.formatting.photo.upload'
-                    )}
-                  </Button>
-                  {settings.photo && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onChange({ ...settings, photo: null })}
-                    >
-                      {t('builder.formatting.photo.remove')}
-                    </Button>
-                  )}
-                </div>
-              </div>
-              <p className="mt-2 text-xs text-ink-soft">{t('builder.formatting.photo.help')}</p>
-              {photoError && <p className="mt-2 text-sm text-destructive">{photoError}</p>}
-              {settings.photo && (
-                <div className="mt-4 space-y-3">
-                  <div>
-                    <p
-                      id={`${contentId}-photo-position`}
-                      className="font-mono text-xs uppercase text-ink-soft"
-                    >
-                      {t('builder.formatting.photo.position')}
-                    </p>
-                    <SegmentedControl
-                      size="sm"
-                      className="mt-2 grid grid-cols-2"
-                      aria-labelledby={`${contentId}-photo-position`}
-                      value={settings.photo.position}
-                      onChange={(position: ResumePhotoPosition) => updatePhoto({ position })}
-                      items={(['left', 'right'] as ResumePhotoPosition[]).map((position) => ({
-                        value: position,
-                        label: t(`builder.formatting.photo.positions.${position}`),
-                      }))}
-                    />
-                  </div>
-                  <div>
-                    <p
-                      id={`${contentId}-photo-size`}
-                      className="font-mono text-xs uppercase text-ink-soft"
-                    >
-                      {t('builder.formatting.photo.size')}
-                    </p>
-                    <SegmentedControl
-                      size="sm"
-                      className="mt-2 grid grid-cols-3"
-                      aria-labelledby={`${contentId}-photo-size`}
-                      value={settings.photo.size}
-                      onChange={(size: ResumePhotoSize) => updatePhoto({ size })}
-                      items={(['small', 'medium', 'large'] as ResumePhotoSize[]).map((size) => ({
-                        value: size,
-                        label: t(`builder.formatting.photo.sizes.${size}`),
-                      }))}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* Page Size Selection */}
-          <div>
-            <h4
-              id={`${contentId}-page-size`}
-              className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft"
-            >
-              {t('builder.formatting.pageSize')}
-            </h4>
-            <SegmentedControl
-              size="sm"
-              aria-labelledby={`${contentId}-page-size`}
-              className="grid grid-cols-2"
-              value={settings.pageSize}
-              onChange={handlePageSizeChange}
-              items={(Object.keys(PAGE_SIZE_INFO) as PageSize[]).map((size) => ({
-                value: size,
-                label: (
-                  <span className="flex flex-col items-center py-1">
-                    <span className="font-bold">
-                      {size === 'A4' ? 'A4' : t('builder.pageSize.usLetter')}
-                    </span>
-                    <span className="normal-case tracking-normal tabular-nums">
-                      {PAGE_SIZE_INFO[size].dimensions}
-                    </span>
-                  </span>
-                ),
-              }))}
-            />
-          </div>
-
-          {/* Margins Section */}
-          <div>
-            <h4 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft">
-              {t('builder.formatting.margins')}
-            </h4>
-            <div className="grid grid-cols-2 gap-4">
-              <MarginSlider
-                label={t('builder.formatting.margin.top')}
-                value={settings.margins.top}
-                onChange={(v) => handleMarginChange('top', v)}
-              />
-              <MarginSlider
-                label={t('builder.formatting.margin.bottom')}
-                value={settings.margins.bottom}
-                onChange={(v) => handleMarginChange('bottom', v)}
-              />
-              <MarginSlider
-                label={t('builder.formatting.margin.left')}
-                value={settings.margins.left}
-                onChange={(v) => handleMarginChange('left', v)}
-              />
-              <MarginSlider
-                label={t('builder.formatting.margin.right')}
-                value={settings.margins.right}
-                onChange={(v) => handleMarginChange('right', v)}
-              />
-            </div>
-          </div>
-
-          {/* Spacing Section */}
-          <div>
-            <h4 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft">
-              {t('builder.formatting.spacing')}
-            </h4>
-            <div className="space-y-3">
-              <SpacingSelector
-                label={t('builder.formatting.spacingSection')}
-                value={settings.spacing.section}
-                onChange={(v) => handleSpacingChange('section', v)}
-              />
-              <SpacingSelector
-                label={t('builder.formatting.spacingItems')}
-                value={settings.spacing.item}
-                onChange={(v) => handleSpacingChange('item', v)}
-              />
-              <SpacingSelector
-                label={t('builder.formatting.spacingLines')}
-                value={settings.spacing.lineHeight}
-                onChange={(v) => handleSpacingChange('lineHeight', v)}
-              />
-            </div>
-          </div>
-
-          {/* Font Size Section */}
-          <div>
-            <h4 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft">
-              {t('builder.formatting.fontSize')}
-            </h4>
-            <div className="space-y-3">
-              <SpacingSelector
-                label={t('builder.formatting.baseFontSize')}
-                value={settings.fontSize.base}
-                onChange={(v) => handleFontChange('base', v)}
-              />
-              <SpacingSelector
-                label={t('builder.formatting.headerScale')}
-                value={settings.fontSize.headerScale}
-                onChange={(v) => handleFontChange('headerScale', v)}
-              />
-              {/* Header Font Family */}
-              <div className="flex items-center gap-2">
-                <span
-                  id={`${contentId}-header-font`}
-                  className="font-mono text-xs w-16 text-ink-soft"
-                >
-                  {t('builder.formatting.headerFontFamily')}:
-                </span>
+            {A4_COLLECTION_TEMPLATES.has(settings.template) && (
+              <div>
+                <h4 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft">
+                  Motyw kolorystyczny
+                </h4>
                 <SegmentedControl
                   size="sm"
-                  className="gap-1"
-                  aria-labelledby={`${contentId}-header-font`}
-                  value={settings.fontSize.headerFont}
-                  onChange={handleHeaderFontChange}
-                  items={(['serif', 'sans-serif', 'mono'] as HeaderFontFamily[]).map((font) => ({
-                    value: font,
+                  aria-label="Motyw kolorystyczny"
+                  value={settings.theme ?? 'default'}
+                  onChange={(theme) => onChange({ ...settings, theme })}
+                  items={TEMPLATE_THEMES.map((theme) => ({
+                    value: theme,
                     label: (
-                      <span style={{ fontFamily: FONT_PREVIEW[font] }}>{getFontLabel(font)}</span>
+                      <span className="flex items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="size-4 border border-steel"
+                          style={{
+                            backgroundColor:
+                              theme === 'default' ? '#fff' : TEMPLATE_THEME_COLORS[theme].accent,
+                          }}
+                        />
+                        {theme === 'default'
+                          ? 'Domyślny'
+                          : theme === 'navy'
+                            ? 'Granatowy'
+                            : theme === 'sage'
+                              ? 'Szałwiowy'
+                              : theme === 'charcoal'
+                                ? 'Antracytowy'
+                                : theme === 'blue'
+                                  ? 'Niebieski'
+                                  : 'Ochra'}
+                      </span>
                     ),
                   }))}
                 />
-              </div>
-              {/* Body Font Family */}
-              <div className="flex items-center gap-2">
-                <span
-                  id={`${contentId}-body-font`}
-                  className="font-mono text-xs w-16 text-ink-soft"
-                >
-                  {t('builder.formatting.bodyFontFamily')}:
-                </span>
-                <SegmentedControl
-                  size="sm"
-                  className="gap-1"
-                  aria-labelledby={`${contentId}-body-font`}
-                  value={settings.fontSize.bodyFont}
-                  onChange={handleBodyFontChange}
-                  items={(['serif', 'sans-serif', 'mono'] as BodyFontFamily[]).map((font) => ({
-                    value: font,
-                    label: (
-                      <span style={{ fontFamily: FONT_PREVIEW[font] }}>{getFontLabel(font)}</span>
-                    ),
-                  }))}
-                />
-              </div>
-            </div>
-          </div>
-
-          <section className="space-y-3 border-t border-paper pt-4">
-            <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-ink-soft">
-              {t('builder.formatting.gdpr.title')}
-            </h4>
-            <label className="flex items-center gap-2 text-sm text-ink">
-              <input
-                type="checkbox"
-                checked={(settings.gdprConsent ?? 'current') !== 'none'}
-                onChange={(event) => updateGdpr(event.target.checked ? 'current' : 'none')}
-                className="size-4 accent-ink"
-              />
-              {t('builder.formatting.gdpr.enable')}
-            </label>
-            {(settings.gdprConsent ?? 'current') !== 'none' && (
-              <div className="space-y-2">
-                <Label htmlFor={`${contentId}-gdpr-scope`}>
-                  {t('builder.formatting.gdpr.scope')}
-                </Label>
-                <select
-                  id={`${contentId}-gdpr-scope`}
-                  className="w-full border border-line bg-white px-3 py-2 text-sm"
-                  value={settings.gdprConsent ?? 'current'}
-                  onChange={(event) => updateGdpr(event.target.value as ResumeGdprConsent)}
-                >
-                  <option value="current">{t('builder.formatting.gdpr.current')}</option>
-                  <option value="current_future">
-                    {t('builder.formatting.gdpr.currentFuture')}
-                  </option>
-                </select>
               </div>
             )}
-          </section>
 
-          {/* Options Section */}
-          <div>
-            <h4 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft">
-              {t('builder.formatting.options')}
-            </h4>
-            <div className="space-y-3">
-              <ToggleSwitch
-                variant="inline"
-                label={t('builder.formatting.compactMode')}
-                checked={settings.compactMode}
-                onCheckedChange={handleCompactModeToggle}
-              />
+            {/* Resume photo */}
+            <section className="space-y-4 border-t border-paper pt-4">
+              <div>
+                <h4 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft">
+                  {t('builder.formatting.photo.title')}
+                </h4>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  aria-label={t('builder.formatting.photo.upload')}
+                  disabled={isPhotoProcessing}
+                  onChange={(event) => void handlePhotoUpload(event.target.files?.[0])}
+                />
+                <div className="flex items-center gap-3">
+                  {settings.photo?.dataUrl && (
+                    <button
+                      type="button"
+                      aria-label={t('builder.formatting.photo.crop')}
+                      onClick={() => setCropOpen(true)}
+                      className="group relative w-[72px] shrink-0 overflow-hidden border border-line"
+                      style={{
+                        aspectRatio: `${RESUME_PHOTO_DIMENSIONS[settings.photo.size].width} / ${RESUME_PHOTO_DIMENSIONS[settings.photo.size].height}`,
+                      }}
+                    >
+                      <Image
+                        src={settings.photo.dataUrl}
+                        alt={t('builder.formatting.photo.previewAlt')}
+                        width={Math.round(
+                          (72 * RESUME_PHOTO_DIMENSIONS[settings.photo.size].width) /
+                            RESUME_PHOTO_DIMENSIONS[settings.photo.size].height
+                        )}
+                        height={72}
+                        unoptimized
+                        draggable={false}
+                        className="pointer-events-none h-full w-full object-cover"
+                        style={{
+                          transform: `scale(${settings.photo.zoom ?? 1}) translate(${-(settings.photo.cropX ?? 0)}%, ${-(settings.photo.cropY ?? 0)}%)`,
+                        }}
+                      />
+                      <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-1 py-0.5 text-center text-[10px] text-paper opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                        {t('builder.formatting.photo.crop')}
+                      </span>
+                    </button>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={isPhotoProcessing}
+                      onClick={() => photoInputRef.current?.click()}
+                    >
+                      {t(
+                        isPhotoProcessing
+                          ? 'builder.formatting.photo.processing'
+                          : settings.photo
+                            ? 'builder.formatting.photo.change'
+                            : 'builder.formatting.photo.upload'
+                      )}
+                    </Button>
+                    {settings.photo && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onChange({ ...settings, photo: null })}
+                      >
+                        {t('builder.formatting.photo.remove')}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <p className="mt-2 text-xs text-ink-soft">{t('builder.formatting.photo.help')}</p>
+                {photoError && <p className="mt-2 text-sm text-destructive">{photoError}</p>}
+                {settings.photo && (
+                  <div className="mt-3">
+                    <ToggleSwitch
+                      variant="inline"
+                      label={t('builder.formatting.photo.hide')}
+                      checked={Boolean(settings.hidePhoto)}
+                      onCheckedChange={(hidePhoto) => onChange({ ...settings, hidePhoto })}
+                    />
+                  </div>
+                )}
+                {settings.photo && (
+                  <div className="mt-4 space-y-3">
+                    <div>
+                      <p
+                        id={`${contentId}-photo-size`}
+                        className="font-mono text-xs uppercase text-ink-soft"
+                      >
+                        {t('builder.formatting.photo.size')}
+                      </p>
+                      <SegmentedControl
+                        size="sm"
+                        className="mt-2 grid grid-cols-5"
+                        aria-labelledby={`${contentId}-photo-size`}
+                        value={settings.photo.size}
+                        onChange={(size: ResumePhotoSize) => updatePhoto({ size })}
+                        items={(
+                          ['compact', 'small', 'medium', 'large', 'portrait'] as ResumePhotoSize[]
+                        ).map((size) => ({
+                          value: size,
+                          label: t(`builder.formatting.photo.sizes.${size}`),
+                        }))}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            <div className="border-t border-paper pt-4">
               <ToggleSwitch
                 variant="inline"
                 label={t('builder.formatting.contactIcons')}
@@ -801,58 +567,296 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
             </div>
           </div>
 
-          {/* Reset Button */}
-          <div className="pt-2 border-t border-paper space-y-3">
-            <div>
-              <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-ink-soft mb-2">
-                {t('builder.formatting.effectiveOutput')}
+          <section aria-label={t('builder.formatting.densityTitle')} className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-ink-soft">
+                {t('builder.formatting.densityTitle')}
               </h4>
-              <div className="font-mono text-xs text-ink-soft space-y-1 tabular-nums">
-                <div title={t('builder.formatting.margins')}>
-                  {t('builder.formatting.effectiveMargins', {
-                    top: settings.margins.top,
-                    bottom: settings.margins.bottom,
-                    left: settings.margins.left,
-                    right: settings.margins.right,
-                  })}
-                </div>
-                <div>
-                  {t('builder.formatting.effectiveSectionGap')}: {formatRem(sectionGapRem)}
-                </div>
-                <div>
-                  {t('builder.formatting.effectiveItemGap')}: {formatRem(itemGapRem)}
-                </div>
-                <div>
-                  {t('builder.formatting.effectiveLineHeight')}: {lineHeightValue.toFixed(2)}
-                </div>
-                <div>
-                  {t('builder.formatting.effectiveBaseFont')}:{' '}
-                  {FONT_SIZE_MAP[settings.fontSize.base]}
-                </div>
-                <div>
-                  {t('builder.formatting.effectiveHeaderScale')}:{' '}
-                  {HEADER_SCALE_MAP[settings.fontSize.headerScale]}x
-                </div>
-                <div>
-                  {t('builder.formatting.effectiveHeaderFont')}:{' '}
-                  {getFontLabel(settings.fontSize.headerFont)}
-                </div>
-                <div>
-                  {t('builder.formatting.effectiveBodyFont')}:{' '}
-                  {getFontLabel(settings.fontSize.bodyFont)}
+              <span className="font-mono text-xs text-ink-soft tabular-nums" aria-live="polite">
+                {isPageCountCalculating
+                  ? t('preview.calculating')
+                  : t(pageCount === 1 ? 'preview.pageCountSingular' : 'preview.pageCountPlural', {
+                      count: pageCount,
+                    })}
+              </span>
+            </div>
+            <SegmentedControl
+              size="sm"
+              className="grid grid-cols-3"
+              aria-label={t('builder.formatting.densityTitle')}
+              value={getCurrentDensity(settings)}
+              onChange={handleDensityChange}
+              items={(
+                [
+                  ['compact', t('builder.formatting.density.compact')],
+                  ['standard', t('builder.formatting.density.standard')],
+                  ['spacious', t('builder.formatting.density.spacious')],
+                ] as [LayoutDensity, string][]
+              ).map(([value, label]) => ({ value, label }))}
+            />
+            <Button
+              variant="default"
+              size="sm"
+              className="w-full"
+              onClick={handleFitToOnePage}
+              disabled={isPageCountCalculating || pageCount <= 1}
+              title={
+                pageCount <= 1
+                  ? t('builder.formatting.alreadyOnePage')
+                  : t('builder.formatting.fitOnePageHelp')
+              }
+            >
+              {pageCount <= 1 && !isPageCountCalculating
+                ? t('builder.formatting.alreadyOnePage')
+                : t('builder.formatting.fitOnePage')}
+            </Button>
+          </section>
+
+          <details className="group border-t border-line pt-4">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-mono text-xs font-bold uppercase tracking-wider text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <span>{t('builder.formatting.advancedLayout')}</span>
+              <DisclosureCaret detailsGroup />
+            </summary>
+            <div className="mt-5 space-y-6">
+              {/* Page Size Selection */}
+              <div>
+                <h4
+                  id={`${contentId}-page-size`}
+                  className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft"
+                >
+                  {t('builder.formatting.pageSize')}
+                </h4>
+                <SegmentedControl
+                  size="sm"
+                  aria-labelledby={`${contentId}-page-size`}
+                  className="grid grid-cols-2"
+                  value={settings.pageSize}
+                  onChange={handlePageSizeChange}
+                  items={(Object.keys(PAGE_SIZE_INFO) as PageSize[]).map((size) => ({
+                    value: size,
+                    label: (
+                      <span className="flex flex-col items-center py-1">
+                        <span className="font-bold">
+                          {size === 'A4' ? 'A4' : t('builder.pageSize.usLetter')}
+                        </span>
+                        <span className="normal-case tracking-normal tabular-nums">
+                          {PAGE_SIZE_INFO[size].dimensions}
+                        </span>
+                      </span>
+                    ),
+                  }))}
+                />
+              </div>
+
+              {/* Margins Section */}
+              <div>
+                <h4 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft">
+                  {t('builder.formatting.margins')}
+                </h4>
+                <div className="grid grid-cols-2 gap-4">
+                  <MarginSlider
+                    label={t('builder.formatting.margin.top')}
+                    value={settings.margins.top}
+                    onChange={(v) => handleMarginChange('top', v)}
+                  />
+                  <MarginSlider
+                    label={t('builder.formatting.margin.bottom')}
+                    value={settings.margins.bottom}
+                    onChange={(v) => handleMarginChange('bottom', v)}
+                  />
+                  <MarginSlider
+                    label={t('builder.formatting.margin.left')}
+                    value={settings.margins.left}
+                    onChange={(v) => handleMarginChange('left', v)}
+                  />
+                  <MarginSlider
+                    label={t('builder.formatting.margin.right')}
+                    value={settings.margins.right}
+                    onChange={(v) => handleMarginChange('right', v)}
+                  />
                 </div>
               </div>
-              {settings.compactMode && (
-                <div className="font-mono text-xs text-steel mt-2">
-                  {t('builder.formatting.compactHint')}
+
+              {/* Spacing Section */}
+              <div>
+                <h4 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft">
+                  {t('builder.formatting.spacing')}
+                </h4>
+                <div className="space-y-3">
+                  <SpacingSelector
+                    label={t('builder.formatting.spacingSection')}
+                    value={settings.spacing.section}
+                    onChange={(v) => handleSpacingChange('section', v)}
+                  />
+                  <SpacingSelector
+                    label={t('builder.formatting.spacingItems')}
+                    value={settings.spacing.item}
+                    onChange={(v) => handleSpacingChange('item', v)}
+                  />
+                  <SpacingSelector
+                    label={t('builder.formatting.spacingLines')}
+                    value={settings.spacing.lineHeight}
+                    onChange={(v) => handleSpacingChange('lineHeight', v)}
+                  />
                 </div>
-              )}
+              </div>
+
+              {/* Font Size Section */}
+              <div>
+                <h4 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft">
+                  {t('builder.formatting.fontSize')}
+                </h4>
+                <div className="space-y-3">
+                  <SpacingSelector
+                    label={t('builder.formatting.baseFontSize')}
+                    value={settings.fontSize.base}
+                    onChange={(v) => handleFontChange('base', v)}
+                  />
+                  <SpacingSelector
+                    label={t('builder.formatting.headerScale')}
+                    value={settings.fontSize.headerScale}
+                    onChange={(v) => handleFontChange('headerScale', v)}
+                  />
+                  {/* Header Font Family */}
+                  <div className="flex items-center gap-2">
+                    <span
+                      id={`${contentId}-header-font`}
+                      className="font-mono text-xs w-16 text-ink-soft"
+                    >
+                      {t('builder.formatting.headerFontFamily')}:
+                    </span>
+                    <SegmentedControl
+                      size="sm"
+                      className="gap-1"
+                      aria-labelledby={`${contentId}-header-font`}
+                      value={settings.fontSize.headerFont}
+                      onChange={handleHeaderFontChange}
+                      items={(['serif', 'sans-serif', 'mono'] as HeaderFontFamily[]).map(
+                        (font) => ({
+                          value: font,
+                          label: (
+                            <span style={{ fontFamily: FONT_PREVIEW[font] }}>
+                              {getFontLabel(font)}
+                            </span>
+                          ),
+                        })
+                      )}
+                    />
+                  </div>
+                  {/* Body Font Family */}
+                  <div className="flex items-center gap-2">
+                    <span
+                      id={`${contentId}-body-font`}
+                      className="font-mono text-xs w-16 text-ink-soft"
+                    >
+                      {t('builder.formatting.bodyFontFamily')}:
+                    </span>
+                    <SegmentedControl
+                      size="sm"
+                      className="gap-1"
+                      aria-labelledby={`${contentId}-body-font`}
+                      value={settings.fontSize.bodyFont}
+                      onChange={handleBodyFontChange}
+                      items={(['sans-serif', 'serif'] as BodyFontFamily[]).map((font) => ({
+                        value: font,
+                        label: (
+                          <span style={{ fontFamily: FONT_PREVIEW[font] }}>
+                            {getFontLabel(font)}
+                          </span>
+                        ),
+                      }))}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <section className="space-y-3 border-t border-paper pt-4">
+                <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-ink-soft">
+                  {t('builder.formatting.gdpr.title')}
+                </h4>
+                <label className="flex items-center gap-2 text-sm text-ink">
+                  <input
+                    type="checkbox"
+                    checked={(settings.gdprConsent ?? 'current') !== 'none'}
+                    onChange={(event) => updateGdpr(event.target.checked ? 'current' : 'none')}
+                    className="size-4 accent-ink"
+                  />
+                  {t('builder.formatting.gdpr.enable')}
+                </label>
+                {(settings.gdprConsent ?? 'current') !== 'none' && (
+                  <div className="space-y-2">
+                    <Label htmlFor={`${contentId}-gdpr-scope`}>
+                      {t('builder.formatting.gdpr.scope')}
+                    </Label>
+                    <select
+                      id={`${contentId}-gdpr-scope`}
+                      className="w-full border border-line bg-white px-3 py-2 text-sm"
+                      value={settings.gdprConsent ?? 'current'}
+                      onChange={(event) => updateGdpr(event.target.value as ResumeGdprConsent)}
+                    >
+                      <option value="current">{t('builder.formatting.gdpr.current')}</option>
+                      <option value="current_future">
+                        {t('builder.formatting.gdpr.currentFuture')}
+                      </option>
+                    </select>
+                  </div>
+                )}
+              </section>
+
+              {/* Reset Button */}
+              <div className="pt-2 border-t border-paper space-y-3">
+                <div>
+                  <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-ink-soft mb-2">
+                    {t('builder.formatting.effectiveOutput')}
+                  </h4>
+                  <div className="font-mono text-xs text-ink-soft space-y-1 tabular-nums">
+                    <div title={t('builder.formatting.margins')}>
+                      {t('builder.formatting.effectiveMargins', {
+                        top: settings.margins.top,
+                        bottom: settings.margins.bottom,
+                        left: settings.margins.left,
+                        right: settings.margins.right,
+                      })}
+                    </div>
+                    <div>
+                      {t('builder.formatting.effectiveSectionGap')}: {formatRem(sectionGapRem)}
+                    </div>
+                    <div>
+                      {t('builder.formatting.effectiveItemGap')}: {formatRem(itemGapRem)}
+                    </div>
+                    <div>
+                      {t('builder.formatting.effectiveLineHeight')}: {lineHeightValue.toFixed(2)}
+                    </div>
+                    <div>
+                      {t('builder.formatting.effectiveBaseFont')}:{' '}
+                      {FONT_SIZE_MAP[settings.fontSize.base]}
+                    </div>
+                    <div>
+                      {t('builder.formatting.effectiveHeaderScale')}:{' '}
+                      {HEADER_SCALE_MAP[settings.fontSize.headerScale]}x
+                    </div>
+                    <div>
+                      {t('builder.formatting.effectiveHeaderFont')}:{' '}
+                      {getFontLabel(settings.fontSize.headerFont)}
+                    </div>
+                    <div>
+                      {t('builder.formatting.effectiveBodyFont')}:{' '}
+                      {getFontLabel(settings.fontSize.bodyFont)}
+                    </div>
+                  </div>
+                  {settings.compactMode && (
+                    <div className="font-mono text-xs text-steel mt-2">
+                      {t('builder.formatting.compactHint')}
+                    </div>
+                  )}
+                </div>
+                <Button variant="outline" size="sm" onClick={handleReset} className="w-full">
+                  <ArrowCounterClockwise aria-hidden="true" />
+                  {t('builder.formatting.resetDefaults')}
+                </Button>
+              </div>
             </div>
-            <Button variant="outline" size="sm" onClick={handleReset} className="w-full">
-              <ArrowCounterClockwise aria-hidden="true" />
-              {t('builder.formatting.resetDefaults')}
-            </Button>
-          </div>
+          </details>
         </div>
       )}
       <PhotoCropDialog
@@ -982,7 +986,10 @@ function PhotoCropDialog({ open, dataUrl, size, initial, onClose, onSave }: Phot
               step="0.05"
               value={crop.zoom}
               onChange={(event) =>
-                setCrop((current) => ({ ...current, zoom: Number(event.target.value) }))
+                setCrop((current) => ({
+                  ...current,
+                  zoom: Number(event.target.value),
+                }))
               }
               className="w-full accent-ink"
             />
@@ -999,6 +1006,31 @@ function PhotoCropDialog({ open, dataUrl, size, initial, onClose, onSave }: Phot
   );
 }
 
+function getCurrentDensity(settings: TemplateSettings): LayoutDensity {
+  if (settings.compactMode) return 'compact';
+  const values = [
+    settings.margins.top,
+    settings.margins.bottom,
+    settings.margins.left,
+    settings.margins.right,
+  ];
+  if (
+    values.every((value) => value <= 12) &&
+    settings.spacing.section <= 2 &&
+    settings.spacing.item <= 2
+  ) {
+    return 'compact';
+  }
+  if (
+    values.every((value) => value >= 17) &&
+    settings.spacing.section >= 4 &&
+    settings.spacing.item >= 4
+  ) {
+    return 'spacious';
+  }
+  return 'standard';
+}
+
 /** Font stacks for the font-family option labels, so each option previews its face. */
 const FONT_PREVIEW: Record<HeaderFontFamily, string> = {
   serif: 'Georgia, serif',
@@ -1009,7 +1041,7 @@ const FONT_PREVIEW: Record<HeaderFontFamily, string> = {
 /**
  * Margin Slider Component
  *
- * Range input for margin values (5-25mm)
+ * Range input for margin values (10-22mm)
  */
 interface MarginSliderProps {
   label: string;
@@ -1027,8 +1059,8 @@ const MarginSlider: React.FC<MarginSliderProps> = ({ label, value, onChange }) =
       <input
         id={inputId}
         type="range"
-        min={5}
-        max={25}
+        min={10}
+        max={22}
         value={value}
         onChange={(e) => onChange(Number.parseInt(e.target.value, 10))}
         className="w-full accent-ink"

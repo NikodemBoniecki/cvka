@@ -12,10 +12,10 @@
   --body-font: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
 
   /* Margin defaults - used as padding inside the resume container */
-  --margin-top: 10mm;
-  --margin-bottom: 10mm;
-  --margin-left: 10mm;
-  --margin-right: 10mm;
+  --margin-top: 15mm;
+  --margin-bottom: 15mm;
+  --margin-left: 15mm;
+  --margin-right: 15mm;
 
   /* Apply base styles */
   font-family: var(--body-font);
@@ -30,15 +30,7 @@
   padding: var(--margin-top) var(--margin-right) var(--margin-bottom) var(--margin-left);
 }
 
-.resume-body[data-resume-background] {
-  background-color: transparent !important;
-}
-
 /* All layouts expose the same section-heading marker to the print renderer. */
-.resume-body[data-custom-accent] [data-resume-section-title] {
-  color: var(--resume-custom-heading);
-}
-
 .resume-body[data-photo-position='left'] [data-resume-header] {
   padding-left: calc(var(--resume-photo-width, 0px) + var(--item-gap));
   min-height: calc(var(--resume-photo-height, 0px) + var(--item-gap));
@@ -363,4 +355,82 @@
   .resume-body :global(u) {
     text-decoration: underline !important;
   }
+}
+
+.resume-body[data-photo-position='left'] [data-resume-header] {
+  padding-left: calc(var(--resume-photo-width, 0px) + var(--item-gap));
+}
+
+.resume-body[data-photo-position='right'] [data-resume-header] {
+  padding-right: calc(var(--resume-photo-width, 0px) + var(--item-gap));
+}
+
+.resume-body:not([data-photo-position]) [data-resume-header] {
+  padding-left: 0;
+  padding-right: 0;
+  min-height: 0;
+}
+
+.resume-body[class~='resume-template-harvard-classic'] [data-resume-photo],
+.resume-body[class~='resume-template-ats-pure-minimal'] [data-resume-photo],
+.resume-body[class~='resume-template-scandi-warm-minimal'] [data-resume-photo],
+.resume-body[class~='resume-template-startup-product'] [data-resume-photo],
+.resume-body[class~='resume-template-ux-ui-dark-accent'] [data-resume-photo],
+.resume-body[class~='resume-template-junior-student-fresh'] [data-resume-photo],
+.resume-body[class~='resume-template-horeca-retail-friendly'] [data-resume-photo] {
+  border-radius: 50%;
+}
+
+.resume-body[class~='resume-template-warsaw-corporate-navy'] [data-resume-photo],
+.resume-body[class~='resume-template-public-europass-modern'] [data-resume-photo],
+.resume-body[class~='resume-template-academic-medical'] [data-resume-photo],
+.resume-body[class~='resume-template-executive-c-level'] [data-resume-photo],
+.resume-body[class~='resume-template-fachowiec-techniczny'] [data-resume-photo] {
+  border-radius: 2px;
+}
+
+.resume-body[class~='resume-template-bold-creative-split'] [data-resume-photo] {
+  border: 4px solid white;
+  border-radius: 12px;
+}
+
+.resume-body[class~='resume-template-ux-ui-dark-accent'] [data-resume-photo] {
+  outline: 2px solid #6366f1;
+  outline-offset: 1px;
+}
+
+.resume-body[class~='resume-template-studio-editorial'] [data-resume-photo],
+.resume-body[class~='resume-template-architect-mono'] [data-resume-photo] {
+  border-radius: 0;
+}
+
+.resume-body[class~='resume-template-warsaw-corporate-navy'] [data-resume-photo] {
+  border: 2px solid #fff;
+  border-radius: 4px;
+}
+
+.resume-body[class~='resume-template-public-europass-modern'] [data-resume-photo] {
+  border-radius: 4px;
+}
+
+.resume-body[class~='resume-template-tech-data-slate'] [data-resume-photo] {
+  border-radius: 10px;
+}
+
+.resume-body[class~='resume-template-engineering-logistics'] [data-resume-photo] {
+  border: 1px solid #9ca3af;
+  border-radius: 4px;
+}
+
+.resume-body[class~='resume-template-executive-c-level'] [data-resume-photo] {
+  border: 1px solid #b48a5a;
+}
+
+.resume-body[class~='resume-template-career-switcher'] [data-resume-photo],
+.resume-body[class~='resume-template-compact-1-page-express'] [data-resume-photo] {
+  border-radius: 4px;
+}
+
+.resume-body[class~='resume-template-junior-student-fresh'] [data-resume-photo] {
+  border: 3px solid #fff;
 }

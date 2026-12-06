@@ -51,28 +51,24 @@ export const DEFAULT_SECTION_META: SectionMeta[] = [
     order: 3,
   },
   {
-    id: 'personalProjects',
-    key: 'personalProjects',
-    displayName: 'Projects',
-    sectionType: 'itemList',
+    id: 'additional',
+    key: 'additional',
+    displayName: 'Skills',
+    sectionType: 'stringList',
     isDefault: true,
     isVisible: true,
     order: 4,
   },
-  {
-    id: 'additional',
-    key: 'additional',
-    displayName: 'Skills & Awards',
-    sectionType: 'stringList',
-    isDefault: true,
-    isVisible: true,
-    order: 5,
-  },
 ];
 
-const DEFAULT_SECTION_DISPLAY_NAME_BY_ID: Readonly<Record<string, string>> = Object.freeze(
-  Object.fromEntries(DEFAULT_SECTION_META.map((section) => [section.id, section.displayName]))
-);
+const DEFAULT_SECTION_DISPLAY_NAME_BY_ID: Readonly<Record<string, string>> = Object.freeze({
+  personalInfo: 'Personal Info',
+  summary: 'Summary',
+  workExperience: 'Experience',
+  education: 'Education',
+  personalProjects: 'Projects',
+  additional: 'Skills',
+});
 
 const DEFAULT_SECTION_I18N_KEY_BY_ID: Readonly<Record<string, string>> = Object.freeze({
   personalInfo: 'resume.sections.personalInfo',
@@ -81,6 +77,13 @@ const DEFAULT_SECTION_I18N_KEY_BY_ID: Readonly<Record<string, string>> = Object.
   education: 'resume.sections.education',
   personalProjects: 'resume.sections.projects',
   additional: 'resume.sections.skills',
+});
+
+const LEGACY_PRESET_NAMES: Readonly<Record<string, string>> = Object.freeze({
+  languages: 'Languages',
+  certificates: 'Certificates and licenses',
+  awards: 'Awards and honors',
+  projects: 'Projects / portfolio',
 });
 
 /**
@@ -95,7 +98,17 @@ export function localizeDefaultSectionMeta(
   t: TranslationFunction
 ): SectionMeta[] {
   return sections.map((section) => {
-    if (!section.isDefault) return section;
+    if (!section.isDefault) {
+      const presetId = section.key.startsWith('preset:') ? section.key.slice('preset:'.length) : '';
+      const defaultName = LEGACY_PRESET_NAMES[presetId];
+      if (defaultName && section.displayName === defaultName) {
+        return {
+          ...section,
+          displayName: t(`builder.customSections.catalog.sections.${presetId}`),
+        };
+      }
+      return section;
+    }
 
     const i18nKey = DEFAULT_SECTION_I18N_KEY_BY_ID[section.id];
     if (!i18nKey) return section;
@@ -128,7 +141,67 @@ export function withLocalizedDefaultSections(
  * Get section metadata from resume data, falling back to defaults.
  */
 export function getSectionMeta(resumeData: ResumeData): SectionMeta[] {
-  return resumeData.sectionMeta?.length ? resumeData.sectionMeta : DEFAULT_SECTION_META;
+  const sections = (
+    resumeData.sectionMeta?.length ? resumeData.sectionMeta : DEFAULT_SECTION_META
+  ).map((section) =>
+    section.key === 'preset:certificates' && section.sectionType === 'stringList'
+      ? { ...section, sectionType: 'itemList' as const }
+      : section
+  );
+  const existingKeys = new Set(sections.map((section) => section.key));
+  const legacyPresets: Array<{
+    id: string;
+    name: string;
+    sectionType: Exclude<SectionType, 'personalInfo'>;
+    hasContent: boolean;
+  }> = [
+    {
+      id: 'languages',
+      name: LEGACY_PRESET_NAMES.languages,
+      sectionType: 'stringList',
+      hasContent: Boolean(
+        resumeData.additional?.languages?.some((item) => typeof item === 'string' && item.trim())
+      ),
+    },
+    {
+      id: 'certificates',
+      name: LEGACY_PRESET_NAMES.certificates,
+      sectionType: 'itemList',
+      hasContent: Boolean(
+        resumeData.additional?.certificationsTraining?.some(
+          (item) => typeof item === 'string' && item.trim()
+        )
+      ),
+    },
+    {
+      id: 'awards',
+      name: LEGACY_PRESET_NAMES.awards,
+      sectionType: 'stringList',
+      hasContent: Boolean(
+        resumeData.additional?.awards?.some((item) => typeof item === 'string' && item.trim())
+      ),
+    },
+    {
+      id: 'projects',
+      name: LEGACY_PRESET_NAMES.projects,
+      sectionType: 'itemList',
+      hasContent: Boolean(resumeData.personalProjects?.length),
+    },
+  ];
+  let order = Math.max(...sections.map((section) => section.order), -1) + 1;
+  const migratedSections = legacyPresets
+    .filter((preset) => preset.hasContent && !existingKeys.has(`preset:${preset.id}`))
+    .filter((preset) => !(preset.id === 'projects' && existingKeys.has('personalProjects')))
+    .map((preset) => ({
+      id: `preset_${preset.id}`,
+      key: `preset:${preset.id}`,
+      displayName: preset.name,
+      sectionType: preset.sectionType,
+      isDefault: false,
+      isVisible: true,
+      order: order++,
+    }));
+  return [...sections, ...migratedSections];
 }
 
 /**
@@ -178,6 +251,21 @@ export function createCustomSection(
     isDefault: false,
     isVisible: true,
     order: maxOrder + 1,
+  };
+}
+
+/** Create a recommended section with a stable key so the same preset cannot be added twice. */
+export function createPresetSection(
+  existingSections: SectionMeta[],
+  presetId: string,
+  displayName: string,
+  sectionType: Exclude<SectionType, 'personalInfo'>
+): SectionMeta | null {
+  const key = `preset:${presetId}`;
+  if (existingSections.some((section) => section.key === key)) return null;
+  return {
+    ...createCustomSection(existingSections, displayName, sectionType),
+    key,
   };
 }
 

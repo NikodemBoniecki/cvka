@@ -1,0 +1,428 @@
+/* Twenty print-first CV layouts. The page remains white; theme variables color panels and type. */
+.template {
+  --design-accent: #1e3a5f;
+  --design-panel: #f4f6f8;
+  --design-sidebar: #ebf2f7;
+  --design-text: #222222;
+  width: 100%;
+  color: var(--design-text);
+  background: #fff;
+  font-size: 13.33px;
+  font-family: var(--body-font);
+}
+
+.template :global([data-resume-header]) {
+  border-color: var(--design-accent) !important;
+}
+.template :global([data-resume-header] h1) {
+  color: var(--design-text);
+  font-family: var(--header-font);
+}
+.template :global([data-resume-section-title]) {
+  color: var(--design-accent);
+  border-color: var(--design-accent);
+}
+.template :global([data-resume-section] h4) {
+  color: var(--design-text);
+}
+.template :global([data-resume-header] a),
+.template :global([data-resume-section] a) {
+  color: var(--design-accent);
+}
+
+.harvard-classic {
+  --design-accent: #111;
+  --design-text: #111;
+}
+.harvard-classic :global([data-resume-header]) {
+  text-align: left !important;
+  border-bottom: 1px solid #ccc !important;
+}
+.harvard-classic :global([data-resume-header] > div) {
+  justify-content: flex-start !important;
+}
+.harvard-classic :global([data-resume-section-title]) {
+  border-bottom: 1px solid #ccc;
+  padding-bottom: 0.2rem;
+}
+.ats-pure-minimal {
+  --design-accent: #0f52ba;
+  --design-text: #222;
+}
+.ats-pure-minimal :global([data-resume-header]) {
+  text-align: left !important;
+}
+.ats-pure-minimal :global([data-resume-header] > div) {
+  justify-content: flex-start !important;
+}
+.ats-pure-minimal :global([data-resume-header] svg),
+.ats-pure-minimal :global([data-resume-section] svg) {
+  display: none !important;
+}
+.ats-pure-minimal :global([data-resume-section]) {
+  margin-block: 1.15rem;
+}
+.warsaw-corporate-navy {
+  --design-accent: #1b2a4a;
+  --design-sidebar: #1b2a4a;
+}
+.warsaw-corporate-navy :global([data-resume-header]) {
+  background: var(--design-sidebar);
+  color: white;
+  padding: 1rem;
+  text-align: left !important;
+}
+.warsaw-corporate-navy :global([data-resume-header] h1),
+.warsaw-corporate-navy :global([data-resume-header] h2),
+.warsaw-corporate-navy :global([data-resume-header] a) {
+  color: white !important;
+}
+.warsaw-corporate-navy :global([data-resume-header] > div) {
+  justify-content: flex-start !important;
+}
+.academic-medical {
+  --design-accent: #334155;
+}
+.academic-medical :global([data-resume-header]) {
+  background: #f4f6f8;
+  padding: 0.8rem;
+  text-align: left !important;
+}
+.academic-medical :global([data-resume-header] > div) {
+  justify-content: flex-start !important;
+}
+.academic-medical :global([data-resume-section-title]) {
+  border-bottom: 1px solid #cbd5e1;
+}
+.public-europass-modern {
+  --design-accent: #1d4ed8;
+  --design-sidebar: #ebf2f7;
+}
+.public-europass-modern :global([data-resume-section-title]) {
+  border-bottom: 1px solid #bfdbfe;
+}
+.scandi-warm-minimal {
+  --design-accent: #665c50;
+  --design-panel: #efebe6;
+  --design-sidebar: #efebe6;
+  --design-text: #2c2825;
+}
+.scandi-warm-minimal :global([data-resume-header]) {
+  text-align: left !important;
+}
+.scandi-warm-minimal :global([data-resume-header] > div) {
+  justify-content: flex-start !important;
+}
+.tech-data-slate {
+  --design-accent: #2b5b84;
+  --design-panel: #f0f2f5;
+  --design-sidebar: #f0f2f5;
+}
+.tech-data-slate :global([data-resume-header]) {
+  background: var(--design-panel);
+  padding: 0.9rem;
+  text-align: left !important;
+}
+.tech-data-slate :global([data-resume-header] > div) {
+  justify-content: flex-start !important;
+}
+.tech-data-slate :global([data-resume-section] ul) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.6rem;
+}
+.engineering-logistics {
+  --design-accent: #2563eb;
+  --design-text: #374151;
+}
+.engineering-logistics :global([data-resume-section]) {
+  border-left: 2px solid #d1d5db;
+  padding-left: 0.55rem;
+}
+.engineering-logistics :global([data-resume-section-title]) {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.startup-product {
+  --design-accent: #1e4d3b;
+  --design-sidebar: #e8f0ec;
+}
+.startup-product :global([data-resume-section-title]) {
+  border-left: 3px solid var(--design-accent);
+  padding-left: 0.45rem;
+}
+.executive-c-level {
+  --design-accent: #b48a5a;
+  --design-sidebar: #1e293b;
+  --design-text: #1e293b;
+}
+.executive-c-level :global([data-resume-header] h1) {
+  font-size: 37px;
+}
+.executive-c-level :global([data-resume-header]) {
+  background: var(--design-sidebar);
+  color: white;
+  padding: 1.2rem;
+  text-align: left !important;
+}
+.executive-c-level :global([data-resume-header] h1),
+.executive-c-level :global([data-resume-header] h2),
+.executive-c-level :global([data-resume-header] a) {
+  color: white !important;
+}
+.executive-c-level :global([data-resume-header] > div) {
+  justify-content: flex-start !important;
+}
+.executive-c-level :global([data-resume-section]) {
+  margin-block: 1.25rem;
+}
+.studio-editorial {
+  --design-accent: #c45d3e;
+  --design-text: #141414;
+}
+.studio-editorial :global([data-resume-header]) {
+  text-align: left !important;
+  border: 0 !important;
+}
+.studio-editorial :global([data-resume-header] > div) {
+  justify-content: flex-start !important;
+}
+.studio-editorial :global([data-resume-header] h1) {
+  font-size: 40px;
+  line-height: 1.05;
+  text-transform: none;
+}
+.studio-editorial :global([data-resume-section-title]) {
+  border-left: 3px solid var(--design-accent);
+  padding-left: 0.5rem;
+}
+.ux-ui-dark-accent {
+  --design-accent: #6366f1;
+  --design-sidebar: #18181b;
+}
+.ux-ui-dark-accent :global([data-resume-section-title]) {
+  border-bottom: 1px solid #c7d2fe;
+}
+.beauty-fashion-pastel {
+  --design-accent: #8d626b;
+  --design-panel: #f6e8e5;
+  --design-sidebar: #f6e8e5;
+  --design-text: #3b2f33;
+}
+.beauty-fashion-pastel :global([data-resume-section-title]) {
+  border-bottom: 1px solid #ead5d1;
+}
+.architect-mono {
+  --design-accent: #475569;
+}
+.architect-mono :global([data-resume-section]) {
+  border-top: 1px solid #cbd5e1;
+  padding-top: 0.35rem;
+}
+.architect-mono :global([data-resume-header] h1) {
+  letter-spacing: 0.08em;
+}
+.bold-creative-split {
+  --design-accent: #134e4a;
+  --design-sidebar: #134e4a;
+}
+.bold-creative-split :global([data-resume-header]) {
+  background: var(--design-sidebar);
+  color: white;
+  padding: 1rem;
+  text-align: left !important;
+}
+.bold-creative-split :global([data-resume-header] h1),
+.bold-creative-split :global([data-resume-header] h2),
+.bold-creative-split :global([data-resume-header] a) {
+  color: white !important;
+}
+.bold-creative-split :global([data-resume-header] > div) {
+  justify-content: flex-start !important;
+}
+.junior-student-fresh {
+  --design-accent: #0284c7;
+  --design-panel: #e0f2fe;
+  --design-sidebar: #e0f2fe;
+}
+.junior-student-fresh :global([data-resume-header]) {
+  background: var(--design-panel);
+  padding: 0.75rem;
+  text-align: left !important;
+}
+.junior-student-fresh :global([data-resume-header] > div) {
+  justify-content: flex-start !important;
+}
+.career-switcher {
+  --design-accent: #3730a3;
+  --design-panel: #f3f4f6;
+}
+.career-switcher :global([data-resume-section-title]) {
+  background: #f3f4f6;
+  padding: 0.2rem 0.4rem;
+}
+.horeca-retail-friendly {
+  --design-accent: #92400e;
+  --design-panel: #fef3c7;
+  --design-sidebar: #fef3c7;
+  --design-text: #1f2937;
+}
+.horeca-retail-friendly :global([data-resume-header]) {
+  background: var(--design-panel);
+  padding: 0.75rem;
+  text-align: left !important;
+}
+.horeca-retail-friendly :global([data-resume-header] > div) {
+  justify-content: flex-start !important;
+}
+.fachowiec-techniczny {
+  --design-accent: #1e3a8a;
+}
+.fachowiec-techniczny :global([data-resume-header]) {
+  background: var(--design-accent);
+  color: white;
+  padding: 0.75rem;
+  text-align: left !important;
+}
+.fachowiec-techniczny :global([data-resume-header] h1),
+.fachowiec-techniczny :global([data-resume-header] h2),
+.fachowiec-techniczny :global([data-resume-header] a) {
+  color: white !important;
+}
+.warsaw-corporate-navy :global([data-resume-header] [class*='resume-meta']),
+.executive-c-level :global([data-resume-header] [class*='resume-meta']),
+.bold-creative-split :global([data-resume-header] [class*='resume-meta']),
+.fachowiec-techniczny :global([data-resume-header] [class*='resume-meta']) {
+  color: white !important;
+}
+.fachowiec-techniczny :global([data-resume-header] > div) {
+  justify-content: flex-start !important;
+}
+.compact-1-page-express {
+  --design-accent: #4b5563;
+}
+.compact-1-page-express :global([data-resume-section]) {
+  margin-block: 0.35rem;
+}
+.compact-1-page-express :global([data-resume-section-title]) {
+  border-bottom: 1px solid #9ca3af;
+}
+
+/* Shared sidebar layouts use a white paper area with a softly colored sidebar. */
+.warsaw-corporate-navy :global([class*='grid']),
+.public-europass-modern :global([class*='grid']),
+.scandi-warm-minimal :global([class*='grid']),
+.ux-ui-dark-accent :global([class*='grid']),
+.beauty-fashion-pastel :global([class*='grid']),
+.bold-creative-split :global([class*='grid']),
+.compact-1-page-express :global([class*='grid']) {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  gap: 1rem;
+}
+.warsaw-corporate-navy :global([class*='sidebarColumn']),
+.public-europass-modern :global([class*='sidebarColumn']),
+.scandi-warm-minimal :global([class*='sidebarColumn']),
+.ux-ui-dark-accent :global([class*='sidebarColumn']),
+.beauty-fashion-pastel :global([class*='sidebarColumn']),
+.bold-creative-split :global([class*='sidebarColumn']),
+.compact-1-page-express :global([class*='sidebarColumn']) {
+  background: var(--design-panel);
+  padding: 0.65rem;
+}
+.compact-1-page-express :global([class*='mainColumn']) {
+  grid-column: 2;
+}
+.compact-1-page-express :global([class*='sidebarColumn']) {
+  grid-column: 1;
+  grid-row: 1;
+}
+.warsaw-corporate-navy :global([class*='sidebarColumn']) {
+  background: var(--design-sidebar);
+  color: white;
+}
+.warsaw-corporate-navy :global([class*='mainColumn']) {
+  grid-column: 2;
+}
+.warsaw-corporate-navy :global([class*='sidebarColumn']) {
+  grid-column: 1;
+  grid-row: 1;
+}
+.warsaw-corporate-navy :global([class*='sidebarColumn'] [data-resume-section-title]),
+.warsaw-corporate-navy :global([class*='sidebarColumn'] h4) {
+  color: white;
+}
+.ux-ui-dark-accent :global([class*='sidebarColumn']) {
+  background: var(--design-sidebar);
+  color: white;
+}
+.ux-ui-dark-accent :global([class*='sidebarColumn'] [data-resume-section-title]),
+.ux-ui-dark-accent :global([class*='sidebarColumn'] h4) {
+  color: white;
+}
+
+@media print {
+  .template {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+.tech-data-slate :global([class*='mainColumn']) {
+  grid-column: 1;
+}
+.tech-data-slate :global([class*='sidebarColumn']) {
+  grid-column: 2;
+  grid-row: 1;
+  background: var(--design-panel);
+  padding: 0.65rem;
+}
+.tech-data-slate :global([class*='grid']) {
+  grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+}
+.startup-product :global([class*='grid']),
+.architect-mono :global([class*='grid']),
+.junior-student-fresh :global([class*='grid']) {
+  grid-template-columns: minmax(0, 68fr) minmax(0, 32fr);
+}
+.startup-product :global([class*='mainColumn']),
+.architect-mono :global([class*='mainColumn']),
+.junior-student-fresh :global([class*='mainColumn']) {
+  grid-column: 2;
+}
+.startup-product :global([class*='sidebarColumn']),
+.architect-mono :global([class*='sidebarColumn']),
+.junior-student-fresh :global([class*='sidebarColumn']) {
+  grid-column: 1;
+  grid-row: 1;
+}
+.horeca-retail-friendly :global([class*='grid']) {
+  grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+}
+.horeca-retail-friendly :global([class*='mainColumn']) {
+  grid-column: 2;
+}
+.horeca-retail-friendly :global([class*='sidebarColumn']) {
+  grid-column: 1;
+  grid-row: 1;
+}
+.beauty-fashion-pastel :global([class*='grid']) {
+  grid-template-columns: minmax(0, 66fr) minmax(0, 34fr);
+}
+.beauty-fashion-pastel :global([class*='mainColumn']) {
+  grid-column: 1;
+}
+.beauty-fashion-pastel :global([class*='sidebarColumn']) {
+  grid-column: 2;
+  grid-row: 1;
+  background: #f6e8e5;
+  padding: 0.65rem;
+}
+
+.tech-data-slate :global([class*='resume-date']),
+.tech-data-slate :global([class*='resume-skill-pill']) {
+  font-family: var(--resume-font-mono);
+}
+
+.compact-1-page-express {
+  line-height: 1.25;
+}

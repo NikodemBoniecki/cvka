@@ -8,14 +8,12 @@ import {
   type BodyFontFamily,
   type AccentColor,
   DEFAULT_TEMPLATE_SETTINGS,
-  normalizeThemeColor,
-  parseBackgroundTheme,
+  normalizeTemplateType,
 } from '@/lib/types/template-settings';
 import { API_BASE } from '@/lib/api/client';
 import { translate } from '@/lib/i18n/server';
 import { resolveLocale } from '@/lib/i18n/locale';
 import { withLocalizedDefaultSections } from '@/lib/utils/section-helpers';
-import { ResumeBackdrop } from '@/components/resume/resume-backdrop';
 import { runningHeaderCss } from '@/lib/print/running-header';
 import { cookies } from 'next/headers';
 
@@ -38,9 +36,6 @@ type PageProps = {
     compactMode?: string;
     showContactIcons?: string;
     accentColor?: string;
-    customAccentColor?: string;
-    customTextColor?: string;
-    backgroundTheme?: string;
     lang?: string;
     draft?: string;
   }>;
@@ -88,7 +83,10 @@ function parseBoolean(value: string | undefined, defaultValue: boolean): boolean
 async function fetchResumeData(
   id: string,
   draftToken?: string
-): Promise<{ resumeData: ResumeData; templateSettings?: TemplateSettings | null }> {
+): Promise<{
+  resumeData: ResumeData;
+  templateSettings?: TemplateSettings | null;
+}> {
   const url =
     draftToken && /^[a-f0-9]{32}$/.test(draftToken)
       ? `${API_BASE}/resumes/render-drafts/${draftToken}`
@@ -131,7 +129,10 @@ async function fetchResumeData(
       throw new Error('Failed to parse resume data. The resume content may be corrupted.');
     }
   }
-  return { resumeData: {} as ResumeData, templateSettings: payload.data.template_settings };
+  return {
+    resumeData: {} as ResumeData,
+    templateSettings: payload.data.template_settings,
+  };
 }
 
 /**
@@ -158,22 +159,7 @@ function parseMargin(value: string | undefined, defaultValue: number): number {
  * Validate template type
  */
 function parseTemplate(value: string | undefined): TemplateType {
-  // Allow-list mirrors TEMPLATE_OPTIONS in lib/types/template-settings.ts — keep in sync.
-  if (
-    value === 'swiss-single' ||
-    value === 'swiss-two-column' ||
-    value === 'modern' ||
-    value === 'modern-two-column' ||
-    value === 'latex' ||
-    value === 'clean' ||
-    value === 'vivid' ||
-    value === 'vivid-single' ||
-    value === 'modern-deedy' ||
-    value === 'deedy'
-  ) {
-    return value;
-  }
-  return 'swiss-single';
+  return normalizeTemplateType(value);
 }
 
 /**
@@ -225,6 +211,7 @@ export default async function PrintResumePage({ params, searchParams }: PageProp
   const localizedResumeData = withLocalizedDefaultSections(printResumeData, t);
   const additionalSectionLabels = {
     technicalSkills: t('resume.additionalLabels.technicalSkills'),
+    softSkills: t('resume.additionalLabels.softSkills'),
     languages: t('resume.additionalLabels.languages'),
     certifications: t('resume.additionalLabels.certifications'),
     awards: t('resume.additionalLabels.awards'),
@@ -240,6 +227,21 @@ export default async function PrintResumePage({ params, searchParams }: PageProp
     awards: t('resume.sections.awards'),
     links: t('resume.sections.links'),
     earlierExperience: t('resume.sections.earlierExperience'),
+    experienceMetadata: {
+      workModes: {
+        onsite: t('resume.experienceMetadata.workModes.onsite'),
+        hybrid: t('resume.experienceMetadata.workModes.hybrid'),
+        remote: t('resume.experienceMetadata.workModes.remote'),
+      },
+      employmentTypes: {
+        full_time: t('resume.experienceMetadata.employmentTypes.fullTime'),
+        part_time: t('resume.experienceMetadata.employmentTypes.partTime'),
+        internship: t('resume.experienceMetadata.employmentTypes.internship'),
+        volunteer: t('resume.experienceMetadata.employmentTypes.volunteer'),
+        b2b: t('resume.experienceMetadata.employmentTypes.b2b'),
+        freelance: t('resume.experienceMetadata.employmentTypes.freelance'),
+      },
+    },
   };
   const fallbackLabels = {
     name: t('resume.defaults.name'),
@@ -296,15 +298,7 @@ export default async function PrintResumePage({ params, searchParams }: PageProp
       DEFAULT_TEMPLATE_SETTINGS.showContactIcons
     ),
     accentColor: parseAccentColor(resolvedSearchParams?.accentColor),
-    customAccentColor: normalizeThemeColor(
-      resolvedSearchParams?.customAccentColor ?? savedTemplateSettings?.customAccentColor
-    ),
-    customTextColor: normalizeThemeColor(
-      resolvedSearchParams?.customTextColor ?? savedTemplateSettings?.customTextColor
-    ),
-    backgroundTheme: parseBackgroundTheme(
-      resolvedSearchParams?.backgroundTheme ?? savedTemplateSettings?.backgroundTheme
-    ),
+    backgroundTheme: 'plain',
     photo: savedTemplateSettings?.photo ?? null,
     gdprConsent: savedTemplateSettings?.gdprConsent ?? 'current',
   };
@@ -322,14 +316,10 @@ export default async function PrintResumePage({ params, searchParams }: PageProp
     // `lang` also drives Chromium's own font fallback during PDF render, which
     // matters for the CJK faces (L-08).
     <div className="resume-print bg-resume-page" lang={locale}>
-      <ResumeBackdrop theme={settings.backgroundTheme} printPage={settings} />
       {/* "Name · 2 / 3" on pages 2+; the CSS string is fully escaped. */}
       <style
         dangerouslySetInnerHTML={{
-          __html: runningHeaderCss(
-            localizedResumeData.personalInfo?.name,
-            Boolean(settings.backgroundTheme && settings.backgroundTheme !== 'plain')
-          ),
+          __html: runningHeaderCss(localizedResumeData.personalInfo?.name, false),
         }}
       />
       <Resume

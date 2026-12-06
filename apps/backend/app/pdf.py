@@ -317,7 +317,7 @@ def _resolve_pdf_margins(margins: Optional[dict]) -> dict:
             "bottom": f"{margins.get('bottom', 10)}mm",
             "left": f"{margins.get('left', 10)}mm",
         }
-    return {"top": "10mm", "right": "10mm", "bottom": "10mm", "left": "10mm"}
+    return {"top": "15mm", "right": "15mm", "bottom": "15mm", "left": "15mm"}
 
 
 def _find_chromium_executable() -> Optional[str]:

@@ -104,6 +104,17 @@ function normalizeExperience(value: unknown, index: number): Experience | null {
     company: stringValue(value.company),
     location: optionalString(value.location),
     years: yearsValue(value.years),
+    ...(value.workMode === 'onsite' || value.workMode === 'hybrid' || value.workMode === 'remote'
+      ? { workMode: value.workMode }
+      : {}),
+    ...(value.employmentType === 'full_time' ||
+    value.employmentType === 'part_time' ||
+    value.employmentType === 'internship' ||
+    value.employmentType === 'volunteer' ||
+    value.employmentType === 'b2b' ||
+    value.employmentType === 'freelance'
+      ? { employmentType: value.employmentType }
+      : {}),
     ...descriptions,
   };
 }
@@ -211,6 +222,26 @@ function normalizeResumeData(value: unknown, fallback: ResumeData): ResumeData {
       website: stringValue(personalInfo.website),
       linkedin: stringValue(personalInfo.linkedin),
       github: stringValue(personalInfo.github),
+      dateOfBirth: stringValue(personalInfo.dateOfBirth),
+      gitlab: stringValue(personalInfo.gitlab),
+      behance: stringValue(personalInfo.behance),
+      dribbble: stringValue(personalInfo.dribbble),
+      instagram: stringValue(personalInfo.instagram),
+      tiktok: stringValue(personalInfo.tiktok),
+      youtube: stringValue(personalInfo.youtube),
+      x: stringValue(personalInfo.x),
+      orcid: stringValue(personalInfo.orcid),
+      googleScholar: stringValue(personalInfo.googleScholar),
+      researchGate: stringValue(personalInfo.researchGate),
+      whatsapp: stringValue(personalInfo.whatsapp),
+      telegram: stringValue(personalInfo.telegram),
+      customFields: Array.isArray(personalInfo.customFields)
+        ? personalInfo.customFields.filter(isRecord).map((field, index) => ({
+            id: stringValue(field.id, `custom-${index + 1}`),
+            label: stringValue(field.label),
+            value: stringValue(field.value),
+          }))
+        : [],
     },
     summary: stringValue(value.summary, fallback.summary),
     workExperience: Array.isArray(value.workExperience)
@@ -230,6 +261,7 @@ function normalizeResumeData(value: unknown, fallback: ResumeData): ResumeData {
       : [],
     additional: {
       technicalSkills: stringList(additional.technicalSkills),
+      softSkills: stringList(additional.softSkills),
       languages: stringList(additional.languages),
       certificationsTraining: stringList(additional.certificationsTraining),
       awards: stringList(additional.awards),

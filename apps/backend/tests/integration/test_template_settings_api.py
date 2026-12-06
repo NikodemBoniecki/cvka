@@ -10,7 +10,7 @@ from app.database import Database
 from app.main import app
 
 VIVID: dict[str, Any] = {
-    "template": "vivid-single",
+    "template": "bold-creative-split",
     "pageSize": "LETTER",
     "margins": {"top": 12, "bottom": 14, "left": 16, "right": 18},
     "spacing": {"section": 4, "item": 1, "lineHeight": 2},
@@ -23,8 +23,6 @@ VIVID: dict[str, Any] = {
     "compactMode": True,
     "showContactIcons": True,
     "accentColor": "orange",
-    "customAccentColor": "#145d63",
-    "customTextColor": "#24212e",
     "backgroundTheme": "palm",
     "photo": None,
     "gdprConsent": "current",
@@ -144,7 +142,7 @@ async def test_duplicate_copies_the_settings(
     # Independent: reformatting the copy leaves the source alone.
     await client.patch(
         f"/api/v1/resumes/{copy_id}/template-settings",
-        json={**VIVID, "template": "latex"},
+        json={**VIVID, "template": "harvard-classic"},
     )
     assert await _fetch_settings(client, source["resume_id"]) == VIVID
 
@@ -171,7 +169,7 @@ async def test_a_tabs_older_save_cannot_undo_its_newer_one(
 ) -> None:
     resume = await _ready_resume(isolated_db)
     url = f"/api/v1/resumes/{resume['resume_id']}/template-settings"
-    newer = {**VIVID, "template": "latex", "revision": VIVID["revision"] + 1}
+    newer = {**VIVID, "template": "harvard-classic", "revision": VIVID["revision"] + 1}
     await client.patch(url, json=newer)
 
     # The same tab's earlier save arrives last.
@@ -190,7 +188,7 @@ async def test_a_save_from_another_session_always_applies(
     await client.patch(url, json={**VIVID, "revision": 50})
 
     # Another device or tab counts its own saves from 1: its later save still lands.
-    other = {**VIVID, "template": "clean", "session": "tab-2", "revision": 1}
+    other = {**VIVID, "template": "ats-pure-minimal", "session": "tab-2", "revision": 1}
     res = await client.patch(url, json=other)
 
     assert res.json() == other
@@ -202,8 +200,8 @@ async def test_another_tabs_save_cannot_make_a_tabs_older_save_valid_again(
 ) -> None:
     resume = await _ready_resume(isolated_db)
     url = f"/api/v1/resumes/{resume['resume_id']}/template-settings"
-    tab_a_newer = {**VIVID, "template": "latex", "revision": 2}
-    tab_b = {**VIVID, "template": "clean", "session": "tab-2", "revision": 1}
+    tab_a_newer = {**VIVID, "template": "harvard-classic", "revision": 2}
+    tab_b = {**VIVID, "template": "ats-pure-minimal", "session": "tab-2", "revision": 1}
     tab_a_older = {**VIVID, "revision": 1}
 
     await client.patch(url, json=tab_a_newer)

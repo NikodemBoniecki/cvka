@@ -32,14 +32,16 @@ import { SectionHeader } from './section-header';
 import { GenericTextForm } from './forms/generic-text-form';
 import { GenericItemForm } from './forms/generic-item-form';
 import { GenericListForm } from './forms/generic-list-form';
+import { parseCertificationEntry } from '@/components/resume/certification-link';
 import { AddSectionButton } from './add-section-dialog';
 import { DraggableSectionWrapper } from './draggable-section-wrapper';
 import {
   getSectionMeta,
-  getAllSections,
   createCustomSection,
+  createPresetSection,
   duplicateCustomSection,
   DEFAULT_SECTION_META,
+  localizeDefaultSectionMeta,
 } from '@/lib/utils/section-helpers';
 import { useTranslations } from '@/lib/i18n';
 
@@ -55,7 +57,9 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) 
   const allSections = getSectionMeta(resumeData);
   // Use getAllSections for form - shows ALL sections including hidden ones
   // (Hidden sections are editable but marked with visual indicator)
-  const sortedAllSections = getAllSections(resumeData);
+  const sortedAllSections = localizeDefaultSectionMeta(allSections, t).sort(
+    (a, b) => a.order - b.order
+  );
 
   // Handle section metadata updates
   const handleSectionMetaUpdate = (sections: SectionMeta[]) => {
@@ -66,8 +70,15 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) 
   };
 
   // Handle adding a new custom section
-  const handleAddSection = (displayName: string, sectionType: SectionType) => {
-    const newSection = createCustomSection(allSections, displayName, sectionType);
+  const handleAddSection = (
+    displayName: string,
+    sectionType: Exclude<SectionType, 'personalInfo'>,
+    presetId?: string
+  ) => {
+    const newSection = presetId
+      ? createPresetSection(allSections, presetId, displayName, sectionType)
+      : createCustomSection(allSections, displayName, sectionType);
+    if (!newSection) return;
 
     // Initialize section metadata if not present
     const currentMeta = resumeData.sectionMeta?.length
@@ -82,8 +93,45 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) 
       strings: sectionType === 'stringList' ? [] : undefined,
     };
 
+    let updatedAdditional = resumeData.additional;
+    if (presetId) {
+      const additional = { ...resumeData.additional };
+      if (presetId === 'languages') {
+        newCustomSection.strings = [...(additional.languages ?? [])];
+        additional.languages = [];
+        updatedAdditional = additional;
+      } else if (presetId === 'certificates') {
+        const existingEntries = additional.certificationsTraining ?? [];
+        newCustomSection.items = existingEntries.map((entry, index) => {
+          const parsed = parseCertificationEntry(entry);
+          return {
+            id: index + 1,
+            title: parsed.name,
+            url: parsed.url || undefined,
+            description: [],
+          };
+        });
+        additional.certificationsTraining = [];
+        updatedAdditional = additional;
+      } else if (presetId === 'awards') {
+        newCustomSection.strings = [...(additional.awards ?? [])];
+        additional.awards = [];
+        updatedAdditional = additional;
+      } else if (presetId === 'projects') {
+        newCustomSection.items = (resumeData.personalProjects ?? []).map((project) => ({
+          id: project.id,
+          title: project.name,
+          subtitle: project.role,
+          years: project.years,
+          description: project.description ?? [],
+          descriptionStyles: project.descriptionStyles,
+        }));
+      }
+    }
+
     onUpdate({
       ...resumeData,
+      additional: updatedAdditional,
       sectionMeta: [...currentMeta, newSection],
       customSections: {
         ...resumeData.customSections,
@@ -114,11 +162,20 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) 
       const updatedCustomSections = { ...resumeData.customSections };
       delete updatedCustomSections[section.key];
 
-      onUpdate({
+      const nextResumeData: ResumeData = {
         ...resumeData,
         sectionMeta: updatedSections,
         customSections: updatedCustomSections,
-      });
+      };
+      if (!resumeData.customSections?.[section.key]) {
+        const additional = { ...resumeData.additional };
+        if (section.key === 'preset:languages') additional.languages = [];
+        if (section.key === 'preset:certificates') additional.certificationsTraining = [];
+        if (section.key === 'preset:awards') additional.awards = [];
+        if (section.key === 'preset:projects') nextResumeData.personalProjects = [];
+        nextResumeData.additional = additional;
+      }
+      onUpdate(nextResumeData);
     }
   };
 
@@ -260,6 +317,7 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) 
               data={
                 resumeData.additional || {
                   technicalSkills: [],
+                  softSkills: [],
                   languages: [],
                   certificationsTraining: [],
                   awards: [],
@@ -284,7 +342,14 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) 
     return (
       <SectionHeader
         section={section}
-        onRename={(name) => handleRename(section.id, name)}
+        onRename={(name) =>
+          handleRename(
+            section.id,
+            name === section.displayName
+              ? (allSections.find((item) => item.id === section.id)?.displayName ?? name)
+              : name
+          )
+        }
         onDelete={() => handleDelete(section.id)}
         onMoveUp={() => handleMoveUp(section.id)}
         onMoveDown={() => handleMoveDown(section.id)}
@@ -301,6 +366,7 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) 
   // Render custom section forms
   const renderCustomSection = (section: SectionMeta, isFirst: boolean, isLast: boolean) => {
     const customSection = resumeData.customSections?.[section.key];
+    const isLegacyPreset = section.key.startsWith('preset:') && !customSection;
 
     const updateCustomSection = (updates: Partial<CustomSection>) => {
       onUpdate({
@@ -317,6 +383,76 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) 
     };
 
     const renderContent = () => {
+      if (isLegacyPreset && section.key === 'preset:projects') {
+        return (
+          <ProjectsForm
+            data={resumeData.personalProjects ?? []}
+            onChange={(personalProjects) =>
+              onUpdate({
+                ...resumeData,
+                sectionMeta: resumeData.sectionMeta?.length ? resumeData.sectionMeta : allSections,
+                personalProjects,
+              })
+            }
+          />
+        );
+      }
+
+      if (isLegacyPreset && section.key === 'preset:certificates') {
+        const items = (resumeData.additional?.certificationsTraining ?? []).map((entry, index) => {
+          const parsed = parseCertificationEntry(entry);
+          return {
+            id: index + 1,
+            title: parsed.name,
+            url: parsed.url || undefined,
+            description: [],
+          };
+        });
+        return (
+          <GenericItemForm
+            sectionKey={section.key}
+            items={items}
+            onChange={(updatedItems) =>
+              onUpdate({
+                ...resumeData,
+                sectionMeta: allSections,
+                additional: {
+                  ...resumeData.additional,
+                  certificationsTraining: [],
+                },
+                customSections: {
+                  ...resumeData.customSections,
+                  [section.key]: { sectionType: 'itemList', items: updatedItems },
+                },
+              })
+            }
+            itemLabel={t('builder.customSections.entryLabel')}
+            addLabel={t('builder.customSections.addEntryLabel')}
+          />
+        );
+      }
+
+      if (
+        isLegacyPreset &&
+        (section.key === 'preset:languages' || section.key === 'preset:awards')
+      ) {
+        const field = section.key === 'preset:languages' ? 'languages' : 'awards';
+        return (
+          <GenericListForm
+            items={resumeData.additional?.[field] ?? []}
+            onChange={(strings) =>
+              onUpdate({
+                ...resumeData,
+                sectionMeta: resumeData.sectionMeta?.length ? resumeData.sectionMeta : allSections,
+                additional: { ...resumeData.additional, [field]: strings },
+              })
+            }
+            label={t('builder.customSections.itemsLabel')}
+            placeholder={t('builder.customSections.itemsPlaceholder')}
+          />
+        );
+      }
+
       switch (section.sectionType) {
         case 'text':
           return (
@@ -414,7 +550,10 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) 
           })}
 
           {/* Add Section Button */}
-          <AddSectionButton onAdd={handleAddSection} />
+          <AddSectionButton
+            onAdd={handleAddSection}
+            existingSectionKeys={allSections.map((section) => section.key)}
+          />
         </div>
       </SortableContext>
     </DndContext>

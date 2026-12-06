@@ -137,7 +137,11 @@
     "setDefault": "기본으로 설정",
     "duplicate": "복제",
     "addMasterTrack": "마스터 트랙 추가",
-    "masterLimitReached": "마스터 이력서는 최대 {max}개까지"
+    "masterLimitReached": "마스터 이력서는 최대 {max}개까지",
+    "profilePhoto": {
+      "upload": "프로필 사진 변경",
+      "remove": "프로필 사진 삭제"
+    }
   },
   "builder": {
     "panels": {
@@ -178,22 +182,23 @@
       "certificationLinkHint": "자격증 이름과 URL을 각각의 입력란에 적으세요. 이력서와 PDF에서 이름을 클릭할 수 있습니다.",
       "technicalSkillsHint": "“실험실: PCR, qPCR”처럼 한 줄에 쓰면 스킬을 그룹으로 묶을 수 있습니다. --- 만 있는 줄은 새 줄을 시작합니다.",
       "placeholders": {
-        "technicalSkills": "React\nTypeScript\nNode.js",
+        "technicalSkills": "예: Python, Excel, 지게차 운전",
         "languages": "영어\n스페인어",
         "certifications": "AWS Solution Architect\nGoogle Analytics",
-        "awards": "이달의 직원\n해커톤 우승"
+        "awards": "이달의 직원\n해커톤 우승",
+        "softSkills": "예: 소통, 업무 조직, 협업"
       }
     },
     "customSections": {
-      "dialogTitle": "사용자 지정 섹션 추가",
-      "dialogDescription": "이름과 유형을 지정하여 이력서에 새 섹션을 만듭니다.",
+      "dialogTitle": "섹션 추가",
+      "dialogDescription": "준비된 섹션을 선택하거나 직접 만드세요.",
       "sectionNameLabel": "섹션 이름",
       "sectionNamePlaceholder": "예: 논문, 봉사 활동, 자격증",
       "sectionTypeLabel": "섹션 유형",
-      "addCustomSectionButton": "사용자 지정 섹션 추가",
+      "addCustomSectionButton": "섹션 추가",
       "sectionTypes": {
         "textBlockLabel": "텍스트 블록",
-        "textBlockDescription": "단일 텍스트 영역(요약과 유사)",
+        "textBlockDescription": "프로필 요약처럼 하나의 텍스트 입력란",
         "itemListLabel": "항목 목록",
         "itemListDescription": "세부 정보가 있는 여러 항목(경력과 유사)",
         "stringListLabel": "기술 목록",
@@ -207,7 +212,31 @@
       "itemsLabel": "항목",
       "itemsPlaceholder": "항목을 한 줄에 하나씩 입력하세요",
       "unknownSectionType": "알 수 없는 섹션 유형: {type}",
-      "unknownDefaultSection": "알 수 없는 기본 섹션: {section}"
+      "unknownDefaultSection": "알 수 없는 기본 섹션: {section}",
+      "catalog": {
+        "basic": "기본 섹션",
+        "additional": "추가 섹션",
+        "custom": "사용자 지정 섹션",
+        "added": "추가됨",
+        "addCustom": "섹션 추가",
+        "sections": {
+          "languages": "외국어",
+          "courses": "교육 및 연수",
+          "certificates": "자격증 및 면허",
+          "projects": "프로젝트 / 포트폴리오",
+          "achievements": "성과",
+          "internships": "인턴십",
+          "volunteering": "봉사 및 사회활동",
+          "publications": "출판물 및 특허",
+          "conferences": "컨퍼런스 및 발표",
+          "awards": "수상 및 표창",
+          "studentActivities": "학생 활동",
+          "organizations": "전문 단체",
+          "references": "추천인",
+          "interests": "관심사 및 취미",
+          "availability": "추가 정보 / 근무 가능 여부"
+        }
+      }
     },
     "sectionHeader": {
       "renameSection": "섹션 이름 바꾸기",
@@ -220,7 +249,9 @@
       "deleteSection": "섹션 삭제",
       "duplicateSection": "섹션 복제",
       "deleteTitle": "섹션 삭제",
-      "deleteDescription": "\"{name}\"을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
+      "deleteDescription": "\"{name}\"을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+      "collapseSection": "섹션 접기",
+      "expandSection": "섹션 펼치기"
     },
     "previewTabs": {
       "resume": "이력서",
@@ -355,7 +386,8 @@
         "organization": "조직",
         "location": "위치",
         "years": "연도",
-        "descriptionPoints": "설명 항목"
+        "descriptionPoints": "설명 항목",
+        "link": "링크"
       },
       "actions": {
         "addPoint": "항목 추가",
@@ -367,7 +399,8 @@
         "organization": "조직",
         "location": "위치",
         "years": "2020년 1월 - 현재",
-        "description": "기여한 내용을 설명하세요..."
+        "description": "기여한 내용을 설명하세요...",
+        "link": "https://example.com/certificate"
       },
       "noEntries": "// {label} 항목 없음",
       "addFirstItem": "첫 {label} 추가"
@@ -377,8 +410,9 @@
         "addJob": "경력 추가",
         "addFirstJob": "첫 경력 추가",
         "condense": {
-          "label": "간략히 표시 (이전 경력)",
-          "description": "‘이전 경력’ 아래에 한 줄로 표시합니다. 글머리 항목은 숨겨집니다."
+          "label": "경력 간략히 표시",
+          "description": "이력서에 직책, 회사, 기간을 표시합니다.",
+          "bulletsNotice": "설명 글머리표는 저장됩니다."
         },
         "fields": {
           "jobTitle": "직함",
@@ -390,6 +424,27 @@
           "location": "원격 / 도시",
           "years": "2020년 1월 - 현재",
           "description": "성과를 설명하세요..."
+        },
+        "workMode": {
+          "label": "근무 방식",
+          "placeholder": "근무 방식을 선택하세요",
+          "options": {
+            "onsite": "출근",
+            "hybrid": "하이브리드",
+            "remote": "원격"
+          }
+        },
+        "employmentType": {
+          "label": "고용 형태",
+          "placeholder": "고용 형태를 선택하세요",
+          "options": {
+            "fullTime": "정규직",
+            "partTime": "시간제",
+            "internship": "인턴십",
+            "volunteer": "자원봉사",
+            "b2b": "B2B",
+            "freelance": "프리랜서"
+          }
         }
       },
       "education": {
@@ -485,8 +540,6 @@
         "rose": "장미",
         "palm": "노을과 야자수"
       },
-      "customAccentColor": "사용자 지정 강조 색상",
-      "customTextColor": "사용자 지정 글자 색상",
       "accentColor": "강조 색상",
       "accentColors": {
         "blue": "파랑",
@@ -529,21 +582,18 @@
         "processing": "사진 최적화 중…",
         "processingFailed": "사진을 WebP로 변환하지 못했습니다. 다른 이미지를 사용해 주세요.",
         "previewAlt": "사진 미리보기",
-        "position": "사진 위치",
-        "positions": {
-          "left": "왼쪽",
-          "center": "가운데",
-          "right": "오른쪽"
-        },
         "size": "사진 크기",
         "sizes": {
-          "small": "작게 · 4 × 4 cm",
-          "medium": "보통 · 5 × 5.5 cm",
-          "large": "크게 · 6 × 7 cm"
+          "compact": "컴팩트 · 26 × 26 mm",
+          "small": "소형 · 28 × 28 mm",
+          "medium": "중형 · 32 × 32 mm",
+          "large": "대형 · 35 × 35 mm",
+          "portrait": "세로형 · 38 × 44 mm"
         },
         "crop": "Crop",
         "cropHelp": "Drag the photo to adjust the crop.",
-        "zoom": "Zoom"
+        "zoom": "Zoom",
+        "hide": "사진 숨기기"
       },
       "gdpr": {
         "title": "개인정보 처리 동의",
@@ -562,7 +612,17 @@
       "effectiveHeaderFont": "제목 글꼴",
       "effectiveBodyFont": "본문 글꼴",
       "compactHint": "컴팩트 모드는 간격과 줄 높이를 좁힙니다. 여백과 기본 글꼴 크기는 그대로 유지됩니다.",
-      "resetDefaults": "기본값으로 재설정"
+      "resetDefaults": "기본값으로 재설정",
+      "advancedLayout": "레이아웃 조정 (고급)",
+      "densityTitle": "레이아웃 밀도",
+      "density": {
+        "compact": "간결하게",
+        "standard": "표준",
+        "spacious": "여유롭게"
+      },
+      "fitOnePage": "1페이지에 맞추기",
+      "fitOnePageHelp": "간결한 레이아웃을 적용해 이력서를 A4 한 페이지에 맞춥니다.",
+      "alreadyOnePage": "이미 한 페이지에 맞습니다"
     },
     "personalInfoForm": {
       "placeholders": {
@@ -573,8 +633,40 @@
         "location": "도시, 국가",
         "website": "portfolio.com",
         "linkedin": "linkedin.com/in/john",
-        "github": "github.com/john"
-      }
+        "github": "github.com/john",
+        "dateOfBirth": "예: 1990.01.01"
+      },
+      "fields": {
+        "linkedin": "LinkedIn",
+        "website": "포트폴리오 / 웹사이트",
+        "dateOfBirth": "생년월일",
+        "github": "GitHub",
+        "gitlab": "GitLab",
+        "behance": "Behance",
+        "dribbble": "Dribbble",
+        "instagram": "Instagram",
+        "tiktok": "TikTok",
+        "youtube": "YouTube",
+        "x": "X",
+        "orcid": "ORCID",
+        "googleScholar": "Google Scholar",
+        "researchGate": "ResearchGate",
+        "whatsapp": "WhatsApp",
+        "telegram": "Telegram"
+      },
+      "groups": {
+        "professional": "IT 및 직업 프로필",
+        "creative": "크리에이티브 및 소셜 미디어",
+        "science": "의료 및 연구",
+        "contact": "추가 연락처"
+      },
+      "moreFields": "추가 항목",
+      "customField": "사용자 지정 항목",
+      "customLabel": "레이블",
+      "customValue": "값 또는 링크",
+      "removeField": "{field} 삭제",
+      "addField": "항목 추가",
+      "allAdded": "모든 항목이 추가됨"
     },
     "leftPanel": {
       "editorPanel": "편집 패널",
@@ -1318,13 +1410,30 @@
       "name": "이름"
     },
     "additional": {
-      "technicalSkills": "기술 스킬"
+      "technicalSkills": "하드 스킬",
+      "softSkills": "소프트 스킬"
     },
     "additionalLabels": {
-      "technicalSkills": "기술 스킬:",
+      "technicalSkills": "하드 스킬:",
       "languages": "언어:",
       "certifications": "자격증:",
-      "awards": "수상 내역:"
+      "awards": "수상 내역:",
+      "softSkills": "소프트 스킬:"
+    },
+    "experienceMetadata": {
+      "workModes": {
+        "onsite": "출근",
+        "hybrid": "하이브리드",
+        "remote": "원격"
+      },
+      "employmentTypes": {
+        "fullTime": "정규직",
+        "partTime": "시간제",
+        "internship": "인턴십",
+        "volunteer": "자원봉사",
+        "b2b": "B2B",
+        "freelance": "프리랜서"
+      }
     }
   },
   "coverLetter": {

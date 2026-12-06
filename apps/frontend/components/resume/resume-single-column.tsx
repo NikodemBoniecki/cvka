@@ -4,6 +4,8 @@ import type {
   ResumeData,
   SectionMeta,
   AdditionalSectionLabels,
+  Experience,
+  ExperienceMetadataLabels,
 } from '@/components/dashboard/resume-component';
 import { getSortedSections } from '@/lib/utils/section-helpers';
 import { formatDateRange } from '@/lib/utils';
@@ -11,7 +13,6 @@ import { groupSkills } from '@/lib/utils/skill-groups';
 import { DynamicResumeSection } from './dynamic-resume-section';
 import { DescriptionList } from './description-list';
 import { TagList } from './tag-list';
-import { CertificationLinkList } from './certification-link';
 import { EarlierExperience, splitCondensed } from './earlier-experience';
 import { RESUME_SECTION, RESUME_SECTION_TITLE, resumeItem } from './page-break-attrs';
 import baseStyles from './styles/_base.module.css';
@@ -23,8 +24,10 @@ interface ResumeSingleColumnProps {
   data: ResumeData;
   showContactIcons?: boolean;
   additionalSectionLabels?: Partial<AdditionalSectionLabels>;
+  experienceMetadataLabels?: ExperienceMetadataLabels;
   /** Modern variant: accent-coloured section titles and a name underline. */
   accent?: boolean;
+  sectionOrder?: SectionMeta['key'][];
 }
 
 /**
@@ -40,8 +43,10 @@ export const ResumeSingleColumn: React.FC<ResumeSingleColumnProps> = ({
   data,
   showContactIcons = false,
   additionalSectionLabels,
+  experienceMetadataLabels,
   earlierExperienceLabel,
   accent = false,
+  sectionOrder,
 }) => {
   const { personalInfo, summary, workExperience, education, personalProjects, additional } = data;
   const sectionTitleClass = accent
@@ -50,6 +55,14 @@ export const ResumeSingleColumn: React.FC<ResumeSingleColumnProps> = ({
 
   // Get sorted visible sections
   const sortedSections = getSortedSections(data);
+  const experienceMetadataText = (experience: Experience) =>
+    [
+      experience.workMode && experienceMetadataLabels?.workModes[experience.workMode],
+      experience.employmentType &&
+        experienceMetadataLabels?.employmentTypes[experience.employmentType],
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
   // Icon mapping for contact types
   const contactIcons: Record<string, React.ReactNode> = {
@@ -66,8 +79,25 @@ export const ResumeSingleColumn: React.FC<ResumeSingleColumnProps> = ({
     if (!value) return null;
 
     let finalHrefPrefix = hrefPrefix;
+    const looksLikeUrl = /^(https?:\/\/|\/\/|www\.)|^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(value);
     if (
-      ['Website', 'LinkedIn', 'GitHub'].includes(label) &&
+      ([
+        'Website',
+        'LinkedIn',
+        'GitHub',
+        'Profile',
+        'GitLab',
+        'Behance',
+        'Dribbble',
+        'Instagram',
+        'TikTok',
+        'YouTube',
+        'X',
+        'ORCID',
+        'Google Scholar',
+        'ResearchGate',
+      ].includes(label) ||
+        looksLikeUrl) &&
       !value.startsWith('http') &&
       !value.startsWith('//')
     ) {
@@ -77,17 +107,43 @@ export const ResumeSingleColumn: React.FC<ResumeSingleColumnProps> = ({
     const href = finalHrefPrefix + value;
     const isLink =
       finalHrefPrefix.startsWith('http') ||
+      value.startsWith('http://') ||
+      value.startsWith('https://') ||
+      value.startsWith('//') ||
       finalHrefPrefix.startsWith('mailto:') ||
       finalHrefPrefix.startsWith('tel:');
 
     let displayText = value;
-    if (isLink && (label === 'LinkedIn' || label === 'GitHub' || label === 'Website')) {
+    if (isLink && label !== 'Data urodzenia') {
       displayText = value.replace(/^https?:\/\//, '').replace(/^www\./, '');
     }
+    const knownLabels = [
+      'Email',
+      'Phone',
+      'Location',
+      'Website',
+      'LinkedIn',
+      'GitHub',
+      'GitLab',
+      'Behance',
+      'Dribbble',
+      'Instagram',
+      'TikTok',
+      'YouTube',
+      'X',
+      'ORCID',
+      'Google Scholar',
+      'ResearchGate',
+      'WhatsApp',
+      'Telegram',
+    ];
+    const showLabel =
+      label === 'Data urodzenia' || label === 'Profile' || !knownLabels.includes(label);
 
     return (
       <span className="inline-flex items-center gap-1">
         {showContactIcons && contactIcons[label]}
+        {showLabel && <span>{label}: </span>}
         {isLink ? (
           <a
             href={href}
@@ -98,7 +154,7 @@ export const ResumeSingleColumn: React.FC<ResumeSingleColumnProps> = ({
             {displayText}
           </a>
         ) : (
-          <span style={{ color: 'var(--resume-text-primary)' }}>{displayText}</span>
+          <span>{displayText}</span>
         )}
       </span>
     );
@@ -147,7 +203,15 @@ export const ResumeSingleColumn: React.FC<ResumeSingleColumnProps> = ({
                   <div
                     className={`flex justify-between items-center ${baseStyles['resume-row']} ${baseStyles['resume-item-subtitle']}`}
                   >
-                    <span>{exp.company}</span>
+                    <span>
+                      {exp.company}
+                      {experienceMetadataText(exp) && (
+                        <span className={baseStyles['text-muted']}>
+                          {' · '}
+                          {experienceMetadataText(exp)}
+                        </span>
+                      )}
+                    </span>
                     {exp.location && <span>{exp.location}</span>}
                   </div>
                   <DescriptionList items={exp.description} styles={exp.descriptionStyles} />
@@ -367,12 +431,50 @@ export const ResumeSingleColumn: React.FC<ResumeSingleColumnProps> = ({
                 {renderContactDetail('GitHub', personalInfo.github)}
               </>
             )}
+            {[
+              ['Data urodzenia', personalInfo.dateOfBirth],
+              ['GitLab', personalInfo.gitlab],
+              ['Behance', personalInfo.behance],
+              ['Dribbble', personalInfo.dribbble],
+              ['Instagram', personalInfo.instagram],
+              ['TikTok', personalInfo.tiktok],
+              ['YouTube', personalInfo.youtube],
+              ['X', personalInfo.x],
+              ['ORCID', personalInfo.orcid],
+              ['Google Scholar', personalInfo.googleScholar],
+              ['ResearchGate', personalInfo.researchGate],
+              ['WhatsApp', personalInfo.whatsapp],
+              ['Telegram', personalInfo.telegram],
+              ...(personalInfo.customFields ?? []).map(
+                (field) => [field.label, field.value] as [string, string]
+              ),
+            ]
+              .filter(
+                (entry): entry is [string, string] =>
+                  typeof entry[1] === 'string' && entry[1].trim() !== ''
+              )
+              .map(([label, value], index) => (
+                <React.Fragment key={`${label}-${index}`}>
+                  <span className={baseStyles['text-muted']}>,</span>
+                  {renderContactDetail(label || 'Profile', value)}
+                </React.Fragment>
+              ))}
           </div>
         </header>
       )}
 
       {/* Render sections in order based on sectionMeta */}
-      {sortedSections
+      {(sectionOrder
+        ? [...sortedSections].sort((a, b) => {
+            const orderA = sectionOrder.indexOf(a.key);
+            const orderB = sectionOrder.indexOf(b.key);
+            return (
+              (orderA < 0 ? sectionOrder.length : orderA) -
+              (orderB < 0 ? sectionOrder.length : orderB)
+            );
+          })
+        : sortedSections
+      )
         .filter((section) => section.key !== 'personalInfo')
         .map((section) => renderSection(section))}
     </div>
@@ -380,49 +482,31 @@ export const ResumeSingleColumn: React.FC<ResumeSingleColumnProps> = ({
 };
 
 /**
- * Additional info section (skills, languages, certifications, awards)
+ * Core skills section (hard and soft skills).
  */
 const AdditionalSection: React.FC<{
   additional: ResumeData['additional'];
   displayName?: string;
   labels?: Partial<AdditionalSectionLabels>;
   titleClassName: string;
-}> = ({ additional, displayName = 'Skills & Awards', labels, titleClassName }) => {
+}> = ({ additional, displayName = 'Skills', labels, titleClassName }) => {
   if (!additional) return null;
 
-  const {
-    technicalSkills: rawTechnicalSkills = [],
-    languages: rawLanguages = [],
-    certificationsTraining: rawCertificationsTraining = [],
-    awards: rawAwards = [],
-  } = additional;
+  const { technicalSkills: rawTechnicalSkills = [], softSkills: rawSoftSkills = [] } = additional;
 
   // Drop blank/whitespace-only entries so empty lines (e.g. from editing in the
   // builder) never render in the resume or PDF (issue #763).
   // "Label: a, b" lines and "---" breaks lay the skills out in rows (see groupSkills).
   const skillRows = groupSkills(rawTechnicalSkills);
-  const languages = rawLanguages.filter(
+  const softSkills = rawSoftSkills.filter(
     (item): item is string => typeof item === 'string' && item.trim() !== ''
   );
-  const certificationsTraining = rawCertificationsTraining.filter(
-    (item): item is string => typeof item === 'string' && item.trim() !== ''
-  );
-  const awards = rawAwards.filter(
-    (item): item is string => typeof item === 'string' && item.trim() !== ''
-  );
-
-  const mergedLabels: AdditionalSectionLabels = {
+  const mergedLabels: Partial<AdditionalSectionLabels> = {
     technicalSkills: labels?.technicalSkills ?? 'Technical Skills:',
-    languages: labels?.languages ?? 'Languages:',
-    certifications: labels?.certifications ?? 'Certifications:',
-    awards: labels?.awards ?? 'Awards:',
+    softSkills: labels?.softSkills ?? 'Soft Skills:',
   };
 
-  const hasContent =
-    skillRows.length > 0 ||
-    languages.length > 0 ||
-    certificationsTraining.length > 0 ||
-    awards.length > 0;
+  const hasContent = skillRows.length > 0 || softSkills.length > 0;
 
   if (!hasContent) return null;
 
@@ -448,22 +532,10 @@ const AdditionalSection: React.FC<{
             )}
           </div>
         ))}
-        {languages.length > 0 && (
+        {softSkills.length > 0 && (
           <div {...resumeItem()} className="flex items-baseline">
-            <span className="font-bold w-32 shrink-0">{mergedLabels.languages}</span>
-            <TagList items={languages} />
-          </div>
-        )}
-        {certificationsTraining.length > 0 && (
-          <div {...resumeItem()} className="flex items-baseline">
-            <span className="font-bold w-32 shrink-0">{mergedLabels.certifications}</span>
-            <CertificationLinkList items={certificationsTraining} />
-          </div>
-        )}
-        {awards.length > 0 && (
-          <div {...resumeItem()} className="flex items-baseline">
-            <span className="font-bold w-32 shrink-0">{mergedLabels.awards}</span>
-            <TagList items={awards} />
+            <span className="w-32 shrink-0 font-bold">{mergedLabels.softSkills}</span>
+            <TagList items={softSkills} />
           </div>
         )}
       </div>

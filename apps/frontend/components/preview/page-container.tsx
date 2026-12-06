@@ -1,14 +1,12 @@
 'use client';
 
 import React from 'react';
-import { type PageSize, type MarginSettings, type BackgroundTheme } from '@/lib/types/template-settings';
+import { type PageSize, type MarginSettings } from '@/lib/types/template-settings';
 import { PAGE_DIMENSIONS, mmToPx } from '@/lib/constants/page-dimensions';
-import { ResumeBackdrop } from '@/components/resume/resume-backdrop';
 import { useTranslations } from '@/lib/i18n';
 
 interface PageContainerProps {
   pageSize: PageSize;
-  backgroundTheme?: BackgroundTheme | null;
   margins: MarginSettings;
   pageNumber: number;
   totalPages: number;
@@ -27,7 +25,6 @@ interface PageContainerProps {
  */
 export function PageContainer({
   pageSize,
-  backgroundTheme,
   margins,
   pageNumber,
   totalPages,
@@ -68,7 +65,6 @@ export function PageContainer({
           marginBottom: `${pageHeightPx * scale - pageHeightPx + 16}px`,
         }}
       >
-        <ResumeBackdrop theme={backgroundTheme} />
         {/* Margin guides overlay */}
         {showMarginGuides && (
           <div

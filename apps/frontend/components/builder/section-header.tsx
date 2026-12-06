@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
-  CaretUp,
-  CaretDown,
+  ArrowUp,
+  ArrowDown,
   Trash,
   Eye,
   EyeSlash,
@@ -17,6 +17,7 @@ import {
 } from '@phosphor-icons/react';
 import type { SectionMeta } from '@/components/dashboard/resume-component';
 import { useTranslations } from '@/lib/i18n';
+import { SectionCollapseToggle } from './section-collapse-toggle';
 
 interface SectionHeaderProps {
   section: SectionMeta;
@@ -60,6 +61,8 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [editedName, setEditedName] = useState(section.displayName);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const contentId = React.useId();
 
   const handleStartEdit = () => {
     setEditedName(section.displayName);
@@ -99,6 +102,34 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
       <div className="flex flex-wrap justify-between items-center gap-y-2 border-b border-line pb-2 mb-4">
         {/* Section Name (editable) */}
         <div className="flex items-center gap-2">
+          {!isPersonalInfo && (
+            <div className="flex items-center gap-1">
+              <span title={t('builder.sectionHeader.moveUp')}>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-steel hover:text-ink-soft disabled:opacity-30"
+                  onClick={onMoveUp}
+                  disabled={isFirst}
+                  aria-label={t('builder.sectionHeader.moveUp')}
+                >
+                  <ArrowUp aria-hidden="true" />
+                </Button>
+              </span>
+              <span title={t('builder.sectionHeader.moveDown')}>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-steel hover:text-ink-soft disabled:opacity-30"
+                  onClick={onMoveDown}
+                  disabled={isLast}
+                  aria-label={t('builder.sectionHeader.moveDown')}
+                >
+                  <ArrowDown aria-hidden="true" />
+                </Button>
+              </span>
+            </div>
+          )}
           {isEditing ? (
             <div className="flex items-center gap-3">
               <Input
@@ -185,39 +216,6 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
             </Button>
           )}
 
-          {/* Move Up. A disabled button gets no pointer events, so the tooltip
-              lives on a wrapping span. */}
-          {!isPersonalInfo && (
-            <span title={t('builder.sectionHeader.moveUp')}>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-steel hover:text-ink-soft disabled:opacity-30"
-                onClick={onMoveUp}
-                disabled={isFirst}
-                aria-label={t('builder.sectionHeader.moveUp')}
-              >
-                <CaretUp aria-hidden="true" />
-              </Button>
-            </span>
-          )}
-
-          {/* Move Down */}
-          {!isPersonalInfo && (
-            <span title={t('builder.sectionHeader.moveDown')}>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-steel hover:text-ink-soft disabled:opacity-30"
-                onClick={onMoveDown}
-                disabled={isLast}
-                aria-label={t('builder.sectionHeader.moveDown')}
-              >
-                <CaretDown aria-hidden="true" />
-              </Button>
-            </span>
-          )}
-
           {/* Duplicate (custom sections only) */}
           {onDuplicate && (
             <Button
@@ -246,11 +244,18 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
               <Trash aria-hidden="true" />
             </Button>
           )}
+          <SectionCollapseToggle
+            isCollapsed={isCollapsed}
+            onToggle={() => setIsCollapsed((collapsed) => !collapsed)}
+            controlsId={contentId}
+          />
         </div>
       </div>
 
       {/* Section Content */}
-      {children}
+      <div id={contentId} hidden={isCollapsed}>
+        {children}
+      </div>
 
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog

@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
+  Camera,
   CopySimple,
   FilePlus,
   Gear,
@@ -13,6 +14,7 @@ import {
   ListNumbers,
   PencilSimpleLine,
   UserCircle,
+  X,
 } from '@phosphor-icons/react';
 import { CommunityLinks } from '@/components/common/community-links';
 import { CvkaWordmark } from '@/components/common/cvka-wordmark';
@@ -26,6 +28,28 @@ import type { TemplateSettings } from '@/lib/types/template-settings';
 import { cn } from '@/lib/utils';
 
 type MasterResumeOption = { resumeId: string; title: string };
+
+const LOCAL_PROFILE_PHOTO_KEY = 'cvka.profilePhoto';
+
+async function prepareProfilePhoto(file: File): Promise<string> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10_000_000) {
+    throw new Error('Unsupported profile photo');
+  }
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1, 256 / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Could not process profile photo');
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  const dataUrl = canvas.toDataURL('image/webp', 0.84);
+  if (!dataUrl.startsWith('data:image/webp;base64,')) {
+    throw new Error('WebP is not supported by this browser');
+  }
+  return dataUrl;
+}
 
 type SwissGridProps = {
   /** Page-level alerts, shown above the dashboard content. */
@@ -70,21 +94,77 @@ export const SwissGrid = ({
   const { t } = useTranslations();
   const router = useRouter();
   const [accountEmail, setAccountEmail] = useState('');
+  const [accountPhoto, setAccountPhoto] = useState('');
+  const [customAccountPhoto, setCustomAccountPhoto] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
     void apiFetch('/auth/me', { cache: 'no-store' }, 15_000)
       .then(async (response) => {
         if (response.ok && active) {
-          const account = (await response.json()) as { email?: string };
+          const account = (await response.json()) as {
+            email?: string;
+            profile_picture_url?: string;
+            profile_photo_data_url?: string;
+          };
           setAccountEmail(account.email ?? '');
+          const customPhoto = account.profile_photo_data_url ?? '';
+          setAccountPhoto(customPhoto || account.profile_picture_url || '');
+          setCustomAccountPhoto(Boolean(customPhoto));
+          if (customPhoto) localStorage.setItem(LOCAL_PROFILE_PHOTO_KEY, customPhoto);
+          else localStorage.removeItem(LOCAL_PROFILE_PHOTO_KEY);
+        } else if (active) {
+          setAccountPhoto(localStorage.getItem(LOCAL_PROFILE_PHOTO_KEY) ?? '');
+          setCustomAccountPhoto(Boolean(localStorage.getItem(LOCAL_PROFILE_PHOTO_KEY)));
         }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) {
+          setAccountPhoto(localStorage.getItem(LOCAL_PROFILE_PHOTO_KEY) ?? '');
+          setCustomAccountPhoto(Boolean(localStorage.getItem(LOCAL_PROFILE_PHOTO_KEY)));
+        }
+      });
     return () => {
       active = false;
     };
   }, []);
+
+  const updateProfilePhoto = async (file?: File) => {
+    if (!file) return;
+    try {
+      const photoDataUrl = await prepareProfilePhoto(file);
+      setAccountPhoto(photoDataUrl);
+      setCustomAccountPhoto(true);
+      localStorage.setItem(LOCAL_PROFILE_PHOTO_KEY, photoDataUrl);
+      const response = await apiFetch('/auth/me/photo', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photo_data_url: photoDataUrl }),
+      });
+      if (response.ok) localStorage.removeItem(LOCAL_PROFILE_PHOTO_KEY);
+    } catch (error) {
+      console.error('Could not save profile photo:', error);
+    } finally {
+      if (photoInputRef.current) photoInputRef.current.value = '';
+    }
+  };
+
+  const removeProfilePhoto = async () => {
+    setCustomAccountPhoto(false);
+    localStorage.removeItem(LOCAL_PROFILE_PHOTO_KEY);
+    try {
+      const response = await apiFetch('/auth/me/photo', { method: 'DELETE' }, 15_000);
+      if (response.ok) {
+        const account = (await response.json()) as { profile_picture_url?: string };
+        setAccountPhoto(account.profile_picture_url ?? '');
+      } else {
+        setAccountPhoto('');
+      }
+    } catch {
+      setAccountPhoto('');
+    }
+  };
 
   const signOut = async () => {
     await apiFetch('/auth/logout', { method: 'POST' }, 15_000);
@@ -108,7 +188,49 @@ export const SwissGrid = ({
 
         <div className="relative flex items-center gap-3 border-b border-line p-4 md:flex-col md:py-8 md:text-center">
           <div className="relative shrink-0">
-            <UserCircle aria-hidden="true" className="size-12 text-primary md:size-16" />
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              onChange={(event) => void updateProfilePhoto(event.target.files?.[0])}
+              aria-label={t('dashboard.profilePhoto.upload')}
+            />
+            <button
+              type="button"
+              onClick={() => photoInputRef.current?.click()}
+              className="group relative block rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              aria-label={t('dashboard.profilePhoto.upload')}
+              title={t('dashboard.profilePhoto.upload')}
+            >
+              {accountPhoto ? (
+                <Image
+                  src={accountPhoto}
+                  alt=""
+                  width={64}
+                  height={64}
+                  unoptimized
+                  referrerPolicy="no-referrer"
+                  className="size-12 rounded-full border border-line object-cover md:size-16"
+                />
+              ) : (
+                <UserCircle aria-hidden="true" className="size-12 text-primary md:size-16" />
+              )}
+              <span className="absolute bottom-0 right-0 grid size-5 place-items-center rounded-full bg-primary text-on-accent">
+                <Camera aria-hidden="true" size={12} />
+              </span>
+            </button>
+            {customAccountPhoto && (
+              <button
+                type="button"
+                onClick={() => void removeProfilePhoto()}
+                className="absolute -right-2 -top-2 grid size-5 place-items-center rounded-full border border-line bg-paper text-ink hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                aria-label={t('dashboard.profilePhoto.remove')}
+                title={t('dashboard.profilePhoto.remove')}
+              >
+                <X aria-hidden="true" size={12} />
+              </button>
+            )}
           </div>
           <div className="min-w-0 flex-1 md:flex-none">
             <p className="truncate font-serif text-base font-bold">

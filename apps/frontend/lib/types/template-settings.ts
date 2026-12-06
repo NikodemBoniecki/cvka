@@ -15,25 +15,79 @@ export type TemplateType =
   | 'vivid'
   | 'vivid-single'
   | 'modern-deedy'
-  | 'deedy';
+  | 'deedy'
+  | 'harvard-classic'
+  | 'ats-pure-minimal'
+  | 'warsaw-corporate-navy'
+  | 'academic-medical'
+  | 'public-europass-modern'
+  | 'scandi-warm-minimal'
+  | 'tech-data-slate'
+  | 'engineering-logistics'
+  | 'startup-product'
+  | 'executive-c-level'
+  | 'studio-editorial'
+  | 'ux-ui-dark-accent'
+  | 'beauty-fashion-pastel'
+  | 'architect-mono'
+  | 'bold-creative-split'
+  | 'junior-student-fresh'
+  | 'career-switcher'
+  | 'horeca-retail-friendly'
+  | 'fachowiec-techniczny'
+  | 'compact-1-page-express';
 
-export const BACKGROUND_THEMES = ['plain', 'grid', 'linen', 'contour', 'ink', 'sage', 'lagoon', 'lavender', 'peach', 'rose', 'palm'] as const;
+export const BACKGROUND_THEMES = [
+  'plain',
+  'grid',
+  'linen',
+  'contour',
+  'ink',
+  'sage',
+  'lagoon',
+  'lavender',
+  'peach',
+  'rose',
+  'palm',
+] as const;
 export type BackgroundTheme = (typeof BACKGROUND_THEMES)[number];
 
 export const TEMPLATE_BACKGROUNDS: Record<TemplateType, BackgroundTheme> = {
   'swiss-single': 'plain',
-  'swiss-two-column': 'grid',
-  modern: 'lagoon',
-  'modern-two-column': 'sage',
-  latex: 'linen',
-  clean: 'contour',
-  vivid: 'rose',
-  'vivid-single': 'peach',
-  'modern-deedy': 'lavender',
-  deedy: 'ink',
+  'swiss-two-column': 'plain',
+  modern: 'plain',
+  'modern-two-column': 'plain',
+  latex: 'plain',
+  clean: 'plain',
+  vivid: 'plain',
+  'vivid-single': 'plain',
+  'modern-deedy': 'plain',
+  deedy: 'plain',
+  'harvard-classic': 'plain',
+  'ats-pure-minimal': 'plain',
+  'warsaw-corporate-navy': 'plain',
+  'academic-medical': 'plain',
+  'public-europass-modern': 'plain',
+  'scandi-warm-minimal': 'plain',
+  'tech-data-slate': 'plain',
+  'engineering-logistics': 'plain',
+  'startup-product': 'plain',
+  'executive-c-level': 'plain',
+  'studio-editorial': 'plain',
+  'ux-ui-dark-accent': 'plain',
+  'beauty-fashion-pastel': 'plain',
+  'architect-mono': 'plain',
+  'bold-creative-split': 'plain',
+  'junior-student-fresh': 'plain',
+  'career-switcher': 'plain',
+  'horeca-retail-friendly': 'plain',
+  'fachowiec-techniczny': 'plain',
+  'compact-1-page-express': 'plain',
 };
 
-export function parseBackgroundTheme(value: string | null | undefined): BackgroundTheme | undefined {
+export function parseBackgroundTheme(
+  value: string | null | undefined
+): BackgroundTheme | undefined {
   return BACKGROUND_THEMES.find((theme) => theme === value);
 }
 
@@ -42,7 +96,139 @@ const TWO_COLUMN_TEMPLATES: ReadonlySet<TemplateType> = new Set([
   'modern-two-column',
   'vivid',
   'deedy',
+  'warsaw-corporate-navy',
+  'tech-data-slate',
+  'startup-product',
+  'architect-mono',
+  'junior-student-fresh',
+  'horeca-retail-friendly',
+  'public-europass-modern',
+  'scandi-warm-minimal',
+  'ux-ui-dark-accent',
+  'beauty-fashion-pastel',
+  'bold-creative-split',
+  'compact-1-page-express',
 ]);
+
+export const A4_COLLECTION_TEMPLATES: ReadonlySet<TemplateType> = new Set([
+  'harvard-classic',
+  'ats-pure-minimal',
+  'warsaw-corporate-navy',
+  'academic-medical',
+  'public-europass-modern',
+  'scandi-warm-minimal',
+  'tech-data-slate',
+  'engineering-logistics',
+  'startup-product',
+  'executive-c-level',
+  'studio-editorial',
+  'ux-ui-dark-accent',
+  'beauty-fashion-pastel',
+  'architect-mono',
+  'bold-creative-split',
+  'junior-student-fresh',
+  'career-switcher',
+  'horeca-retail-friendly',
+  'fachowiec-techniczny',
+  'compact-1-page-express',
+]);
+
+const LEGACY_TEMPLATE_MIGRATIONS: Partial<Record<TemplateType, TemplateType>> = {
+  'swiss-single': 'harvard-classic',
+  'swiss-two-column': 'warsaw-corporate-navy',
+  modern: 'startup-product',
+  'modern-two-column': 'startup-product',
+  latex: 'harvard-classic',
+  clean: 'ats-pure-minimal',
+  vivid: 'bold-creative-split',
+  'vivid-single': 'studio-editorial',
+  'modern-deedy': 'compact-1-page-express',
+  deedy: 'compact-1-page-express',
+};
+
+export function normalizeTemplateType(value: unknown): TemplateType {
+  if (typeof value !== 'string') return 'harvard-classic';
+  if (A4_COLLECTION_TEMPLATES.has(value as TemplateType)) return value as TemplateType;
+  return LEGACY_TEMPLATE_MIGRATIONS[value as TemplateType] ?? 'harvard-classic';
+}
+
+export const TEMPLATE_PHOTO_DEFAULTS: Partial<Record<TemplateType, ResumePhotoSize>> = {
+  'warsaw-corporate-navy': 'large',
+  'public-europass-modern': 'portrait',
+  'scandi-warm-minimal': 'large',
+  'tech-data-slate': 'medium',
+  'engineering-logistics': 'medium',
+  'startup-product': 'large',
+  'executive-c-level': 'portrait',
+  'studio-editorial': 'portrait',
+  'ux-ui-dark-accent': 'large',
+  'beauty-fashion-pastel': 'portrait',
+  'architect-mono': 'large',
+  'bold-creative-split': 'portrait',
+  'junior-student-fresh': 'large',
+  'career-switcher': 'medium',
+  'horeca-retail-friendly': 'large',
+  'fachowiec-techniczny': 'portrait',
+  'compact-1-page-express': 'compact',
+};
+
+export const TEMPLATE_PHOTO_POSITIONS: Record<TemplateType, ResumePhotoPosition> = {
+  'swiss-single': 'right',
+  'swiss-two-column': 'right',
+  modern: 'right',
+  'modern-two-column': 'right',
+  latex: 'right',
+  clean: 'right',
+  vivid: 'right',
+  'vivid-single': 'right',
+  'modern-deedy': 'right',
+  deedy: 'right',
+  'harvard-classic': 'right',
+  'ats-pure-minimal': 'right',
+  'warsaw-corporate-navy': 'left',
+  'academic-medical': 'right',
+  'public-europass-modern': 'left',
+  'scandi-warm-minimal': 'left',
+  'tech-data-slate': 'left',
+  'engineering-logistics': 'right',
+  'startup-product': 'left',
+  'executive-c-level': 'right',
+  'studio-editorial': 'right',
+  'ux-ui-dark-accent': 'left',
+  'beauty-fashion-pastel': 'right',
+  'architect-mono': 'right',
+  'bold-creative-split': 'left',
+  'junior-student-fresh': 'left',
+  'career-switcher': 'right',
+  'horeca-retail-friendly': 'left',
+  'fachowiec-techniczny': 'right',
+  'compact-1-page-express': 'left',
+};
+
+export const TEMPLATE_PHOTO_SIDEBAR_DESIGNS: ReadonlySet<TemplateType> = new Set([
+  'warsaw-corporate-navy',
+  'public-europass-modern',
+  'scandi-warm-minimal',
+  'startup-product',
+  'ux-ui-dark-accent',
+  'beauty-fashion-pastel',
+]);
+
+export const TEMPLATE_DEFAULT_HIDE_PHOTO: ReadonlySet<TemplateType> = new Set(['ats-pure-minimal']);
+
+export const TEMPLATE_THEMES = ['default', 'navy', 'sage', 'charcoal', 'blue', 'ochre'] as const;
+export type TemplateTheme = (typeof TEMPLATE_THEMES)[number];
+
+export const TEMPLATE_THEME_COLORS: Record<
+  Exclude<TemplateTheme, 'default'>,
+  { accent: string; panel: string; sidebar: string }
+> = {
+  navy: { accent: '#1B2A4A', panel: '#EBF2F7', sidebar: '#1B2A4A' },
+  sage: { accent: '#1E4D3B', panel: '#E8F0EC', sidebar: '#1E4D3B' },
+  charcoal: { accent: '#212529', panel: '#F3F4F6', sidebar: '#212529' },
+  blue: { accent: '#1D4ED8', panel: '#E0F2FE', sidebar: '#1E40AF' },
+  ochre: { accent: '#D97706', panel: '#FEF3C7', sidebar: '#B45309' },
+};
 
 /** Two-column layouts can be read out of order by ATS parsers. */
 export function isTwoColumnTemplate(template: TemplateType): boolean {
@@ -58,19 +244,20 @@ export type SpacingLevel = 1 | 2 | 3 | 4 | 5;
 export type HeaderFontFamily = 'serif' | 'sans-serif' | 'mono';
 export type BodyFontFamily = 'serif' | 'sans-serif' | 'mono';
 export type ResumePhotoPosition = 'left' | 'right';
-export type ResumePhotoSize = 'small' | 'medium' | 'large';
+export type ResumePhotoSize = 'compact' | 'small' | 'medium' | 'large' | 'portrait';
 export type ResumeGdprConsent = 'none' | 'current' | 'current_future';
 
 /** CV photo output dimensions at 96 DPI: 4×4, 5×5.5 and 6×7 cm. */
 export const RESUME_PHOTO_DIMENSIONS: Record<ResumePhotoSize, { width: number; height: number }> = {
-  small: { width: 151, height: 151 },
-  medium: { width: 189, height: 208 },
-  large: { width: 227, height: 265 },
+  compact: { width: 98, height: 98 },
+  small: { width: 106, height: 106 },
+  medium: { width: 121, height: 121 },
+  large: { width: 132, height: 132 },
+  portrait: { width: 144, height: 167 },
 };
 
 export interface ResumePhotoSettings {
   dataUrl: string;
-  position: ResumePhotoPosition;
   size: ResumePhotoSize;
   zoom: number;
   cropX: number;
@@ -78,10 +265,21 @@ export interface ResumePhotoSettings {
 }
 
 export interface MarginSettings {
-  top: number; // 5-25mm
+  top: number; // UI range: 10-22mm
   bottom: number;
   left: number;
   right: number;
+}
+
+export function normalizeMarginSettings(margins?: Partial<MarginSettings>): MarginSettings {
+  const clamp = (value: number | undefined, fallback: number) =>
+    Math.max(10, Math.min(22, value ?? fallback));
+  return {
+    top: clamp(margins?.top, 15),
+    bottom: clamp(margins?.bottom, 15),
+    left: clamp(margins?.left, 15),
+    right: clamp(margins?.right, 15),
+  };
 }
 
 export interface SpacingSettings {
@@ -99,6 +297,7 @@ export interface FontSizeSettings {
 
 export interface TemplateSettings {
   template: TemplateType;
+  theme?: TemplateTheme;
   pageSize: PageSize;
   margins: MarginSettings;
   spacing: SpacingSettings;
@@ -106,10 +305,9 @@ export interface TemplateSettings {
   compactMode: boolean; // Apply tighter spacing across the board
   showContactIcons: boolean; // Show icons next to contact info
   accentColor: AccentColor;
-  customAccentColor?: string | null;
-  customTextColor?: string | null;
   backgroundTheme?: BackgroundTheme | null;
   photo?: ResumePhotoSettings | null;
+  hidePhoto?: boolean;
   gdprConsent?: ResumeGdprConsent;
   // On saved settings: which builder session saved them, and its save number.
   session?: string | null;
@@ -120,15 +318,23 @@ export interface TemplateSettings {
  * Default template settings
  */
 export const DEFAULT_TEMPLATE_SETTINGS: TemplateSettings = {
-  template: 'swiss-single',
+  template: 'harvard-classic',
+  theme: 'default',
   pageSize: 'A4',
-  margins: { top: 10, bottom: 10, left: 10, right: 10 },
-  spacing: { section: 3, item: 2, lineHeight: 3 },
-  fontSize: { base: 3, headerScale: 3, headerFont: 'serif', bodyFont: 'sans-serif' },
+  margins: { top: 15, bottom: 15, left: 15, right: 15 },
+  spacing: { section: 3, item: 3, lineHeight: 3 },
+  fontSize: {
+    base: 3,
+    headerScale: 3,
+    headerFont: 'serif',
+    bodyFont: 'sans-serif',
+  },
   compactMode: false,
   showContactIcons: false,
   accentColor: 'orange',
+  backgroundTheme: 'plain',
   photo: null,
+  hidePhoto: false,
   gdprConsent: 'current',
 };
 
@@ -152,11 +358,11 @@ export const SECTION_SPACING_MAP: Record<SpacingLevel, string> = {
 };
 
 export const ITEM_SPACING_MAP: Record<SpacingLevel, string> = {
-  1: '0.125rem', // 2px
-  2: '0.25rem', // 4px - default
-  3: '0.5rem', // 8px
-  4: '0.75rem', // 12px
-  5: '1rem', // 16px
+  1: '0.25rem', // 4px
+  2: '0.5rem', // 8px
+  3: '0.8125rem', // 13px - default
+  4: '1rem', // 16px
+  5: '1.25rem', // 20px
 };
 
 export const LINE_HEIGHT_MAP: Record<SpacingLevel, number> = {
@@ -168,11 +374,11 @@ export const LINE_HEIGHT_MAP: Record<SpacingLevel, number> = {
 };
 
 export const FONT_SIZE_MAP: Record<SpacingLevel, string> = {
-  1: '11px',
-  2: '12px',
-  3: '14px', // default
-  4: '15px',
-  5: '16px',
+  1: '12px', // 9pt
+  2: '12.667px', // 9.5pt
+  3: '13.333px', // 10pt - default
+  4: '14px', // 10.5pt
+  5: '14.667px', // 11pt
 };
 
 export const HEADER_SCALE_MAP: Record<SpacingLevel, number> = {
@@ -273,16 +479,6 @@ export function settingsToCssVars(
 
   // Get accent colors for Modern template
   const accentColors = ACCENT_COLOR_MAP[s.accentColor];
-  const customAccent = normalizeThemeColor(s.customAccentColor);
-  const customText = normalizeThemeColor(s.customTextColor);
-
-  // Modern Deedy's signature face is Lato: its "sans-serif" choice resolves to the
-  // self-hosted --font-lato (app/layout.tsx), with the regular sans stack as fallback.
-  const withTemplateFace = (map: Record<HeaderFontFamily, string>) =>
-    s.template === 'modern-deedy'
-      ? { ...map, 'sans-serif': `var(--font-lato), ${map['sans-serif']}` }
-      : map;
-
   return {
     '--section-gap': s.compactMode
       ? `calc(${SECTION_SPACING_MAP[s.spacing.section]} * ${compact})`
@@ -297,31 +493,16 @@ export function settingsToCssVars(
     '--font-size-base': FONT_SIZE_MAP[s.fontSize.base],
     '--header-scale': HEADER_SCALE_MAP[s.fontSize.headerScale],
     '--section-header-scale': SECTION_HEADER_SCALE_MAP[s.fontSize.headerScale],
-    '--header-font': withTemplateFace(buildHeaderFontMap(locale))[s.fontSize.headerFont],
-    '--body-font': withTemplateFace(buildBodyFontMap(locale))[s.fontSize.bodyFont],
+    '--header-font': buildHeaderFontMap(locale)[s.fontSize.headerFont],
+    '--body-font': buildBodyFontMap(locale)[s.fontSize.bodyFont],
     '--margin-top': `${marginTop}mm`,
     '--margin-bottom': `${marginBottom}mm`,
     '--margin-left': `${marginLeft}mm`,
     '--margin-right': `${marginRight}mm`,
     // Accent colors for Modern template
-    '--resume-accent-primary': customAccent ?? accentColors.primary,
-    '--resume-accent-light': customAccent
-      ? 'color-mix(in srgb, var(--resume-accent-primary) 16%, white)'
-      : accentColors.light,
-    ...(customAccent ? { '--resume-custom-heading': customAccent } : {}),
-    ...(customText
-      ? {
-          '--resume-text-primary': customText,
-          '--resume-text-body': customText,
-          '--resume-text-secondary': customText,
-          '--resume-text-tertiary': customText,
-        }
-      : {}),
+    '--resume-accent-primary': accentColors.primary,
+    '--resume-accent-light': accentColors.light,
   } as React.CSSProperties;
-}
-
-export function normalizeThemeColor(value: string | null | undefined): string | undefined {
-  return value && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : undefined;
 }
 
 /**
@@ -331,76 +512,213 @@ export interface TemplateInfo {
   id: TemplateType;
   name: string;
   description: string;
+  category?: 'classic' | 'business' | 'creative' | 'entry';
+  atsFriendly?: boolean;
 }
 
 export const TEMPLATE_OPTIONS: TemplateInfo[] = [
   {
-    id: 'swiss-single',
-    name: 'Single Column',
-    description: 'Traditional full-width layout with maximum content density',
+    id: 'harvard-classic',
+    name: 'Harvard Classic',
+    description: 'Single-column serif CV with fine rules and strong ATS readability.',
+    category: 'classic',
+    atsFriendly: true,
   },
   {
-    id: 'swiss-two-column',
-    name: 'Two Column',
-    description: 'Experience-focused main column with sidebar for skills',
+    id: 'ats-pure-minimal',
+    name: 'ATS Pure Minimal',
+    description: 'One column, generous line spacing, no icons or visual skill meters.',
+    category: 'classic',
+    atsFriendly: true,
   },
   {
-    id: 'modern',
-    name: 'Modern',
-    description: 'Colorful accents with customizable theme colors',
+    id: 'warsaw-corporate-navy',
+    name: 'Warsaw Corporate Navy',
+    description: 'Two-column navy sidebar for contact details and a white experience area.',
+    category: 'classic',
+    atsFriendly: false,
   },
   {
-    id: 'modern-two-column',
-    name: 'Modern Two Column',
-    description: 'Two-column layout with modern colorful accents and themes',
+    id: 'academic-medical',
+    name: 'Academic & Medical',
+    description: 'Multi-page scholarly CV for publications, placements, certificates and PWZ.',
+    category: 'classic',
+    atsFriendly: true,
   },
   {
-    id: 'latex',
-    name: 'LaTeX',
-    description: 'Classic serif academic layout with ruled section headers',
+    id: 'public-europass-modern',
+    name: 'Public & Europass Modern',
+    description: 'Structured public-sector CV with clear language and qualification sections.',
+    category: 'classic',
+    atsFriendly: false,
   },
   {
-    id: 'clean',
-    name: 'Clean',
-    description: 'Minimal sans layout with large understated section headers',
+    id: 'scandi-warm-minimal',
+    name: 'Scandi Warm Minimal',
+    description: 'Soft warm two-column layout for people-focused and office roles.',
+    category: 'business',
+    atsFriendly: false,
   },
   {
-    id: 'vivid',
-    name: 'Vivid',
-    description: 'Colorful two-column layout with accent headers and arrow bullets',
+    id: 'tech-data-slate',
+    name: 'Tech & Data Slate',
+    description: 'Geometric header with readable technology and tools tags.',
+    category: 'business',
+    atsFriendly: true,
   },
   {
-    id: 'vivid-single',
-    name: 'Vivid Single Column',
-    description: 'Colorful single-column layout with accent headers and arrow bullets',
+    id: 'engineering-logistics',
+    name: 'Engineering & Logistics',
+    description: 'Technical blocks for standards, ERP systems and projects.',
+    category: 'business',
+    atsFriendly: true,
   },
   {
-    id: 'modern-deedy',
-    name: 'Modern Deedy',
-    description: 'Dense one-page layout in Lato with light grey uppercase section headings',
+    id: 'startup-product',
+    name: 'Startup & Product',
+    description: 'Sage accent layout focused on outcomes, product work and KPIs.',
+    category: 'business',
+    atsFriendly: true,
   },
   {
-    id: 'deedy',
-    name: 'Deedy',
-    description:
-      'Two-column layout with a hairline name, a narrow left column and light gray headings',
+    id: 'executive-c-level',
+    name: 'Executive C-Level',
+    description: 'Spacious executive profile with a dark masthead and leadership summary.',
+    category: 'business',
+    atsFriendly: true,
+  },
+  {
+    id: 'studio-editorial',
+    name: 'Studio Editorial',
+    description: 'Asymmetric editorial typography for communication and media portfolios.',
+    category: 'creative',
+    atsFriendly: true,
+  },
+  {
+    id: 'ux-ui-dark-accent',
+    name: 'UX/UI Dark Accent',
+    description: 'Dark sidebar with strong accent for portfolio and product design links.',
+    category: 'creative',
+    atsFriendly: false,
+  },
+  {
+    id: 'beauty-fashion-pastel',
+    name: 'Beauty & Fashion Pastel',
+    description: 'Soft pastel sidebar and understated dividers.',
+    category: 'creative',
+    atsFriendly: false,
+  },
+  {
+    id: 'architect-mono',
+    name: 'Architect & Mono',
+    description: 'Fine grid lines and restrained monochrome typography.',
+    category: 'creative',
+    atsFriendly: true,
+  },
+  {
+    id: 'bold-creative-split',
+    name: 'Bold Creative Split',
+    description: 'Expressive split composition with a strong color panel.',
+    category: 'creative',
+    atsFriendly: false,
+  },
+  {
+    id: 'junior-student-fresh',
+    name: 'Junior / Student Fresh',
+    description: 'Education, projects and volunteering lead the page.',
+    category: 'entry',
+    atsFriendly: true,
+  },
+  {
+    id: 'career-switcher',
+    name: 'Career Switcher (Functional)',
+    description: 'Competencies and courses lead before a concise work history.',
+    category: 'entry',
+    atsFriendly: true,
+  },
+  {
+    id: 'horeca-retail-friendly',
+    name: 'HoReCa & Retail Friendly',
+    description: 'Friendly layout with visible availability, languages and qualifications.',
+    category: 'entry',
+    atsFriendly: true,
+  },
+  {
+    id: 'fachowiec-techniczny',
+    name: 'Fachowiec & Techniczny',
+    description: 'Licenses and practical qualifications appear before experience.',
+    category: 'entry',
+    atsFriendly: true,
+  },
+  {
+    id: 'compact-1-page-express',
+    name: 'Compact 1-Page Express',
+    description: 'Dense A4 two-column format for quick recruitment.',
+    category: 'entry',
+    atsFriendly: false,
   },
 ];
 
 /**
- * Signature font presets for single-typeface templates.
- *
- * LaTeX and Clean bind their headers to `--header-font` and body to `--body-font`, so
- * both font controls are live. Selecting one of these templates applies its signature
- * fonts (so it matches its reference look by default); the user can then override either
- * control. Templates not listed here keep the current font settings on selection.
+ * Broad font-family defaults for the advanced controls. Each current layout also sets
+ * its own specific face through TEMPLATE_TYPEFACES; the family selectors remain useful
+ * as defaults and are carried forward when users change templates.
  */
+export const TEMPLATE_TYPEFACES: Partial<
+  Record<TemplateType, { header: string; body: string; mono?: string }>
+> = {
+  'harvard-classic': { header: 'var(--font-merriweather)', body: 'var(--font-source-sans-3)' },
+  'ats-pure-minimal': { header: 'var(--font-inter)', body: 'var(--font-inter)' },
+  'warsaw-corporate-navy': { header: 'var(--font-lato)', body: 'var(--font-open-sans)' },
+  'academic-medical': { header: 'var(--font-lora)', body: 'var(--font-work-sans)' },
+  'public-europass-modern': { header: 'var(--font-fira-sans)', body: 'var(--font-fira-sans)' },
+  'scandi-warm-minimal': { header: 'var(--font-plus-jakarta-sans)', body: 'var(--font-dm-sans)' },
+  'tech-data-slate': {
+    header: 'var(--font-ibm-plex-sans)',
+    body: 'var(--font-ibm-plex-sans)',
+    mono: 'var(--font-jetbrains-mono)',
+  },
+  'engineering-logistics': { header: 'var(--font-montserrat)', body: 'var(--font-roboto)' },
+  'startup-product': { header: 'var(--font-outfit)', body: 'var(--font-inter)' },
+  'executive-c-level': { header: 'var(--font-playfair-display)', body: 'var(--font-lato)' },
+  'studio-editorial': { header: 'var(--font-fraunces)', body: 'var(--font-plus-jakarta-sans)' },
+  'ux-ui-dark-accent': { header: 'var(--font-syne)', body: 'var(--font-inter)' },
+  'beauty-fashion-pastel': {
+    header: 'var(--font-cormorant-garamond)',
+    body: 'var(--font-montserrat)',
+  },
+  'architect-mono': { header: 'var(--font-archivo)', body: 'var(--font-ibm-plex-sans)' },
+  'bold-creative-split': { header: 'var(--font-bricolage-grotesque)', body: 'var(--font-inter)' },
+  'junior-student-fresh': { header: 'var(--font-nunito-sans)', body: 'var(--font-open-sans)' },
+  'career-switcher': { header: 'var(--font-manrope)', body: 'var(--font-inter)' },
+  'horeca-retail-friendly': { header: 'var(--font-quicksand)', body: 'var(--font-lato)' },
+  'fachowiec-techniczny': { header: 'var(--font-barlow)', body: 'var(--font-roboto)' },
+  'compact-1-page-express': { header: 'var(--font-roboto-condensed)', body: 'var(--font-inter)' },
+};
+
 export const TEMPLATE_FONT_PRESETS: Partial<
   Record<TemplateType, { headerFont: HeaderFontFamily; bodyFont: BodyFontFamily }>
 > = {
-  latex: { headerFont: 'serif', bodyFont: 'serif' },
-  clean: { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
-  'modern-deedy': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'harvard-classic': { headerFont: 'serif', bodyFont: 'sans-serif' },
+  'ats-pure-minimal': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'warsaw-corporate-navy': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'academic-medical': { headerFont: 'serif', bodyFont: 'sans-serif' },
+  'public-europass-modern': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'scandi-warm-minimal': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'tech-data-slate': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'engineering-logistics': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'startup-product': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'executive-c-level': { headerFont: 'serif', bodyFont: 'sans-serif' },
+  'studio-editorial': { headerFont: 'serif', bodyFont: 'sans-serif' },
+  'ux-ui-dark-accent': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'beauty-fashion-pastel': { headerFont: 'serif', bodyFont: 'sans-serif' },
+  'architect-mono': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'bold-creative-split': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'junior-student-fresh': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'career-switcher': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'horeca-retail-friendly': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'fachowiec-techniczny': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
+  'compact-1-page-express': { headerFont: 'sans-serif', bodyFont: 'sans-serif' },
 };
 
 /**
@@ -417,6 +735,10 @@ export function applyTemplatePreset(
   return {
     ...settings,
     template,
-    fontSize: { ...settings.fontSize, headerFont: preset.headerFont, bodyFont: preset.bodyFont },
+    fontSize: {
+      ...settings.fontSize,
+      headerFont: preset.headerFont,
+      bodyFont: preset.bodyFont,
+    },
   };
 }

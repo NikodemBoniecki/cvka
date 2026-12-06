@@ -61,7 +61,7 @@ def render_variation(
     tailored_resume_id: str, *, lang: str | None = None, api_base: str = API_BASE
 ) -> tuple[bytes, dict[str, Any]]:
     """GET the PDF for a tailored resume; return (bytes, non-blank verdict)."""
-    params: dict[str, str] = {"template": "swiss-single", "pageSize": "A4"}
+    params: dict[str, str] = {"template": "harvard-classic", "pageSize": "A4"}
     if lang:
         params["lang"] = lang
     resp = httpx.get(

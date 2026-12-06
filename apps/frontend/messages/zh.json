@@ -137,7 +137,11 @@
     "setDefault": "设为默认",
     "duplicate": "复制",
     "addMasterTrack": "添加主简历方向",
-    "masterLimitReached": "最多 {max} 份主简历"
+    "masterLimitReached": "最多 {max} 份主简历",
+    "profilePhoto": {
+      "upload": "更换头像",
+      "remove": "移除头像"
+    }
   },
   "builder": {
     "panels": {
@@ -208,22 +212,23 @@
       "certificationLinkHint": "请在不同输入框中填写证书名称和网址。简历和 PDF 中的名称可以点击。",
       "technicalSkillsHint": "像“实验室：PCR、qPCR”这样写在一行，即可将技能分组。只有 --- 的一行会另起一行。",
       "placeholders": {
-        "technicalSkills": "React\nTypeScript\nNode.js",
+        "technicalSkills": "例如：Python、Excel、叉车操作",
         "languages": "中文\n英语",
         "certifications": "AWS 解决方案架构师\nGoogle Analytics",
-        "awards": "月度最佳员工\n黑客松冠军"
+        "awards": "月度最佳员工\n黑客松冠军",
+        "softSkills": "例如：沟通、组织、协作"
       }
     },
     "customSections": {
-      "dialogTitle": "添加自定义板块",
-      "dialogDescription": "为简历创建一个自定义名称与类型的新板块。",
+      "dialogTitle": "添加部分",
+      "dialogDescription": "选择一个预设部分，或创建自定义部分。",
       "sectionNameLabel": "板块名称",
       "sectionNamePlaceholder": "例如：论文发表、志愿者经历、证书",
       "sectionTypeLabel": "板块类型",
-      "addCustomSectionButton": "添加自定义板块",
+      "addCustomSectionButton": "添加部分",
       "sectionTypes": {
         "textBlockLabel": "文本块",
-        "textBlockDescription": "单个文本区域（类似个人简介）",
+        "textBlockDescription": "单个文本输入框，例如职业简介",
         "itemListLabel": "条目列表",
         "itemListDescription": "包含多个条目的列表（类似工作经历）",
         "stringListLabel": "简单列表",
@@ -237,7 +242,31 @@
       "itemsLabel": "列表项",
       "itemsPlaceholder": "每行一个列表项",
       "unknownSectionType": "未知板块类型：{type}",
-      "unknownDefaultSection": "未知默认板块：{section}"
+      "unknownDefaultSection": "未知默认板块：{section}",
+      "catalog": {
+        "basic": "基础部分",
+        "additional": "附加部分",
+        "custom": "自定义部分",
+        "added": "已添加",
+        "addCustom": "添加部分",
+        "sections": {
+          "languages": "外语",
+          "courses": "课程与培训",
+          "certificates": "证书与执照",
+          "projects": "项目 / 作品集",
+          "achievements": "成就",
+          "internships": "实习",
+          "volunteering": "志愿服务 / 社会活动",
+          "publications": "出版物与专利",
+          "conferences": "会议与演讲",
+          "awards": "奖项与荣誉",
+          "studentActivities": "学生活动",
+          "organizations": "行业组织",
+          "references": "推荐人",
+          "interests": "兴趣爱好",
+          "availability": "其他信息 / 到岗安排"
+        }
+      }
     },
     "sectionHeader": {
       "renameSection": "重命名板块",
@@ -250,7 +279,9 @@
       "deleteSection": "删除板块",
       "duplicateSection": "复制板块",
       "deleteTitle": "删除板块",
-      "deleteDescription": "确定要删除“{name}”吗？此操作无法撤销。"
+      "deleteDescription": "确定要删除“{name}”吗？此操作无法撤销。",
+      "collapseSection": "收起部分",
+      "expandSection": "展开部分"
     },
     "previewTabs": {
       "resume": "简历",
@@ -385,7 +416,8 @@
         "organization": "组织/公司",
         "location": "地点",
         "years": "时间",
-        "descriptionPoints": "描述要点"
+        "descriptionPoints": "描述要点",
+        "link": "链接"
       },
       "actions": {
         "addPoint": "添加要点",
@@ -397,7 +429,8 @@
         "organization": "组织/公司",
         "location": "地点",
         "years": "2020年1月 - 至今",
-        "description": "描述你的贡献..."
+        "description": "描述你的贡献...",
+        "link": "https://example.com/certificate"
       },
       "noEntries": "// 暂无{label}",
       "addFirstItem": "添加第一条{label}"
@@ -407,8 +440,9 @@
         "addJob": "添加经历",
         "addFirstJob": "添加第一条经历",
         "condense": {
-          "label": "精简显示（早期职位）",
-          "description": "在“早期工作经历”下以一行显示，要点将被隐藏。"
+          "label": "精简经历",
+          "description": "简历将显示职位、公司和日期。",
+          "bulletsNotice": "描述要点会保留。"
         },
         "fields": {
           "jobTitle": "职位名称",
@@ -420,6 +454,27 @@
           "location": "远程 / 城市",
           "years": "2020年1月 - 至今",
           "description": "描述你的成果..."
+        },
+        "workMode": {
+          "label": "工作方式",
+          "placeholder": "选择工作方式",
+          "options": {
+            "onsite": "现场办公",
+            "hybrid": "混合办公",
+            "remote": "远程"
+          }
+        },
+        "employmentType": {
+          "label": "雇佣形式",
+          "placeholder": "选择雇佣形式",
+          "options": {
+            "fullTime": "全职",
+            "partTime": "兼职",
+            "internship": "实习",
+            "volunteer": "志愿者",
+            "b2b": "B2B",
+            "freelance": "自由职业"
+          }
         }
       },
       "education": {
@@ -515,8 +570,6 @@
         "rose": "玫瑰",
         "palm": "棕榈日落"
       },
-      "customAccentColor": "自定义强调色",
-      "customTextColor": "自定义文字颜色",
       "accentColor": "强调色",
       "accentColors": {
         "blue": "蓝色",
@@ -559,21 +612,18 @@
         "processing": "正在优化照片…",
         "processingFailed": "无法将照片转换为 WebP。请尝试其他图片。",
         "previewAlt": "简历照片预览",
-        "position": "照片位置",
-        "positions": {
-          "left": "左侧",
-          "center": "居中",
-          "right": "右侧"
-        },
         "size": "照片尺寸",
         "sizes": {
-          "small": "小 · 4 × 4 cm",
-          "medium": "中 · 5 × 5.5 cm",
-          "large": "大 · 6 × 7 cm"
+          "compact": "紧凑 · 26 × 26 mm",
+          "small": "小 · 28 × 28 mm",
+          "medium": "中 · 32 × 32 mm",
+          "large": "大 · 35 × 35 mm",
+          "portrait": "竖版 · 38 × 44 mm"
         },
         "crop": "Crop",
         "cropHelp": "Drag the photo to adjust the crop.",
-        "zoom": "Zoom"
+        "zoom": "Zoom",
+        "hide": "隐藏照片"
       },
       "gdpr": {
         "title": "隐私同意条款",
@@ -592,7 +642,17 @@
       "effectiveHeaderFont": "标题字体",
       "effectiveBodyFont": "正文字体",
       "compactHint": "紧凑模式会收紧间距与行高；页边距与正文字号保持不变。",
-      "resetDefaults": "恢复默认设置"
+      "resetDefaults": "恢复默认设置",
+      "advancedLayout": "调整版式（高级）",
+      "densityTitle": "版式密度",
+      "density": {
+        "compact": "紧凑",
+        "standard": "标准",
+        "spacious": "宽松"
+      },
+      "fitOnePage": "调整为一页",
+      "fitOnePageHelp": "使用更紧凑的版式，尝试将简历放入一张 A4 页面。",
+      "alreadyOnePage": "已适合一页"
     },
     "personalInfoForm": {
       "placeholders": {
@@ -603,8 +663,40 @@
         "location": "城市，国家",
         "website": "portfolio.com",
         "linkedin": "linkedin.com/in/zhangsan",
-        "github": "github.com/zhangsan"
-      }
+        "github": "github.com/zhangsan",
+        "dateOfBirth": "例如：1990.01.01"
+      },
+      "fields": {
+        "linkedin": "LinkedIn",
+        "website": "作品集 / 网站",
+        "dateOfBirth": "出生日期",
+        "github": "GitHub",
+        "gitlab": "GitLab",
+        "behance": "Behance",
+        "dribbble": "Dribbble",
+        "instagram": "Instagram",
+        "tiktok": "TikTok",
+        "youtube": "YouTube",
+        "x": "X",
+        "orcid": "ORCID",
+        "googleScholar": "Google Scholar",
+        "researchGate": "ResearchGate",
+        "whatsapp": "WhatsApp",
+        "telegram": "Telegram"
+      },
+      "groups": {
+        "professional": "IT 与职业主页",
+        "creative": "创意与社交媒体",
+        "science": "医疗与研究",
+        "contact": "其他联系方式"
+      },
+      "moreFields": "更多字段",
+      "customField": "自定义字段",
+      "customLabel": "标签",
+      "customValue": "值或链接",
+      "removeField": "移除{field}",
+      "addField": "添加字段",
+      "allAdded": "字段已全部添加"
     },
     "leftPanel": {
       "editorPanel": "编辑面板",
@@ -1318,13 +1410,30 @@
       "name": "你的姓名"
     },
     "additional": {
-      "technicalSkills": "技术技能"
+      "technicalSkills": "硬技能",
+      "softSkills": "软技能"
     },
     "additionalLabels": {
-      "technicalSkills": "技术技能：",
+      "technicalSkills": "硬技能:",
       "languages": "语言能力：",
       "certifications": "培训与证书：",
-      "awards": "荣誉奖项："
+      "awards": "荣誉奖项：",
+      "softSkills": "软技能:"
+    },
+    "experienceMetadata": {
+      "workModes": {
+        "onsite": "现场办公",
+        "hybrid": "混合办公",
+        "remote": "远程"
+      },
+      "employmentTypes": {
+        "fullTime": "全职",
+        "partTime": "兼职",
+        "internship": "实习",
+        "volunteer": "志愿者",
+        "b2b": "B2B",
+        "freelance": "自由职业"
+      }
     }
   },
   "coverLetter": {

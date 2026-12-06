@@ -54,6 +54,27 @@ export const ExperienceForm: React.FC<ExperienceFormProps> = ({ data, onChange }
     );
   };
 
+  const handleExperienceMetaChange = (
+    id: number,
+    field: 'workMode' | 'employmentType',
+    value: string
+  ) => {
+    onChange(
+      data.map((item) => {
+        if (item.id !== id) return item;
+        const next = { ...item };
+        if (!value) {
+          delete next[field];
+        } else if (field === 'workMode') {
+          next.workMode = value as Experience['workMode'];
+        } else {
+          next.employmentType = value as Experience['employmentType'];
+        }
+        return next;
+      })
+    );
+  };
+
   const handleCondensedChange = (id: number, condensed: boolean) => {
     onChange(data.map((item) => (item.id === id ? { ...item, condensed } : item)));
   };
@@ -153,6 +174,65 @@ export const ExperienceForm: React.FC<ExperienceFormProps> = ({ data, onChange }
                     placeholder={t('builder.forms.experience.placeholders.years')}
                   />
                 </div>
+                <div className="space-y-2">
+                  <Label htmlFor={`${fieldId}-${item.id}-work-mode`}>
+                    {t('builder.forms.experience.workMode.label')}
+                  </Label>
+                  <select
+                    id={`${fieldId}-${item.id}-work-mode`}
+                    value={item.workMode ?? ''}
+                    onChange={(event) =>
+                      handleExperienceMetaChange(item.id, 'workMode', event.target.value)
+                    }
+                    className="h-11 w-full rounded-lg border border-line/15 bg-panel px-4 py-2 text-sm text-ink focus-visible:border-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                  >
+                    <option value="">{t('builder.forms.experience.workMode.placeholder')}</option>
+                    <option value="onsite">
+                      {t('builder.forms.experience.workMode.options.onsite')}
+                    </option>
+                    <option value="hybrid">
+                      {t('builder.forms.experience.workMode.options.hybrid')}
+                    </option>
+                    <option value="remote">
+                      {t('builder.forms.experience.workMode.options.remote')}
+                    </option>
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor={`${fieldId}-${item.id}-employment-type`}>
+                    {t('builder.forms.experience.employmentType.label')}
+                  </Label>
+                  <select
+                    id={`${fieldId}-${item.id}-employment-type`}
+                    value={item.employmentType ?? ''}
+                    onChange={(event) =>
+                      handleExperienceMetaChange(item.id, 'employmentType', event.target.value)
+                    }
+                    className="h-11 w-full rounded-lg border border-line/15 bg-panel px-4 py-2 text-sm text-ink focus-visible:border-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                  >
+                    <option value="">
+                      {t('builder.forms.experience.employmentType.placeholder')}
+                    </option>
+                    <option value="full_time">
+                      {t('builder.forms.experience.employmentType.options.fullTime')}
+                    </option>
+                    <option value="part_time">
+                      {t('builder.forms.experience.employmentType.options.partTime')}
+                    </option>
+                    <option value="internship">
+                      {t('builder.forms.experience.employmentType.options.internship')}
+                    </option>
+                    <option value="volunteer">
+                      {t('builder.forms.experience.employmentType.options.volunteer')}
+                    </option>
+                    <option value="b2b">
+                      {t('builder.forms.experience.employmentType.options.b2b')}
+                    </option>
+                    <option value="freelance">
+                      {t('builder.forms.experience.employmentType.options.freelance')}
+                    </option>
+                  </select>
+                </div>
               </div>
 
               <ToggleSwitch
@@ -163,13 +243,19 @@ export const ExperienceForm: React.FC<ExperienceFormProps> = ({ data, onChange }
                 description={t('builder.forms.experience.condense.description')}
               />
 
-              <DescriptionPointsEditor
-                id={`experience-${item.id}-points`}
-                description={item.description}
-                descriptionStyles={item.descriptionStyles}
-                placeholder={t('builder.forms.experience.placeholders.description')}
-                onChange={(patch) => handleDescriptionPatch(item.id, patch)}
-              />
+              {item.condensed ? (
+                <p className="border-l-2 border-line pl-3 text-sm text-steel">
+                  {t('builder.forms.experience.condense.bulletsNotice')}
+                </p>
+              ) : (
+                <DescriptionPointsEditor
+                  id={`experience-${item.id}-points`}
+                  description={item.description}
+                  descriptionStyles={item.descriptionStyles}
+                  placeholder={t('builder.forms.experience.placeholders.description')}
+                  onChange={(patch) => handleDescriptionPatch(item.id, patch)}
+                />
+              )}
             </div>
           )}
         </SortableItemList>

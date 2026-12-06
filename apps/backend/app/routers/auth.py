@@ -6,12 +6,12 @@ import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Literal
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 from uuid import uuid4
 
 import httpx
 import jwt
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from jwt import PyJWK
 from sqlalchemy import delete, select
@@ -51,6 +51,21 @@ PROVIDER_CONFIG: dict[str, dict[str, str]] = {
         "scope": "openid profile email",
     },
 }
+
+
+def _profile_picture_url(value: object) -> str | None:
+    """Accept only HTTPS profile image URLs returned by the trusted OIDC provider."""
+    if not isinstance(value, str) or len(value) > 2048:
+        return None
+    parsed = urlparse(value)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+    ):
+        return None
+    return value
 
 
 def _config(provider: Provider) -> dict[str, str]:
@@ -244,6 +259,7 @@ async def _exchange_code(
                     else None
                 ),
                 "display_name": str(profile.get("name") or "").strip()[:200],
+                "picture_url": _profile_picture_url(profile.get("picture")),
             }
     except HTTPException:
         raise
@@ -278,6 +294,7 @@ async def _create_session(
                 user_id=str(uuid4()),
                 email=identity_data["email"],
                 display_name=identity_data["display_name"],
+                profile_picture_url=identity_data.get("picture_url"),
             )
             session.add(user)
             session.add(
@@ -291,6 +308,9 @@ async def _create_session(
         else:
             user.email = identity_data["email"]
             user.display_name = identity_data["display_name"] or user.display_name
+            user.profile_picture_url = (
+                identity_data.get("picture_url") or user.profile_picture_url
+            )
         session.add(
             LoginSession(
                 token_hash=_digest(session_token),
@@ -386,7 +406,51 @@ async def current_user(request: Request) -> dict[str, str]:
         "user_id": user.user_id,
         "email": user.email or "",
         "display_name": user.display_name,
+        "profile_picture_url": user.profile_picture_url or "",
+        "profile_photo_data_url": user.profile_photo_data_url or "",
     }
+
+
+@router.put("/me/photo")
+async def update_profile_photo(
+    request: Request,
+    photo_data_url: str = Body(..., embed=True, max_length=500_000),
+) -> dict[str, str]:
+    """Store a small, normalized WebP profile photo for the signed-in user."""
+    user = getattr(request.state, "user", None)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    prefix = "data:image/webp;base64,"
+    if not photo_data_url.startswith(prefix):
+        raise HTTPException(status_code=422, detail="Profile photo must be WebP")
+    try:
+        image_bytes = base64.b64decode(photo_data_url[len(prefix) :], validate=True)
+    except (ValueError, base64.binascii.Error) as error:
+        raise HTTPException(status_code=422, detail="Invalid profile photo") from error
+    if not image_bytes.startswith(b"RIFF") or image_bytes[8:12] != b"WEBP":
+        raise HTTPException(status_code=422, detail="Invalid profile photo")
+    async with db._write_session() as session:
+        stored_user = await session.get(User, user.user_id)
+        if stored_user is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        stored_user.profile_photo_data_url = photo_data_url
+        await session.commit()
+    return {"profile_photo_data_url": photo_data_url}
+
+
+@router.delete("/me/photo")
+async def delete_profile_photo(request: Request) -> dict[str, str]:
+    """Remove a custom profile photo and fall back to the provider avatar."""
+    user = getattr(request.state, "user", None)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    async with db._write_session() as session:
+        stored_user = await session.get(User, user.user_id)
+        if stored_user is None:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        stored_user.profile_photo_data_url = None
+        await session.commit()
+        return {"profile_picture_url": stored_user.profile_picture_url or ""}
 
 
 @router.post("/logout")

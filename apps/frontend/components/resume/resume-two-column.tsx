@@ -1,12 +1,20 @@
 import React from 'react';
+import Image from 'next/image';
 import { Mail, Phone, MapPin, Globe, Linkedin, Github, ExternalLink } from 'lucide-react';
-import type { ResumeData, ResumeSectionHeadings } from '@/components/dashboard/resume-component';
+import type { ResumePhotoSettings } from '@/lib/types/template-settings';
+import { RESUME_PHOTO_DIMENSIONS } from '@/lib/types/template-settings';
+import type {
+  Experience,
+  ExperienceMetadataLabels,
+  AdditionalSectionLabels,
+  ResumeData,
+  ResumeSectionHeadings,
+} from '@/components/dashboard/resume-component';
 import { getSortedSections, getSectionMeta } from '@/lib/utils/section-helpers';
 import { formatDateRange } from '@/lib/utils';
 import { groupSkills, isPlainSkillList } from '@/lib/utils/skill-groups';
 import { DynamicResumeSection } from './dynamic-resume-section';
 import { DescriptionList } from './description-list';
-import { CertificationLinkText } from './certification-link';
 import { EarlierExperience, splitCondensed } from './earlier-experience';
 import { RESUME_SECTION, RESUME_SECTION_TITLE, resumeItem } from './page-break-attrs';
 import baseStyles from './styles/_base.module.css';
@@ -16,7 +24,10 @@ interface ResumeTwoColumnProps {
   earlierExperienceLabel?: string;
   data: ResumeData;
   showContactIcons?: boolean;
+  additionalSectionLabels?: Partial<AdditionalSectionLabels>;
   sectionHeadings?: Partial<ResumeSectionHeadings>;
+  experienceMetadataLabels?: ExperienceMetadataLabels;
+  photo?: ResumePhotoSettings | null;
 }
 
 /**
@@ -33,8 +44,11 @@ interface ResumeTwoColumnProps {
 export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
   data,
   showContactIcons = false,
+  additionalSectionLabels,
   sectionHeadings,
+  experienceMetadataLabels,
   earlierExperienceLabel,
+  photo,
 }) => {
   const { personalInfo, summary, workExperience, education, personalProjects, additional } = data;
 
@@ -42,18 +56,18 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
   // builder) never render in the resume or PDF (issue #763).
   // "Label: a, b" lines and "---" breaks lay the skills out in rows (see groupSkills).
   const skillRows = groupSkills(additional?.technicalSkills ?? []);
-  const languages =
-    additional?.languages?.filter(
+  const softSkills =
+    additional?.softSkills?.filter(
       (item): item is string => typeof item === 'string' && item.trim() !== ''
     ) ?? [];
-  const certificationsTraining =
-    additional?.certificationsTraining?.filter(
-      (item): item is string => typeof item === 'string' && item.trim() !== ''
-    ) ?? [];
-  const awards =
-    additional?.awards?.filter(
-      (item): item is string => typeof item === 'string' && item.trim() !== ''
-    ) ?? [];
+  const experienceMetadataText = (experience: Experience) =>
+    [
+      experience.workMode && experienceMetadataLabels?.workModes[experience.workMode],
+      experience.employmentType &&
+        experienceMetadataLabels?.employmentTypes[experience.employmentType],
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
   // Get sorted visible sections
   const sortedSections = getSortedSections(data);
@@ -82,7 +96,7 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
   // Check if a section is visible (use allSections, not sortedSections)
   const isSectionVisible = (sectionKey: string): boolean => {
     const section = allSections.find((s) => s.key === sectionKey);
-    return section?.isVisible ?? true;
+    return section?.isVisible ?? false;
   };
 
   // Get custom sections (non-default)
@@ -96,6 +110,7 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
     Website: <Globe size={12} />,
     LinkedIn: <Linkedin size={12} />,
     GitHub: <Github size={12} />,
+    Profile: <Globe size={12} />,
   };
 
   // Helper function to render contact details
@@ -103,8 +118,25 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
     if (!value) return null;
 
     let finalHrefPrefix = hrefPrefix;
+    const looksLikeUrl = /^(https?:\/\/|\/\/|www\.)|^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(value);
     if (
-      ['Website', 'LinkedIn', 'GitHub'].includes(label) &&
+      ([
+        'Website',
+        'LinkedIn',
+        'GitHub',
+        'Profile',
+        'GitLab',
+        'Behance',
+        'Dribbble',
+        'Instagram',
+        'TikTok',
+        'YouTube',
+        'X',
+        'ORCID',
+        'Google Scholar',
+        'ResearchGate',
+      ].includes(label) ||
+        looksLikeUrl) &&
       !value.startsWith('http') &&
       !value.startsWith('//')
     ) {
@@ -114,17 +146,43 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
     const href = finalHrefPrefix + value;
     const isLink =
       finalHrefPrefix.startsWith('http') ||
+      value.startsWith('http://') ||
+      value.startsWith('https://') ||
+      value.startsWith('//') ||
       finalHrefPrefix.startsWith('mailto:') ||
       finalHrefPrefix.startsWith('tel:');
 
     let displayText = value;
-    if (isLink && (label === 'LinkedIn' || label === 'GitHub' || label === 'Website')) {
+    if (isLink && label !== 'Data urodzenia') {
       displayText = value.replace(/^https?:\/\//, '').replace(/^www\./, '');
     }
+    const knownLabels = [
+      'Email',
+      'Phone',
+      'Location',
+      'Website',
+      'LinkedIn',
+      'GitHub',
+      'GitLab',
+      'Behance',
+      'Dribbble',
+      'Instagram',
+      'TikTok',
+      'YouTube',
+      'X',
+      'ORCID',
+      'Google Scholar',
+      'ResearchGate',
+      'WhatsApp',
+      'Telegram',
+    ];
+    const showLabel =
+      label === 'Data urodzenia' || label === 'Profile' || !knownLabels.includes(label);
 
     return (
       <span className="inline-flex items-center gap-1">
         {showContactIcons && contactIcons[label]}
+        {showLabel && <span>{label}: </span>}
         {isLink ? (
           <a
             href={href}
@@ -201,6 +259,34 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
                 {renderContactDetail('GitHub', personalInfo.github)}
               </>
             )}
+            {[
+              ['Data urodzenia', personalInfo.dateOfBirth],
+              ['GitLab', personalInfo.gitlab],
+              ['Behance', personalInfo.behance],
+              ['Dribbble', personalInfo.dribbble],
+              ['Instagram', personalInfo.instagram],
+              ['TikTok', personalInfo.tiktok],
+              ['YouTube', personalInfo.youtube],
+              ['X', personalInfo.x],
+              ['ORCID', personalInfo.orcid],
+              ['Google Scholar', personalInfo.googleScholar],
+              ['ResearchGate', personalInfo.researchGate],
+              ['WhatsApp', personalInfo.whatsapp],
+              ['Telegram', personalInfo.telegram],
+              ...(personalInfo.customFields ?? []).map(
+                (field) => [field.label, field.value] as [string, string]
+              ),
+            ]
+              .filter(
+                (entry): entry is [string, string] =>
+                  typeof entry[1] === 'string' && entry[1].trim() !== ''
+              )
+              .map(([label, value], index) => (
+                <React.Fragment key={`${label}-${index}`}>
+                  <span className={baseStyles['text-muted']}>,</span>
+                  {renderContactDetail(label || 'Profile', value)}
+                </React.Fragment>
+              ))}
           </div>
         </header>
       )}
@@ -249,6 +335,7 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
                       <span>
                         {exp.company}
                         {exp.location && <> • {exp.location}</>}
+                        {experienceMetadataText(exp) && <> • {experienceMetadataText(exp)}</>}
                       </span>
                     </div>
 
@@ -354,25 +441,6 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
               </div>
             )}
 
-          {/* Certifications/Training - Main column */}
-          {isSectionVisible('additional') && certificationsTraining.length > 0 && (
-            <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
-              <h3 {...RESUME_SECTION_TITLE} className={baseStyles['resume-section-title']}>
-                {headingFallbacks.certifications}
-              </h3>
-              <ul className={`ml-4 ${baseStyles['resume-list']} ${baseStyles['resume-text-xs']}`}>
-                {certificationsTraining.map((cert, index) => (
-                  <li key={index} className="flex">
-                    <span className="mr-1.5 flex-shrink-0">•&nbsp;</span>
-                    <span>
-                      <CertificationLinkText value={cert} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
           {/* Custom Sections - Main column */}
           {customSections.map((section) => (
             <DynamicResumeSection key={section.id} sectionMeta={section} resumeData={data} />
@@ -381,6 +449,30 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
 
         {/* Sidebar Column - Right */}
         <div className={styles.sidebarColumn}>
+          {photo?.dataUrl && (
+            <div
+              data-resume-photo
+              className="mx-auto mb-2 overflow-hidden"
+              style={{
+                width: RESUME_PHOTO_DIMENSIONS[photo.size].width,
+                maxWidth: '100%',
+                aspectRatio: `${RESUME_PHOTO_DIMENSIONS[photo.size].width} / ${RESUME_PHOTO_DIMENSIONS[photo.size].height}`,
+              }}
+            >
+              <Image
+                src={photo.dataUrl}
+                alt={data.personalInfo?.name || 'Zdjęcie'}
+                width={RESUME_PHOTO_DIMENSIONS[photo.size].width}
+                height={RESUME_PHOTO_DIMENSIONS[photo.size].height}
+                unoptimized
+                draggable={false}
+                className="size-full object-cover"
+                style={{
+                  transform: `scale(${photo.zoom ?? 1}) translate(${-(photo.cropX ?? 0)}%, ${-(photo.cropY ?? 0)}%)`,
+                }}
+              />
+            </div>
+          )}
           {/* Education Section */}
           {isSectionVisible('education') && education && education.length > 0 && (
             <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
@@ -416,7 +508,7 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
           )}
 
           {/* Skills Section */}
-          {isSectionVisible('additional') && skillRows.length > 0 && (
+          {isSectionVisible('additional') && (skillRows.length > 0 || softSkills.length > 0) && (
             <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
               <h3 {...RESUME_SECTION_TITLE} className={baseStyles['resume-section-title-sm']}>
                 {headingFallbacks.skills}
@@ -449,32 +541,20 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
                   ))}
                 </div>
               )}
-            </div>
-          )}
-
-          {/* Languages Section */}
-          {isSectionVisible('additional') && languages.length > 0 && (
-            <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
-              <h3 {...RESUME_SECTION_TITLE} className={baseStyles['resume-section-title-sm']}>
-                {headingFallbacks.languages}
-              </h3>
-              <p className={baseStyles['resume-text-xs']}>{languages.join(' • ')}</p>
-            </div>
-          )}
-
-          {/* Awards Section */}
-          {isSectionVisible('additional') && awards.length > 0 && (
-            <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
-              <h3 {...RESUME_SECTION_TITLE} className={baseStyles['resume-section-title-sm']}>
-                {headingFallbacks.awards}
-              </h3>
-              <ul className={baseStyles['resume-list']}>
-                {awards.map((award, index) => (
-                  <li key={index} className={baseStyles['resume-text-xs']}>
-                    {award}
-                  </li>
-                ))}
-              </ul>
+              {softSkills.length > 0 && (
+                <div className="mt-2">
+                  <p className={`${baseStyles['resume-text-xs']} mb-0.5 font-bold`}>
+                    {additionalSectionLabels?.softSkills ?? 'Soft skills'}
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {softSkills.map((skill, index) => (
+                      <span key={index} className={baseStyles['resume-skill-pill']}>
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

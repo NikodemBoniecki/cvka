@@ -137,7 +137,11 @@
     "setDefault": "Définir par défaut",
     "duplicate": "Dupliquer",
     "addMasterTrack": "Ajouter un parcours principal",
-    "masterLimitReached": "Jusqu'à {max} CV principaux"
+    "masterLimitReached": "Jusqu'à {max} CV principaux",
+    "profilePhoto": {
+      "upload": "Modifier la photo de profil",
+      "remove": "Supprimer la photo de profil"
+    }
   },
   "builder": {
     "panels": {
@@ -208,22 +212,23 @@
       "certificationLinkHint": "Saisissez le nom du certificat et son URL dans les champs séparés. Le nom sera cliquable dans le CV et le PDF.",
       "technicalSkillsHint": "Regroupez des compétences sur une ligne, comme « Laboratoire : PCR, qPCR ». Une ligne avec seulement --- commence une nouvelle rangée.",
       "placeholders": {
-        "technicalSkills": "React\nTypeScript\nNode.js",
+        "technicalSkills": "ex. Python, Excel, conduite de chariot élévateur",
         "languages": "Français\nAnglais",
         "certifications": "AWS Solution Architect\nGoogle Analytics",
-        "awards": "Employé du mois\nVainqueur de hackathon"
+        "awards": "Employé du mois\nVainqueur de hackathon",
+        "softSkills": "ex. communication, organisation, coopération"
       }
     },
     "customSections": {
-      "dialogTitle": "Ajouter une section personnalisée",
-      "dialogDescription": "Créez une nouvelle section pour votre CV avec un nom et un type personnalisés.",
+      "dialogTitle": "Ajouter une section",
+      "dialogDescription": "Choisissez une section prête à l’emploi ou créez la vôtre.",
       "sectionNameLabel": "Nom de la section",
       "sectionNamePlaceholder": "ex. Publications, Bénévolat, Certifications",
       "sectionTypeLabel": "Type de section",
-      "addCustomSectionButton": "Ajouter une section personnalisée",
+      "addCustomSectionButton": "Ajouter une section",
       "sectionTypes": {
         "textBlockLabel": "Bloc de texte",
-        "textBlockDescription": "Zone de texte unique (comme Résumé)",
+        "textBlockDescription": "Un champ de texte, comme le profil professionnel",
         "itemListLabel": "Liste d'entrées",
         "itemListDescription": "Plusieurs entrées avec détails (comme Expérience)",
         "stringListLabel": "Liste de compétences",
@@ -237,7 +242,31 @@
       "itemsLabel": "Éléments",
       "itemsPlaceholder": "Saisissez les éléments, un par ligne",
       "unknownSectionType": "Type de section inconnu : {type}",
-      "unknownDefaultSection": "Section par défaut inconnue : {section}"
+      "unknownDefaultSection": "Section par défaut inconnue : {section}",
+      "catalog": {
+        "basic": "Sections de base",
+        "additional": "Sections complémentaires",
+        "custom": "Section personnalisée",
+        "added": "Ajoutée",
+        "addCustom": "Ajouter une section",
+        "sections": {
+          "languages": "Langues",
+          "courses": "Formations",
+          "certificates": "Certificats et habilitations",
+          "projects": "Projets / portfolio",
+          "achievements": "Réalisations",
+          "internships": "Stages",
+          "volunteering": "Bénévolat / engagement associatif",
+          "publications": "Publications et brevets",
+          "conferences": "Conférences et prises de parole",
+          "awards": "Prix et distinctions",
+          "studentActivities": "Activités étudiantes",
+          "organizations": "Organisations professionnelles",
+          "references": "Références",
+          "interests": "Centres d’intérêt",
+          "availability": "Informations complémentaires / disponibilité"
+        }
+      }
     },
     "sectionHeader": {
       "renameSection": "Renommer la section",
@@ -250,7 +279,9 @@
       "deleteSection": "Supprimer la section",
       "duplicateSection": "Dupliquer la section",
       "deleteTitle": "Supprimer la section",
-      "deleteDescription": "Êtes-vous sûr de vouloir supprimer \"{name}\" ? Cette action est irréversible."
+      "deleteDescription": "Êtes-vous sûr de vouloir supprimer \"{name}\" ? Cette action est irréversible.",
+      "collapseSection": "Réduire la section",
+      "expandSection": "Développer la section"
     },
     "previewTabs": {
       "resume": "CV",
@@ -385,7 +416,8 @@
         "organization": "Organisation",
         "location": "Lieu",
         "years": "Années",
-        "descriptionPoints": "Points de description"
+        "descriptionPoints": "Points de description",
+        "link": "Lien"
       },
       "actions": {
         "addPoint": "Ajouter un point",
@@ -397,7 +429,8 @@
         "organization": "Organisation",
         "location": "Lieu",
         "years": "Janv. 2020 - Présent",
-        "description": "Décrivez votre contribution..."
+        "description": "Décrivez votre contribution...",
+        "link": "https://exemple.fr/certificat"
       },
       "noEntries": "// AUCUNE ENTRÉE {label}",
       "addFirstItem": "Ajouter le premier {label}"
@@ -407,8 +440,9 @@
         "addJob": "Ajouter un emploi",
         "addFirstJob": "Ajouter le premier emploi",
         "condense": {
-          "label": "Condenser (poste antérieur)",
-          "description": "Affiché sur une ligne sous Expérience antérieure. Les puces sont masquées."
+          "label": "Raccourcir le poste",
+          "description": "Le CV affichera le poste, l’entreprise et les dates.",
+          "bulletsNotice": "Les puces de description sont conservées."
         },
         "fields": {
           "jobTitle": "Intitulé du poste",
@@ -420,6 +454,27 @@
           "location": "Télétravail / Ville",
           "years": "Janv. 2020 - Présent",
           "description": "Décrivez votre réalisation..."
+        },
+        "workMode": {
+          "label": "Mode de travail",
+          "placeholder": "Choisir un mode de travail",
+          "options": {
+            "onsite": "Sur site",
+            "hybrid": "Hybride",
+            "remote": "À distance"
+          }
+        },
+        "employmentType": {
+          "label": "Type d’emploi",
+          "placeholder": "Choisir un type d’emploi",
+          "options": {
+            "fullTime": "Temps plein",
+            "partTime": "Temps partiel",
+            "internship": "Stage",
+            "volunteer": "Bénévolat",
+            "b2b": "B2B",
+            "freelance": "Freelance"
+          }
         }
       },
       "education": {
@@ -515,8 +570,6 @@
         "rose": "Rose",
         "palm": "Palmier au soleil couchant"
       },
-      "customAccentColor": "Accent personnalisé",
-      "customTextColor": "Couleur du texte personnalisée",
       "accentColor": "Couleur d'accentuation",
       "accentColors": {
         "blue": "Bleu",
@@ -559,21 +612,18 @@
         "processing": "Optimisation de la photo…",
         "processingFailed": "Impossible de convertir cette photo en WebP. Essayez une autre image.",
         "previewAlt": "Aperçu de la photo",
-        "position": "Position de la photo",
-        "positions": {
-          "left": "Gauche",
-          "center": "Centre",
-          "right": "Droite"
-        },
         "size": "Taille de la photo",
         "sizes": {
-          "small": "Petite · 4 × 4 cm",
-          "medium": "Moyenne · 5 × 5,5 cm",
-          "large": "Grande · 6 × 7 cm"
+          "compact": "Compact · 26 × 26 mm",
+          "small": "Petite · 28 × 28 mm",
+          "medium": "Moyenne · 32 × 32 mm",
+          "large": "Grande · 35 × 35 mm",
+          "portrait": "Portrait · 38 × 44 mm"
         },
         "crop": "Crop",
         "cropHelp": "Drag the photo to adjust the crop.",
-        "zoom": "Zoom"
+        "zoom": "Zoom",
+        "hide": "Masquer la photo"
       },
       "gdpr": {
         "title": "Clause RGPD",
@@ -592,7 +642,17 @@
       "effectiveHeaderFont": "Police des en-têtes",
       "effectiveBodyFont": "Police du corps",
       "compactHint": "Le mode compact resserre l'espacement et l'interligne. Les marges et la taille de police de base restent littérales.",
-      "resetDefaults": "Rétablir les valeurs par défaut"
+      "resetDefaults": "Rétablir les valeurs par défaut",
+      "advancedLayout": "Ajuster la mise en page (avancé)",
+      "densityTitle": "Densité de mise en page",
+      "density": {
+        "compact": "Compacte",
+        "standard": "Standard",
+        "spacious": "Aérée"
+      },
+      "fitOnePage": "Ajuster sur une page",
+      "fitOnePageHelp": "Utilisez une mise en page plus compacte pour faire tenir le CV sur une page A4.",
+      "alreadyOnePage": "Le CV tient déjà sur une page"
     },
     "personalInfoForm": {
       "placeholders": {
@@ -603,8 +663,40 @@
         "location": "Ville, Pays",
         "website": "portfolio.com",
         "linkedin": "linkedin.com/in/jean",
-        "github": "github.com/jean"
-      }
+        "github": "github.com/jean",
+        "dateOfBirth": "ex. 01.01.1990"
+      },
+      "fields": {
+        "linkedin": "LinkedIn",
+        "website": "Portfolio / Site web",
+        "dateOfBirth": "Date de naissance",
+        "github": "GitHub",
+        "gitlab": "GitLab",
+        "behance": "Behance",
+        "dribbble": "Dribbble",
+        "instagram": "Instagram",
+        "tiktok": "TikTok",
+        "youtube": "YouTube",
+        "x": "X",
+        "orcid": "ORCID",
+        "googleScholar": "Google Scholar",
+        "researchGate": "ResearchGate",
+        "whatsapp": "WhatsApp",
+        "telegram": "Telegram"
+      },
+      "groups": {
+        "professional": "Profils professionnels et IT",
+        "creative": "Création et réseaux sociaux",
+        "science": "Médecine et recherche",
+        "contact": "Contact supplémentaire"
+      },
+      "moreFields": "Plus de champs",
+      "customField": "Champ personnalisé",
+      "customLabel": "Libellé",
+      "customValue": "Valeur ou lien",
+      "removeField": "Supprimer {field}",
+      "addField": "Ajouter un champ",
+      "allAdded": "Tous les champs sont ajoutés"
     },
     "leftPanel": {
       "editorPanel": "Panneau d'édition",
@@ -1318,13 +1410,30 @@
       "name": "Votre nom"
     },
     "additional": {
-      "technicalSkills": "Compétences techniques"
+      "technicalSkills": "Compétences techniques",
+      "softSkills": "Compétences relationnelles"
     },
     "additionalLabels": {
-      "technicalSkills": "Compétences techniques :",
+      "technicalSkills": "Compétences techniques:",
       "languages": "Langues :",
       "certifications": "Certifications :",
-      "awards": "Récompenses :"
+      "awards": "Récompenses :",
+      "softSkills": "Compétences relationnelles:"
+    },
+    "experienceMetadata": {
+      "workModes": {
+        "onsite": "Sur site",
+        "hybrid": "Hybride",
+        "remote": "À distance"
+      },
+      "employmentTypes": {
+        "fullTime": "Temps plein",
+        "partTime": "Temps partiel",
+        "internship": "Stage",
+        "volunteer": "Bénévolat",
+        "b2b": "B2B",
+        "freelance": "Freelance"
+      }
     }
   },
   "coverLetter": {

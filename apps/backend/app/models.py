@@ -229,6 +229,8 @@ class User(Base):
     user_id: Mapped[str] = mapped_column(String, primary_key=True)
     email: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
     display_name: Mapped[str] = mapped_column(String, default="")
+    profile_picture_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    profile_photo_data_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
 
 

@@ -1,8 +1,32 @@
 import type { Metadata, Viewport } from 'next';
 import {
+  Archivo,
+  Barlow,
+  Bricolage_Grotesque,
+  Cormorant_Garamond,
   DM_Mono,
+  DM_Sans,
+  Fira_Sans,
+  Fraunces,
+  IBM_Plex_Sans,
+  Inter,
+  JetBrains_Mono,
   Lato,
+  Lora,
   Manrope,
+  Merriweather,
+  Montserrat,
+  Nunito_Sans,
+  Open_Sans,
+  Outfit,
+  Playfair_Display,
+  Plus_Jakarta_Sans,
+  Quicksand,
+  Roboto,
+  Roboto_Condensed,
+  Source_Sans_3,
+  Syne,
+  Work_Sans,
   Noto_Sans_JP,
   Noto_Sans_KR,
   Noto_Sans_SC,
@@ -10,6 +34,201 @@ import {
 } from 'next/font/google';
 import { THEME_COLOR } from '@/lib/theme-color';
 import './(default)/css/globals.css';
+
+const fontMerriweather = Merriweather({
+  variable: '--font-merriweather',
+  weight: ['400', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontSourceSans3 = Source_Sans_3({
+  variable: '--font-source-sans-3',
+  weight: ['400', '600', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontInter = Inter({
+  variable: '--font-inter',
+  weight: ['400', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontOpenSans = Open_Sans({
+  variable: '--font-open-sans',
+  weight: ['400', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontLora = Lora({
+  variable: '--font-lora',
+  weight: ['400', '600'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontWorkSans = Work_Sans({
+  variable: '--font-work-sans',
+  weight: ['400', '600', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontFiraSans = Fira_Sans({
+  variable: '--font-fira-sans',
+  weight: ['400', '600'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontPlusJakartaSans = Plus_Jakarta_Sans({
+  variable: '--font-plus-jakarta-sans',
+  weight: ['400', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontDmSans = DM_Sans({
+  variable: '--font-dm-sans',
+  weight: ['400', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontIbmPlexSans = IBM_Plex_Sans({
+  variable: '--font-ibm-plex-sans',
+  weight: ['400', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontJetBrainsMono = JetBrains_Mono({
+  variable: '--font-jetbrains-mono',
+  weight: ['400', '600'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontMontserrat = Montserrat({
+  variable: '--font-montserrat',
+  weight: ['400', '600'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontRoboto = Roboto({
+  variable: '--font-roboto',
+  weight: ['400', '500'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontOutfit = Outfit({
+  variable: '--font-outfit',
+  weight: ['400', '800'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontPlayfairDisplay = Playfair_Display({
+  variable: '--font-playfair-display',
+  weight: ['400', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontFraunces = Fraunces({
+  variable: '--font-fraunces',
+  weight: ['400', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontSyne = Syne({
+  variable: '--font-syne',
+  weight: ['400', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontCormorantGaramond = Cormorant_Garamond({
+  variable: '--font-cormorant-garamond',
+  weight: ['400', '600'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontArchivo = Archivo({
+  variable: '--font-archivo',
+  weight: ['400', '600'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontBricolageGrotesque = Bricolage_Grotesque({
+  variable: '--font-bricolage-grotesque',
+  weight: ['400', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontNunitoSans = Nunito_Sans({
+  variable: '--font-nunito-sans',
+  weight: ['400', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontQuicksand = Quicksand({
+  variable: '--font-quicksand',
+  weight: ['400', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontBarlow = Barlow({
+  variable: '--font-barlow',
+  weight: ['400', '600'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const fontRobotoCondensed = Roboto_Condensed({
+  variable: '--font-roboto-condensed',
+  weight: ['400', '700'],
+  subsets: ['latin', 'latin-ext'],
+  display: 'swap',
+  preload: false,
+});
+const resumeFonts = [
+  fontMerriweather,
+  fontSourceSans3,
+  fontInter,
+  fontOpenSans,
+  fontLora,
+  fontWorkSans,
+  fontFiraSans,
+  fontPlusJakartaSans,
+  fontDmSans,
+  fontIbmPlexSans,
+  fontJetBrainsMono,
+  fontMontserrat,
+  fontRoboto,
+  fontOutfit,
+  fontPlayfairDisplay,
+  fontFraunces,
+  fontSyne,
+  fontCormorantGaramond,
+  fontArchivo,
+  fontBricolageGrotesque,
+  fontNunitoSans,
+  fontQuicksand,
+  fontBarlow,
+  fontRobotoCondensed,
+];
 
 const manrope = Manrope({
   variable: '--font-terrene-manrope',
@@ -96,7 +315,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pl-PL" className="h-full" suppressHydrationWarning>
       <body
-        className={`${manrope.variable} ${dmMono.variable} ${lato.variable} ${raleway.variable} ${notoSansSC.variable} ${notoSansKR.variable} ${notoSansJP.variable} antialiased bg-canvas text-ink-soft min-h-full`}
+        className={`${manrope.variable} ${dmMono.variable} ${lato.variable} ${raleway.variable} ${notoSansSC.variable} ${notoSansKR.variable} ${notoSansJP.variable} ${resumeFonts.map((font) => font.variable).join(' ')} antialiased bg-canvas text-ink-soft min-h-full`}
       >
         {children}
       </body>

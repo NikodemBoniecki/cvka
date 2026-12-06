@@ -241,6 +241,12 @@ class SectionType(str, Enum):
 
 
 # Resume Data Models (matching frontend types in resume-component.tsx)
+class PersonalInfoCustomField(BaseModel):
+    id: str = ""
+    label: str = ""
+    value: str = ""
+
+
 class PersonalInfo(BaseModel):
     """Personal information section."""
 
@@ -252,6 +258,20 @@ class PersonalInfo(BaseModel):
     website: str | None = None
     linkedin: str | None = None
     github: str | None = None
+    dateOfBirth: str | None = None
+    gitlab: str | None = None
+    behance: str | None = None
+    dribbble: str | None = None
+    instagram: str | None = None
+    tiktok: str | None = None
+    youtube: str | None = None
+    x: str | None = None
+    orcid: str | None = None
+    googleScholar: str | None = None
+    researchGate: str | None = None
+    whatsapp: str | None = None
+    telegram: str | None = None
+    customFields: list[PersonalInfoCustomField] = Field(default_factory=list)
 
 
 class Experience(BaseModel):
@@ -262,6 +282,11 @@ class Experience(BaseModel):
     company: str = ""
     location: str | None = None
     years: str = ""
+    workMode: Literal["onsite", "hybrid", "remote"] | None = None
+    employmentType: (
+        Literal["full_time", "part_time", "internship", "volunteer", "b2b", "freelance"]
+        | None
+    ) = None
     description: list[str] = Field(default_factory=list)
     descriptionStyles: list[Literal["bullet", "plain"]] = Field(default_factory=list)
     # Renders as one "Title, Company, years" line under "Earlier experience"; the
@@ -346,6 +371,7 @@ class AdditionalInfo(BaseModel):
     """Additional information section."""
 
     technicalSkills: list[str] = Field(default_factory=list)
+    softSkills: list[str] = Field(default_factory=list)
     languages: list[str] = Field(default_factory=list)
     certificationsTraining: list[str] = Field(default_factory=list)
     awards: list[str] = Field(default_factory=list)
@@ -387,6 +413,7 @@ class CustomSectionItem(BaseModel):
 
     id: int = 0
     title: str = ""  # Primary title
+    url: str | None = None  # Optional link attached to the title
     subtitle: str | None = None  # Secondary info (company, institution, etc.)
     location: str | None = None
     years: str = ""
@@ -673,26 +700,60 @@ class JobUploadResponse(BaseModel):
 
 # Improvement Models
 ResumeTemplate = Literal[
-    "swiss-single",
-    "swiss-two-column",
-    "modern",
-    "modern-two-column",
-    "latex",
-    "clean",
-    "vivid",
-    "vivid-single",
-    "modern-deedy",
-    "deedy",
+    "harvard-classic",
+    "ats-pure-minimal",
+    "warsaw-corporate-navy",
+    "academic-medical",
+    "public-europass-modern",
+    "scandi-warm-minimal",
+    "tech-data-slate",
+    "engineering-logistics",
+    "startup-product",
+    "executive-c-level",
+    "studio-editorial",
+    "ux-ui-dark-accent",
+    "beauty-fashion-pastel",
+    "architect-mono",
+    "bold-creative-split",
+    "junior-student-fresh",
+    "career-switcher",
+    "horeca-retail-friendly",
+    "fachowiec-techniczny",
+    "compact-1-page-express",
 ]
+
+
+_LEGACY_TEMPLATE_MIGRATIONS = {
+    "swiss-single": "harvard-classic",
+    "swiss-two-column": "warsaw-corporate-navy",
+    "modern": "startup-product",
+    "modern-two-column": "startup-product",
+    "latex": "harvard-classic",
+    "clean": "ats-pure-minimal",
+    "vivid": "bold-creative-split",
+    "vivid-single": "studio-editorial",
+    "modern-deedy": "compact-1-page-express",
+    "deedy": "compact-1-page-express",
+}
+
+
+def _migrate_template_field(value: Any) -> Any:
+    if not isinstance(value, dict):
+        return value
+    migrated = dict(value)
+    template = migrated.get("template")
+    if isinstance(template, str):
+        migrated["template"] = _LEGACY_TEMPLATE_MIGRATIONS.get(template, template)
+    return migrated
 
 
 class TemplateMargins(BaseModel):
     """Page margins in mm."""
 
-    top: int = Field(10, ge=5, le=25)
-    bottom: int = Field(10, ge=5, le=25)
-    left: int = Field(10, ge=5, le=25)
-    right: int = Field(10, ge=5, le=25)
+    top: int = Field(15, ge=5, le=25)
+    bottom: int = Field(15, ge=5, le=25)
+    left: int = Field(15, ge=5, le=25)
+    right: int = Field(15, ge=5, le=25)
 
 
 class TemplateSpacing(BaseModel):
@@ -716,8 +777,7 @@ class ResumePhotoSettings(BaseModel):
     """A compressed, user-provided portrait stored with resume formatting."""
 
     dataUrl: str = Field(min_length=32, max_length=15_000_000)
-    position: Literal["left", "right"] = "right"
-    size: Literal["small", "medium", "large"] = "medium"
+    size: Literal["compact", "small", "medium", "large", "portrait"] = "medium"
     zoom: float = Field(1.0, ge=1.0, le=4.0)
     cropX: float = Field(0.0, ge=-50.0, le=50.0)
     cropY: float = Field(0.0, ge=-50.0, le=50.0)
@@ -757,7 +817,12 @@ class TemplateSettings(BaseModel):
     Mirrors TemplateSettings in apps/frontend/lib/types/template-settings.ts.
     """
 
-    template: ResumeTemplate = "swiss-single"
+    @model_validator(mode="before")
+    @classmethod
+    def migrate_legacy_template(cls, value: Any) -> Any:
+        return _migrate_template_field(value)
+
+    template: ResumeTemplate = "harvard-classic"
     pageSize: Literal["A4", "LETTER"] = "A4"
     margins: TemplateMargins = Field(default_factory=TemplateMargins)
     spacing: TemplateSpacing = Field(default_factory=TemplateSpacing)
@@ -765,10 +830,10 @@ class TemplateSettings(BaseModel):
     compactMode: bool = False
     showContactIcons: bool = False
     accentColor: Literal["blue", "green", "orange", "red"] = "blue"
-    customAccentColor: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
-    customTextColor: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
     backgroundTheme: BackgroundTheme | None = None
+    theme: Literal["default", "navy", "sage", "charcoal", "blue", "ochre"] = "default"
     photo: ResumePhotoSettings | None = None
+    hidePhoto: bool = False
     gdprConsent: Literal["none", "current", "current_future"] = "current"
     # Orders saves from one builder session (a tab): `revision` counts up per session.
     # A save older than the stored one from the same session is ignored, so that
@@ -788,12 +853,17 @@ ResumeListResponse.model_rebuild()
 class PageFitSettings(BaseModel):
     """Print settings used to measure page count (mirrors GET /resumes/{id}/pdf)."""
 
-    template: ResumeTemplate = "swiss-single"
+    @model_validator(mode="before")
+    @classmethod
+    def migrate_legacy_template(cls, value: Any) -> Any:
+        return _migrate_template_field(value)
+
+    template: ResumeTemplate = "harvard-classic"
     pageSize: Literal["A4", "LETTER"] = "A4"
-    marginTop: int = Field(10, ge=5, le=25)
-    marginBottom: int = Field(10, ge=5, le=25)
-    marginLeft: int = Field(10, ge=5, le=25)
-    marginRight: int = Field(10, ge=5, le=25)
+    marginTop: int = Field(15, ge=5, le=25)
+    marginBottom: int = Field(15, ge=5, le=25)
+    marginLeft: int = Field(15, ge=5, le=25)
+    marginRight: int = Field(15, ge=5, le=25)
     sectionSpacing: int = Field(3, ge=1, le=5)
     itemSpacing: int = Field(2, ge=1, le=5)
     lineHeight: int = Field(3, ge=1, le=5)
@@ -804,9 +874,8 @@ class PageFitSettings(BaseModel):
     compactMode: bool = False
     showContactIcons: bool = False
     accentColor: Literal["blue", "green", "orange", "red"] = "blue"
-    customAccentColor: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
-    customTextColor: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
     backgroundTheme: BackgroundTheme | None = None
+    theme: Literal["default", "navy", "sage", "charcoal", "blue", "ochre"] = "default"
     lang: str | None = Field(None, pattern=r"^[a-z]{2}(-[A-Z]{2})?$")
     # Academic CV mode: no page cap. Page fit and verification report the page count
     # but never trim to a limit or raise an over-limit warning. Not a print setting,

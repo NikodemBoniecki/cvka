@@ -866,7 +866,7 @@ async def test_confirmed_tailored_resume_inherits_the_source_formatting(
 ) -> None:
     payload = await preview_payload(isolated_db, confirmation_client, sample_resume)
     formatting = {
-        "template": "vivid-single",
+        "template": "bold-creative-split",
         "pageSize": "LETTER",
         "margins": {"top": 12, "bottom": 12, "left": 14, "right": 14},
         "spacing": {"section": 3, "item": 2, "lineHeight": 3},
@@ -894,4 +894,4 @@ async def test_confirmed_tailored_resume_inherits_the_source_formatting(
         "/api/v1/resumes", params={"resume_id": response.json()["data"]["resume_id"]}
     )
     assert fetched.json()["data"]["template_settings"] == saved.json()
-    assert saved.json()["template"] == "vivid-single"
+    assert saved.json()["template"] == "bold-creative-split"

@@ -13,6 +13,20 @@ export interface PersonalInfo {
   website?: string;
   linkedin?: string;
   github?: string;
+  dateOfBirth?: string;
+  gitlab?: string;
+  behance?: string;
+  dribbble?: string;
+  instagram?: string;
+  tiktok?: string;
+  youtube?: string;
+  x?: string;
+  orcid?: string;
+  googleScholar?: string;
+  researchGate?: string;
+  whatsapp?: string;
+  telegram?: string;
+  customFields?: Array<{ id: string; label: string; value: string }>;
 }
 
 export interface ExperienceEntry {
@@ -21,6 +35,8 @@ export interface ExperienceEntry {
   company: string;
   location?: string;
   years?: string;
+  workMode?: 'onsite' | 'hybrid' | 'remote';
+  employmentType?: 'full_time' | 'part_time' | 'internship' | 'volunteer' | 'b2b' | 'freelance';
   description: string[];
   descriptionStyles?: ('bullet' | 'plain')[];
 }
@@ -44,6 +60,7 @@ export interface ProjectEntry {
 
 export interface AdditionalInfo {
   technicalSkills: string[];
+  softSkills?: string[];
   languages: string[];
   certificationsTraining: string[];
   awards: string[];

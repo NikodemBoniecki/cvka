@@ -21,6 +21,7 @@ interface PaginatedPreviewProps {
   resumeData: ResumeData;
   settings: TemplateSettings;
   showControls?: boolean;
+  onPageCountChange?: (pageCount: number, isCalculating: boolean) => void;
 }
 
 const MIN_ZOOM = 0.4;
@@ -37,6 +38,7 @@ export function PaginatedPreview({
   resumeData,
   settings,
   showControls = true,
+  onPageCountChange,
 }: PaginatedPreviewProps) {
   const { t } = useTranslations();
   // Orders the CJK font fallback so the preview matches the generated PDF.
@@ -54,6 +56,7 @@ export function PaginatedPreview({
   const additionalSectionLabels = React.useMemo(
     () => ({
       technicalSkills: t('resume.additionalLabels.technicalSkills'),
+      softSkills: t('resume.additionalLabels.softSkills'),
       languages: t('resume.additionalLabels.languages'),
       certifications: t('resume.additionalLabels.certifications'),
       awards: t('resume.additionalLabels.awards'),
@@ -72,6 +75,21 @@ export function PaginatedPreview({
       awards: t('resume.sections.awards'),
       links: t('resume.sections.links'),
       earlierExperience: t('resume.sections.earlierExperience'),
+      experienceMetadata: {
+        workModes: {
+          onsite: t('resume.experienceMetadata.workModes.onsite'),
+          hybrid: t('resume.experienceMetadata.workModes.hybrid'),
+          remote: t('resume.experienceMetadata.workModes.remote'),
+        },
+        employmentTypes: {
+          full_time: t('resume.experienceMetadata.employmentTypes.fullTime'),
+          part_time: t('resume.experienceMetadata.employmentTypes.partTime'),
+          internship: t('resume.experienceMetadata.employmentTypes.internship'),
+          volunteer: t('resume.experienceMetadata.employmentTypes.volunteer'),
+          b2b: t('resume.experienceMetadata.employmentTypes.b2b'),
+          freelance: t('resume.experienceMetadata.employmentTypes.freelance'),
+        },
+      },
     }),
     [t]
   );
@@ -122,6 +140,10 @@ export function PaginatedPreview({
 
   // Get content area dimensions for the hidden measurement container
   const contentArea = getContentAreaPx(settings.pageSize, settings.margins);
+
+  useEffect(() => {
+    onPageCountChange?.(pages.length, isCalculating);
+  }, [isCalculating, onPageCountChange, pages.length]);
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
@@ -227,7 +249,6 @@ export function PaginatedPreview({
               )}
               <PageContainer
                 pageSize={settings.pageSize}
-                backgroundTheme={settings.backgroundTheme}
                 margins={settings.margins}
                 pageNumber={page.pageNumber}
                 totalPages={pages.length}
