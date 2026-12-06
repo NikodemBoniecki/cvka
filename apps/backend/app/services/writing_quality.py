@@ -57,7 +57,6 @@ _AI_PHRASES = sorted(
     (p for p in AI_PHRASE_BLACKLIST if re.search(r"[a-z]", p)), key=len, reverse=True
 )
 _LONG_BULLET_WORDS = 35
-_REPEATED_OPENER_LIMIT = 3
 _SUMMARY_MIN_WORDS = 25
 _SUMMARY_MAX_WORDS = 75
 
@@ -146,6 +145,30 @@ _PL_NOMINAL_OPEN_RE = re.compile(
     r"^\W*[\wąćęłńóśźż]+(?:anie|enie|owanie|acja)\b",
     re.IGNORECASE,
 )
+_EN_IRREGULAR_ACTION_OPENERS = frozenset(
+    {
+        "built",
+        "led",
+        "ran",
+        "wrote",
+        "drove",
+        "grew",
+        "took",
+        "made",
+        "won",
+        "sent",
+        "set",
+        "cut",
+        "oversaw",
+        "held",
+        "kept",
+        "brought",
+        "taught",
+        "sold",
+        "spoke",
+        "found",
+    }
+)
 
 
 def _is_bullet(styles: Any, index: int) -> bool:
@@ -172,6 +195,47 @@ def iter_writing_units(data: dict[str, Any]) -> Iterator[tuple[str, str]]:
             for j, row in enumerate(rows):
                 if isinstance(row, str) and row.strip():
                     yield f"{section}[{i}].description[{j}]", row
+
+
+def prioritized_writing_units(data: dict[str, Any]) -> list[tuple[str, str]]:
+    """Order writing units by summary, recent roles, remaining roles, projects."""
+    units = dict(iter_writing_units(data))
+    ordered_paths = ["summary"] if "summary" in units else []
+    experiences = data.get("workExperience")
+    experiences = experiences if isinstance(experiences, list) else []
+
+    def recency(index: int) -> tuple[int, int, int]:
+        entry = experiences[index]
+        years = str(entry.get("years") or "") if isinstance(entry, dict) else ""
+        parsed_years = [
+            int(year) for year in re.findall(r"(?<!\d)(?:19|20)\d{2}(?!\d)", years)
+        ]
+        current = bool(
+            re.search(
+                r"\b(?:present|current|now|obecnie|aktualnie|teraz|nadal|do dziś)\b",
+                years,
+                re.IGNORECASE,
+            )
+        )
+        return (int(current), max(parsed_years, default=0), -index)
+
+    recent_indices = sorted(range(len(experiences)), key=recency, reverse=True)[:2]
+    role_paths: dict[int, list[str]] = {}
+    for index in range(len(experiences)):
+        prefix = f"workExperience[{index}].description["
+        role_paths[index] = [path for path in units if path.startswith(prefix)]
+    for row_index in range(
+        max((len(role_paths[index]) for index in recent_indices), default=0)
+    ):
+        for index in recent_indices:
+            if row_index < len(role_paths[index]):
+                ordered_paths.append(role_paths[index][row_index])
+    for index in range(len(experiences)):
+        if index not in recent_indices:
+            ordered_paths.extend(role_paths[index])
+    ordered_paths.extend(path for path in units if path.startswith("personalProjects["))
+    ordered_paths.extend(path for path in units if path not in ordered_paths)
+    return [(path, units[path]) for path in ordered_paths]
 
 
 def _ascii_fold(text: str) -> str:
@@ -264,6 +328,21 @@ def _polish_voice(text: str) -> str | None:
     return None
 
 
+def _is_action_opener(text: str, *, english: bool, polish: bool) -> bool:
+    """Avoid treating repeated noun phrases as duplicated opening verbs."""
+    word = _first_word(text)
+    if not word:
+        return False
+    if polish:
+        return bool(
+            _PL_FIRST_PERSON_PAST_RE.match(word)
+            or _PL_PERSONAL_PRESENT_OPEN_RE.match(word)
+        )
+    if english:
+        return word in _EN_IRREGULAR_ACTION_OPENERS or word.endswith("ed")
+    return False
+
+
 def _summary_sentence_count(text: str) -> int:
     return len([part for part in re.split(r"[.!?]+", text) if part.strip()])
 
@@ -314,9 +393,14 @@ def check_writing(data: dict[str, Any], language: str = "en") -> list[WritingFin
             voice = _polish_voice(text)
             if voice:
                 voices.append((path, voice))
-        if is_bullet:
+        if (
+            is_bullet
+            and path.startswith("workExperience[")
+            and supported_rules
+            and _is_action_opener(text, english=english, polish=polish)
+        ):
             word = _first_word(text)
-            if word and is_bullet and supported_rules:
+            if word:
                 openers.setdefault(_entry_key(path), {}).setdefault(word, []).append(
                     path
                 )
@@ -330,16 +414,15 @@ def check_writing(data: dict[str, Any], language: str = "en") -> list[WritingFin
     texts = dict(iter_writing_units(data))
     for by_word in openers.values():
         for paths in by_word.values():
-            if len(paths) >= _REPEATED_OPENER_LIMIT:
-                for path in paths[1:]:
-                    findings.append(
-                        WritingFinding(
-                            path=path,
-                            rule="repeated_opener",
-                            severity="soft",
-                            excerpt=_excerpt(texts.get(path, "")),
-                        )
+            for path in paths[1:]:
+                findings.append(
+                    WritingFinding(
+                        path=path,
+                        rule="duplicate_opener",
+                        severity="soft",
+                        excerpt=_excerpt(texts.get(path, "")),
                     )
+                )
     if polish and voices:
         counts = {
             voice: sum(candidate == voice for _, candidate in voices)
@@ -410,10 +493,21 @@ def writing_score_dimensions(
             "first_person",
             "ai_phrase",
             "repeated_opener",
+            "duplicate_opener",
+            "contextual_fluff",
             "mixed_voice",
         },
-        "specificity": {"no_outcome"},
-        "concision": {"long_bullet", "summary_length", "summary_sentences"},
+        "specificity": {
+            "no_outcome",
+            "unsupported_summary_claim",
+            "unclear_ownership",
+        },
+        "concision": {
+            "long_bullet",
+            "summary_length",
+            "summary_sentences",
+            "split_recommended",
+        },
     }
     return {
         name: _score_for_paths(
@@ -464,6 +558,11 @@ def _fact_tokens(text: str) -> set[str]:
     for match in _WORD_RE.finditer(text):
         token = match.group(0).rstrip(".-/")
         if len(token) < 2:
+            continue
+        if token.isdigit():
+            # Numeric claims are compared after normalization separately;
+            # treating grouped digits as name/tool tokens rejects 10 000 vs
+            # 10000 even though they express the same value.
             continue
         acronym_core = token.split("-", 1)[0]
         tool_like = bool(re.search(r"[\d+#]|\w[./]\w", token))

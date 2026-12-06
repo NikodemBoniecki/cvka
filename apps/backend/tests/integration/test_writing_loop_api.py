@@ -117,6 +117,89 @@ async def _preview(
     return resp.json()["data"]
 
 
+async def test_writing_check_returns_duplicate_openers_from_the_public_api() -> None:
+    async with _client() as client:
+        response = await client.post(
+            "/api/v1/writing/check",
+            json={
+                "resume_data": {
+                    "workExperience": [
+                        {
+                            "title": "Engineer",
+                            "company": "Acme",
+                            "description": [
+                                "Built the billing API",
+                                "Built the search page",
+                            ],
+                            "descriptionStyles": ["bullet", "bullet"],
+                        }
+                    ]
+                }
+            },
+        )
+
+    assert response.status_code == 200, response.text
+    assert any(
+        finding["rule"] == "duplicate_opener"
+        and finding["path"] == "workExperience[0].description[1]"
+        for finding in response.json()["findings"]
+    )
+
+
+async def test_writing_improve_returns_ai_macro_flags_after_finalization() -> None:
+    llm = AsyncMock(
+        side_effect=[
+            {
+                "bullets": [
+                    {
+                        "path": "summary",
+                        "unsupported_summary_claim": True,
+                        "note": "The roles below do not support this claim.",
+                    },
+                    {
+                        "path": "workExperience[0].description[0]",
+                        "unclear_ownership": True,
+                        "split_recommended": True,
+                        "contextual_fluff": True,
+                        "note": "Clarify your contribution and name the quality practices.",
+                    },
+                ]
+            },
+            {"changes": []},
+        ]
+    )
+    with patch("app.services.writing_loop.complete_json", llm):
+        async with _client() as client:
+            response = await client.post(
+                "/api/v1/writing/improve",
+                json={
+                    "resume_data": {
+                        "summary": "Senior React engineer and team leader.",
+                        "workExperience": [
+                            {
+                                "title": "Engineer",
+                                "company": "Acme",
+                                "years": "2022 - 2025",
+                                "description": [
+                                    "We handled quality work across the product."
+                                ],
+                            }
+                        ],
+                    }
+                },
+            )
+
+    assert response.status_code == 200, response.text
+    findings = {
+        (finding["path"], finding["rule"])
+        for finding in response.json()["writing"]["findings"]
+    }
+    assert ("summary", "unsupported_summary_claim") in findings
+    assert ("workExperience[0].description[0]", "unclear_ownership") in findings
+    assert ("workExperience[0].description[0]", "split_recommended") in findings
+    assert ("workExperience[0].description[0]", "contextual_fluff") in findings
+
+
 async def test_preview_rewrites_weak_bullet_and_confirm_accepts_it(
     isolated_db: Any, sample_resume: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:

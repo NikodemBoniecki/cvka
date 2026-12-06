@@ -34,11 +34,108 @@ _PROTECTED_FIELDS: dict[str, tuple[str, ...]] = {
 _FLAG_FIELDS = frozenset({"condensed"})
 _TOKEN_RE = re.compile(r"[\w+#./-]+", re.UNICODE)
 _NUMBER_RE = re.compile(
-    r"(?<![\w.])(?P<currency>[$€£])?(?P<number>\d[\d,]*(?:\.\d+)?)"
+    r"(?<![\w.])(?P<currency>[$€£])?(?P<number>"
+    r"(?:\d{1,3}(?:[ ,.\u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
+    r")"
     r"(?:\s*(?P<unit>thousand|million|billion|percent|times|ms|gb|mb|tb|[kmb%x]))?"
     r"(?![A-Za-z])",
     re.IGNORECASE,
 )
+_NUMBER_WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
+_NUMBER_WORD_VALUES: dict[str, int] = {
+    # Polish cardinal numbers and common inflections.
+    "zero": 0,
+    "jeden": 1,
+    "jedna": 1,
+    "jedno": 1,
+    "jedną": 1,
+    "jednym": 1,
+    "jednej": 1,
+    "dwa": 2,
+    "dwie": 2,
+    "dwóch": 2,
+    "dwoma": 2,
+    "trzy": 3,
+    "trzech": 3,
+    "cztery": 4,
+    "czterech": 4,
+    "pięć": 5,
+    "pięciu": 5,
+    "sześć": 6,
+    "sześciu": 6,
+    "siedem": 7,
+    "siedmiu": 7,
+    "osiem": 8,
+    "ośmiu": 8,
+    "dziewięć": 9,
+    "dziewięciu": 9,
+    "dziesięć": 10,
+    "dziesięciu": 10,
+    "jedenaście": 11,
+    "dwanaście": 12,
+    "trzynaście": 13,
+    "czternaście": 14,
+    "piętnaście": 15,
+    "szesnaście": 16,
+    "siedemnaście": 17,
+    "osiemnaście": 18,
+    "dziewiętnaście": 19,
+    "dwadzieścia": 20,
+    "trzydzieści": 30,
+    "czterdzieści": 40,
+    "pięćdziesiąt": 50,
+    "sześćdziesiąt": 60,
+    "siedemdziesiąt": 70,
+    "osiemdziesiąt": 80,
+    "dziewięćdziesiąt": 90,
+    "sto": 100,
+    "dwieście": 200,
+    "trzysta": 300,
+    "czterysta": 400,
+    "pięćset": 500,
+    "sześćset": 600,
+    "siedemset": 700,
+    "osiemset": 800,
+    "dziewięćset": 900,
+    "tysiąc": 1_000,
+    "tysiące": 1_000,
+    "tysięcy": 1_000,
+    "milion": 1_000_000,
+    "miliony": 1_000_000,
+    "milionów": 1_000_000,
+    # English cardinal numbers, for CVs whose rewrites switch digit style.
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "thirteen": 13,
+    "fourteen": 14,
+    "fifteen": 15,
+    "sixteen": 16,
+    "seventeen": 17,
+    "eighteen": 18,
+    "nineteen": 19,
+    "twenty": 20,
+    "thirty": 30,
+    "forty": 40,
+    "fifty": 50,
+    "sixty": 60,
+    "seventy": 70,
+    "eighty": 80,
+    "ninety": 90,
+    "hundred": 100,
+    "thousand": 1_000,
+    "million": 1_000_000,
+    "billion": 1_000_000_000,
+}
 _STOP_WORDS = frozenset(
     {
         "a",
@@ -170,11 +267,76 @@ def _is_date_like_number(text: str, match: re.Match[str]) -> bool:
     )
 
 
+def _parse_number_value(raw_number: str) -> Decimal:
+    """Normalize common thousands and decimal separators before comparison."""
+    value = re.sub(r"[ \u00a0\u202f]", "", raw_number)
+    separators = [separator for separator in ",." if separator in value]
+    if len(separators) == 2:
+        decimal_separator = max(separators, key=value.rfind)
+        grouping_separator = "." if decimal_separator == "," else ","
+        value = value.replace(grouping_separator, "").replace(decimal_separator, ".")
+    elif separators:
+        separator = separators[0]
+        groups = value.split(separator)
+        if len(groups) > 2 or (len(groups) == 2 and len(groups[1]) == 3):
+            value = "".join(groups)
+        else:
+            value = value.replace(separator, ".")
+    return Decimal(value)
+
+
+def _number_word_claims(text: str) -> Counter[str]:
+    """Extract Polish and English cardinal-number phrases as numeric claims."""
+    tokens = [match.group(0).casefold() for match in _NUMBER_WORD_RE.finditer(text)]
+    claims: Counter[str] = Counter()
+    index = 0
+    while index < len(tokens):
+        if tokens[index] not in _NUMBER_WORD_VALUES:
+            index += 1
+            continue
+
+        total = 0
+        group = 0
+        end = index
+        previous_was_scale = False
+        while end < len(tokens):
+            if (
+                tokens[end] in {"and", "i"}
+                and previous_was_scale
+                and end + 1 < len(tokens)
+                and tokens[end + 1] in _NUMBER_WORD_VALUES
+            ):
+                end += 1
+                previous_was_scale = False
+                continue
+            if tokens[end] not in _NUMBER_WORD_VALUES:
+                break
+            value = _NUMBER_WORD_VALUES[tokens[end]]
+            if value >= 1_000:
+                total += max(group, 1) * value
+                group = 0
+                previous_was_scale = True
+            elif value == 100:
+                group = max(group, 1) * value
+                previous_was_scale = True
+            else:
+                group += value
+                previous_was_scale = False
+            end += 1
+
+        claims[f":{total + group}"] += 1
+        index = end
+    return claims
+
+
 def _novel_numbers(source: str, candidate: str) -> bool:
     def numeric_claims(text: str) -> Counter[str]:
-        claims: Counter[str] = Counter()
+        # A scale word matched as part of "50 thousand" or "1 million" is
+        # already represented by the numeric token, so do not count it twice.
+        word_text = _NUMBER_RE.sub(" ", text)
+        claims: Counter[str] = _number_word_claims(word_text)
         for match in _NUMBER_RE.finditer(text):
-            raw_number = match.group("number").replace(",", "")
+            raw_number = match.group("number")
             unit = (match.group("unit") or "").casefold()
             prefix = text[max(0, match.start() - 16) : match.start()].casefold()
             if re.search(r"(?:python|node(?:\.js)?|java|version|v)\s*$", prefix):
@@ -187,7 +349,7 @@ def _novel_numbers(source: str, candidate: str) -> bool:
                 if 1900 <= integer <= 2100 and _is_date_like_number(text, match):
                     continue
             try:
-                value = Decimal(raw_number)
+                value = _parse_number_value(raw_number)
             except InvalidOperation:
                 continue
             scale = {

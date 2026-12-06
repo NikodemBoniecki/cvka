@@ -8,6 +8,10 @@ tests/unit/test_writing_rubric_parity.py keeps the two in sync.
 WRITING_RUBRIC = """- Start every bullet with a strong action verb in the past tense (present tense for a current role). Never open with "Responsible for", "Helped with", "Assisted in", "Involved in", "Participated in", "Worked on" or "Tasked with". In Polish, avoid openings such as "Odpowiedzialny za", "Pomoc przy", "Wsparcie w", "Udział w", "Zajmowanie się" and "Praca nad".
 - Lead with the action, not its purpose. In Polish, do not start a bullet with "Aby...", "Żeby...", "W celu..." or "Po to, by..."; put the action first and retain the purpose or result only when the source supports it.
 - Keep one grammatical voice throughout the resume, following the style used by most existing bullets. In Polish, both impersonal noun phrases ("Tworzenie raportów") and first-person past-tense verbs ("Tworzyłem raporty") are valid; do not mix them or convert a first-person source to impersonal phrasing.
+- Vary opening action verbs within the same role; do not start multiple bullets under one role with the same verb.
+- Keep summary claims grounded in evidence from the experience; do not imply expertise, seniority, leadership or results that the resume does not support.
+- Make the candidate's own contribution clear without overstating ownership of a team's work.
+- Replace vague quality claims with a concrete supported practice, such as tests, CI/CD or code review.
 - Build each bullet around the action and its object. Include a concrete result when the source provides one; a technical mechanism, operational standard, or concrete deliverable is itself a sufficient outcome when no further impact is stated.
 - Keep every number in the source exactly. Never invent a number, percentage, amount, count, time saved, or qualitative impact, and never add size words ("significantly", "dramatically", "greatly") the source does not use.
 - Keep every fact: each number, name, product, tool, skill and outcome in the original stays in the rewrite. Add none.
@@ -25,9 +29,14 @@ Rubric:
 For each line, decide:
 - "no_outcome": true only when the line names an activity but gives no result, scope, technical mechanism, operational standard, or concrete deliverable. A stated tool or mechanism, such as configuring an endpoint or documenting a deployment, is enough; a number is NOT required.
 - "weak_opener": true when the line opens with a phrase that describes proximity to work instead of the work ("Responsible for", "Helped with", "Worked on", or the same idea in {output_language}).
+- "unsupported_summary_claim": true only on the summary, when it makes a concrete claim about skills, seniority, leadership, domain or results that the listed experience bullets do not support. Judge the summary against all listed experience bullets, not one bullet at a time. Do not flag reasonable positioning or a claim supported elsewhere in the listed experience.
+- "unclear_ownership": true when collective or passive wording hides what the candidate personally did (for example, "We participated in..." or "The team built..."). Collaboration alone is not a problem when the candidate's contribution is clear.
+- "split_recommended": true when one line combines at least three distinct, unrelated responsibilities that would be clearer as separate bullets. Do not recommend splitting a coherent sequence toward one outcome.
+- "contextual_fluff": true when a context-specific phrase sounds positive but says nothing verifiable (for example, "ensured the highest code quality" without naming tests, CI/CD, review or another concrete practice).
 - "note": one short, specific suggestion in {output_language}, at most 20 words. Suggest asking the candidate for a number only as a question, never a made-up figure.
 
-Do not flag a line merely because it lacks an impact metric or a separate "what changed" clause when it already identifies its mechanism, standard, scope, or deliverable.
+Do not flag a line merely because it lacks an impact metric or a separate "what changed" clause when it already identifies its mechanism, standard, scope, or deliverable. For unsupported summary claims, consider the complete experience context provided below. Avoid guessing facts or treating an absence of evidence as proof that a claim is false.
+Rows whose paths share the same workExperience[index] belong to one role. Compare opening verbs within that role. The summary must be checked against the experience rows, not against projects or unrelated profile data. The list is prioritized and may omit older experience when it exceeds 60 lines; treat summary support as uncertain when relevant evidence may be outside the supplied excerpt.
 
 List only lines that break the rubric. Copy each path exactly.
 
@@ -37,7 +46,7 @@ Lines (path | text):
 Output only this JSON:
 {{
   "bullets": [
-    {{"path": "workExperience[0].description[1]", "no_outcome": true, "weak_opener": false, "note": "Say what changed after the migration."}}
+    {{"path": "workExperience[0].description[1]", "no_outcome": true, "weak_opener": false, "unsupported_summary_claim": false, "unclear_ownership": false, "split_recommended": false, "contextual_fluff": false, "note": "Say what changed after the migration."}}
   ]
 }}"""
 

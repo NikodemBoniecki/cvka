@@ -36,6 +36,7 @@ from app.services.writing_quality import (
     fact_violations,
     iter_writing_units,
     path_for_original,
+    prioritized_writing_units,
     scrub_em_dashes,
     writing_score,
     writing_score_dimensions,
@@ -43,9 +44,16 @@ from app.services.writing_quality import (
 
 logger = logging.getLogger(__name__)
 
-# The critic and the rewrite see at most this many lines; long resumes keep
-# their first lines, which carry the most recent work.
+# Bound prompt and response size while prioritizing the summary and recent roles.
 MAX_LINES = 60
+_CRITIC_FINDING_SEVERITY = {
+    "no_outcome": "soft",
+    "weak_opener": "hard",
+    "unsupported_summary_claim": "soft",
+    "unclear_ownership": "soft",
+    "split_recommended": "soft",
+    "contextual_fluff": "soft",
+}
 
 
 def _excerpt(text: str, limit: int = 120) -> str:
@@ -69,8 +77,10 @@ def _validate_critique(result: dict[str, Any]) -> dict[str, Any]:
             cleaned.append(
                 {
                     "path": item["path"],
-                    "no_outcome": item.get("no_outcome") is True,
-                    "weak_opener": item.get("weak_opener") is True,
+                    **{
+                        rule: item.get(rule) is True
+                        for rule in _CRITIC_FINDING_SEVERITY
+                    },
                     "note": str(item.get("note") or "").strip()[:240],
                 }
             )
@@ -89,7 +99,7 @@ async def critique_writing(
     data: dict[str, Any], language: str
 ) -> dict[str, dict[str, Any]]:
     """Ask the AI critic which lines break the rubric. Keyed by path."""
-    units = list(iter_writing_units(data))[:MAX_LINES]
+    units = prioritized_writing_units(data)[:MAX_LINES]
     if not units:
         return {}
     known = {path for path, _ in units}
@@ -172,14 +182,44 @@ def _problems(
     problems = [f.rule for f in findings if f.path == path]
     item = critic.get(path)
     if item:
-        if item["no_outcome"]:
-            if "no_outcome" not in problems:
-                problems.append("no_outcome")
-        if item["weak_opener"] and "weak_opener" not in problems:
-            problems.append("weak_opener")
+        for rule in _CRITIC_FINDING_SEVERITY:
+            if (
+                item[rule]
+                and rule not in problems
+                and (rule != "unsupported_summary_claim" or path == "summary")
+            ):
+                problems.append(rule)
         if item["note"]:
             problems.append(f"critic_suggestion: {_sanitize_user_input(item['note'])}")
     return problems
+
+
+def _append_critic_findings(
+    findings: list[WritingFinding],
+    critic: dict[str, dict[str, Any]],
+    texts: dict[str, str],
+    *,
+    skip_paths: set[str] | None = None,
+) -> None:
+    """Merge validated semantic findings into the deterministic report."""
+    existing = {(finding.path, finding.rule) for finding in findings}
+    skipped = skip_paths or set()
+    for path, item in critic.items():
+        if path in skipped or path not in texts:
+            continue
+        for rule, severity in _CRITIC_FINDING_SEVERITY.items():
+            if rule == "unsupported_summary_claim" and path != "summary":
+                continue
+            if item[rule] and (path, rule) not in existing:
+                findings.append(
+                    WritingFinding(
+                        path=path,
+                        rule=rule,
+                        severity=severity,
+                        excerpt=_excerpt(texts[path]),
+                    )
+                )
+                existing.add((path, rule))
 
 
 async def run_writing_loop(
@@ -214,36 +254,24 @@ async def run_writing_loop(
 
     initial_findings = list(findings)
     current_texts = dict(iter_writing_units(current))
-    existing = {(finding.path, finding.rule) for finding in initial_findings}
-    for path, item in critic.items():
-        if item["no_outcome"] and (path, "no_outcome") not in existing:
-            initial_findings.append(
-                WritingFinding(
-                    path=path,
-                    rule="no_outcome",
-                    severity="soft",
-                    excerpt=_excerpt(current_texts.get(path, "")),
-                )
-            )
-        if item["weak_opener"] and (path, "weak_opener") not in existing:
-            initial_findings.append(
-                WritingFinding(
-                    path=path,
-                    rule="weak_opener",
-                    severity="hard",
-                    excerpt=_excerpt(current_texts.get(path, "")),
-                )
-            )
+    _append_critic_findings(initial_findings, critic, current_texts)
     before_score = writing_score(current, initial_findings)
 
     targets: list[tuple[str, str, list[str]]] = []
     texts = dict(iter_writing_units(current))
+    priority = {
+        path: index
+        for index, (path, _) in enumerate(prioritized_writing_units(current))
+    }
     candidate_paths = [finding.path for finding in findings] + [
         path
         for path, item in critic.items()
-        if item["no_outcome"] or item["weak_opener"] or item["note"]
+        if any(item[rule] for rule in _CRITIC_FINDING_SEVERITY) or item["note"]
     ]
-    for path in list(dict.fromkeys(candidate_paths))[:MAX_LINES]:
+    for path in sorted(
+        dict.fromkeys(candidate_paths),
+        key=lambda candidate: priority.get(candidate, MAX_LINES),
+    )[:MAX_LINES]:
         problems = _problems(path, findings, critic)
         if problems and path in texts:
             targets.append((path, texts[path], problems))
@@ -334,29 +362,10 @@ async def run_writing_loop(
             )
 
     final_findings = check_writing(current, language)
-    final_paths = {(finding.path, finding.rule) for finding in final_findings}
     final_texts = dict(iter_writing_units(current))
-    for path, item in critic.items():
-        if path in rewritten or path not in final_texts:
-            continue
-        if item["no_outcome"] and (path, "no_outcome") not in final_paths:
-            final_findings.append(
-                WritingFinding(
-                    path=path,
-                    rule="no_outcome",
-                    severity="soft",
-                    excerpt=_excerpt(final_texts[path]),
-                )
-            )
-        if item["weak_opener"] and (path, "weak_opener") not in final_paths:
-            final_findings.append(
-                WritingFinding(
-                    path=path,
-                    rule="weak_opener",
-                    severity="hard",
-                    excerpt=_excerpt(final_texts[path]),
-                )
-            )
+    _append_critic_findings(
+        final_findings, critic, final_texts, skip_paths=set(rewritten)
+    )
     notes = [
         CriticNote(path=path, note=item["note"])
         for path, item in critic.items()
@@ -400,7 +409,15 @@ def finalized_writing_report(
     findings.extend(
         finding
         for finding in base.findings
-        if finding.rule in {"no_outcome", "weak_opener"}
+        if finding.rule
+        in {
+            "no_outcome",
+            "weak_opener",
+            "unsupported_summary_claim",
+            "unclear_ownership",
+            "split_recommended",
+            "contextual_fluff",
+        }
         and finding.path not in base.rewritten_paths
         and finding.path in dict(iter_writing_units(data))
         and (finding.path, finding.rule) not in {(f.path, f.rule) for f in findings}

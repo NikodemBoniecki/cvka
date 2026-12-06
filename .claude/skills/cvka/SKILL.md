@@ -140,6 +140,10 @@ The app's critique prompt uses this exact text (a test keeps the two in sync).
 - Start every bullet with a strong action verb in the past tense (present tense for a current role). Never open with "Responsible for", "Helped with", "Assisted in", "Involved in", "Participated in", "Worked on" or "Tasked with". In Polish, avoid openings such as "Odpowiedzialny za", "Pomoc przy", "Wsparcie w", "Udział w", "Zajmowanie się" and "Praca nad".
 - Lead with the action, not its purpose. In Polish, do not start a bullet with "Aby...", "Żeby...", "W celu..." or "Po to, by..."; put the action first and retain the purpose or result only when the source supports it.
 - Keep one grammatical voice throughout the resume, following the style used by most existing bullets. In Polish, both impersonal noun phrases ("Tworzenie raportów") and first-person past-tense verbs ("Tworzyłem raporty") are valid; do not mix them or convert a first-person source to impersonal phrasing.
+- Vary opening action verbs within the same role; do not start multiple bullets under one role with the same verb.
+- Keep summary claims grounded in evidence from the experience; do not imply expertise, seniority, leadership or results that the resume does not support.
+- Make the candidate's own contribution clear without overstating ownership of a team's work.
+- Replace vague quality claims with a concrete supported practice, such as tests, CI/CD or code review.
 - Build each bullet around the action and its object. Include a concrete result when the source provides one; a technical mechanism, operational standard, or concrete deliverable is itself a sufficient outcome when no further impact is stated.
 - Keep every number in the source exactly. Never invent a number, percentage, amount, count, time saved, or qualitative impact, and never add size words ("significantly", "dramatically", "greatly") the source does not use.
 - Keep every fact: each number, name, product, tool, skill and outcome in the original stays in the rewrite. Add none.

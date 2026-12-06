@@ -4,7 +4,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.services.writing_loop import run_writing_loop
+from app.schemas.writing import WritingFinding, WritingReport
+from app.services.writing_loop import finalized_writing_report, run_writing_loop
 
 WEAK = "Responsible for migrating 12 services to Kubernetes"
 PLAIN = "Built the internal search page"
@@ -348,3 +349,140 @@ async def test_critic_no_outcome_is_visible_in_findings_and_lowers_score() -> No
     assert result.report.score == 92
     assert any(f.rule == "no_outcome" for f in result.report.findings)
     assert result.report.critic_notes[0].note == "Name who uses the platform."
+
+
+@pytest.mark.asyncio
+async def test_critic_reports_macro_and_contextual_writing_issues() -> None:
+    resume = {
+        "summary": "Senior React engineer who led teams through cloud migrations.",
+        "workExperience": [
+            {
+                "title": "Engineer",
+                "company": "Acme",
+                "years": "2022 - 2025",
+                "description": [
+                    "We participated in quality-focused work across the product.",
+                    "Maintained the existing website.",
+                ],
+            }
+        ],
+    }
+    llm = _llm(
+        {
+            "bullets": [
+                {
+                    "path": "summary",
+                    "unsupported_summary_claim": True,
+                    "note": "The experience does not support React or team leadership.",
+                },
+                {
+                    "path": "workExperience[0].description[0]",
+                    "unsupported_summary_claim": True,
+                    "unclear_ownership": True,
+                    "split_recommended": True,
+                    "contextual_fluff": True,
+                    "note": "Clarify your role and name concrete quality practices.",
+                },
+            ]
+        },
+        {"changes": []},
+    )
+
+    with patch("app.services.writing_loop.complete_json", llm):
+        result = await run_writing_loop(resume, language="en")
+
+    flagged = {(finding.path, finding.rule) for finding in result.report.findings}
+    assert ("summary", "unsupported_summary_claim") in flagged
+    assert (
+        "workExperience[0].description[0]",
+        "unclear_ownership",
+    ) in flagged
+    assert (
+        "workExperience[0].description[0]",
+        "split_recommended",
+    ) in flagged
+    assert (
+        "workExperience[0].description[0]",
+        "contextual_fluff",
+    ) in flagged
+    rewrite_prompt = llm.await_args_list[1].kwargs["prompt"]
+    assert "unsupported_summary_claim" in rewrite_prompt
+    assert "unclear_ownership" in rewrite_prompt
+    assert "split_recommended" in rewrite_prompt
+    assert "contextual_fluff" in rewrite_prompt
+    assert (
+        "workExperience[0].description[0]",
+        "unsupported_summary_claim",
+    ) not in flagged
+
+
+@pytest.mark.asyncio
+async def test_critic_prioritizes_summary_and_two_most_recent_roles() -> None:
+    resume = {
+        "summary": "Summary priority marker.",
+        "workExperience": [
+            {
+                "title": "Old role",
+                "years": "2001 - 2005",
+                "description": [f"Old role detail {index}" for index in range(30)],
+            },
+            {
+                "title": "Recent role",
+                "years": "2019 - 2022",
+                "description": [f"Recent role detail {index}" for index in range(30)],
+            },
+            {
+                "title": "Current role",
+                "years": "2023 - present",
+                "description": [f"Current role detail {index}" for index in range(30)],
+            },
+        ],
+    }
+    llm = _llm({"bullets": []})
+
+    with patch("app.services.writing_loop.complete_json", llm):
+        await run_writing_loop(resume, language="en", rewrite=False)
+
+    prompt = llm.await_args.kwargs["prompt"]
+    assert prompt.index("summary | Summary priority marker.") < prompt.index(
+        "workExperience[2].description[0]"
+    )
+    assert prompt.index("workExperience[2].description[0]") < prompt.index(
+        "workExperience[1].description[0]"
+    )
+    assert "workExperience[0].description[0]" not in prompt
+
+
+def test_final_report_keeps_semantic_critic_findings() -> None:
+    resume = {
+        "summary": "Senior platform engineer leading cloud migrations.",
+        "workExperience": [
+            {
+                "description": ["We deployed the platform."],
+                "descriptionStyles": ["bullet"],
+            }
+        ],
+    }
+    rules = [
+        "unsupported_summary_claim",
+        "unclear_ownership",
+        "split_recommended",
+        "contextual_fluff",
+    ]
+    report = WritingReport(
+        findings=[
+            WritingFinding(
+                path="summary"
+                if rule == rules[0]
+                else "workExperience[0].description[0]",
+                rule=rule,
+                severity="soft",
+                excerpt="example",
+            )
+            for rule in rules
+        ]
+    )
+
+    result = finalized_writing_report(report, resume, "en")
+
+    assert {finding.rule for finding in result.findings} >= set(rules)

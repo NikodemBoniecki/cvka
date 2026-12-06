@@ -84,7 +84,6 @@ def test_polish_rules_cover_openers_cliches_length_and_mixed_voice() -> None:
     assert ("workExperience[0].description[1]", "weak_opener") in rules
     assert ("workExperience[0].description[4]", "ai_phrase") in rules
     assert ("workExperience[0].description[7]", "long_bullet") in rules
-    assert ("workExperience[0].description[2]", "repeated_opener") in rules
     assert ("workExperience[0].description[6]", "mixed_voice") in rules
 
 
@@ -153,13 +152,51 @@ def test_soft_rules() -> None:
     assert all(f.severity == "soft" for f in check_writing(data))
 
 
-def test_repeated_opener_flags_third_use_in_one_role() -> None:
+def test_duplicate_opener_flags_each_repeat_in_one_role() -> None:
     data = _resume("Built A in 1 week", "Built B in 2 weeks", "Built C in 3 weeks")
-    repeated = [f.path for f in check_writing(data) if f.rule == "repeated_opener"]
-    assert repeated == [
+    duplicates = [f.path for f in check_writing(data) if f.rule == "duplicate_opener"]
+    assert duplicates == [
         "workExperience[0].description[1]",
         "workExperience[0].description[2]",
     ]
+
+
+def test_duplicate_opener_ignores_repeated_noun_phrases() -> None:
+    data = _resume("Customer support requests", "Customer support operations")
+    assert not any(f.rule == "duplicate_opener" for f in check_writing(data))
+
+
+def test_duplicate_openers_are_scoped_to_each_role() -> None:
+    data = {
+        "workExperience": [
+            {
+                "title": "Engineer",
+                "description": [
+                    "Designed the billing API",
+                    "Designed the migration plan",
+                    "Implemented the data pipeline",
+                ],
+            },
+            {
+                "title": "Developer",
+                "description": ["Designed the search page"],
+            },
+        ],
+        "personalProjects": [
+            {
+                "name": "Portfolio",
+                "description": ["Built the home page", "Built the contact form"],
+            }
+        ],
+    }
+
+    duplicates = [
+        finding.path
+        for finding in check_writing(data)
+        if finding.rule == "duplicate_opener"
+    ]
+
+    assert duplicates == ["workExperience[0].description[1]"]
 
 
 def test_non_english_checks_long_dashes_without_language_specific_rules() -> None:
@@ -208,6 +245,26 @@ def test_fact_check_rejects_added_and_dropped_numbers() -> None:
         "Built the API", "Built the API for 40% faster loads"
     )
     assert "dropped_number" in fact_violations("Built 3 APIs", "Built several APIs")
+
+
+def test_fact_check_normalizes_spelled_polish_numbers_and_grouped_digits() -> None:
+    assert (
+        fact_violations("Mam pięć lat doświadczenia", "Mam 5 lat doświadczenia") == []
+    )
+    assert (
+        fact_violations(
+            "Mam dwadzieścia pięć lat doświadczenia", "Mam 25 lat doświadczenia"
+        )
+        == []
+    )
+    assert fact_violations("One hundred and five users", "105 users") == []
+    assert (
+        fact_violations("Obsłużyłem 10000 klientów", "Obsłużyłem 10 000 klientów") == []
+    )
+    assert (
+        fact_violations("Obsłużyłem 1000000 klientów", "Obsłużyłem 1,000,000 klientów")
+        == []
+    )
 
 
 def test_fact_check_rejects_dropped_and_added_names() -> None:

@@ -92,6 +92,12 @@ describe('WritingScoreCard', () => {
         severity: 'soft',
         excerpt: 'Ran Kubernetes clusters',
       },
+      {
+        path: 'workExperience[0].description[1]',
+        rule: 'duplicate_opener',
+        severity: 'soft',
+        excerpt: 'Ran Kubernetes clusters',
+      },
     ],
     critic_notes: [{ path: 'summary', note: 'Say what you build.' }],
     rewritten_paths: ['workExperience[0].description[1]'],
@@ -105,6 +111,7 @@ describe('WritingScoreCard', () => {
     expect(screen.getByText('Responsible for the build')).toBeInTheDocument();
     expect(screen.getByText('tailor.writingScore.rules.weak_opener')).toBeInTheDocument();
     expect(screen.getByText('tailor.writingScore.rules.long_bullet')).toBeInTheDocument();
+    expect(screen.getByText('tailor.writingScore.rules.duplicate_opener')).toBeInTheDocument();
     expect(screen.getByText('tailor.writingScore.rewritten {"count":1}')).toBeInTheDocument();
     expect(screen.getByText('tailor.writingScore.rejected {"count":1}')).toBeInTheDocument();
     expect(screen.getByText(/Say what you build\./)).toBeInTheDocument();
