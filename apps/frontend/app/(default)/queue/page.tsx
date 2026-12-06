@@ -57,6 +57,9 @@ const trimPracujApplicationTail = (content: string) => {
 const MAX_COOLDOWN_SECONDS = 60;
 const clampCooldown = (value: number) =>
   Number.isFinite(value) ? Math.min(MAX_COOLDOWN_SECONDS, Math.max(0, value)) : 0;
+const VISIBLE_PROMPT_IDS = ['keywords', 'heavy'] as const;
+const isVisiblePromptId = (id: string) =>
+  VISIBLE_PROMPT_IDS.includes(id as (typeof VISIBLE_PROMPT_IDS)[number]);
 
 const STATUS_TONE: Record<QueueItemStatus, StatusTone> = {
   pending: 'neutral',
@@ -150,7 +153,9 @@ export default function QueuePage() {
         if (!cancelled) {
           setPromptOptions(config.prompt_options || []);
           if (!hasUserSelectedPrompt.current) {
-            setSelectedPromptId(config.default_prompt_id || 'keywords');
+            setSelectedPromptId(
+              isVisiblePromptId(config.default_prompt_id) ? config.default_prompt_id : 'keywords'
+            );
           }
         }
       } catch (err) {
@@ -524,11 +529,13 @@ export default function QueuePage() {
             )}
 
             <Dropdown
-              options={promptOptions.map((opt) => ({
-                id: opt.id,
-                label: t(`tailor.promptOptions.${opt.id}.label`),
-                description: t(`tailor.promptOptions.${opt.id}.description`),
-              }))}
+              options={promptOptions
+                .filter((opt) => isVisiblePromptId(opt.id))
+                .map((opt) => ({
+                  id: opt.id,
+                  label: t(`tailor.promptOptions.${opt.id}.label`),
+                  description: t(`tailor.promptOptions.${opt.id}.description`),
+                }))}
               value={selectedPromptId}
               onChange={(value) => {
                 hasUserSelectedPrompt.current = true;

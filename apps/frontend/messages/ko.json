@@ -1369,7 +1369,12 @@
     "setDefaultSuccess": "이 마스터가 이제 맞춤화의 기본 마스터입니다.",
     "setDefaultError": "이 이력서를 기본 마스터로 설정하지 못했습니다. 다시 시도해 주세요.",
     "duplicate": "복제",
-    "duplicateError": "이 이력서를 복제하지 못했습니다. 다시 시도해 주세요."
+    "duplicateError": "이 이력서를 복제하지 못했습니다. 다시 시도해 주세요.",
+    "showChanges": "변경 사항 보기",
+    "changesDescription": "원본 이력서와 채용 공고에 맞춘 버전을 비교합니다. 추가되거나 수정된 단어는 주황색 밑줄로 표시됩니다.",
+    "originalResume": "원본 이력서",
+    "tailoredResume": "맞춤 이력서",
+    "changeHighlightLegend": "추가되거나 수정된 단어"
   },
   "preview": {
     "margins": "여백",

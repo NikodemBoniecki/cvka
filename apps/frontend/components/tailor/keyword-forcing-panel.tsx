@@ -16,7 +16,10 @@ interface KeywordForcingPanelProps {
   unsupported: string[];
   /** Job keywords the master shows but the tailored resume does not use yet. */
   supported: string[];
-  onApply: (keywords: ForcedKeywordInput[], addToMaster: boolean) => void;
+  onApply: (
+    keywords: ForcedKeywordInput[],
+    addToMaster: boolean
+  ) => void | boolean | Promise<void | boolean>;
   busy?: boolean;
   error?: string | null;
   /** How many more keywords this preview may take (the server keeps at most 30). */
@@ -91,13 +94,13 @@ export function KeywordForcingPanel({
   const full = selected.size >= remaining;
   const anyAttested = [...selected].some((k) => unsupportedSet.has(k));
 
-  const apply = () => {
+  const apply = async () => {
     const keywords = [...selected].map((keyword) => ({
       keyword,
       attested: unsupportedSet.has(keyword),
     }));
-    onApply(keywords, anyAttested && addToMaster);
-    setSelected(new Set());
+    const applied = await onApply(keywords, anyAttested && addToMaster);
+    if (applied !== false) setSelected(new Set());
   };
 
   return (
@@ -163,7 +166,7 @@ export function KeywordForcingPanel({
             checked={addToMaster}
             onChange={(event) => setAddToMaster(event.target.checked)}
             disabled={busy}
-            className="size-4 rounded-sm border border-line accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            className="size-4 rounded-none border border-line accent-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
           />
           {t('tailor.forceKeywords.addToMaster')}
         </label>

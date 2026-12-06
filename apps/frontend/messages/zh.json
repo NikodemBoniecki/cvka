@@ -1369,7 +1369,12 @@
     "setDefaultSuccess": "此主简历现已成为定制时的默认主简历。",
     "setDefaultError": "无法将此简历设为默认主简历。请重试。",
     "duplicate": "复制",
-    "duplicateError": "无法复制此简历。请重试。"
+    "duplicateError": "无法复制此简历。请重试。",
+    "showChanges": "查看更改",
+    "changesDescription": "对比原始简历与针对职位调整后的版本。新增或修改的词语会以橙色下划线标出。",
+    "originalResume": "原始简历",
+    "tailoredResume": "定制简历",
+    "changeHighlightLegend": "新增或修改的词语"
   },
   "preview": {
     "margins": "页边距",

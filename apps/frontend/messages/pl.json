@@ -1369,7 +1369,12 @@
     "setDefaultSuccess": "To CV jest teraz domyślnym źródłem dopasowania.",
     "setDefaultError": "Nie udało się ustawić tego CV jako domyślnego. Spróbuj ponownie.",
     "duplicate": "Utwórz kopię",
-    "duplicateError": "Nie udało się utworzyć kopii CV. Spróbuj ponownie."
+    "duplicateError": "Nie udało się utworzyć kopii CV. Spróbuj ponownie.",
+    "showChanges": "Wyświetl zmiany",
+    "changesDescription": "Porównanie CV źródłowego z wersją dopasowaną do oferty. Dodane i zmienione słowa są podkreślone na pomarańczowo.",
+    "originalResume": "CV źródłowe",
+    "tailoredResume": "CV dopasowane",
+    "changeHighlightLegend": "Dodane lub zmienione słowa"
   },
   "preview": {
     "margins": "Marginesy",

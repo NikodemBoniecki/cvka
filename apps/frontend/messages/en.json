@@ -1369,7 +1369,12 @@
     "setDefaultSuccess": "This master is now the default for tailoring.",
     "setDefaultError": "Could not make this resume the default master. Please try again.",
     "duplicate": "Duplicate",
-    "duplicateError": "Could not duplicate this resume. Please try again."
+    "duplicateError": "Could not duplicate this resume. Please try again.",
+    "showChanges": "View changes",
+    "changesDescription": "Compare the source resume with the version tailored to the job. Added and changed words are underlined in orange.",
+    "originalResume": "Source resume",
+    "tailoredResume": "Tailored resume",
+    "changeHighlightLegend": "Added or changed words"
   },
   "preview": {
     "margins": "Margins",

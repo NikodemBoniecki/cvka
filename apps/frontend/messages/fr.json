@@ -1369,7 +1369,12 @@
     "setDefaultSuccess": "Ce CV principal est désormais celui utilisé par défaut pour la personnalisation.",
     "setDefaultError": "Impossible de définir ce CV comme CV principal par défaut. Veuillez réessayer.",
     "duplicate": "Dupliquer",
-    "duplicateError": "Impossible de dupliquer ce CV. Veuillez réessayer."
+    "duplicateError": "Impossible de dupliquer ce CV. Veuillez réessayer.",
+    "showChanges": "Voir les modifications",
+    "changesDescription": "Comparez le CV d’origine à la version adaptée à l’offre. Les mots ajoutés ou modifiés sont soulignés en orange.",
+    "originalResume": "CV d’origine",
+    "tailoredResume": "CV adapté",
+    "changeHighlightLegend": "Mots ajoutés ou modifiés"
   },
   "preview": {
     "margins": "Marges",

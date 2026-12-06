@@ -5,6 +5,14 @@ import { useRouter, useParams } from 'next/navigation';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
@@ -13,6 +21,7 @@ import { toast } from '@/components/ui/toaster';
 import { DefaultBadge } from '@/components/common/default-badge';
 import Resume, { type ResumeData } from '@/components/dashboard/resume-component';
 import { PaginatedPreview } from '@/components/preview';
+import { AtsScorePanel } from '@/components/builder/ats-score-panel';
 import {
   fetchResume,
   downloadResumePdf,
@@ -33,6 +42,8 @@ import {
   PencilSimple,
   Chats,
   Copy,
+  ChartBar,
+  ArrowsLeftRight,
 } from '@phosphor-icons/react';
 import { EnrichmentModal } from '@/components/enrichment/enrichment-modal';
 import { AgentPromptDialog } from '@/components/agent/agent-prompt-dialog';
@@ -46,6 +57,50 @@ import { useOperationOwner } from '@/hooks/use-operation-owner';
 import { DEFAULT_TEMPLATE_SETTINGS, type TemplateSettings } from '@/lib/types/template-settings';
 
 type ProcessingStatus = 'pending' | 'processing' | 'ready' | 'failed';
+
+function resumeWords(value: unknown): Map<string, number> {
+  const counts = new Map<string, number>();
+  const text = JSON.stringify(value ?? '');
+  for (const match of text.matchAll(/[\p{L}\p{N}+#.\/-]{2,}/gu)) {
+    const word = match[0].toLocaleLowerCase();
+    counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function highlightAddedWords(root: HTMLElement, addedWords: Set<string>): void {
+  if (addedWords.size === 0) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (node.parentElement?.closest('mark, script, style, [aria-hidden="true"]')) continue;
+    nodes.push(node);
+  }
+
+  for (const node of nodes) {
+    const text = node.textContent ?? '';
+    const expression = /[\p{L}\p{N}+#.\/-]{2,}/gu;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    const fragment = document.createDocumentFragment();
+    let changed = false;
+    while ((match = expression.exec(text))) {
+      const word = match[0].toLocaleLowerCase();
+      if (!addedWords.has(word)) continue;
+      if (match.index > lastIndex) fragment.append(text.slice(lastIndex, match.index));
+      const mark = document.createElement('mark');
+      mark.className = 'bg-primary/25 underline decoration-primary decoration-2 underline-offset-2';
+      mark.textContent = match[0];
+      fragment.append(mark);
+      lastIndex = match.index + match[0].length;
+      changed = true;
+    }
+    if (!changed) continue;
+    if (lastIndex < text.length) fragment.append(text.slice(lastIndex));
+    node.replaceWith(fragment);
+  }
+}
 
 export default function ResumeViewerPage() {
   const { t } = useTranslations();
@@ -65,6 +120,7 @@ export default function ResumeViewerPage() {
   // Agent mode: Enhance shows a prompt for the user's coding agent instead.
   const agentMode = Boolean(systemStatus?.agent_mode);
   const [resumeData, setResumeData] = useState<ResumeData | null>(null);
+  const [originalResumeData, setOriginalResumeData] = useState<ResumeData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus | null>(null);
@@ -92,6 +148,9 @@ export default function ResumeViewerPage() {
   const [editingTitleValue, setEditingTitleValue] = useState('');
   const [isTailoredResume, setIsTailoredResume] = useState(false);
   const [jobContext, setJobContext] = useState<ResumeJobDescription | null>(null);
+  const [showAtsScore, setShowAtsScore] = useState(false);
+  const [showChanges, setShowChanges] = useState(false);
+  const changesPreviewRef = useRef<HTMLDivElement>(null);
   // The resume's own formatting (saved in the builder), so this page and its PDF
   // match the builder. A resume never formatted shows the defaults.
   const [templateSettings, setTemplateSettings] =
@@ -114,6 +173,35 @@ export default function ResumeViewerPage() {
     if (!resumeData) return null;
     return withLocalizedDefaultSections(resumeData, t);
   }, [resumeData, t]);
+  const localizedOriginalResumeData = useMemo(() => {
+    if (!originalResumeData) return null;
+    return withLocalizedDefaultSections(originalResumeData, t);
+  }, [originalResumeData, t]);
+  const addedWords = useMemo(() => {
+    if (!originalResumeData || !resumeData) return new Set<string>();
+    const before = resumeWords(originalResumeData);
+    const after = resumeWords(resumeData);
+    return new Set(
+      [...after].filter(([word, count]) => count > (before.get(word) ?? 0)).map(([word]) => word)
+    );
+  }, [originalResumeData, resumeData]);
+
+  useEffect(() => {
+    if (!showChanges || !changesPreviewRef.current || addedWords.size === 0) return;
+    const root = changesPreviewRef.current;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const highlight = () => highlightAddedWords(root, addedWords);
+    const observer = new MutationObserver(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(highlight, 80);
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    timer = setTimeout(highlight, 250);
+    return () => {
+      observer.disconnect();
+      if (timer) clearTimeout(timer);
+    };
+  }, [showChanges, addedWords]);
 
   useEffect(() => {
     if (!resumeId) return;
@@ -136,6 +224,9 @@ export default function ResumeViewerPage() {
     setIsMasterResume(false);
     setIsDefaultMaster(false);
     setJobContext(null);
+    setShowAtsScore(false);
+    setShowChanges(false);
+    setOriginalResumeData(null);
     const token = beginResumeLoad();
     if (token === null) return;
 
@@ -193,6 +284,23 @@ export default function ResumeViewerPage() {
           }
         } else {
           setError(translationsRef.current('resumeViewer.errors.noDataAvailable'));
+        }
+        if (data.parent_id) {
+          try {
+            const parent = await fetchResume(data.parent_id);
+            if (!isCurrentResumeLoad(token)) return;
+            if (parent.processed_resume) {
+              setOriginalResumeData(parent.processed_resume as ResumeData);
+            } else if (parent.raw_resume?.content) {
+              try {
+                setOriginalResumeData(JSON.parse(parent.raw_resume.content) as ResumeData);
+              } catch {
+                setOriginalResumeData(null);
+              }
+            }
+          } catch (parentError) {
+            console.warn('Could not load original resume for comparison:', parentError);
+          }
         }
       } catch (err) {
         if (!isCurrentResumeLoad(token)) return;
@@ -687,6 +795,18 @@ export default function ResumeViewerPage() {
               {t('interviewPrep.title')}
             </Button>
           )}
+          {isTailoredResume && (
+            <Button
+              type="button"
+              variant={showAtsScore ? 'default' : 'outline'}
+              aria-expanded={showAtsScore}
+              aria-controls="resume-ats-score"
+              onClick={() => setShowAtsScore((visible) => !visible)}
+            >
+              <ChartBar aria-hidden="true" />
+              {t('tailor.atsScore.title')}
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={handleDownload} disabled={isDownloading}>
             <DownloadSimple aria-hidden="true" />
             {isDownloading ? t('common.generating') : t('resumeViewer.downloadResume')}
@@ -694,7 +814,27 @@ export default function ResumeViewerPage() {
         </PageHeader.Actions>
       </PageHeader>
 
+      {isTailoredResume && originalResumeData && (
+        <div className="no-print flex justify-center border-b border-line px-6 py-4">
+          <Button type="button" variant="outline" onClick={() => setShowChanges(true)}>
+            <ArrowsLeftRight aria-hidden="true" />
+            {t('resumeViewer.showChanges')}
+          </Button>
+        </div>
+      )}
+
       <div className="px-8 py-6 md:px-12 md:py-8">
+        {showAtsScore && isTailoredResume && (
+          <section id="resume-ats-score" aria-label={t('tailor.atsScore.title')} className="mb-6">
+            <AtsScorePanel
+              resumeId={resumeId}
+              hasUnsavedChanges={false}
+              hasJobKeywords={Boolean(jobContext?.keywords?.length)}
+              template={templateSettings.template}
+            />
+          </section>
+        )}
+
         {/* Resume Viewer */}
         <div className="flex justify-center pb-4">
           <div className="no-print w-full max-w-[250mm] border border-line">
@@ -733,7 +873,7 @@ export default function ResumeViewerPage() {
           </div>
         </div>
 
-        <div className="flex pt-4 no-print">
+        <div className="flex justify-end pt-4 no-print">
           <Button type="button" variant="destructive" onClick={() => setShowDeleteDialog(true)}>
             {isMasterResume
               ? t('confirmations.deleteMasterResumeTitle')
@@ -818,6 +958,56 @@ export default function ResumeViewerPage() {
           onComplete={handleEnrichmentComplete}
         />
       )}
+      <Dialog open={showChanges} onOpenChange={setShowChanges}>
+        <DialogContent size="xl" className="h-[88vh] w-[96vw] max-w-none">
+          <DialogHeader>
+            <DialogTitle>{t('resumeViewer.showChanges')}</DialogTitle>
+            <DialogDescription>{t('resumeViewer.changesDescription')}</DialogDescription>
+          </DialogHeader>
+          <DialogBody className="overflow-hidden p-3 md:p-4">
+            <div className="grid h-full min-h-0 grid-cols-1 grid-rows-2 gap-4 md:grid-cols-2 md:grid-rows-1">
+              <section
+                className="flex min-h-0 flex-col gap-2"
+                aria-label={t('resumeViewer.originalResume')}
+              >
+                <h3 className="font-mono text-xs font-bold uppercase tracking-wide text-steel">
+                  {t('resumeViewer.originalResume')}
+                </h3>
+                <div className="min-h-0 flex-1 overflow-hidden border border-line">
+                  <PaginatedPreview
+                    resumeData={localizedOriginalResumeData || originalResumeData!}
+                    settings={templateSettings}
+                    showControls={false}
+                  />
+                </div>
+              </section>
+              <section
+                className="flex min-h-0 flex-col gap-2"
+                aria-label={t('resumeViewer.tailoredResume')}
+              >
+                <h3 className="font-mono text-xs font-bold uppercase tracking-wide text-steel">
+                  {t('resumeViewer.tailoredResume')}
+                </h3>
+                <div
+                  ref={changesPreviewRef}
+                  className="min-h-0 flex-1 overflow-hidden border border-line"
+                >
+                  <PaginatedPreview
+                    resumeData={localizedResumeData || resumeData}
+                    settings={templateSettings}
+                    showControls={false}
+                  />
+                </div>
+              </section>
+            </div>
+            <p className="mt-3 font-mono text-xs text-steel">
+              <span className="bg-primary/25 px-1 text-ink underline decoration-primary decoration-2 underline-offset-2">
+                {t('resumeViewer.changeHighlightLegend')}
+              </span>
+            </p>
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
     </PageFrame>
   );
 }

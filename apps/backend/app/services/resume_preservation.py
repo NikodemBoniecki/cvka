@@ -930,6 +930,7 @@ def validate_confirmed_resume(
     *,
     allow_appended_rows: bool = False,
     allow_restructured_rows: bool = False,
+    allow_skill_rewrite: bool = False,
 ) -> list[str]:
     """Return stable source-contract violation codes for a confirm payload."""
     violations: list[str] = []
@@ -1018,6 +1019,8 @@ def validate_confirmed_resume(
             "certificationsTraining",
             "awards",
         ):
+            if field == "technicalSkills" and allow_skill_rewrite:
+                continue
             source_items = Counter(
                 _normalized(item)
                 for item in source_additional.get(field, [])

@@ -1369,7 +1369,12 @@
     "setDefaultSuccess": "Este maestro ahora es el predeterminado para la personalización.",
     "setDefaultError": "No se pudo establecer este currículum como maestro predeterminado. Inténtalo de nuevo.",
     "duplicate": "Duplicar",
-    "duplicateError": "No se pudo duplicar este currículum. Inténtalo de nuevo."
+    "duplicateError": "No se pudo duplicar este currículum. Inténtalo de nuevo.",
+    "showChanges": "Ver cambios",
+    "changesDescription": "Compara el currículum original con la versión adaptada al puesto. Las palabras añadidas o modificadas aparecen subrayadas en naranja.",
+    "originalResume": "Currículum original",
+    "tailoredResume": "Currículum adaptado",
+    "changeHighlightLegend": "Palabras añadidas o modificadas"
   },
   "preview": {
     "margins": "Márgenes",

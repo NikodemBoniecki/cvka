@@ -1369,7 +1369,12 @@
     "setDefaultSuccess": "Este currículo principal agora é o padrão para personalização.",
     "setDefaultError": "Não foi possível definir este currículo como principal padrão. Tente novamente.",
     "duplicate": "Duplicar",
-    "duplicateError": "Não foi possível duplicar este currículo. Tente novamente."
+    "duplicateError": "Não foi possível duplicar este currículo. Tente novamente.",
+    "showChanges": "Ver alterações",
+    "changesDescription": "Compare o currículo original com a versão adaptada à vaga. As palavras adicionadas ou alteradas aparecem sublinhadas em laranja.",
+    "originalResume": "Currículo original",
+    "tailoredResume": "Currículo adaptado",
+    "changeHighlightLegend": "Palavras adicionadas ou alteradas"
   },
   "preview": {
     "margins": "Margens",

@@ -320,6 +320,24 @@ def _normalize_personal_info_value(value: Any) -> str:
     )
 
 
+def _normalize_personal_info_custom_fields(value: Any) -> Any:
+    """Expand schema defaults so older resumes compare equal at confirmation."""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        return value
+    normalized: list[Any] = []
+    for item in value:
+        if isinstance(item, dict):
+            custom_field = dict(item)
+            for key in ("id", "label", "value"):
+                custom_field.setdefault(key, "")
+            normalized.append(custom_field)
+        else:
+            normalized.append(item)
+    return normalized
+
+
 def _raise_improve_error(
     action: str,
     stage: str,
@@ -1010,6 +1028,7 @@ def _validate_confirm_payload(
     *,
     allow_appended_rows: bool = False,
     allow_restructured_rows: bool = False,
+    allow_skill_rewrite: bool = False,
     allow_headline_rewrite: bool = False,
 ) -> None:
     if not original_data:
@@ -1037,8 +1056,16 @@ def _validate_confirm_payload(
         field
         for field in sorted(fields)
         if not (allow_headline_rewrite and field == "title")
-        and _normalize_personal_info_value(original_info.get(field))
-        != _normalize_personal_info_value(improved_info.get(field))
+        and _normalize_personal_info_value(
+            _normalize_personal_info_custom_fields(original_info.get(field))
+            if field == "customFields"
+            else original_info.get(field)
+        )
+        != _normalize_personal_info_value(
+            _normalize_personal_info_custom_fields(improved_info.get(field))
+            if field == "customFields"
+            else improved_info.get(field)
+        )
     ]
     if mismatches:
         raise ValueError(f"personalInfo fields changed: {', '.join(mismatches)}")
@@ -1047,6 +1074,7 @@ def _validate_confirm_payload(
         improved_data,
         allow_appended_rows=allow_appended_rows,
         allow_restructured_rows=allow_restructured_rows,
+        allow_skill_rewrite=allow_skill_rewrite,
     )
     if preservation_violations:
         raise ValueError(
@@ -2477,6 +2505,7 @@ async def improve_resume_confirm_endpoint(
                 improved_data,
                 allow_appended_rows=True,
                 allow_restructured_rows=heavy,
+                allow_skill_rewrite=heavy,
                 allow_headline_rewrite=heavy,
             )
         except ValueError as e:

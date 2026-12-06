@@ -1369,7 +1369,12 @@
     "setDefaultSuccess": "このマスターがカスタマイズのデフォルトになりました。",
     "setDefaultError": "この履歴書をデフォルトのマスターに設定できませんでした。もう一度お試しください。",
     "duplicate": "複製",
-    "duplicateError": "この履歴書を複製できませんでした。もう一度お試しください。"
+    "duplicateError": "この履歴書を複製できませんでした。もう一度お試しください。",
+    "showChanges": "変更を表示",
+    "changesDescription": "元の履歴書と求人に合わせた履歴書を比較します。追加・変更された語句はオレンジ色の下線で表示されます。",
+    "originalResume": "元の履歴書",
+    "tailoredResume": "調整後の履歴書",
+    "changeHighlightLegend": "追加・変更された語句"
   },
   "preview": {
     "margins": "余白",
