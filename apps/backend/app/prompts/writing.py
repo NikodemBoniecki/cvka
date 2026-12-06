@@ -14,7 +14,7 @@ WRITING_RUBRIC = """- Start every bullet with a strong action verb in the past t
 - Do not append generic purpose or benefit clauses (such as "so users can make informed decisions") unless that specific result is supported by the source. Keep bullets dense and free of filler.
 - One idea per bullet, at most about 35 words. Avoid first-person pronouns in English ("I", "my"); this does not prohibit consistent Polish first-person verb forms used in the source.
 - Avoid empty résumé clichés. In Polish, do not add phrases such as "dynamiczny", "innowacyjne rozwiązania", "synergia" or "zorientowany na wyniki" unless they are meaningful, supported facts.
-- No em dashes ("—") or double hyphens ("--"). Use a comma, a semicolon or a new sentence.
+- No em dashes ("—"), en dashes ("–") or double hyphens ("--"). A single hyphen ("-") is allowed. Use a comma, a semicolon or a new sentence instead of a long dash.
 - Avoid stock phrases such as "spearheaded", "leveraged", "orchestrated", "utilized", "synergy", "cutting-edge" and "results-driven"."""
 
 WRITING_CRITIQUE_PROMPT = """You are a strict resume reviewer. Review each listed resume line against the rubric. Do not rewrite anything.

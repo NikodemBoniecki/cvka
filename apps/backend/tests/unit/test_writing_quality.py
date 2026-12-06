@@ -108,17 +108,22 @@ def test_fact_check_accepts_common_polish_case_endings_for_names() -> None:
     )
 
 
-def test_em_dash_and_double_hyphen_are_hard() -> None:
+def test_long_dashes_and_double_hyphen_are_hard_but_single_hyphen_is_allowed() -> None:
     data = _resume(
-        "Built the API — used by 3 teams", "Cut costs -- 20%", "Built a co-op tool"
+        "Built the API — used by 3 teams",
+        "Cut costs – 20%",
+        "Cut costs -- 20%",
+        "Built a co-op tool",
     )
     rules = _rules(data)
     assert ("workExperience[0].description[0]", "em_dash") in rules
     assert ("workExperience[0].description[1]", "em_dash") in rules
-    assert ("workExperience[0].description[2]", "em_dash") not in rules
+    assert ("workExperience[0].description[2]", "em_dash") in rules
+    assert ("workExperience[0].description[3]", "em_dash") not in rules
     assert hard_paths(check_writing(data)) == [
         "workExperience[0].description[0]",
         "workExperience[0].description[1]",
+        "workExperience[0].description[2]",
     ]
 
 
@@ -161,9 +166,16 @@ def test_repeated_opener_flags_third_use_in_one_role() -> None:
     ]
 
 
-def test_non_english_checks_em_dash_only() -> None:
-    data = _resume("Responsable de la API — 3 equipos", "Ayudé con el soporte")
-    assert _rules(data, "es") == {("workExperience[0].description[0]", "em_dash")}
+def test_non_english_checks_long_dashes_without_language_specific_rules() -> None:
+    data = _resume(
+        "Responsable de la API — 3 equipos",
+        "Coordinación de ventas – 20%",
+        "Ayudé con el soporte",
+    )
+    assert _rules(data, "es") == {
+        ("workExperience[0].description[0]", "em_dash"),
+        ("workExperience[0].description[1]", "em_dash"),
+    }
 
 
 def test_polish_purpose_clause_is_a_weak_opener_but_direct_first_person_is_valid() -> (
@@ -237,6 +249,7 @@ def test_fact_check_ignores_sentence_case_moves() -> None:
 
 def test_scrub_em_dashes() -> None:
     assert scrub_em_dashes("Built X — used by Y") == "Built X, used by Y"
+    assert scrub_em_dashes("Built X – used by Y") == "Built X, used by Y"
     assert scrub_em_dashes("Built X -- used by Y") == "Built X, used by Y"
     assert scrub_em_dashes("co-op") == "co-op"
 

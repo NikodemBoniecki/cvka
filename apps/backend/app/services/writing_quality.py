@@ -10,7 +10,7 @@ from app.schemas.writing import KeywordCoverage, WritingFinding, WritingReport
 from app.services.resume_preservation import _novel_numbers
 from app.services.text_match import keyword_in_text
 
-EM_DASH_RE = re.compile(r"—|(?<![\w-])-{2,3}(?![\w-])|(?<=\w)-{2,3}(?=\w)")
+EM_DASH_RE = re.compile(r"[—–]|(?<![\w-])-{2,3}(?![\w-])|(?<=\w)-{2,3}(?=\w)")
 
 # Openers that describe proximity to work instead of the work itself.
 WEAK_OPENERS: tuple[str, ...] = (
