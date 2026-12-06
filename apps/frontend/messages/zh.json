@@ -1042,7 +1042,6 @@
         "ai_phrase": "套话",
         "repeated_opener": "开头重复",
         "long_bullet": "行过长",
-        "no_metric": "没有数字",
         "summary_length": "摘要长度（25–75 词）",
         "summary_sentences": "摘要句数（2–4 句）",
         "mixed_voice": "语法风格不一致"

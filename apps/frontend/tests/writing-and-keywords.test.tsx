@@ -88,7 +88,7 @@ describe('WritingScoreCard', () => {
       },
       {
         path: 'workExperience[0].description[1]',
-        rule: 'no_metric',
+        rule: 'long_bullet',
         severity: 'soft',
         excerpt: 'Ran Kubernetes clusters',
       },
@@ -104,7 +104,7 @@ describe('WritingScoreCard', () => {
     expect(screen.getByText('tailor.writingScore.beforeAfter {"before":52}')).toBeInTheDocument();
     expect(screen.getByText('Responsible for the build')).toBeInTheDocument();
     expect(screen.getByText('tailor.writingScore.rules.weak_opener')).toBeInTheDocument();
-    expect(screen.getByText('tailor.writingScore.rules.no_metric')).toBeInTheDocument();
+    expect(screen.getByText('tailor.writingScore.rules.long_bullet')).toBeInTheDocument();
     expect(screen.getByText('tailor.writingScore.rewritten {"count":1}')).toBeInTheDocument();
     expect(screen.getByText('tailor.writingScore.rejected {"count":1}')).toBeInTheDocument();
     expect(screen.getByText(/Say what you build\./)).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe('WritingScoreCard', () => {
           findings: [
             {
               path: 'personalProjects[0].description[0]',
-              rule: 'no_metric',
+              rule: 'ai_phrase',
               severity: 'soft',
               excerpt: 'Wrote a CLI',
             },

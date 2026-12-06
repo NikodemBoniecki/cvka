@@ -1042,7 +1042,6 @@
         "ai_phrase": "Frase hecha",
         "repeated_opener": "Inicio repetido",
         "long_bullet": "Línea larga",
-        "no_metric": "Sin cifra",
         "summary_length": "Longitud del resumen (25–75 palabras)",
         "summary_sentences": "Oraciones del resumen (2–4)",
         "mixed_voice": "Estilo gramatical incoherente"

@@ -9,7 +9,6 @@ export type WritingRule =
   | 'ai_phrase'
   | 'repeated_opener'
   | 'long_bullet'
-  | 'no_metric'
   | 'summary_length'
   | 'summary_sentences'
   | 'mixed_voice';

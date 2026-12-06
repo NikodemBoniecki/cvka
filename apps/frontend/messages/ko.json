@@ -1042,7 +1042,6 @@
         "ai_phrase": "상투적 표현",
         "repeated_opener": "반복된 시작",
         "long_bullet": "긴 줄",
-        "no_metric": "수치 없음",
         "summary_length": "요약 길이 (25~75단어)",
         "summary_sentences": "요약 문장 수 (2~4문장)",
         "mixed_voice": "문법 스타일 불일치"

@@ -56,7 +56,6 @@ _FIRST_PERSON_RE = re.compile(r"\bI\b|\b(?i:me|my|mine|myself)\b")
 _AI_PHRASES = sorted(
     (p for p in AI_PHRASE_BLACKLIST if re.search(r"[a-z]", p)), key=len, reverse=True
 )
-_DIGIT_RE = re.compile(r"\d")
 _LONG_BULLET_WORDS = 35
 _REPEATED_OPENER_LIMIT = 3
 _SUMMARY_MIN_WORDS = 25
@@ -64,7 +63,6 @@ _SUMMARY_MAX_WORDS = 75
 
 _HARD_PENALTY = 40
 _SOFT_PENALTY = 10
-_METRIC_PENALTY = 5
 
 # Fact tokens: tool-like tokens (C++, Node.js, CI/CD, S3), acronyms and
 # capitalized words that do not start a sentence (names, products).
@@ -312,8 +310,6 @@ def check_writing(data: dict[str, Any], language: str = "en") -> list[WritingFin
             add("ai_phrase", "soft")
         if is_bullet and supported_rules and len(text.split()) > _LONG_BULLET_WORDS:
             add("long_bullet", "soft")
-        if is_bullet and supported_rules and not _DIGIT_RE.search(text):
-            add("no_metric", "soft")
         if polish and not is_summary:
             voice = _polish_voice(text)
             if voice:
@@ -391,8 +387,6 @@ def _score_for_paths(paths: list[str], findings: list[WritingFinding]) -> int | 
             continue
         if finding.severity == "hard":
             penalties[finding.path] += _HARD_PENALTY
-        elif finding.rule == "no_metric":
-            penalties[finding.path] += _METRIC_PENALTY
         else:
             penalties[finding.path] += _SOFT_PENALTY
     total = sum(max(0, 100 - penalty) for penalty in penalties.values())
@@ -418,7 +412,7 @@ def writing_score_dimensions(
             "repeated_opener",
             "mixed_voice",
         },
-        "specificity": {"no_metric", "no_outcome"},
+        "specificity": {"no_outcome"},
         "concision": {"long_bullet", "summary_length", "summary_sentences"},
     }
     return {

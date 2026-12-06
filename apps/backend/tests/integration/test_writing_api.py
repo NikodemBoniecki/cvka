@@ -72,7 +72,7 @@ async def test_check_detects_polish_when_global_content_language_is_english(
         and finding["path"] == "workExperience[0].description[0]"
         for finding in body["findings"]
     )
-    assert any(finding["rule"] == "no_metric" for finding in body["findings"])
+    assert not any(finding["rule"] == "no_metric" for finding in body["findings"])
 
 
 async def test_improve_uses_detected_resume_language_not_global_setting(

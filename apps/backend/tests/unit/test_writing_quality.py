@@ -43,8 +43,6 @@ def test_plain_paragraph_is_checked_without_bullet_only_rules() -> None:
     )
     rules = _rules(data, "pl")
     assert ("workExperience[0].description[0]", "weak_opener") in rules
-    assert ("workExperience[0].description[0]", "no_metric") not in rules
-    assert ("workExperience[0].description[1]", "no_metric") not in rules
     assert writing_report(data, "pl").score is not None
 
 
@@ -66,7 +64,7 @@ def test_language_detection_uses_resume_text_and_configured_fallback() -> None:
     assert detect_resume_language(english, "pl") == "en"
 
 
-def test_polish_rules_cover_openers_cliches_metrics_length_and_mixed_voice() -> None:
+def test_polish_rules_cover_openers_cliches_length_and_mixed_voice() -> None:
     long_bullet = "Prowadziłem " + " ".join(["warsztaty"] * 40)
     data = _resume(
         "Odpowiedzialny za obsługę klientów",
@@ -85,7 +83,6 @@ def test_polish_rules_cover_openers_cliches_metrics_length_and_mixed_voice() -> 
     assert ("workExperience[0].description[0]", "weak_opener") in rules
     assert ("workExperience[0].description[1]", "weak_opener") in rules
     assert ("workExperience[0].description[4]", "ai_phrase") in rules
-    assert ("workExperience[0].description[1]", "no_metric") in rules
     assert ("workExperience[0].description[7]", "long_bullet") in rules
     assert ("workExperience[0].description[2]", "repeated_opener") in rules
     assert ("workExperience[0].description[6]", "mixed_voice") in rules
@@ -152,8 +149,7 @@ def test_soft_rules() -> None:
     assert ("workExperience[0].description[0]", "first_person") in rules
     assert ("workExperience[0].description[1]", "ai_phrase") in rules
     assert ("workExperience[0].description[2]", "long_bullet") in rules
-    assert ("workExperience[0].description[3]", "no_metric") in rules
-    assert ("workExperience[0].description[1]", "no_metric") not in rules
+    assert not any(rule == "no_metric" for _, rule in rules)
     assert all(f.severity == "soft" for f in check_writing(data))
 
 
@@ -196,8 +192,8 @@ def test_score_rewards_clean_bullets() -> None:
     clean = _resume("Led the migration of 12 services to Kubernetes")
     dirty = _resume("Responsible for the migration — of services")
     assert writing_report(clean).score == 100
-    # 100 - 40 (em dash) - 40 (weak opener) - 5 (no number)
-    assert writing_report(dirty).score == 15
+    # 100 - 40 (em dash) - 40 (weak opener)
+    assert writing_report(dirty).score == 20
     assert writing_score({}, []) is None
 
 

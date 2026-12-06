@@ -1041,7 +1041,6 @@
         "ai_phrase": "Stock phrase",
         "repeated_opener": "Repeated opener",
         "long_bullet": "Long line",
-        "no_metric": "No number",
         "summary_length": "Summary length (25–75 words)",
         "summary_sentences": "Summary sentence count (2–4)",
         "mixed_voice": "Mixed grammatical style"
