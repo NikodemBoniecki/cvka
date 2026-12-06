@@ -145,6 +145,7 @@ from app.services.resume_preservation import (
     grounding_review_warnings,
     validate_confirmed_resume,
 )
+from app.services.resume_quota import ResumeCreationLimitError
 from app.services.tailor_selection import (
     PAGE_FIT_FINAL_OVER_WARNING,
     final_page_check,
@@ -1401,6 +1402,7 @@ async def upload_resume(
     Converts the file to Markdown and stores it in the database.
     Optionally parses to structured JSON if LLM is configured.
     """
+    await db.ensure_resume_creation_available()
     _validate_upload_type(file)
 
     content = await _read_upload_content(file)
@@ -1572,6 +1574,12 @@ async def upload_resume(
         raise
 
 
+@router.get("/creation-quota")
+async def get_resume_creation_quota() -> dict[str, Any]:
+    """Return this account's current provider-specific resume creation quota."""
+    return await db.get_resume_creation_quota()
+
+
 @router.get("", response_model=ResumeFetchResponse)
 async def get_resume(resume_id: str = Query(...)) -> ResumeFetchResponse:
     """Fetch resume details by ID.
@@ -1668,7 +1676,8 @@ async def get_render_draft(token: str) -> dict[str, Any]:
 
 @router.post("/improve/heavy/prepare")
 async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
-    """Return questions grounded in this exact resume and job version."""
+    """Return offer-skill questions grounded in this exact resume and job."""
+    await db.ensure_resume_creation_available()
     resume = await db.get_resume(request.resume_id)
     job = await db.get_job(request.job_id)
     if not resume or not job:
@@ -1682,32 +1691,39 @@ async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
         source, resume.get("confirmed_skills"), get_content_language()
     )
     keywords = await extract_job_keywords(job["content"])
-    plan = await analyze_heavy_offer(
+    questions = missing_heavy_questions(
         source,
-        job["content"],
+        keywords,
         get_content_language(),
-        scored_terms=job_keyword_terms(keywords),
+        confirmed_skills=resume.get("confirmed_skills"),
     )
-    plan["clarifying_questions"] = missing_heavy_questions(
-        source, keywords, get_content_language()
-    )
-    if plan["clean_role_title"]:
-        keywords["clean_role_title"] = plan["clean_role_title"]
-    keywords["semantic_bridges"] = plan.get("semantic_bridges", [])
+    plan: dict[str, Any] | None = None
+    if request.prompt_id == "heavy":
+        plan = await analyze_heavy_offer(
+            source,
+            job["content"],
+            get_content_language(),
+            scored_terms=job_keyword_terms(keywords),
+        )
+        if plan["clean_role_title"]:
+            keywords["clean_role_title"] = plan["clean_role_title"]
+        keywords["semantic_bridges"] = plan.get("semantic_bridges", [])
     await _cache_job_keywords(
         request.job_id, _hash_job_content(job["content"]), keywords
     )
     return {
         "fingerprint": fingerprint,
-        "questions": plan["clarifying_questions"],
+        "questions": questions,
         "ats_plan": plan,
     }
 
 
 @router.post("/improve/heavy/prepare-text")
 async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]:
-    """Prepare optional Heavy questions for a queue offer not yet saved as a job."""
+    """Prepare offer-skill questions for an offer not yet saved as a job."""
     from app.services.job_import import trim_pracuj_application_tail
+
+    await db.ensure_resume_creation_available()
 
     require_source_size(request.job_description.strip(), MAX_JOB_CHARACTERS)
     description = trim_pracuj_application_tail(request.job_description.strip())
@@ -1726,7 +1742,10 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
     )
     keywords = await extract_job_keywords(description)
     questions = missing_heavy_questions(
-        grounded_source, keywords, get_content_language()
+        grounded_source,
+        keywords,
+        get_content_language(),
+        confirmed_skills=resume.get("confirmed_skills"),
     )
     return {
         "fingerprint": fingerprint,
@@ -1742,6 +1761,7 @@ async def improve_resume_preview_endpoint(
 
     The response includes resume_preview data but leaves resume_id null.
     """
+    await db.ensure_resume_creation_available()
     resume = await db.get_resume(request.resume_id)
     if not resume:
         raise HTTPException(status_code=404, detail="Resume not found")
@@ -1833,7 +1853,7 @@ async def _improve_preview_flow(
         await _cache_job_keywords(request.job_id, content_hash, job_keywords)
     progress["stage"] = "load_original_resume"
     original_resume_data = _get_original_resume_data(resume)
-    if prompt_id == "heavy" and request.heavy_answers:
+    if request.heavy_answers:
         if (
             not original_resume_data
             or request.heavy_source_fingerprint
@@ -1851,23 +1871,21 @@ async def _improve_preview_flow(
             for answer in request.heavy_answers
         ):
             raise PreviewConflictError("Unknown clarification answer")
-    if prompt_id == "heavy" and original_resume_data:
-        selected_skills = [
-            {
-                "keyword": answer["keyword"],
-                "level": answer["level"],
-                "context": answer.get("context", ""),
-            }
-            for answer in request.heavy_answers
-            if answer.get("level") in {"used", "basic"} and answer.get("keyword")
-        ]
+    selected_skills = [
+        {
+            "keyword": answer["keyword"],
+            "level": answer["level"],
+            "context": answer.get("context", ""),
+        }
+        for answer in request.heavy_answers
+        if answer.get("level") in {"used", "basic"} and answer.get("keyword")
+    ]
+    if original_resume_data:
         original_resume_data = source_with_confirmed_skills(
             original_resume_data,
             [*(resume.get("confirmed_skills") or []), *selected_skills],
             language,
         )
-    else:
-        selected_skills = []
     # Collect warnings throughout the process
     response_warnings: list[str] = []
     allow_appended_rows = False
@@ -1913,8 +1931,6 @@ async def _improve_preview_flow(
             warnings=response_warnings,
             fixed_row_sections=fixed_row_sections,
         )
-        if selected_skills:
-            await db.save_confirmed_skills(request.resume_id, selected_skills)
         await _cache_job_keywords(request.job_id, content_hash, job_keywords)
         allow_appended_rows = True
     elif original_resume_data:
@@ -2151,6 +2167,9 @@ async def _improve_preview_flow(
             **assess_heavy(improved_data, job_keywords),
         )
 
+    if selected_skills:
+        await db.save_confirmed_skills(request.resume_id, selected_skills)
+
     progress["stage"] = "register_preview"
     improved_text = json.dumps(improved_data, indent=2)
     preview_hash = _hash_improved_data(improved_data)
@@ -2170,7 +2189,7 @@ async def _improve_preview_flow(
         improvements=improvements,
         source_data=(
             original_resume_data
-            if bullet_selection is not None or prompt_id == "heavy"
+            if bullet_selection is not None or prompt_id == "heavy" or selected_skills
             else None
         ),
     )
@@ -2478,6 +2497,11 @@ async def improve_resume_confirm_endpoint(
             data = ImproveResumeData.model_validate(claim.response)
             return ImproveResumeResponse(request_id=data.request_id, data=data)
 
+        # A concurrent request may have used the last slot while this preview was
+        # open. Check before generating cover letter/interview materials; the
+        # database transaction checks again when the CV is committed.
+        await db.ensure_resume_creation_available()
+
         language = get_content_language()
         forced_keywords = _clean_keywords(request.forced_keywords)
 
@@ -2627,7 +2651,7 @@ async def improve_resume_confirm_endpoint(
         ) from e
     except HTTPException:
         raise
-    except (DatabaseBusyError, PromptSizeError):
+    except (DatabaseBusyError, PromptSizeError, ResumeCreationLimitError):
         raise
     except Exception as e:
         _raise_improve_error("confirm", stage, e, detail)
@@ -2725,10 +2749,14 @@ async def _execute_tailoring_pipeline_inner(
     allow_appended_rows = False
 
     # Heavy is a full-document author; other modes retain verified diffs.
-    if original_resume_data and effective_prompt_id == "heavy":
+    if original_resume_data:
         original_resume_data = source_with_confirmed_skills(
-            original_resume_data, resume.get("confirmed_skills"), language
+            original_resume_data,
+            [*(resume.get("confirmed_skills") or []), *(heavy_answers or [])],
+            language,
         )
+
+    if original_resume_data and effective_prompt_id == "heavy":
         improved_data = await rewrite_heavy(
             original_resume_data,
             job["content"],
@@ -2931,7 +2959,12 @@ async def _execute_tailoring_pipeline_inner(
                 refinement_result.passes_completed,
                 len(refinement_result.ai_phrases_removed),
             )
-    except (DatabaseBusyError, AIOperationDeadlineExceeded, PromptSizeError):
+    except (
+        DatabaseBusyError,
+        AIOperationDeadlineExceeded,
+        PromptSizeError,
+        ResumeCreationLimitError,
+    ):
         raise
     except Exception as e:
         logger.warning("Refinement failed, using unrefined result: %s", e)
@@ -3135,6 +3168,7 @@ async def improve_resume_endpoint(
     message if enabled in feature configuration.
     Persists the tailored resume and returns a non-null resume_id.
     """
+    await db.ensure_resume_creation_available()
     try:
         (
             tailored_resume,
@@ -3177,7 +3211,12 @@ async def improve_resume_endpoint(
             ),
         )
 
-    except (DatabaseBusyError, AIOperationDeadlineExceeded, PromptSizeError):
+    except (
+        DatabaseBusyError,
+        AIOperationDeadlineExceeded,
+        PromptSizeError,
+        ResumeCreationLimitError,
+    ):
         raise
     except HTTPException:
         raise
@@ -3595,7 +3634,7 @@ async def duplicate_resume(resume_id: str) -> DuplicateResumeResponse:
     except MasterResumeLimitError as e:
         logger.info("Duplicate rejected: %s", e)
         raise HTTPException(status_code=409, detail=MASTER_LIMIT_DETAIL) from e
-    except DatabaseBusyError:
+    except (DatabaseBusyError, ResumeCreationLimitError):
         raise
     except Exception as e:
         logger.error("Failed to duplicate resume %s: %s", resume_id, e)

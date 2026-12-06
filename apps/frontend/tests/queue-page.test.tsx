@@ -220,13 +220,49 @@ describe('queue page', () => {
     await act(async () =>
       fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }))
     );
-    expect(prepareQueueHeavy).toHaveBeenCalledWith('m1', JOB_DESCRIPTION);
+    expect(prepareQueueHeavy).toHaveBeenCalledWith('m1', JOB_DESCRIPTION, 'heavy');
     expect(addJob).not.toHaveBeenCalled();
     expect(screen.getByText('Have you used Jira?')).toBeTruthy();
     await act(async () =>
       fireEvent.click(screen.getByRole('button', { name: 'tailor.heavySkip' }))
     );
     expect(addJob).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks skill questions in the default keyword mode before queueing', async () => {
+    prepareQueueHeavy.mockResolvedValue({
+      fingerprint: 'f'.repeat(64),
+      questions: [{ id: 'q1', keyword: 'Jira', question: 'Have you used Jira?' }],
+    });
+    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'keywords' }));
+    render(<QueuePage />);
+    await screen.findByText('Backend track');
+    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
+      target: { value: JOB_DESCRIPTION },
+    });
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }))
+    );
+
+    expect(prepareQueueHeavy).toHaveBeenCalledWith('m1', JOB_DESCRIPTION, 'keywords');
+    expect(addJob).not.toHaveBeenCalled();
+    expect(screen.getByText('Have you used Jira?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceBasic' }));
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
+    );
+    expect(addJob).toHaveBeenCalledWith(
+      'm1',
+      JOB_DESCRIPTION,
+      5,
+      undefined,
+      undefined,
+      undefined,
+      'keywords',
+      undefined,
+      [expect.objectContaining({ keyword: 'Jira', level: 'basic' })],
+      'f'.repeat(64)
+    );
   });
 
   it('lets the candidate skip Heavy questions without waiting for preparation', async () => {

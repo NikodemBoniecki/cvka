@@ -424,3 +424,13 @@ def sample_changes():
 def isolated_db(isolated_backend_state: Any) -> Any:
     """Expose the per-test real database (SQLite, or a Postgres schema) to tests that need it."""
     return isolated_backend_state
+
+
+@pytest.fixture
+def unlimited_resume_creation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep unrelated integration tests focused on their own resume limits."""
+
+    def no_quota() -> bool:
+        return False
+
+    monkeypatch.setattr("app.database.openrouter_quota_enabled", no_quota)

@@ -61,9 +61,12 @@ def source_with_confirmed_skills(
 
 
 def missing_heavy_questions(
-    source: dict[str, Any], keywords: dict[str, Any], language: str = "en"
+    source: dict[str, Any],
+    keywords: dict[str, Any],
+    language: str = "en",
+    confirmed_skills: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, str]]:
-    """Ask about every offer skill without evidence anywhere in the current CV."""
+    """Ask 3–10 questions about offer skills, prioritizing those missing from the CV."""
     categories = keywords.get("requirement_categories")
     hard = (
         categories.get("hard_skills_and_tools")
@@ -75,6 +78,7 @@ def missing_heavy_questions(
         *(keywords.get("preferred_skills") or []),
         *(hard if isinstance(hard, list) else []),
     ]
+    requirements.extend(keywords.get("keywords") or [])
     logistics = (
         {
             term.strip().casefold()
@@ -85,26 +89,56 @@ def missing_heavy_questions(
         else set()
     )
     source_texts = _source_texts(source)
+    confirmed = {
+        str(item.get("keyword") or "").strip().casefold()
+        for item in confirmed_skills or []
+        if item.get("level") in {"used", "basic"}
+    }
     seen: set[str] = set()
-    questions: list[dict[str, str]] = []
+    missing: list[str] = []
+    already_present: list[str] = []
     for requirement in requirements:
         if not isinstance(requirement, str) or not requirement.strip():
             continue
         term = requirement.strip()
+        if len(term.split()) > 4:
+            continue
         key = term.casefold()
         if key in seen or key in logistics:
             continue
         seen.add(key)
-        if any(ats_term_matches(term, text, source) for text in source_texts):
+        if key in confirmed or any(
+            key == f"{known} ({'podstawy' if language.startswith('pl') else 'basic'})"
+            for known in confirmed
+        ):
             continue
+        if any(ats_term_matches(term, text, source) for text in source_texts):
+            already_present.append(term)
+        else:
+            missing.append(term)
+
+    selected = missing[:10]
+    if len(selected) < 3:
+        selected.extend(already_present[: 3 - len(selected)])
+    questions: list[dict[str, str]] = []
+    for term in selected[:10]:
+        supported = term in already_present
         questions.append(
             {
                 "id": f"q{len(questions) + 1}",
                 "keyword": term,
                 "question": (
-                    f"Czy możesz potwierdzić: {term}?"
+                    (
+                        f"W CV widnieje {term}. Podaj przykład sytuacji, w której użyłeś(-aś) tej umiejętności."
+                        if supported
+                        else f"Czy masz praktyczne doświadczenie z: {term}? Jeśli tak, opisz krótko sytuację."
+                    )
                     if language.startswith("pl")
-                    else f"Can you confirm: {term}?"
+                    else (
+                        f"Your resume lists {term}. Give an example of when you used this skill."
+                        if supported
+                        else f"Have you used {term} in practice? If so, briefly describe the situation."
+                    )
                 ),
             }
         )

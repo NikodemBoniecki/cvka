@@ -71,7 +71,7 @@ async def test_duplicate_master_creates_non_default_master_copy(
 
 
 async def test_duplicate_master_rejected_at_limit(
-    client: AsyncClient, isolated_db: Database
+    client: AsyncClient, isolated_db: Database, unlimited_resume_creation
 ) -> None:
     first = await _master(isolated_db, "m0")
     for i in range(1, MAX_MASTER_RESUMES):

@@ -37,6 +37,7 @@ from app.routers import (
 )
 from app.routers.auth import router as auth_router
 from app.routers.resumes import drain_processing_cleanup_tasks
+from app.services.resume_quota import ResumeCreationLimitError
 
 
 def _configure_application_logging() -> None:
@@ -125,6 +126,21 @@ async def database_busy_handler(
             request, "Database is busy. Please retry shortly."
         ),
         headers={"Retry-After": "1"},
+    )
+
+
+@app.exception_handler(ResumeCreationLimitError)
+async def resume_creation_limit_handler(
+    request: Request, error: ResumeCreationLimitError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=429,
+        content={
+            "detail": str(error),
+            "code": "openrouter_resume_limit",
+            "used": error.used,
+            "limit": error.limit,
+        },
     )
 
 

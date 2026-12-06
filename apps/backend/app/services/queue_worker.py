@@ -13,6 +13,7 @@ from app.ai_budget import operation_budget
 from app.ai_limits import PromptSizeError
 from app.config import settings
 from app.database import DatabaseBusyError, db
+from app.services.resume_quota import ResumeCreationLimitError
 from app.tenancy import reset_tenant_id, set_tenant_id, unscoped_tenant_id
 
 logger = logging.getLogger(__name__)
@@ -140,6 +141,8 @@ def failure_code(error: Exception) -> str:
             return "too_large"
     if isinstance(error, PromptSizeError):
         return "too_large"
+    if isinstance(error, ResumeCreationLimitError):
+        return "openrouter_resume_limit"
     if isinstance(error, TimeoutError):
         return "timeout"
     return "failed"
@@ -330,6 +333,7 @@ class QueueManager:
             )
             job_id = job["job_id"]
             await db.update_queue_item(item["item_id"], {"job_id": job_id})
+        await db.ensure_resume_creation_available()
         logger.info(
             "Tailoring queue item %s starting job %s (prompt=%s)",
             item["item_id"],
@@ -352,7 +356,7 @@ class QueueManager:
                             else {}
                         ),
                     }
-                    if item.get("prompt_id") == "heavy"
+                    if item.get("prompt_id") in {"keywords", "heavy"}
                     else {}
                 ),
             )

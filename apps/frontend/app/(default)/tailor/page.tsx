@@ -300,8 +300,8 @@ export default function TailorPage() {
       const jobId = prepared?.jobId ?? (await uploadJobDescriptions([description], resumeId));
       if (!isCurrent(token)) return;
       if (!prepared) incrementJobs();
-      if (selectedPromptId === 'heavy' && !prepared) {
-        const preparation = await prepareHeavy(resumeId, jobId);
+      if (!prepared) {
+        const preparation = await prepareHeavy(resumeId, jobId, selectedPromptId);
         if (!isCurrent(token)) return;
         if (preparation.questions.length > 0) {
           setHeavyPreparation({ ...preparation, resumeId, jobId });
@@ -635,7 +635,7 @@ export default function TailorPage() {
             <Alert tone="error">{error}</Alert>
           </FadePresence>
 
-          {heavyPreparation && selectedPromptId === 'heavy' && (
+          {heavyPreparation && (
             <section
               className="space-y-4 border-2 border-line p-4"
               aria-label={t('tailor.heavyQuestionsTitle')}

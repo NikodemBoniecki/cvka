@@ -27,6 +27,12 @@ describe('getPreviewErrorMessage', () => {
     expect(getPreviewErrorMessage(new Error(message), t)).toBe(expected);
   });
 
+  it('explains when the OpenRouter resume creation cap is reached', () => {
+    expect(getPreviewErrorMessage(new Error('openrouter_resume_limit'), t)).toBe(
+      'tailor.errors.resumeQuotaReached'
+    );
+  });
+
   it.each([
     'The operation timed out',
     'timeout of 240000ms exceeded',

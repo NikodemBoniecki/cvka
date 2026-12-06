@@ -110,6 +110,16 @@ describe('tailor page: narrow centred card', () => {
     expect(screen.queryByRole('button', { name: PICKER_NAME })).toBeNull();
   });
 
+  it('offers only keyword matching and the heavy rewrite mode', async () => {
+    await renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /tailor\.promptLabel/ }));
+
+    const options = screen.getAllByRole('option');
+    expect(options).toHaveLength(2);
+    expect(options[0]).toHaveTextContent('tailor.promptOptions.keywords.label');
+    expect(options[1]).toHaveTextContent('tailor.promptOptions.heavy.label');
+  });
+
   it('uses the picker instead of a name line when there are several masters', async () => {
     api.list.mockResolvedValue([master('m1', false, 'DevRel'), master('m2', true, 'SWE')]);
     await renderPage();

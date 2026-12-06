@@ -219,7 +219,9 @@ async def test_concurrent_identical_finalizes_create_one_master(
 
 
 async def test_identical_finalize_replays_even_at_the_master_limit(
-    isolated_db: Database, sample_resume: dict[str, Any]
+    isolated_db: Database,
+    sample_resume: dict[str, Any],
+    unlimited_resume_creation,
 ) -> None:
     state = build_initial_wizard_state()
     state.resume_data.personalInfo.name = "James"
@@ -296,7 +298,9 @@ async def test_finalize_creates_additional_master_when_one_exists(
 
 
 async def test_finalize_rejects_at_master_limit(
-    isolated_db: Database, sample_resume: dict[str, Any]
+    isolated_db: Database,
+    sample_resume: dict[str, Any],
+    unlimited_resume_creation,
 ) -> None:
     for i in range(MAX_MASTER_RESUMES):
         await isolated_db.create_resume_atomic_master(

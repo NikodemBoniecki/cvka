@@ -337,8 +337,10 @@ export const useFileUpload = (
           let conflictDetail: string | null = null;
           try {
             const errorText = await response.text();
-            // A 409 (e.g. the master limit) carries a user-facing reason in `detail`.
-            if (response.status === 409) conflictDetail = parseErrorDetail(errorText);
+            // Conflict and quota errors carry a user-facing reason in `detail`.
+            if (response.status === 409 || response.status === 429) {
+              conflictDetail = parseErrorDetail(errorText);
+            }
             if (contentType?.includes('application/json')) {
               try {
                 const errorData: unknown = JSON.parse(errorText);

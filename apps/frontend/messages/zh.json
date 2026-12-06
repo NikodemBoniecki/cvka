@@ -1051,6 +1051,7 @@
       "timeout": "简历预览在 {minutes} 分钟后超时。请缩短职位描述，或改用更简单的提示词后重试。",
       "failedToGenerate": "无法生成简历。请重试。",
       "failedToPreview": "无法准备简历预览。请重试。",
+      "resumeQuotaReached": "已达到 OpenRouter 的 3 份简历上限。切换到 ChatGPT Plan 后可继续。",
       "failedToConfirm": "无法应用更改。请重试。",
       "previewUnavailable": "此预览已过期或原始简历已更改。请先生成新的预览再保存。"
     },
@@ -1746,9 +1747,11 @@
     },
     "errors": {
       "addFailed": "无法添加职位，请重试。",
+      "resumeQuotaReached": "已达到 OpenRouter 的 3 份简历上限。切换到 ChatGPT Plan 后可继续。",
       "item": {
         "not_found": "主简历或职位已被删除。",
         "too_large": "职位描述或简历过长，无法定制。",
+        "openrouter_resume_limit": "已达到 OpenRouter 的 3 份简历上限。",
         "timeout": "定制超时。请重新添加该职位以重试。",
         "failed": "定制失败。请在设置中检查 AI 服务商，然后重新添加该职位。"
       },

@@ -148,6 +148,36 @@ def test_missing_questions_cover_every_hard_requirement_for_any_offer() -> None:
     ]
 
 
+def test_offer_questions_include_three_skills_and_prioritize_missing_ones() -> None:
+    source = _source()
+    questions = missing_heavy_questions(
+        source,
+        {
+            "required_skills": ["React", "SAP", "SQL"],
+            "preferred_skills": [],
+        },
+        "pl",
+    )
+
+    assert len(questions) == 3
+    assert [question["keyword"] for question in questions] == ["SAP", "SQL", "React"]
+    assert "praktyczne doświadczenie" in questions[0]["question"]
+    assert "widnieje React" in questions[2]["question"]
+
+
+def test_offer_questions_never_exceed_ten() -> None:
+    questions = missing_heavy_questions(
+        _source(),
+        {
+            "required_skills": [f"Tool {index}" for index in range(1, 16)],
+            "preferred_skills": [],
+        },
+    )
+
+    assert len(questions) == 10
+    assert [question["id"] for question in questions] == [f"q{i}" for i in range(1, 11)]
+
+
 def test_audit_restores_unsupported_tool_in_its_entry() -> None:
     source = _source()
     candidate = _source()

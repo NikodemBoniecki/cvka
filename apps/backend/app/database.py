@@ -38,6 +38,7 @@ from app.models import (
     Job,
     QueueItem,
     Resume,
+    ResumeCreationUsage,
     TailoringPreview,
 )
 from app.preview import (
@@ -48,7 +49,13 @@ from app.preview import (
     job_fingerprint,
     resume_fingerprint,
 )
-from app.tenancy import current_tenant_id
+from app.services.resume_quota import (
+    OPENROUTER_RESUME_CREATION_LIMIT,
+    ResumeCreationLimitError,
+    get_llm_config,
+    openrouter_quota_enabled,
+)
+from app.tenancy import current_tenant_id, unscoped_tenant_id
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +79,14 @@ class DatabaseBusyError(RuntimeError):
 
 class MasterResumeLimitError(Exception):
     """Raised when creating a master would exceed MAX_MASTER_RESUMES."""
+
+
+def _resume_quota_account_key() -> str:
+    """Stable quota key for the authenticated tenant or local single-user mode."""
+    tenant_id = current_tenant_id()
+    if tenant_id == unscoped_tenant_id():
+        raise RuntimeError("Resume creation cannot run in an unscoped worker context")
+    return f"user:{tenant_id}" if tenant_id is not None else "local:default"
 
 
 # lock_not_available (lock_timeout), serialization_failure, deadlock_detected.
@@ -347,6 +362,7 @@ class Database:
             template_settings=template_settings,
         )
         async with self._write_session() as session:
+            await self._record_resume_creation(session)
             session.add(row)
             await session.commit()
         return self._resume_to_dict(row)
@@ -356,6 +372,50 @@ class Database:
         """Construct a resume row for standalone or compound transactions."""
         now = _now()
         return Resume(resume_id=str(uuid4()), created_at=now, updated_at=now, **values)
+
+    async def get_resume_creation_quota(self) -> dict[str, Any]:
+        """Return this account's OpenRouter usage and whether its cap is active."""
+        provider = get_llm_config().provider
+        limited = provider == "openrouter"
+        async with self._session() as session:
+            usage = await session.get(ResumeCreationUsage, _resume_quota_account_key())
+            used = usage.created_count if usage else 0
+        return {
+            "provider": provider,
+            "enabled": limited,
+            "limit": OPENROUTER_RESUME_CREATION_LIMIT if limited else None,
+            "used": used,
+            "remaining": max(0, OPENROUTER_RESUME_CREATION_LIMIT - used)
+            if limited
+            else None,
+        }
+
+    async def ensure_resume_creation_available(self) -> None:
+        """Reject limited-provider work before making an avoidable AI call."""
+        quota = await self.get_resume_creation_quota()
+        if quota["enabled"] and quota["used"] >= quota["limit"]:
+            raise ResumeCreationLimitError(used=quota["used"])
+
+    async def _record_resume_creation(self, session: AsyncSession) -> None:
+        """Consume one OpenRouter creation inside the same transaction as its CV."""
+        if not openrouter_quota_enabled():
+            return
+        account_key = _resume_quota_account_key()
+        usage = await session.get(ResumeCreationUsage, account_key)
+        used = usage.created_count if usage else 0
+        if used >= OPENROUTER_RESUME_CREATION_LIMIT:
+            raise ResumeCreationLimitError(used=used)
+        if usage is None:
+            session.add(
+                ResumeCreationUsage(
+                    account_key=account_key,
+                    created_count=1,
+                    updated_at=_now(),
+                )
+            )
+        else:
+            usage.created_count = used + 1
+            usage.updated_at = _now()
 
     async def create_resume_atomic_master(
         self,
@@ -406,6 +466,7 @@ class Database:
                 raise MasterResumeLimitError(
                     f"Master resume limit reached ({MAX_MASTER_RESUMES})"
                 )
+            await self._record_resume_creation(session)
             current_default = next((m for m in masters if m.is_default_master), None)
             is_default = current_default is None
             if (
@@ -1016,6 +1077,7 @@ class Database:
                     "Confirmation ownership expired. Please retry preview."
                 )
             await self._validate_preview_inputs(session, preview)
+            await self._record_resume_creation(session)
             row = self._new_resume(**resume_fields)
             result = copy.deepcopy(response_data)
             result.update(
@@ -1061,6 +1123,7 @@ class Database:
         """Commit a direct tailoring result and its required relation together."""
         row = self._new_resume(**resume_fields)
         async with self._write_session() as session:
+            await self._record_resume_creation(session)
             session.add(row)
             await session.flush()
             session.add(

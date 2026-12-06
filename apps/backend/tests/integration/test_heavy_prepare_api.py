@@ -49,6 +49,49 @@ async def test_prepare_returns_missing_skill_question_and_fingerprint(
     assert all(len(question["id"]) > 0 for question in result["questions"])
 
 
+async def test_keywords_mode_asks_three_questions_without_heavy_planning(
+    isolated_db: object, sample_resume: dict
+) -> None:
+    resume_id, job_id = await _seed(isolated_db, sample_resume)
+    keywords = {
+        "required_skills": ["SAP", "Jira", "SQL"],
+        "preferred_skills": [],
+        "keywords": [],
+    }
+    with (
+        patch(
+            "app.routers.resumes.extract_job_keywords",
+            new_callable=AsyncMock,
+            return_value=keywords,
+        ),
+        patch(
+            "app.routers.resumes.analyze_heavy_offer",
+            new_callable=AsyncMock,
+            side_effect=AssertionError("keyword mode does not need a Heavy ATS plan"),
+        ),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post(
+                "/api/v1/resumes/improve/heavy/prepare",
+                json={
+                    "resume_id": resume_id,
+                    "job_id": job_id,
+                    "prompt_id": "keywords",
+                },
+            )
+
+    assert response.status_code == 200, response.text
+    assert len(response.json()["questions"]) >= 3
+    assert {row["keyword"] for row in response.json()["questions"]} >= {
+        "SAP",
+        "Jira",
+        "SQL",
+    }
+    assert response.json()["ats_plan"] is None
+
+
 async def test_prepare_endpoints_return_all_missing_requirements(
     isolated_db: object, sample_resume: dict
 ) -> None:
@@ -130,7 +173,7 @@ async def test_prepare_text_returns_queue_questions_without_saving_a_job(
     ("level", "expected_label"),
     [("used", "SAP"), ("basic", "SAP (")],
 )
-async def test_confirmed_skill_is_saved_and_not_asked_again(
+async def test_confirmed_skill_is_saved_and_missing_questions_still_reach_three(
     isolated_db: object, sample_resume: dict, level: str, expected_label: str
 ) -> None:
     import copy
@@ -142,7 +185,7 @@ async def test_confirmed_skill_is_saved_and_not_asked_again(
     await db.update_job(job_id, {"content": "IT Specialist at Example: SAP"})
     keywords = {
         "role": "IT Specialist",
-        "required_skills": ["SAP"],
+        "required_skills": ["SAP", "Jira", "Ansible", "ServiceNow"],
         "preferred_skills": [],
     }
 
@@ -184,7 +227,7 @@ async def test_confirmed_skill_is_saved_and_not_asked_again(
                 json={"resume_id": resume_id, "job_id": job_id, "prompt_id": "heavy"},
             )
             assert prepare.status_code == 200, prepare.text
-            assert len(prepare.json()["questions"]) == 1
+            assert len(prepare.json()["questions"]) == 3
             preview = await client.post(
                 "/api/v1/resumes/improve/preview",
                 json={
@@ -239,7 +282,8 @@ async def test_confirmed_skill_is_saved_and_not_asked_again(
                 json={"resume_id": resume_id, "job_id": job_id, "prompt_id": "heavy"},
             )
             assert again.status_code == 200, again.text
-            assert again.json()["questions"] == []
+            assert len(again.json()["questions"]) == 3
+            assert "SAP" not in {row["keyword"] for row in again.json()["questions"]}
 
 
 async def test_heavy_preview_and_confirm_keep_natural_headline(

@@ -22,6 +22,10 @@ export function getPreviewErrorMessage(
   const errorMessage = err instanceof Error ? err.message : String(err ?? '');
   const normalized = errorMessage.toLowerCase();
 
+  if (normalized.includes('openrouter_resume_limit')) {
+    return t('tailor.errors.resumeQuotaReached');
+  }
+
   if (
     normalized.includes('api key') ||
     normalized.includes('unauthorized') ||

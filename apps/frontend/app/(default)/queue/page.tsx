@@ -13,6 +13,7 @@ import {
   importJobOfferUrl,
   parseJobMetadata,
   QueueItemInProgressError,
+  ResumeCreationQuotaError,
   type QueueItem,
   type HeavyPreparation,
   type QueueItemStatus,
@@ -371,8 +372,8 @@ export default function QueuePage() {
     setQueueSuccessMessage(null);
 
     try {
-      if (selectedPromptId === 'heavy' && !skipQuestions) {
-        const prepared = await prepareQueueHeavy(selectedResumeId, trimmed);
+      if (!skipQuestions) {
+        const prepared = await prepareQueueHeavy(selectedResumeId, trimmed, selectedPromptId);
         if (prepared.questions.length) {
           setQueueHeavyPreparation({
             ...prepared,
@@ -386,7 +387,11 @@ export default function QueuePage() {
       await submitQueue(trimmed, null, false);
     } catch (err) {
       console.error('Failed to add job to queue', err);
-      setQueueError(t('queue.errors.addFailed'));
+      setQueueError(
+        err instanceof ResumeCreationQuotaError
+          ? t('queue.errors.resumeQuotaReached')
+          : t('queue.errors.addFailed')
+      );
     } finally {
       setIsAddingToQueue(false);
     }
@@ -396,11 +401,7 @@ export default function QueuePage() {
     const preparation = queueHeavyPreparation;
     if (!preparation) return;
     const trimmed = trimPracujApplicationTail(jobDescriptionInput.trim());
-    if (
-      preparation.resumeId !== selectedResumeId ||
-      preparation.jobDescription !== trimmed ||
-      selectedPromptId !== 'heavy'
-    ) {
+    if (preparation.resumeId !== selectedResumeId || preparation.jobDescription !== trimmed) {
       setQueueHeavyPreparation(null);
       setQueueError(t('queue.errors.addFailed'));
       return;
@@ -412,14 +413,17 @@ export default function QueuePage() {
     } catch (err) {
       console.error('Failed to add Heavy job to queue', err);
       setQueueHeavyPreparation(null);
-      setQueueError(t('queue.errors.addFailed'));
+      setQueueError(
+        err instanceof ResumeCreationQuotaError
+          ? t('queue.errors.resumeQuotaReached')
+          : t('queue.errors.addFailed')
+      );
     } finally {
       setIsAddingToQueue(false);
     }
   };
 
   const activeQueueHeavyPreparation =
-    selectedPromptId === 'heavy' &&
     queueHeavyPreparation?.resumeId === selectedResumeId &&
     queueHeavyPreparation?.jobDescription === trimPracujApplicationTail(jobDescriptionInput.trim())
       ? queueHeavyPreparation
@@ -540,6 +544,8 @@ export default function QueuePage() {
               onChange={(value) => {
                 hasUserSelectedPrompt.current = true;
                 setSelectedPromptId(value);
+                setQueueHeavyPreparation(null);
+                setHeavyAnswers({});
               }}
               label={t('tailor.promptLabel')}
               description={t('tailor.promptDescription')}
@@ -755,7 +761,7 @@ export default function QueuePage() {
               t('queue.form.submit')
             )}
           </Button>
-          {selectedPromptId === 'heavy' && !activeQueueHeavyPreparation && !agentMode && (
+          {!activeQueueHeavyPreparation && !agentMode && (
             <Button
               variant="outline"
               className="w-full"

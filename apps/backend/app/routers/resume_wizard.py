@@ -17,6 +17,7 @@ from app.schemas.resume_wizard import (
     ResumeWizardTurnRequest,
     ResumeWizardTurnResponse,
 )
+from app.services.resume_quota import ResumeCreationLimitError
 from app.services.resume_wizard import (
     RESUME_WIZARD_MAX_QUESTIONS,
     apply_back,
@@ -142,6 +143,8 @@ async def finalize_resume_wizard(
                 status_code=409,
                 detail="You can keep up to 5 master resumes. Delete one before adding another.",
             ) from e
+        except ResumeCreationLimitError:
+            raise
         return _finalize_response(resume)
     except HTTPException:
         raise

@@ -154,12 +154,13 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
     resume = await db.get_resume(request.resume_id)
     if not resume:
         raise HTTPException(status_code=404, detail="Master resume not found")
+    await db.ensure_resume_creation_available()
 
     heavy_answers: list[dict[str, str]] = []
     if request.heavy_answers:
         source = get_original_resume_data(resume)
         if (
-            request.prompt_id != "heavy"
+            request.prompt_id not in {"keywords", "heavy"}
             or not source
             or request.heavy_source_fingerprint
             != source_fingerprint(source, job_description)

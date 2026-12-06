@@ -244,6 +244,7 @@ async function postImprove(
   const text = await response.text();
   if (!response.ok) {
     console.error('Improve failed response body:', text);
+    if (isOpenRouterResumeLimit(text)) throw new ResumeCreationQuotaError();
     throw new Error(`Improve failed with status ${response.status}: ${text}`);
   }
 
@@ -252,6 +253,22 @@ async function postImprove(
   } catch (parseError) {
     console.error('Failed to parse improve response:', parseError, 'Raw response:', text);
     throw parseError;
+  }
+}
+
+/** Provider usage cap reached; surfaced separately so the UI can explain it. */
+export class ResumeCreationQuotaError extends Error {
+  constructor() {
+    super('openrouter_resume_limit');
+    this.name = 'ResumeCreationQuotaError';
+  }
+}
+
+function isOpenRouterResumeLimit(body: string): boolean {
+  try {
+    return (JSON.parse(body) as { code?: unknown }).code === 'openrouter_resume_limit';
+  } catch {
+    return false;
   }
 }
 
@@ -293,11 +310,15 @@ export interface HeavyPreparation {
   questions: HeavyQuestion[];
 }
 
-export async function prepareHeavy(resumeId: string, jobId: string): Promise<HeavyPreparation> {
+export async function prepareHeavy(
+  resumeId: string,
+  jobId: string,
+  promptId: string = 'heavy'
+): Promise<HeavyPreparation> {
   const response = await apiPost('/resumes/improve/heavy/prepare', {
     resume_id: resumeId,
     job_id: jobId,
-    prompt_id: 'heavy',
+    prompt_id: promptId,
   });
   if (!response.ok) throw new Error(`Heavy preparation failed with status ${response.status}`);
   return (await response.json()) as HeavyPreparation;
@@ -305,11 +326,13 @@ export async function prepareHeavy(resumeId: string, jobId: string): Promise<Hea
 
 export async function prepareQueueHeavy(
   resumeId: string,
-  jobDescription: string
+  jobDescription: string,
+  promptId: string = 'heavy'
 ): Promise<HeavyPreparation> {
   const response = await apiPost('/resumes/improve/heavy/prepare-text', {
     resume_id: resumeId,
     job_description: jobDescription,
+    prompt_id: promptId,
   });
   if (!response.ok)
     throw new Error(`Queue Heavy preparation failed with status ${response.status}`);
@@ -807,13 +830,14 @@ export async function addJobToQueue(
     job_req_id: jobReqId || undefined,
     source_url: sourceUrl || undefined,
     prompt_id: promptId || undefined,
-    ...(promptId === 'heavy' && heavyAnswers?.length ? { heavy_answers: heavyAnswers } : {}),
-    ...(promptId === 'heavy' && heavyAnswers?.length && heavySourceFingerprint
+    ...(heavyAnswers?.length ? { heavy_answers: heavyAnswers } : {}),
+    ...(heavyAnswers?.length && heavySourceFingerprint
       ? { heavy_source_fingerprint: heavySourceFingerprint }
       : {}),
   });
   if (!res.ok) {
     const errorText = await res.text();
+    if (isOpenRouterResumeLimit(errorText)) throw new ResumeCreationQuotaError();
     throw new Error(`Failed to queue job (${res.status}): ${errorText}`);
   }
   return res.json();

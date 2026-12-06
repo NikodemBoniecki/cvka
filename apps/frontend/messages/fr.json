@@ -1051,6 +1051,7 @@
       "failedToGenerate": "Impossible de générer le CV. Veuillez réessayer.",
       "timeout": "L'aperçu du CV a expiré après {minutes} minutes. Réessayez avec une fiche de poste plus courte ou une consigne plus simple.",
       "failedToPreview": "Impossible de préparer l’aperçu du CV. Veuillez réessayer.",
+      "resumeQuotaReached": "La limite de 3 CV avec OpenRouter est atteinte. Passez à ChatGPT Plan pour continuer.",
       "failedToConfirm": "Impossible d'appliquer les modifications. Veuillez réessayer.",
       "previewUnavailable": "Cet aperçu a expiré ou le CV source a changé. Générez un nouvel aperçu avant de sauvegarder."
     },
@@ -1746,9 +1747,11 @@
     },
     "errors": {
       "addFailed": "Impossible d'ajouter l'offre. Veuillez réessayer.",
+      "resumeQuotaReached": "La limite de 3 CV avec OpenRouter est atteinte. Passez à ChatGPT Plan pour continuer.",
       "item": {
         "not_found": "Le CV principal ou l'offre a été supprimé.",
         "too_large": "La description du poste ou le CV est trop long pour être adapté.",
+        "openrouter_resume_limit": "La limite de 3 CV avec OpenRouter est atteinte.",
         "timeout": "L'adaptation a expiré. Ajoutez de nouveau l'offre pour réessayer.",
         "failed": "L'adaptation a échoué. Vérifiez votre fournisseur d'IA dans les Paramètres, puis ajoutez de nouveau l'offre."
       },

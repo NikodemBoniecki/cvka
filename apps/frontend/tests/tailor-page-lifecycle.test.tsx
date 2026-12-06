@@ -121,7 +121,7 @@ beforeEach(() => {
 async function generate(
   description = 'A software engineer role building useful tools with Python and SQL.'
 ) {
-  fireEvent.change(screen.getByRole('textbox'), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'tailor.pasteJobDescription' }), {
     target: { value: description },
   });
   await act(async () => screen.getByRole('button', { name: 'tailor.generateTailored' }).click());
@@ -148,6 +148,29 @@ describe('actual tailor page transaction boundaries', () => {
       expect.objectContaining({
         heavyAnswers: [],
         heavySourceFingerprint: 'x'.repeat(64),
+      })
+    );
+  });
+
+  it('asks skill questions in the default keyword mode before tailoring', async () => {
+    api.prepare.mockResolvedValue({
+      fingerprint: 'x'.repeat(64),
+      questions: [{ id: 'q1', keyword: 'SAP', question: 'Have you used SAP?' }],
+    });
+    render(<TailorPage />);
+    await act(async () => {});
+    await generate();
+    expect(api.prepare).toHaveBeenCalledWith('master', 'job', 'keywords');
+    expect(api.preview).not.toHaveBeenCalled();
+    expect(screen.getByText('Have you used SAP?')).toBeVisible();
+    await act(async () => screen.getByRole('button', { name: 'tailor.heavyChoiceBasic' }).click());
+    await act(async () => screen.getByRole('button', { name: 'tailor.heavyContinue' }).click());
+    expect(api.preview).toHaveBeenCalledWith(
+      'master',
+      'job',
+      'keywords',
+      expect.objectContaining({
+        heavyAnswers: [expect.objectContaining({ keyword: 'SAP', level: 'basic' })],
       })
     );
   });

@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addJobToQueue, generateInterviewPrep, prepareQueueHeavy } from '@/lib/api/resume';
+import {
+  addJobToQueue,
+  generateInterviewPrep,
+  prepareQueueHeavy,
+  ResumeCreationQuotaError,
+} from '@/lib/api/resume';
 
 const interviewPrep = {
   role_fit_analysis: ['Backend API experience fits the role.'],
@@ -71,6 +76,16 @@ describe('resume API', () => {
     expect(JSON.parse(init.body)).not.toHaveProperty('heavy_strength');
   });
 
+  it('surfaces the OpenRouter resume cap as a typed queue error', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ code: 'openrouter_resume_limit', detail: 'limit reached' }), {
+        status: 429,
+      })
+    );
+
+    await expect(addJobToQueue('master', 'Offer')).rejects.toBeInstanceOf(ResumeCreationQuotaError);
+  });
+
   it('prepares queue questions for the unsaved offer', async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ fingerprint: 'f'.repeat(64), questions: [] }), { status: 200 })
@@ -78,7 +93,11 @@ describe('resume API', () => {
     await expect(prepareQueueHeavy('master', 'Offer')).resolves.toMatchObject({ questions: [] });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('/api/v1/resumes/improve/heavy/prepare-text');
-    expect(JSON.parse(init.body)).toEqual({ resume_id: 'master', job_description: 'Offer' });
+    expect(JSON.parse(init.body)).toEqual({
+      resume_id: 'master',
+      job_description: 'Offer',
+      prompt_id: 'heavy',
+    });
   });
 
   it('posts selected Heavy answers and their fingerprint with the queued job', async () => {

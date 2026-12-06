@@ -94,6 +94,16 @@ class Resume(Base, TenantOwned):
     )
 
 
+class ResumeCreationUsage(Base):
+    """Lifetime OpenRouter resume-creation usage for one CVKA account."""
+
+    __tablename__ = "resume_creation_usage"
+
+    account_key: Mapped[str] = mapped_column(String, primary_key=True)
+    created_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+
+
 class Job(Base, TenantOwned):
     """A job description.
 

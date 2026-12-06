@@ -1349,10 +1349,11 @@ class JobQueueAddRequest(BaseModel):
 
 
 class HeavyPrepareTextRequest(BaseModel):
-    """Prepare Heavy questions for a job description before it is queued."""
+    """Prepare job-skill questions for a job description before it is queued."""
 
     resume_id: str
     job_description: str
+    prompt_id: Literal["keywords", "heavy"] = "heavy"
 
 
 class JobQueueItemResponse(BaseModel):

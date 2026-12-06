@@ -20,7 +20,8 @@ from app.db_engine import init_models_sync, make_sync_engine
 
 
 @pytest.fixture
-async def db(tmp_path):
+async def db(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.database.openrouter_quota_enabled", lambda: False)
     database = Database(db_path=tmp_path / "test_db.db")
     yield database
     await database.close()
