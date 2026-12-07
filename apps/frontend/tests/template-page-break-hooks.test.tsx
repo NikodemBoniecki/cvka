@@ -98,6 +98,18 @@ describe.each(TEMPLATE_OPTIONS.map((option) => option.id))(
         rightMainColumnTemplates.has(template) ? 'right' : 'left'
       );
     });
+
+    it('places sidebar content before the main flow so later pages reclaim its width', () => {
+      const { container } = render(<Resume resumeData={data} template={template} />);
+      const sidebar = container.querySelector('[class*="sidebarColumn"]');
+      const main = container.querySelector('[class*="mainColumn"]');
+
+      if (sidebar && main) {
+        expect(
+          sidebar.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+      }
+    });
   }
 );
 

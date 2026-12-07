@@ -439,3 +439,48 @@
 .compact-1-page-express {
   line-height: 1.25;
 }
+
+/*
+ * Keep the sidebar beside the main content only while the sidebar has content.
+ * A grid row stretches both columns to the full height of the longer main
+ * column, so later printed pages keep an empty sidebar and waste most of the
+ * available width. A float naturally ends after its own content; subsequent
+ * main sections then flow across the full page width in both preview and PDF.
+ */
+.template :global([class*='grid']:has(> [class*='sidebarColumn'])) {
+  display: flow-root;
+  overflow: visible;
+  margin-top: var(--section-gap);
+}
+.template :global([class*='sidebarColumn']) {
+  float: right;
+  width: var(--design-sidebar-width, 30%);
+  box-sizing: border-box;
+  margin: 0 0 var(--section-gap) var(--section-gap);
+  border-left: 1px solid var(--resume-border-tertiary);
+  padding-left: 0.75rem;
+}
+.template :global([class*='mainColumn']) {
+  display: contents;
+}
+.template[data-main-column='right'] :global([class*='sidebarColumn']) {
+  float: left;
+  margin: 0 var(--section-gap) var(--section-gap) 0;
+  border-left: 0;
+  border-right: 1px solid var(--resume-border-tertiary);
+  padding: 0 0.75rem 0 0;
+}
+.tech-data-slate {
+  --design-sidebar-width: 35%;
+}
+.startup-product,
+.architect-mono,
+.junior-student-fresh {
+  --design-sidebar-width: 32%;
+}
+.horeca-retail-friendly {
+  --design-sidebar-width: 35%;
+}
+.beauty-fashion-pastel {
+  --design-sidebar-width: 34%;
+}

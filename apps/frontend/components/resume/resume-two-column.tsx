@@ -291,9 +291,144 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
         </header>
       )}
 
-      {/* Two Column Layout - items-start ensures content aligns top while grid maintains equal row height */}
+      {/* Sidebar floats beside main sections and releases their width when it ends. */}
       <div className={styles.grid}>
-        {/* Main Column - Left */}
+        {/* Sidebar content ends naturally before the main content does. */}
+        <div className={styles.sidebarColumn}>
+          {photo?.dataUrl && (
+            <div
+              data-resume-photo
+              className="mx-auto mb-2 overflow-hidden"
+              style={{
+                width: RESUME_PHOTO_DIMENSIONS[photo.size].width,
+                maxWidth: '100%',
+                aspectRatio: `${RESUME_PHOTO_DIMENSIONS[photo.size].width} / ${RESUME_PHOTO_DIMENSIONS[photo.size].height}`,
+              }}
+            >
+              <Image
+                src={photo.dataUrl}
+                alt={data.personalInfo?.name || 'Zdjęcie'}
+                width={RESUME_PHOTO_DIMENSIONS[photo.size].width}
+                height={RESUME_PHOTO_DIMENSIONS[photo.size].height}
+                unoptimized
+                draggable={false}
+                className="size-full object-cover"
+                style={{
+                  transform: `scale(${photo.zoom ?? 1}) translate(${-(photo.cropX ?? 0)}%, ${-(photo.cropY ?? 0)}%)`,
+                }}
+              />
+            </div>
+          )}
+          {/* Education Section */}
+          {isSectionVisible('education') && education && education.length > 0 && (
+            <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
+              <h3 {...RESUME_SECTION_TITLE} className={baseStyles['resume-section-title-sm']}>
+                {getSectionDisplayName('education', headingFallbacks.education)}
+              </h3>
+              <div className={baseStyles['resume-stack']}>
+                {education.map((edu) => (
+                  <div key={edu.id} {...resumeItem()}>
+                    <h4
+                      className={`${baseStyles['resume-item-title-sm']} ${baseStyles['sidebar-text-wrap']}`}
+                    >
+                      {edu.institution}
+                      {edu.years && (
+                        <span
+                          className={`font-normal ${baseStyles['resume-date']} ${baseStyles['text-muted']}`}
+                        >
+                          {' '}
+                          | {formatDateRange(edu.years)}
+                        </span>
+                      )}
+                    </h4>
+                    <p className={baseStyles['resume-item-subtitle-sm']}>{edu.degree}</p>
+                    {edu.description && (
+                      <p className={`${baseStyles['resume-text-xs']} ${baseStyles['resume-meta']}`}>
+                        {edu.description}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Skills Section */}
+          {isSectionVisible('additional') && (skillRows.length > 0 || softSkills.length > 0) && (
+            <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
+              <h3 {...RESUME_SECTION_TITLE} className={baseStyles['resume-section-title-sm']}>
+                {headingFallbacks.skills}
+              </h3>
+              {isPlainSkillList(skillRows) ? (
+                <div className="flex flex-wrap gap-1">
+                  {skillRows[0].items.map((skill, index) => (
+                    <span key={index} className={baseStyles['resume-skill-pill']}>
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  {skillRows.map((row, rowIndex) => (
+                    <div key={rowIndex} {...resumeItem()}>
+                      {row.label && (
+                        <p className={`${baseStyles['resume-text-xs']} font-bold mb-0.5`}>
+                          {row.label}:
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-1">
+                        {row.items.map((skill, index) => (
+                          <span key={index} className={baseStyles['resume-skill-pill']}>
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {softSkills.length > 0 && (
+                <div className="mt-2">
+                  <p className={`${baseStyles['resume-text-xs']} mb-0.5 font-bold`}>
+                    {additionalSectionLabels?.softSkills ?? 'Soft skills'}
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {softSkills.map((skill, index) => (
+                      <span key={index} className={baseStyles['resume-skill-pill']}>
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Links Section */}
+          {personalInfo &&
+            (personalInfo.website || personalInfo.linkedin || personalInfo.github) && (
+              <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
+                <h3 {...RESUME_SECTION_TITLE} className={baseStyles['resume-section-title-sm']}>
+                  {headingFallbacks.links}
+                </h3>
+                <div
+                  className={`${baseStyles['resume-stack-tight']} ${baseStyles['resume-meta-sm']}`}
+                >
+                  {personalInfo.linkedin && (
+                    <div>{renderContactDetail('LinkedIn', personalInfo.linkedin)}</div>
+                  )}
+                  {personalInfo.github && (
+                    <div>{renderContactDetail('GitHub', personalInfo.github)}</div>
+                  )}
+                  {personalInfo.website && (
+                    <div>{renderContactDetail('Website', personalInfo.website)}</div>
+                  )}
+                </div>
+              </div>
+            )}
+        </div>
+
+        {/* Main content follows the floating sidebar. */}
         <div className={styles.mainColumn}>
           {/* Summary Section */}
           {isSectionVisible('summary') && summary && (
@@ -447,141 +582,6 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
           {customSections.map((section) => (
             <DynamicResumeSection key={section.id} sectionMeta={section} resumeData={data} />
           ))}
-        </div>
-
-        {/* Sidebar Column - Right */}
-        <div className={styles.sidebarColumn}>
-          {photo?.dataUrl && (
-            <div
-              data-resume-photo
-              className="mx-auto mb-2 overflow-hidden"
-              style={{
-                width: RESUME_PHOTO_DIMENSIONS[photo.size].width,
-                maxWidth: '100%',
-                aspectRatio: `${RESUME_PHOTO_DIMENSIONS[photo.size].width} / ${RESUME_PHOTO_DIMENSIONS[photo.size].height}`,
-              }}
-            >
-              <Image
-                src={photo.dataUrl}
-                alt={data.personalInfo?.name || 'Zdjęcie'}
-                width={RESUME_PHOTO_DIMENSIONS[photo.size].width}
-                height={RESUME_PHOTO_DIMENSIONS[photo.size].height}
-                unoptimized
-                draggable={false}
-                className="size-full object-cover"
-                style={{
-                  transform: `scale(${photo.zoom ?? 1}) translate(${-(photo.cropX ?? 0)}%, ${-(photo.cropY ?? 0)}%)`,
-                }}
-              />
-            </div>
-          )}
-          {/* Education Section */}
-          {isSectionVisible('education') && education && education.length > 0 && (
-            <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
-              <h3 {...RESUME_SECTION_TITLE} className={baseStyles['resume-section-title-sm']}>
-                {getSectionDisplayName('education', headingFallbacks.education)}
-              </h3>
-              <div className={baseStyles['resume-stack']}>
-                {education.map((edu) => (
-                  <div key={edu.id} {...resumeItem()}>
-                    <h4
-                      className={`${baseStyles['resume-item-title-sm']} ${baseStyles['sidebar-text-wrap']}`}
-                    >
-                      {edu.institution}
-                      {edu.years && (
-                        <span
-                          className={`font-normal ${baseStyles['resume-date']} ${baseStyles['text-muted']}`}
-                        >
-                          {' '}
-                          | {formatDateRange(edu.years)}
-                        </span>
-                      )}
-                    </h4>
-                    <p className={baseStyles['resume-item-subtitle-sm']}>{edu.degree}</p>
-                    {edu.description && (
-                      <p className={`${baseStyles['resume-text-xs']} ${baseStyles['resume-meta']}`}>
-                        {edu.description}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Skills Section */}
-          {isSectionVisible('additional') && (skillRows.length > 0 || softSkills.length > 0) && (
-            <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
-              <h3 {...RESUME_SECTION_TITLE} className={baseStyles['resume-section-title-sm']}>
-                {headingFallbacks.skills}
-              </h3>
-              {isPlainSkillList(skillRows) ? (
-                <div className="flex flex-wrap gap-1">
-                  {skillRows[0].items.map((skill, index) => (
-                    <span key={index} className={baseStyles['resume-skill-pill']}>
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col gap-1.5">
-                  {skillRows.map((row, rowIndex) => (
-                    <div key={rowIndex} {...resumeItem()}>
-                      {row.label && (
-                        <p className={`${baseStyles['resume-text-xs']} font-bold mb-0.5`}>
-                          {row.label}:
-                        </p>
-                      )}
-                      <div className="flex flex-wrap gap-1">
-                        {row.items.map((skill, index) => (
-                          <span key={index} className={baseStyles['resume-skill-pill']}>
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {softSkills.length > 0 && (
-                <div className="mt-2">
-                  <p className={`${baseStyles['resume-text-xs']} mb-0.5 font-bold`}>
-                    {additionalSectionLabels?.softSkills ?? 'Soft skills'}
-                  </p>
-                  <div className="flex flex-wrap gap-1">
-                    {softSkills.map((skill, index) => (
-                      <span key={index} className={baseStyles['resume-skill-pill']}>
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Links Section */}
-          {personalInfo &&
-            (personalInfo.website || personalInfo.linkedin || personalInfo.github) && (
-              <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
-                <h3 {...RESUME_SECTION_TITLE} className={baseStyles['resume-section-title-sm']}>
-                  {headingFallbacks.links}
-                </h3>
-                <div
-                  className={`${baseStyles['resume-stack-tight']} ${baseStyles['resume-meta-sm']}`}
-                >
-                  {personalInfo.linkedin && (
-                    <div>{renderContactDetail('LinkedIn', personalInfo.linkedin)}</div>
-                  )}
-                  {personalInfo.github && (
-                    <div>{renderContactDetail('GitHub', personalInfo.github)}</div>
-                  )}
-                  {personalInfo.website && (
-                    <div>{renderContactDetail('Website', personalInfo.website)}</div>
-                  )}
-                </div>
-              </div>
-            )}
         </div>
       </div>
     </>
