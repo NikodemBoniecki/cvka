@@ -222,6 +222,9 @@ class QueueItem(Base, TenantOwned):
     title: Mapped[str | None] = mapped_column(String, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     rate_limit_seconds: Mapped[float] = mapped_column(Float, default=5.0)
+    max_pages: Mapped[int | None] = mapped_column(
+        Integer, default=3, server_default="3", nullable=True
+    )
     prompt_id: Mapped[str | None] = mapped_column(String, nullable=True)
     heavy_strength: Mapped[str] = mapped_column(
         String, default="safe", server_default="safe", nullable=False

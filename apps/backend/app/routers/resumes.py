@@ -1764,13 +1764,20 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
     grounded_source = source_with_confirmed_skills(
         source, resume.get("confirmed_skills"), get_content_language()
     )
-    keywords = await extract_job_keywords(description)
-    questions = missing_heavy_questions(
-        grounded_source,
-        keywords,
-        get_content_language(),
-        confirmed_skills=resume.get("confirmed_skills"),
-    )
+    with tracked_progress(
+        request.progress_id,
+        "prepare_questions",
+        timed=request.prompt_id == "heavy",
+    ) as progress:
+        _set_pipeline_stage(progress, "extract_job_keywords")
+        keywords = await extract_job_keywords(description)
+        _set_pipeline_stage(progress, "plan_skill_targets")
+        questions = missing_heavy_questions(
+            grounded_source,
+            keywords,
+            get_content_language(),
+            confirmed_skills=resume.get("confirmed_skills"),
+        )
     return {
         "fingerprint": fingerprint,
         "questions": questions,

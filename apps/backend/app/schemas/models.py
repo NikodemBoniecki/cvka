@@ -1353,6 +1353,7 @@ class JobQueueAddRequest(BaseModel):
     rate_limit_seconds: float = Field(
         default=5.0, ge=0, le=MAX_QUEUE_COOLDOWN_SECONDS, allow_inf_nan=False
     )
+    max_pages: int | None = Field(default=3, ge=1, le=5)
     prompt_id: str | None = None
     heavy_strength: Literal["safe", "strong"] = "safe"
     heavy_answers: list[dict[str, str]] = Field(default_factory=list)
@@ -1365,6 +1366,7 @@ class HeavyPrepareTextRequest(BaseModel):
     resume_id: str
     job_description: str
     prompt_id: Literal["keywords", "heavy"] = "heavy"
+    progress_id: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class JobQueueItemResponse(BaseModel):
@@ -1383,6 +1385,7 @@ class JobQueueItemResponse(BaseModel):
     job_id: str | None = None
     error: str | None = None
     rate_limit_seconds: float
+    max_pages: int | None = 3
     prompt_id: str | None = None
     heavy_strength: Literal["safe", "strong"] = "safe"
     created_at: str

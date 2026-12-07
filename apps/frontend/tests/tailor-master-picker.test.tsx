@@ -8,7 +8,8 @@ import { DEFAULT_TEMPLATE_SETTINGS } from '@/lib/types/template-settings';
 const api = vi.hoisted(() => ({
   upload: vi.fn(),
   preview: vi.fn(),
-  prepareHeavy: vi.fn(),
+  prepareQueueHeavy: vi.fn(),
+  enqueue: vi.fn(),
   confirm: vi.fn(),
   list: vi.fn(),
   push: vi.fn(),
@@ -17,6 +18,7 @@ const api = vi.hoisted(() => ({
   jobs: vi.fn(),
   improvements: vi.fn(),
   resumes: vi.fn(),
+  promptId: 'keywords',
   agentMode: false,
 }));
 const router = { push: api.push, back: api.back };
@@ -26,7 +28,8 @@ vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t, locale: 'es' }) }));
 vi.mock('@/lib/api/resume', () => ({
   uploadJobDescriptions: api.upload,
   previewImproveResume: api.preview,
-  prepareHeavy: api.prepareHeavy,
+  prepareQueueHeavy: api.prepareQueueHeavy,
+  addJobToQueue: api.enqueue,
   confirmImproveResume: api.confirm,
   fetchResumeList: api.list,
   toPageFitSettings: (settings: { template: string }, locale?: string) => ({
@@ -35,7 +38,7 @@ vi.mock('@/lib/api/resume', () => ({
   }),
 }));
 vi.mock('@/lib/api/config', () => ({
-  fetchPromptConfig: async () => ({ prompt_options: [], default_prompt_id: 'keywords' }),
+  fetchPromptConfig: async () => ({ prompt_options: [], default_prompt_id: api.promptId }),
 }));
 vi.mock('@/components/common/resume_previewer_context', () => ({
   useResumePreview: () => ({ setImprovedData: api.setPreview }),
@@ -102,7 +105,9 @@ beforeEach(() => {
   localStorage.clear();
   api.upload.mockResolvedValue('job');
   api.preview.mockResolvedValue(PREVIEW_RESULT);
-  api.prepareHeavy.mockResolvedValue({ questions: [] });
+  api.prepareQueueHeavy.mockResolvedValue({ questions: [], fingerprint: 'x'.repeat(64) });
+  api.promptId = 'keywords';
+  api.enqueue.mockResolvedValue({ item_id: 'queue-item', status: 'pending' });
   api.confirm.mockResolvedValue(CONFIRMED);
 });
 
@@ -132,6 +137,60 @@ async function confirmDiff() {
 }
 
 describe('tailor page master picker', () => {
+  it('submits tailoring to the durable queue instead of a page-bound preview request', async () => {
+    api.list.mockResolvedValue([master('m1', true, 'DevRel')]);
+    await renderPage();
+    await fillJobDescriptionAndGenerate();
+
+    await waitFor(() => expect(api.enqueue).toHaveBeenCalled());
+    expect(api.enqueue).toHaveBeenCalledWith(
+      'm1',
+      'A software engineer role building useful tools with Python and SQL.',
+      0,
+      undefined,
+      undefined,
+      undefined,
+      'keywords',
+      undefined,
+      [],
+      'x'.repeat(64),
+      2
+    );
+    expect(api.preview).not.toHaveBeenCalled();
+    expect(api.push).toHaveBeenCalledWith('/queue');
+    expect(localStorage.getItem('master_resume_id')).toBe('m1');
+  });
+
+  it('requires Heavy answers before saving the tailoring request to the queue', async () => {
+    api.promptId = 'heavy';
+    api.list.mockResolvedValue([master('m1', true, 'DevRel')]);
+    api.prepareQueueHeavy.mockResolvedValue({
+      fingerprint: 'x'.repeat(64),
+      questions: [{ id: 'q1', keyword: 'SAP', question: 'Have you used SAP?' }],
+    });
+    await renderPage();
+    await fillJobDescriptionAndGenerate();
+
+    expect(api.enqueue).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'tailor.heavyContinue' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceNone' }));
+    await act(async () => screen.getByRole('button', { name: 'tailor.heavyContinue' }).click());
+
+    expect(api.enqueue).toHaveBeenCalledWith(
+      'm1',
+      'A software engineer role building useful tools with Python and SQL.',
+      0,
+      undefined,
+      undefined,
+      undefined,
+      'heavy',
+      undefined,
+      [{ id: 'q1', keyword: 'SAP', level: 'none', context: '' }],
+      'x'.repeat(64),
+      2
+    );
+  });
+
   it('preselects the default master and ignores the legacy bullet cap', async () => {
     localStorage.setItem(
       'tailor_length_settings',

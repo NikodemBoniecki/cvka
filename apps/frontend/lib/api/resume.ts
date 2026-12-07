@@ -331,12 +331,14 @@ export async function prepareHeavy(
 export async function prepareQueueHeavy(
   resumeId: string,
   jobDescription: string,
-  promptId: string = 'heavy'
+  promptId: string = 'heavy',
+  progressId?: string
 ): Promise<HeavyPreparation> {
   const response = await apiPost('/resumes/improve/heavy/prepare-text', {
     resume_id: resumeId,
     job_description: jobDescription,
     prompt_id: promptId,
+    ...(progressId ? { progress_id: progressId } : {}),
   });
   if (!response.ok)
     throw new Error(`Queue Heavy preparation failed with status ${response.status}`);
@@ -774,6 +776,7 @@ export interface QueueItem {
   /** Failure code when status is 'failed': not_found, too_large, timeout or failed. */
   error: string | null;
   rate_limit_seconds: number;
+  max_pages?: number | null;
   prompt_id?: string | null;
   heavy_strength?: 'safe' | 'strong';
   created_at: string;
@@ -823,12 +826,14 @@ export async function addJobToQueue(
     level: 'used' | 'basic' | 'none';
     context: string;
   }>,
-  heavySourceFingerprint?: string
+  heavySourceFingerprint?: string,
+  maxPages?: number | null
 ): Promise<QueueItem> {
   const res = await apiPost('/jobs/queue', {
     resume_id: resumeId,
     job_description: jobDescription,
     rate_limit_seconds: rateLimitSeconds,
+    ...(maxPages !== undefined ? { max_pages: maxPages } : {}),
     role: role || undefined,
     company: company || undefined,
     job_req_id: jobReqId || undefined,

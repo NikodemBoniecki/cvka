@@ -74,7 +74,12 @@ async def test_drain_tailors_pending_items_oldest_first(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     await isolated_db.create_queue_item(
-        "q1", "r1", "First JD", rate_limit_seconds=3.0, prompt_id="nudge"
+        "q1",
+        "r1",
+        "First JD",
+        rate_limit_seconds=3.0,
+        prompt_id="nudge",
+        max_pages=2,
     )
     await isolated_db.create_queue_item("q2", "r1", "Second JD", rate_limit_seconds=0)
 
@@ -85,6 +90,7 @@ async def test_drain_tailors_pending_items_oldest_first(
     assert first is not None and second is not None
     assert [call["job_id"] for call in calls] == [first["job_id"], second["job_id"]]
     assert calls[0]["prompt_id"] == "nudge"
+    assert calls[0]["max_pages"] == 2
     assert f"Tailoring queue item q1 starting job {first['job_id']}" in caplog.text
     job = await isolated_db.get_job(first["job_id"])
     assert job is not None

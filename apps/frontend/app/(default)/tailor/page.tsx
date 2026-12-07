@@ -13,32 +13,24 @@ import { PageHeader } from '@/components/ui/page-header';
 import { LlmSetupAlert } from '@/components/common/llm-setup-alert';
 import { AgentPromptDialog } from '@/components/agent/agent-prompt-dialog';
 import { FadePresence } from '@/components/common/presence';
-import type { ImprovedResult } from '@/components/common/resume_previewer_context';
-import type { ResumeData } from '@/components/dashboard/resume-component';
 import {
-  uploadJobDescriptions,
+  addJobToQueue,
   importJobOfferUrl,
-  previewImproveResume,
-  prepareHeavy,
+  prepareQueueHeavy,
   type HeavyPreparation,
-  confirmImproveResume,
   fetchResumeList,
-  toPageFitSettings,
   type ResumeListItem,
 } from '@/lib/api/resume';
 import { newProgressId, subscribeToProgress } from '@/lib/api/progress';
 import {
   DEFAULT_TAILOR_LENGTH,
   TAILOR_PAGE_LIMITS,
-  buildPreviewLengthOptions,
   readTailorLength,
   writeTailorLength,
   type TailorLengthSettings,
   type TailorPageLimit,
 } from '@/lib/utils/tailor-length-settings';
-import { DEFAULT_TEMPLATE_SETTINGS } from '@/lib/types/template-settings';
 import { fetchPromptConfig, type PromptOption } from '@/lib/api/config';
-import { getPreviewErrorMessage } from '@/lib/utils/preview-error';
 import { Dropdown } from '@/components/ui/dropdown';
 import { useStatusCache } from '@/lib/context/status-cache';
 import { ListNumbers, SpinnerGap } from '@phosphor-icons/react';
@@ -55,10 +47,8 @@ const isVisiblePromptId = (id: string): id is (typeof VISIBLE_PROMPT_IDS)[number
 const masterLabel = (m: ResumeListItem) => m.title || m.filename || m.resume_id;
 
 export default function TailorPage() {
-  const { t, locale } = useTranslations();
+  const { t } = useTranslations();
   const { begin, isCurrent } = useOperationOwner('tailor');
-  const confirmedResponses = useRef(new WeakMap<ImprovedResult, ImprovedResult>());
-  const countedResumes = useRef(new Set<string>());
   const [jobDescription, setJobDescription] = useState('');
   const [jobOfferUrl, setJobOfferUrl] = useState('');
   const [isImportingOffer, setIsImportingOffer] = useState(false);
@@ -67,12 +57,10 @@ export default function TailorPage() {
   const [error, setError] = useState<string | null>(null);
   const [masterResumeId, setMasterResumeId] = useState<string | null>(null);
   const [masters, setMasters] = useState<ResumeListItem[]>([]);
-  // The master a preview was built from; confirm must send this, not the picker's current value.
-  const previewSourceIdRef = useRef<string | null>(null);
   const [promptOptions, setPromptOptions] = useState<PromptOption[]>([]);
   const [selectedPromptId, setSelectedPromptId] = useState('keywords');
   const [heavyPreparation, setHeavyPreparation] = useState<
-    (HeavyPreparation & { resumeId: string; jobId: string }) | null
+    (HeavyPreparation & { resumeId: string; jobDescription: string }) | null
   >(null);
   const [heavyAnswers, setHeavyAnswers] = useState<
     Record<string, { level: 'used' | 'basic' | 'none'; context: string }>
@@ -124,13 +112,7 @@ export default function TailorPage() {
   }, []);
 
   const router = useRouter();
-  const {
-    status: systemStatus,
-    isLoading: statusLoading,
-    incrementJobs,
-    incrementImprovements,
-    incrementResumes,
-  } = useStatusCache();
+  const { status: systemStatus, isLoading: statusLoading, incrementJobs } = useStatusCache();
 
   // Check if LLM is configured
   const isLlmConfigured = !statusLoading && systemStatus?.llm_configured;
@@ -204,78 +186,6 @@ export default function TailorPage() {
     if (e.key === 'Enter') e.stopPropagation();
   };
 
-  const buildConfirmPayload = (result: ImprovedResult) => {
-    const sourceId = previewSourceIdRef.current ?? masterResumeId;
-    if (!sourceId) {
-      throw new Error('Master resume ID is missing.');
-    }
-    const resumePreview = result.data.resume_preview;
-    if (!resumePreview || typeof resumePreview !== 'object' || Array.isArray(resumePreview)) {
-      throw new Error('Resume preview data is invalid.');
-    }
-    const previewRecord = resumePreview as unknown as Record<string, unknown>;
-    if (
-      !previewRecord.personalInfo ||
-      typeof previewRecord.personalInfo !== 'object' ||
-      Array.isArray(previewRecord.personalInfo)
-    ) {
-      throw new Error('Resume preview data is invalid.');
-    }
-    return {
-      resume_id: sourceId,
-      job_id: result.data.job_id,
-      preview_id: result.data.preview_id ?? null,
-      improved_data: resumePreview as ResumeData,
-      improvements:
-        result.data.improvements?.map((item) => ({
-          suggestion: item.suggestion,
-          lineNumber: typeof item.lineNumber === 'number' ? item.lineNumber : null,
-        })) ?? [],
-      forced_keywords: [],
-      master_skills_to_add: [],
-    };
-  };
-
-  const confirmAndNavigate = async (result: ImprovedResult, token: number) => {
-    let confirmed = confirmedResponses.current.get(result);
-    if (!confirmed) {
-      const expiresAt = Date.parse(result.data.preview_expires_at ?? '');
-      if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
-        throw new Error('Preview expired');
-      }
-      const payload = buildConfirmPayload(result);
-      for (let attempt = 0; ; attempt += 1) {
-        try {
-          confirmed = await confirmImproveResume(payload);
-          break;
-        } catch (failure) {
-          const confirmationBusy =
-            failure instanceof Error &&
-            /confirmation is already in progress|confirmation ownership expired/i.test(
-              failure.message
-            );
-          if (!confirmationBusy || attempt >= 4) throw failure;
-          await new Promise((resolve) => setTimeout(resolve, 1200));
-          if (!isCurrent(token)) return;
-        }
-      }
-      // Acknowledgement is durable even if a later client effect fails.
-      confirmedResponses.current.set(result, confirmed);
-    }
-    if (!isCurrent(token)) return;
-    const newResumeId = confirmed?.data?.resume_id;
-    if (newResumeId && !countedResumes.current.has(newResumeId)) {
-      countedResumes.current.add(newResumeId);
-      incrementImprovements();
-      incrementResumes();
-    }
-    if (newResumeId) {
-      router.push(`/resumes/${encodeURIComponent(newResumeId)}`);
-      return;
-    }
-    throw new Error('Confirmation completed without a resume ID.');
-  };
-
   const getGenerateValidationError = (trimmedDescription: string) => {
     if (!trimmedDescription) return null;
     if (trimmedDescription.length < 50) {
@@ -284,13 +194,51 @@ export default function TailorPage() {
     return null;
   };
 
-  const runGenerate = async (
+  const enqueueTailoring = async (
     resumeId: string,
     description: string,
-    token: number,
-    prepared?: HeavyPreparation & { resumeId: string; jobId: string },
+    preparation?: HeavyPreparation,
     skipAnswers = false
-  ): Promise<boolean | undefined> => {
+  ) => {
+    const answers = preparation
+      ? preparation.questions
+          .filter((question) => {
+            const level = heavyAnswers[question.id]?.level;
+            return (
+              !skipAnswers &&
+              (selectedPromptId === 'heavy'
+                ? Boolean(level)
+                : ['used', 'basic'].includes(level ?? ''))
+            );
+          })
+          .map((question) => ({
+            id: question.id,
+            keyword: question.keyword,
+            level: heavyAnswers[question.id].level,
+            context: heavyAnswers[question.id].context.trim(),
+          }))
+      : undefined;
+    await addJobToQueue(
+      resumeId,
+      description,
+      0,
+      undefined,
+      undefined,
+      undefined,
+      selectedPromptId,
+      offerImported ? jobOfferUrl.trim() : undefined,
+      answers,
+      preparation?.fingerprint,
+      tailorLength.maxPages
+    );
+    incrementJobs();
+    setHeavyPreparation(null);
+    setHeavyAnswers({});
+    localStorage.setItem('master_resume_id', resumeId);
+    router.push('/queue');
+  };
+
+  const runGenerate = async (resumeId: string, description: string, token: number) => {
     setError(null);
     setProgressStage(null);
     setProgressStageComplete(false);
@@ -298,91 +246,36 @@ export default function TailorPage() {
     setIsGenerating(true);
     let stopProgress: (() => void) | null = null;
     try {
-      // 1. Upload Job Description
-      // The API expects an array of strings
-      previewSourceIdRef.current = resumeId;
-      if (!prepared && selectedPromptId === 'heavy') setProgressStage('upload_offer');
-      const jobId = prepared?.jobId ?? (await uploadJobDescriptions([description], resumeId));
-      if (!isCurrent(token)) return;
-      if (!prepared) incrementJobs();
-      if (!prepared) {
-        const preparationProgressId = selectedPromptId === 'heavy' ? newProgressId() : undefined;
-        if (preparationProgressId) {
-          stopProgress = subscribeToProgress(preparationProgressId, (stage) => {
-            if (isCurrent(token)) setProgressStage(stage);
-          });
-          setProgressStage('prepare_questions');
-        }
-        const preparation = await prepareHeavy(
-          resumeId,
-          jobId,
-          selectedPromptId,
-          preparationProgressId
-        );
-        stopProgress?.();
-        stopProgress = null;
-        if (!isCurrent(token)) return;
-        if (preparation.questions.length > 0) {
-          setProgressStage('prepare_questions_done');
-          setProgressStageComplete(true);
-          setHeavyPreparation({ ...preparation, resumeId, jobId });
-          setHeavyAnswers({});
-          return true;
-        }
-        if (selectedPromptId === 'heavy') {
-          setError(t('tailor.heavyNoQuestions'));
-          return false;
-        }
-      }
-
-      // 2. Preview Resume
-      const progressId = newProgressId();
-      stopProgress = subscribeToProgress(progressId, (stage) => {
+      const preparationProgressId = newProgressId();
+      stopProgress = subscribeToProgress(preparationProgressId, (stage) => {
         if (isCurrent(token)) setProgressStage(stage);
       });
-      // Fit pages the way the source resume is formatted.
-      const templateSettings =
-        masters.find((m) => m.resume_id === resumeId)?.template_settings ??
-        DEFAULT_TEMPLATE_SETTINGS;
-      const result = await previewImproveResume(resumeId, jobId, selectedPromptId, {
-        ...buildPreviewLengthOptions(tailorLength, toPageFitSettings(templateSettings, locale)),
-        progressId,
-        ...(prepared
-          ? {
-              heavyAnswers: prepared.questions
-                .filter((question) => {
-                  const level = heavyAnswers[question.id]?.level;
-                  return (
-                    !skipAnswers &&
-                    (selectedPromptId === 'heavy'
-                      ? Boolean(level)
-                      : ['used', 'basic'].includes(level ?? ''))
-                  );
-                })
-                .map((question) => ({
-                  id: question.id,
-                  keyword: question.keyword,
-                  level: heavyAnswers[question.id].level,
-                  context: heavyAnswers[question.id].context.trim(),
-                  answer: `${heavyAnswers[question.id].level === 'used' ? 'I have used' : heavyAnswers[question.id].level === 'basic' ? 'I have basic knowledge of' : 'I do not have experience with'} ${question.keyword}${heavyAnswers[question.id].level === 'used' ? ' in practice' : ''}.${heavyAnswers[question.id].context.trim() ? ` ${heavyAnswers[question.id].context.trim()}` : ''}`,
-                })),
-              heavySourceFingerprint: prepared.fingerprint,
-            }
-          : {}),
-      });
+      setProgressStage('prepare_questions');
+      const preparation = await prepareQueueHeavy(
+        resumeId,
+        description,
+        selectedPromptId,
+        preparationProgressId
+      );
+      stopProgress?.();
+      stopProgress = null;
       if (!isCurrent(token)) return;
-      try {
-        await confirmAndNavigate(result, token);
-      } catch (confirmError) {
-        if (!isCurrent(token)) return;
-        console.error(confirmError);
-        setError(t('tailor.errors.failedToConfirm'));
+      if (preparation.questions.length > 0) {
+        setProgressStage('prepare_questions_done');
+        setProgressStageComplete(true);
+        setHeavyPreparation({ ...preparation, resumeId, jobDescription: description });
+        setHeavyAnswers({});
+        return true;
       }
-      return false;
+      if (selectedPromptId === 'heavy') {
+        setError(t('tailor.heavyNoQuestions'));
+        return false;
+      }
+      await enqueueTailoring(resumeId, description, preparation);
     } catch (err) {
       if (!isCurrent(token)) return;
       console.error(err);
-      setError(getPreviewErrorMessage(err, t));
+      setError(t('queue.errors.addFailed'));
     } finally {
       stopProgress?.();
       if (isCurrent(token)) setIsGenerating(false);
@@ -404,14 +297,17 @@ export default function TailorPage() {
     setError(null);
     startTimer();
     try {
-      await runGenerate(
+      await enqueueTailoring(
         heavyPreparation.resumeId,
-        jobDescription.trim(),
-        token,
+        heavyPreparation.jobDescription,
         heavyPreparation,
         skipAnswers
       );
-      if (isCurrent(token)) setHeavyPreparation(null);
+    } catch (err) {
+      if (isCurrent(token)) {
+        console.error('Failed to enqueue tailoring', err);
+        setError(t('queue.errors.addFailed'));
+      }
     } finally {
       if (isCurrent(token)) {
         setIsLoading(false);

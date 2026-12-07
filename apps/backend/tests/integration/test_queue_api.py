@@ -83,7 +83,11 @@ async def test_add_persists_detected_metadata_and_wakes_worker(
     async with client:
         resp = await client.post(
             "/api/v1/jobs/queue",
-            json={"resume_id": resume_id, "job_description": JOB_DESCRIPTION},
+            json={
+                "resume_id": resume_id,
+                "job_description": JOB_DESCRIPTION,
+                "max_pages": 2,
+            },
         )
     assert resp.status_code == 200, resp.text
     body = resp.json()
@@ -93,9 +97,11 @@ async def test_add_persists_detected_metadata_and_wakes_worker(
         "REQ-42",
     )
     assert body["status"] == "pending"
+    assert body["max_pages"] == 2
     stored = await isolated_db.get_queue_item(body["item_id"])
     assert stored is not None
     assert stored["job_description"] == JOB_DESCRIPTION
+    assert stored["max_pages"] == 2
     enqueue.assert_called_once_with()
 
 

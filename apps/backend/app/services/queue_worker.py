@@ -346,7 +346,7 @@ class QueueManager:
                 resume_id=item["resume_id"],
                 job_id=job_id,
                 prompt_id=item.get("prompt_id"),
-                max_pages=3,
+                max_pages=item.get("max_pages", 3),
                 **(
                     {
                         "heavy_strength": item.get("heavy_strength") or "safe",

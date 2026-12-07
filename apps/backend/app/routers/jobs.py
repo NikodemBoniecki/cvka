@@ -114,6 +114,7 @@ def _format_queue_item(item: dict) -> JobQueueItemResponse:
         source_url=item.get("source_url", "") or "",
         error=item.get("error"),
         rate_limit_seconds=float(item.get("rate_limit_seconds", 5.0)),
+        max_pages=item.get("max_pages", 3),
         prompt_id=item.get("prompt_id"),
         heavy_strength=item.get("heavy_strength", "safe"),
         created_at=item.get("created_at", ""),
@@ -261,6 +262,7 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
             request.heavy_strength if request.prompt_id == "heavy" else "safe"
         ),
         heavy_answers=heavy_answers,
+        max_pages=request.max_pages,
     )
 
     queue_manager.notify()

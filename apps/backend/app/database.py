@@ -312,6 +312,7 @@ class Database:
             "title": row.title,
             "error": row.error,
             "rate_limit_seconds": row.rate_limit_seconds,
+            "max_pages": row.max_pages,
             "prompt_id": row.prompt_id,
             "heavy_strength": row.heavy_strength,
             "heavy_answers": row.heavy_answers or [],
@@ -1615,6 +1616,7 @@ class Database:
         source_url: str = "",
         heavy_strength: str = "safe",
         heavy_answers: list[dict[str, str]] | None = None,
+        max_pages: int | None = 3,
     ) -> dict[str, Any]:
         """Persist one pending tailoring request."""
         now = _now()
@@ -1628,6 +1630,7 @@ class Database:
             source_url=source_url,
             status="pending",
             rate_limit_seconds=rate_limit_seconds,
+            max_pages=max_pages,
             prompt_id=prompt_id,
             heavy_strength=heavy_strength,
             heavy_answers=heavy_answers or [],
