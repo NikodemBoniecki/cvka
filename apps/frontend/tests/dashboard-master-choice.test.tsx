@@ -9,45 +9,31 @@ vi.mock('@/lib/i18n', () => ({
 }));
 
 describe('MasterResumeChoiceDialog', () => {
-  it('offers upload and AI wizard choices and calls the selected handlers', () => {
-    const onChooseUpload = vi.fn();
+  it('keeps a reserved option and opens the AI wizard', () => {
     const onChooseWizard = vi.fn();
 
     render(
-      <MasterResumeChoiceDialog
-        open
-        onOpenChange={vi.fn()}
-        onChooseUpload={onChooseUpload}
-        onChooseWizard={onChooseWizard}
-      />
+      <MasterResumeChoiceDialog open onOpenChange={vi.fn()} onChooseWizard={onChooseWizard} />
     );
 
-    expect(screen.getByText('resumeWizard.entry.upload.title')).toBeInTheDocument();
+    expect(screen.getByText('resumeWizard.entry.future.title')).toBeInTheDocument();
     expect(screen.getByText('resumeWizard.entry.wizard.title')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'resumeWizard.entry.wizard.action' }));
     expect(onChooseWizard).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'resumeWizard.entry.upload.action' }));
-    expect(onChooseUpload).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'resumeWizard.entry.future.action' })).toBeDisabled();
   });
 
   it('frames both choice cards identically: 1px ink border and the nested shadow', () => {
-    render(
-      <MasterResumeChoiceDialog
-        open
-        onOpenChange={vi.fn()}
-        onChooseUpload={vi.fn()}
-        onChooseWizard={vi.fn()}
-      />
-    );
+    render(<MasterResumeChoiceDialog open onOpenChange={vi.fn()} onChooseWizard={vi.fn()} />);
 
-    const upload = screen.getByText('resumeWizard.entry.upload.title').closest('section')!;
+    const reserved = screen.getByText('resumeWizard.entry.future.title').closest('section')!;
     const wizard = screen.getByText('resumeWizard.entry.wizard.title').closest('section')!;
-    for (const card of [upload, wizard]) {
+    for (const card of [reserved, wizard]) {
       expect(card).toHaveClass('border', 'border-ink', 'shadow-sw-nested');
       expect(card.className).not.toMatch(/border-2|border-black|shadow-sw-default/);
     }
-    expect(upload.className).toBe(wizard.className);
+    expect(reserved.className).toBe(wizard.className);
   });
 });

@@ -22,6 +22,7 @@
     "finish": "完成",
     "optional": "可选",
     "close": "关闭",
+    "clearInput": "清空输入框",
     "notifications": "通知",
     "dismissNotification": "关闭通知",
     "ok": "确定",
@@ -153,6 +154,12 @@
     "editMode": "编辑模式",
     "previewMode": "预览模式",
     "createAndPreview": "创建与预览",
+    "manualCreate": {
+      "button": "创建简历",
+      "creating": "正在创建简历...",
+      "nameRequired": "请输入姓名以创建简历。",
+      "createFailed": "无法创建简历，请重试。"
+    },
     "unsavedDraft": "未保存草稿",
     "autoSave": {
       "saving": "同步中...",
@@ -931,9 +938,9 @@
     "subtitle": "为特定职位优化您的简历",
     "heroTitle": "定制您的简历",
     "selectResume": "选择简历",
-    "pasteJobDescription": "粘贴职位描述",
+    "pasteJobDescription": "职位描述",
     "pasteJobDescriptionBelow": "在下方粘贴职位描述",
-    "jobDescriptionPlaceholder": "在此粘贴职位描述...",
+    "jobDescriptionPlaceholder": "完整的职位描述将在此显示...",
     "promptLabel": "匹配强度",
     "promptDescription": "选择与职位描述对齐的程度。",
     "heavyQuestionsTitle": "Confirm missing details",
@@ -1064,7 +1071,6 @@
     },
     "selectResumeDescription": "要点将从这份主简历中选取。",
     "tailoringLabel": "定制对象：",
-    "jobDescriptionHint": "请粘贴完整的职位信息，包括岗位职责和任职要求（至少 50 个字符）。",
     "steps": {
       "label": "定制流程",
       "paste": "粘贴职位描述",
@@ -1191,7 +1197,7 @@
       "scoreChange": "ATS 分数 {before} → {after}",
       "limitReached": "每份简历最多可添加 {max} 个关键词。"
     },
-    "offerUrlHint": "粘贴受支持招聘网站的公开链接。我们会获取职位描述并填入下方，供你检查。",
+    "offerUrlHint": "粘贴受支持招聘网站的公开链接，然后点击“导入职位”。我们会获取职位描述并填入下方，供你检查。",
     "offerImported": "职位描述已载入下方。生成定制简历前请先检查。"
   },
   "settings": {
@@ -1597,10 +1603,10 @@
       "description": "如果在本地备份成功前离开或重新加载，向导的最新进度将会丢失。"
     },
     "entry": {
-      "title": "创建主简历",
-      "upload": {
-        "title": "上传简历",
-        "action": "选择文件"
+      "title": "主简历",
+      "manual": {
+        "title": "手动创建器",
+        "action": "开始"
       },
       "wizard": {
         "title": "AI 创建助手",
@@ -1747,7 +1753,7 @@
       "jobUrlPlaceholder": "粘贴公开的职位链接",
       "importUrl": "导入职位",
       "importingUrl": "正在导入…",
-      "jobUrlHint": "CVKA 会填写职位描述、职位名称、公司和职位 ID。加入队列前请检查导入内容。",
+      "jobUrlHint": "粘贴受支持招聘网站的公开链接，然后点击“导入职位”。我们会获取职位描述并填入下方，供你检查。",
       "imported": "职位信息已导入。选择匹配强度并加入队列。"
     },
     "monitor": {

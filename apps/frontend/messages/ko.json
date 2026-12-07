@@ -22,6 +22,7 @@
     "finish": "완료",
     "optional": "선택 사항",
     "close": "닫기",
+    "clearInput": "입력란 지우기",
     "notifications": "알림",
     "dismissNotification": "알림 닫기",
     "ok": "확인",
@@ -153,6 +154,12 @@
     "editMode": "편집 모드",
     "previewMode": "미리보기 모드",
     "createAndPreview": "만들고 미리보기",
+    "manualCreate": {
+      "button": "이력서 만들기",
+      "creating": "이력서 만드는 중...",
+      "nameRequired": "이력서를 만들려면 이름을 입력하세요.",
+      "createFailed": "이력서를 만들지 못했습니다. 다시 시도하세요."
+    },
     "unsavedDraft": "저장되지 않은 초안",
     "personalInfo": "개인 정보",
     "summary": "요약",
@@ -931,9 +938,9 @@
     "subtitle": "특정 채용 공고에 맞게 이력서를 최적화하세요",
     "heroTitle": "이력서 맞춤화",
     "selectResume": "이력서 선택",
-    "pasteJobDescription": "채용 공고 붙여넣기",
+    "pasteJobDescription": "직무 설명",
     "pasteJobDescriptionBelow": "아래에 채용 공고를 붙여넣으세요",
-    "jobDescriptionPlaceholder": "채용 공고를 여기에 붙여넣으세요...",
+    "jobDescriptionPlaceholder": "여기에 전체 직무 설명이 표시됩니다...",
     "promptLabel": "맞춤화 강도",
     "promptDescription": "이력서를 채용 공고에 얼마나 강하게 맞출지 선택하세요.",
     "heavyQuestionsTitle": "Confirm missing details",
@@ -1064,7 +1071,6 @@
     },
     "selectResumeDescription": "글머리 기호는 이 마스터 이력서에서 가져옵니다.",
     "tailoringLabel": "맞춤화 대상:",
-    "jobDescriptionHint": "담당 업무와 자격 요건을 포함한 채용 공고 전문을 붙여넣으세요(50자 이상).",
     "steps": {
       "label": "맞춤화 진행 단계",
       "paste": "채용 공고 붙여넣기",
@@ -1191,7 +1197,7 @@
       "scoreChange": "ATS 점수 {before} → {after}",
       "limitReached": "이력서 하나에 키워드를 최대 {max}개까지 추가할 수 있습니다."
     },
-    "offerUrlHint": "지원되는 채용 사이트의 공개 링크를 붙여 넣으세요. 공고 내용을 가져와 아래에 입력하므로 확인할 수 있습니다.",
+    "offerUrlHint": "지원되는 채용 사이트의 공개 링크를 붙여 넣은 다음 공고 가져오기를 클릭하세요. 공고 내용을 가져와 아래에 입력하므로 확인할 수 있습니다.",
     "offerImported": "공고 내용을 아래에 불러왔습니다. 맞춤 이력서를 만들기 전에 확인하세요."
   },
   "settings": {
@@ -1597,10 +1603,10 @@
       "description": "로컬 백업이 완료되기 전에 페이지를 나가거나 새로 고치면 마법사의 최신 진행 상황이 사라집니다."
     },
     "entry": {
-      "title": "기본 이력서 만들기",
-      "upload": {
-        "title": "이력서 업로드",
-        "action": "파일 선택"
+      "title": "기본 이력서",
+      "manual": {
+        "title": "수동 작성기",
+        "action": "시작"
       },
       "wizard": {
         "title": "AI 작성 도우미",
@@ -1730,7 +1736,7 @@
       "title": "공고 추가",
       "masterDescription": "대기열의 모든 공고는 이 마스터 이력서를 바탕으로 맞춤화됩니다.",
       "noMaster": "먼저 대시보드에서 마스터 이력서를 업로드하세요.",
-      "jobDescriptionLabel": "채용 공고",
+      "jobDescriptionLabel": "직무 설명",
       "jobDescriptionHint": "직무, 회사, 공고 ID는 AI 호출 없이 본문에서 감지됩니다. 잘못 감지되었다면 수정하세요.",
       "detectedTitle": "감지된 정보",
       "roleLabel": "직무",
@@ -1747,7 +1753,7 @@
       "jobUrlPlaceholder": "공개된 채용 공고 URL을 붙여 넣으세요",
       "importUrl": "공고 가져오기",
       "importingUrl": "가져오는 중…",
-      "jobUrlHint": "CVKA가 공고 내용, 직무, 회사, 공고 ID를 입력합니다. 대기열에 추가하기 전에 확인하세요.",
+      "jobUrlHint": "지원되는 채용 사이트의 공개 링크를 붙여 넣은 다음 공고 가져오기를 클릭하세요. 공고 내용을 가져와 아래에 입력하므로 확인할 수 있습니다.",
       "imported": "공고 정보를 가져왔습니다. 맞춤화 강도를 선택하고 대기열에 추가하세요."
     },
     "monitor": {

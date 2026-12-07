@@ -13,6 +13,7 @@ import {
   House,
   ListNumbers,
   PencilSimpleLine,
+  UploadSimple,
   UserCircle,
   X,
 } from '@phosphor-icons/react';
@@ -69,6 +70,7 @@ type SwissGridProps = {
   isRetryingMaster?: boolean;
   isDuplicatingMaster?: boolean;
   onCreateResume?: () => void;
+  onUploadResume?: () => void;
   onTailorNewOffer?: () => void;
 };
 
@@ -89,6 +91,7 @@ export const SwissGrid = ({
   isRetryingMaster = false,
   isDuplicatingMaster = false,
   onCreateResume,
+  onUploadResume,
   onTailorNewOffer,
 }: SwissGridProps) => {
   const { t } = useTranslations();
@@ -290,8 +293,44 @@ export const SwissGrid = ({
 
             <section
               aria-label={t('dashboard.selectModule')}
-              className="mb-6 grid gap-4 lg:grid-cols-[1fr_1.55fr]"
+              className="mb-6 grid gap-4 lg:grid-cols-[1.55fr_1fr]"
             >
+              <section className="flex min-h-44 flex-col justify-between gap-4 rounded-none border border-primary bg-primary p-6 text-on-accent shadow-sw-nested sm:flex-row sm:items-center">
+                <div>
+                  <h2 className="max-w-sm font-serif text-2xl font-bold leading-tight">
+                    {t('dashboard.masterResume')}
+                  </h2>
+                  <p className="mt-2 max-w-sm text-sm">{t('dashboard.initializeSequence')}</p>
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      className={buttonClass({
+                        variant: 'outline',
+                        size: 'sm',
+                        className: 'border-primary bg-canvas text-primary hover:bg-panel',
+                      })}
+                      onClick={onCreateResume}
+                    >
+                      <FilePlus aria-hidden="true" />
+                      {t('dashboard.createNew')}
+                    </button>
+                    <button
+                      type="button"
+                      className={buttonClass({
+                        variant: 'outline',
+                        size: 'sm',
+                        className: 'border-primary bg-canvas text-primary hover:bg-panel',
+                      })}
+                      onClick={onUploadResume}
+                    >
+                      <UploadSimple aria-hidden="true" />
+                      {t('dashboard.uploadResume')}
+                    </button>
+                  </div>
+                </div>
+                <FilePlus aria-hidden="true" className="hidden size-24 shrink-0 sm:block" />
+              </section>
+
               <Link
                 href="/tailor"
                 className="group flex min-h-44 flex-col justify-between rounded-none border border-primary bg-primary p-6 text-on-accent shadow-sw-nested transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -306,28 +345,6 @@ export const SwissGrid = ({
                   <span className="mt-1 block text-sm text-on-accent">{t('tailor.subtitle')}</span>
                 </span>
               </Link>
-
-              <section className="flex min-h-44 flex-col justify-between gap-4 rounded-none border border-primary bg-primary p-6 text-on-accent shadow-sw-nested sm:flex-row sm:items-center">
-                <div>
-                  <h2 className="max-w-sm font-serif text-2xl font-bold leading-tight">
-                    {t('dashboard.initializeMasterResume')}
-                  </h2>
-                  <p className="mt-2 max-w-sm text-sm">{t('dashboard.initializeSequence')}</p>
-                  <button
-                    type="button"
-                    className={buttonClass({
-                      variant: 'outline',
-                      size: 'sm',
-                      className: 'mt-4 border-primary bg-canvas text-primary hover:bg-panel',
-                    })}
-                    onClick={onCreateResume}
-                  >
-                    <FilePlus aria-hidden="true" />
-                    {t('dashboard.createNew')}
-                  </button>
-                </div>
-                <FilePlus aria-hidden="true" className="hidden size-24 shrink-0 sm:block" />
-              </section>
             </section>
 
             <section aria-label={t('dashboard.myResumes')} className="mb-6 grid gap-4">

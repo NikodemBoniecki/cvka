@@ -90,6 +90,12 @@ import { AgentPromptDialog, type AgentTask } from '@/components/agent/agent-prom
 import { useAgentRefresh } from '@/hooks/use-agent-refresh';
 import { clearResumeWizardCompletion } from '@/lib/utils/resume-wizard-storage';
 import {
+  createInitialResumeWizardState,
+  finalizeResumeWizard,
+  ResumeWizardConflictError,
+} from '@/lib/api/resume-wizard';
+import { useStatusCache } from '@/lib/context/status-cache';
+import {
   clearAttachmentDraft,
   readAttachmentDraft,
   writeAttachmentDraft,
@@ -156,6 +162,33 @@ const buildInitialData = (t: Translate): ResumeData => ({
     certificationsTraining: [],
     awards: [],
   },
+});
+
+const buildBlankResumeData = (): ResumeData => ({
+  personalInfo: {
+    name: '',
+    title: '',
+    email: '',
+    phone: '',
+    location: '',
+    website: '',
+    linkedin: '',
+    github: '',
+    customFields: [],
+  },
+  summary: '',
+  workExperience: [],
+  education: [],
+  personalProjects: [],
+  additional: {
+    technicalSkills: [],
+    softSkills: [],
+    languages: [],
+    certificationsTraining: [],
+    awards: [],
+  },
+  customSections: {},
+  sectionMeta: [],
 });
 
 type StoredResumeDraft = ResumeDraftEnvelope & { storageKey: string };
@@ -243,6 +276,12 @@ interface ResumeBuilderProps {
 const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   const { t } = useTranslations();
   const { uiLanguage, contentLanguage } = useLanguage();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const resumeId = searchParams.get('id');
+  const isManualCreateMode = searchParams.get('mode') === 'create' && !resumeId;
+  const draftResumeId = isManualCreateMode ? '__manual_create__' : resumeId;
+  const { incrementResumes, setHasMasterResume } = useStatusCache();
   const [notificationDialog, setNotificationDialog] = useState<{
     title: string;
     description: string;
@@ -265,7 +304,10 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     [t]
   );
 
-  const initialData = useMemo(() => buildInitialData(t), [t]);
+  const initialData = useMemo(
+    () => (isManualCreateMode ? buildBlankResumeData() : buildInitialData(t)),
+    [isManualCreateMode, t]
+  );
   const [resumeData, setResumeData] = useState<ResumeData>(() => initialData);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [lastSavedData, setLastSavedData] = useState<ResumeData>(() => initialData);
@@ -279,7 +321,9 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   const [showLeaveWithLocalDraftDialog, setShowLeaveWithLocalDraftDialog] = useState(false);
   const [hasCurrentLocalDraft, setHasCurrentLocalDraft] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [loadingState, setLoadingState] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
+  const [loadingState, setLoadingState] = useState<'idle' | 'loading' | 'loaded' | 'error'>(
+    isManualCreateMode ? 'loaded' : 'idle'
+  );
   // The resume's own formatting, applied when it loads. A resume never formatted
   // keeps the defaults.
   const [templateSettings, setTemplateSettings] =
@@ -381,9 +425,6 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
       cancelAnimationFrame(frame);
     };
   }, [isCompareOpen, originalCompareData, resumeData]);
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const resumeId = searchParams.get('id');
   // Monotonic edit counter. It is deliberately never reset: two savers can be
   // in flight (a queued manual flush behind an autosave), and resetting it to 0
   // on whichever finishes first invalidated the other's captured baseline, so a
@@ -406,13 +447,13 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     if (resumeId || hasUnsavedChanges || improvedPreview) {
       return;
     }
-    const savedDraft = readStoredResumeDraft(null);
+    const savedDraft = readStoredResumeDraft(draftResumeId);
     if (savedDraft) {
       return;
     }
     setResumeData(initialData);
     setLastSavedData(initialData);
-  }, [initialData, resumeId, hasUnsavedChanges, improvedPreview]);
+  }, [initialData, resumeId, draftResumeId, hasUnsavedChanges, improvedPreview]);
 
   // Tab state
   const [activeTab, setActiveTab] = useState<TabId>(() => getTabFromSearchParams(searchParams));
@@ -737,7 +778,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
       }
 
       // Priority 2: Improved Data from Context (Tailor Flow)
-      if (improvedPreview) {
+      if (improvedPreview && !isManualCreateMode) {
         setIsTailoredResume(Boolean(improvedData?.data?.resume_id && improvedData.data.job_id));
         setResumeData(improvedPreview);
         setLastSavedData(improvedPreview);
@@ -755,13 +796,13 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
         setInterviewPrep(improvedInterviewPrep);
         setInterviewPrepError(null);
         // Persist to localStorage as backup
-        setHasCurrentLocalDraft(writeStoredResumeDraft(resumeId, improvedPreview));
+        setHasCurrentLocalDraft(writeStoredResumeDraft(draftResumeId, improvedPreview));
         setLoadingState('loaded');
         return;
       }
 
       // Priority 3: Restore from localStorage (browser refresh recovery)
-      const savedDraft = readStoredResumeDraft(resumeId);
+      const savedDraft = readStoredResumeDraft(draftResumeId);
       if (savedDraft) {
         setPendingDraftRestore(savedDraft);
         setLoadingState('loaded');
@@ -781,6 +822,8 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     improvedData?.data?.job_id,
     improvedData?.data?.resume_id,
     improvedPreview,
+    isManualCreateMode,
+    draftResumeId,
     improvedCoverLetter,
     improvedOutreach,
     improvedInterviewPrep,
@@ -843,9 +886,9 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
       setHasUnsavedChanges(true);
       setAutoSaveError(null);
       // Auto-save draft to localStorage
-      setHasCurrentLocalDraft(writeStoredResumeDraft(resumeId, newData));
+      setHasCurrentLocalDraft(writeStoredResumeDraft(draftResumeId, newData));
     },
-    [resumeId]
+    [draftResumeId]
   );
 
   // Sends right away, also while the page unloads (the request is keepalive). Each save
@@ -1062,7 +1105,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
           setHasUnsavedChanges(false);
           syncedVersionRef.current = versionAtSchedule;
           unsyncedSinceRef.current = null;
-          clearStoredResumeDraft(resumeId);
+          clearStoredResumeDraft(draftResumeId);
           setHasCurrentLocalDraft(false);
         }
       } catch (error) {
@@ -1087,6 +1130,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     regenerateWizard.step,
     resumeData,
     resumeId,
+    draftResumeId,
     t,
   ]);
 
@@ -1171,6 +1215,39 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   );
 
   const handleSave = async () => {
+    if (isManualCreateMode) {
+      const name = resumeData.personalInfo?.name?.trim();
+      if (!name) {
+        showNotification(t('builder.manualCreate.nameRequired'), 'warning');
+        return;
+      }
+
+      try {
+        setIsSaving(true);
+        const state = createInitialResumeWizardState();
+        state.step = 'complete';
+        state.is_complete = true;
+        state.resume_data = normalizeResumeForSave(resumeData);
+        const created = await finalizeResumeWizard(state, 'manual');
+        incrementResumes();
+        setHasMasterResume(true);
+        if (created.is_default_master) {
+          safeStorage.set('master_resume_id', created.resume_id);
+        }
+        clearStoredResumeDraft(draftResumeId);
+        router.replace(`/builder?id=${encodeURIComponent(created.resume_id)}`);
+      } catch (error) {
+        console.error('Failed to create resume from the manual builder:', error);
+        const message =
+          error instanceof ResumeWizardConflictError
+            ? error.message
+            : t('builder.manualCreate.createFailed');
+        showNotification(message, 'danger');
+      } finally {
+        setIsSaving(false);
+      }
+      return;
+    }
     if (!resumeId) {
       showNotification(t('builder.alerts.saveNotAvailable'), 'warning');
       return;
@@ -1193,12 +1270,12 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
       // clean is what left the discarded text on the server silently.
       setHasUnsavedChanges(true);
       unsyncedSinceRef.current = Date.now();
-      setHasCurrentLocalDraft(writeStoredResumeDraft(resumeId, lastSavedData));
+      setHasCurrentLocalDraft(writeStoredResumeDraft(draftResumeId, lastSavedData));
     } else {
       setHasUnsavedChanges(false);
       syncedVersionRef.current = editVersionRef.current;
       unsyncedSinceRef.current = null;
-      clearStoredResumeDraft(resumeId);
+      clearStoredResumeDraft(draftResumeId);
       setHasCurrentLocalDraft(false);
     }
 
@@ -1212,15 +1289,15 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     setResumeData(pendingDraftRestore.data);
     setHasUnsavedChanges(true);
     setAutoSaveError(null);
-    const didWriteScopedDraft = writeStoredResumeDraft(resumeId, pendingDraftRestore.data);
+    const didWriteScopedDraft = writeStoredResumeDraft(draftResumeId, pendingDraftRestore.data);
     setHasCurrentLocalDraft(
       didWriteScopedDraft ||
-        JSON.stringify(readStoredResumeDraft(resumeId)?.data) ===
+        JSON.stringify(readStoredResumeDraft(draftResumeId)?.data) ===
           JSON.stringify(pendingDraftRestore.data)
     );
     if (
       didWriteScopedDraft &&
-      pendingDraftRestore.storageKey !== getResumeDraftStorageKey(resumeId)
+      pendingDraftRestore.storageKey !== getResumeDraftStorageKey(draftResumeId)
     ) {
       clearResumeDraftStorageKey(pendingDraftRestore.storageKey);
     }
@@ -1236,7 +1313,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     if (pendingDraftRestore) {
       clearResumeDraftStorageKey(pendingDraftRestore.storageKey);
     } else {
-      clearStoredResumeDraft(resumeId);
+      clearStoredResumeDraft(draftResumeId);
     }
     setPendingDraftRestore(null);
     setHasCurrentLocalDraft(false);
@@ -1343,7 +1420,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
       syncedVersionRef.current = editVersionRef.current;
       unsyncedSinceRef.current = null;
       setAutoSaveError(null);
-      clearStoredResumeDraft(resumeId);
+      clearStoredResumeDraft(draftResumeId);
       setHasCurrentLocalDraft(false);
     }
     const values = { ...attachmentValuesRef.current };
@@ -1962,16 +2039,29 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                 <Button
                   size="sm"
                   onClick={handleSave}
-                  disabled={!resumeId || isSaving || loadingState !== 'loaded'}
+                  disabled={
+                    (!resumeId && !isManualCreateMode) ||
+                    (isManualCreateMode && !resumeData.personalInfo?.name?.trim()) ||
+                    isSaving ||
+                    loadingState !== 'loaded'
+                  }
                 >
-                  <FloppyDisk aria-hidden="true" />
-                  {isSaving
-                    ? t('common.saving')
-                    : autoSaveError
-                      ? t('builder.autoSave.retrySave')
-                      : hasUnsavedChanges
-                        ? t('builder.autoSave.saveNow')
-                        : t('builder.autoSave.savedButton')}
+                  {isSaving ? (
+                    <SpinnerGap aria-hidden="true" className="animate-spin" />
+                  ) : (
+                    <FloppyDisk aria-hidden="true" />
+                  )}
+                  {isManualCreateMode
+                    ? isSaving
+                      ? t('builder.manualCreate.creating')
+                      : t('builder.manualCreate.button')
+                    : isSaving
+                      ? t('common.saving')
+                      : autoSaveError
+                        ? t('builder.autoSave.retrySave')
+                        : hasUnsavedChanges
+                          ? t('builder.autoSave.saveNow')
+                          : t('builder.autoSave.savedButton')}
                 </Button>
                 <Button
                   variant="outline"
@@ -2647,7 +2737,12 @@ const ResumeBuilderDocument = ({ agentMode }: ResumeBuilderProps) => {
   const searchParams = useSearchParams();
   // Query-only navigation can retain this page. Remount the editor at the
   // document boundary so every baseline, queue and draft belongs to one ID.
-  return <ResumeBuilderContent key={searchParams.get('id') ?? 'new'} agentMode={agentMode} />;
+  return (
+    <ResumeBuilderContent
+      key={`${searchParams.get('id') ?? 'new'}:${searchParams.get('mode') ?? 'edit'}`}
+      agentMode={agentMode}
+    />
+  );
 };
 
 export const ResumeBuilder = ({ agentMode }: ResumeBuilderProps) => {

@@ -36,7 +36,7 @@ import {
 import { fetchPromptConfig, type PromptOption } from '@/lib/api/config';
 import { Dropdown } from '@/components/ui/dropdown';
 import { useStatusCache } from '@/lib/context/status-cache';
-import { ListNumbers, SpinnerGap } from '@phosphor-icons/react';
+import { ListNumbers, SpinnerGap, X } from '@phosphor-icons/react';
 import { useTranslations } from '@/lib/i18n';
 import { TailorProgress } from '@/components/tailor/tailor-progress';
 import { useOperationOwner } from '@/hooks/use-operation-owner';
@@ -658,29 +658,53 @@ export default function TailorPage() {
           <div className="space-y-2">
             <Label htmlFor="tailor-job-url">{t('queue.form.jobUrlLabel')}</Label>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Input
-                id="tailor-job-url"
-                type="url"
-                placeholder={t('queue.form.jobUrlPlaceholder')}
-                value={jobOfferUrl}
-                onChange={(event) => {
-                  setJobOfferUrl(event.target.value);
-                  setOfferImported(false);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    void handleImportOfferUrl();
-                  }
-                }}
-                disabled={isLoading || isImportingOffer}
-                aria-describedby="tailor-job-url-hint"
-              />
+              <div className="relative min-w-0 flex-1">
+                <Input
+                  id="tailor-job-url"
+                  type="url"
+                  placeholder={t('queue.form.jobUrlPlaceholder')}
+                  value={jobOfferUrl}
+                  onChange={(event) => {
+                    setJobOfferUrl(event.target.value);
+                    setOfferImported(false);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      void handleImportOfferUrl();
+                    }
+                  }}
+                  disabled={isLoading || isImportingOffer}
+                  aria-describedby="tailor-job-url-hint"
+                  className="pr-10"
+                />
+                {jobOfferUrl && (
+                  <button
+                    type="button"
+                    aria-label={t('common.clearInput')}
+                    title={t('common.clearInput')}
+                    disabled={isLoading || isImportingOffer}
+                    onClick={() => {
+                      setJobOfferUrl('');
+                      setOfferImported(false);
+                      setHeavyPreparation(null);
+                    }}
+                    className="group absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center text-ink/40 opacity-60 transition-colors duration-200 hover:text-black hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    <X
+                      aria-hidden="true"
+                      size={18}
+                      className="transition-transform duration-200 group-hover:scale-110 group-hover:[stroke-width:2.5]"
+                    />
+                  </button>
+                )}
+              </div>
               <Button
                 type="button"
-                variant="outline"
+                variant={jobOfferUrl.trim() ? 'default' : 'outline'}
                 onClick={() => void handleImportOfferUrl()}
                 disabled={isLoading || isImportingOffer || !jobOfferUrl.trim()}
+                className={cn(jobOfferUrl.trim() && 'button-ready')}
               >
                 {isImportingOffer ? (
                   <>
@@ -707,7 +731,6 @@ export default function TailorPage() {
             <div className="relative">
               <Textarea
                 id="job-description"
-                aria-describedby="job-description-hint"
                 placeholder={t('tailor.jobDescriptionPlaceholder')}
                 className="min-h-48 resize-none p-4 pb-8"
                 value={jobDescription}
@@ -723,9 +746,6 @@ export default function TailorPage() {
                 {t('tailor.charactersCount', { count: jobDescription.length })}
               </div>
             </div>
-            <p id="job-description-hint" className="text-sm text-ink-soft">
-              {t('tailor.jobDescriptionHint')}
-            </p>
           </div>
 
           <FadePresence show={!!error}>

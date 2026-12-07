@@ -136,11 +136,12 @@ describe('tailor page: narrow centred card', () => {
     expect(generateButton()).toBeDisabled();
   });
 
-  it('describes what to paste under the job description field', async () => {
+  it('keeps the job description field free of helper text', async () => {
     await renderPage();
     const field = screen.getByRole('textbox', { name: 'tailor.pasteJobDescription' });
-    expect(field).toHaveAccessibleDescription('tailor.jobDescriptionHint');
-    expect(screen.getByText('tailor.jobDescriptionHint')).toBeInTheDocument();
+    expect(field).toHaveAttribute('placeholder', 'tailor.jobDescriptionPlaceholder');
+    expect(field).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText('tailor.jobDescriptionHint')).not.toBeInTheDocument();
     // The counter stays on the field.
     expect(screen.getByText('tailor.charactersCount')).toBeInTheDocument();
   });

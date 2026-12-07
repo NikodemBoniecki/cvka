@@ -63,6 +63,8 @@ export interface ResumeWizardFinalizeResponse {
   is_default_master?: boolean;
 }
 
+export type ResumeCreationMethod = 'ai' | 'manual';
+
 export const INTRO_QUESTION =
   "Hi — I'll help you build your master resume. What's your name, and what kind of role are you going for?";
 
@@ -129,9 +131,13 @@ export class ResumeWizardConflictError extends Error {
 }
 
 export async function finalizeResumeWizard(
-  state: ResumeWizardState
+  state: ResumeWizardState,
+  creationMethod: ResumeCreationMethod = 'ai'
 ): Promise<ResumeWizardFinalizeResponse> {
-  const response = await apiPost('/resume-wizard/finalize', { state });
+  const response = await apiPost('/resume-wizard/finalize', {
+    state,
+    creation_method: creationMethod,
+  });
   if (!response.ok) {
     const text = await response.text().catch(() => '');
     const detail = response.status === 409 ? parseErrorDetail(text) : null;

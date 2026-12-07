@@ -392,6 +392,8 @@ export default function DashboardPage() {
     if (!open) setReuploadReplacesDefault(false);
   };
 
+  const handleOpenUpload = () => setIsUploadDialogOpen(true);
+
   const handleSelectMaster = async (resumeId: string) => {
     if (resumeId === masterResumeId || switchingMasterId) return;
     setSwitchingMasterId(resumeId);
@@ -425,14 +427,14 @@ export default function DashboardPage() {
     }
   };
 
-  const handleChooseUpload = () => {
-    setIsMasterChoiceDialogOpen(false);
-    setIsUploadDialogOpen(true);
-  };
-
   const handleChooseWizard = () => {
     setIsMasterChoiceDialogOpen(false);
     router.push('/resume-wizard');
+  };
+
+  const handleChooseManual = () => {
+    setIsMasterChoiceDialogOpen(false);
+    router.push('/builder?mode=create');
   };
 
   const handleRetryProcessing = async () => {
@@ -591,6 +593,7 @@ export default function DashboardPage() {
       isRetryingMaster={isRetrying}
       isDuplicatingMaster={isDuplicating}
       onCreateResume={openMasterChoice}
+      onUploadResume={handleOpenUpload}
       onTailorNewOffer={openTailorNewOffer}
     >
       <>
@@ -702,8 +705,8 @@ export default function DashboardPage() {
       <MasterResumeChoiceDialog
         open={isMasterChoiceDialogOpen}
         onOpenChange={setIsMasterChoiceDialogOpen}
-        onChooseUpload={handleChooseUpload}
         onChooseWizard={handleChooseWizard}
+        onChooseManual={handleChooseManual}
       />
       <ResumeUploadDialog
         open={isUploadDialogOpen}

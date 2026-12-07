@@ -116,7 +116,12 @@ async def finalize_resume_wizard(
         data = ResumeData.model_validate(normalized).model_dump(mode="json")
         content = json.dumps(data, ensure_ascii=False, sort_keys=True)
         name = data.get("personalInfo", {}).get("name", "").strip() or "Resume"
-        filename = f"AI Resume Wizard - {name}.json"
+        creator = (
+            "AI Resume Wizard"
+            if request.creation_method == "ai"
+            else "Manual Resume Builder"
+        )
+        filename = f"{creator} - {name}.json"
         title = f"{name} Master Resume"
 
         # Set the title in the atomic create so a separate update can't fail and

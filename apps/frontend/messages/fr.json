@@ -22,6 +22,7 @@
     "finish": "Terminer",
     "optional": "Optionnel",
     "close": "Fermer",
+    "clearInput": "Vider le champ",
     "notifications": "Notifications",
     "dismissNotification": "Fermer la notification",
     "ok": "OK",
@@ -153,6 +154,12 @@
     "editMode": "Mode édition",
     "previewMode": "Mode aperçu",
     "createAndPreview": "Créer et prévisualiser",
+    "manualCreate": {
+      "button": "Créer le CV",
+      "creating": "Création du CV...",
+      "nameRequired": "Saisissez votre nom pour créer le CV.",
+      "createFailed": "Impossible de créer le CV. Réessayez."
+    },
     "unsavedDraft": "Brouillon non enregistré",
     "autoSave": {
       "saving": "Synchronisation...",
@@ -931,9 +938,9 @@
     "subtitle": "Optimisez votre CV pour un poste spécifique",
     "heroTitle": "Personnalisez votre CV",
     "selectResume": "Sélectionner un CV",
-    "pasteJobDescription": "Coller la fiche de poste",
+    "pasteJobDescription": "Description du poste",
     "pasteJobDescriptionBelow": "Collez la fiche de poste ci-dessous",
-    "jobDescriptionPlaceholder": "Collez la fiche de poste ici...",
+    "jobDescriptionPlaceholder": "La description complète du poste apparaîtra ici...",
     "promptLabel": "Intensité de personnalisation",
     "promptDescription": "Choisissez dans quelle mesure aligner votre CV sur la fiche de poste.",
     "heavyQuestionsTitle": "Confirm missing details",
@@ -1064,7 +1071,6 @@
     },
     "selectResumeDescription": "Les puces sont tirées de ce CV principal.",
     "tailoringLabel": "CV à personnaliser :",
-    "jobDescriptionHint": "Collez la fiche de poste complète, avec les missions et les exigences (50 caractères minimum).",
     "steps": {
       "label": "Étapes de la personnalisation",
       "paste": "Collez la fiche de poste",
@@ -1191,7 +1197,7 @@
       "scoreChange": "Score ATS {before} → {after}",
       "limitReached": "Vous pouvez ajouter jusqu'à {max} mots-clés à un CV."
     },
-    "offerUrlHint": "Collez un lien public d’un site pris en charge. Nous récupérerons l’offre et l’insérerons ci-dessous pour vérification.",
+    "offerUrlHint": "Collez un lien public d’un site pris en charge, puis cliquez sur Importer l’offre. Nous la récupérerons et l’insérerons ci-dessous pour vérification.",
     "offerImported": "L’offre a été chargée ci-dessous. Vérifiez-la avant de générer le CV adapté."
   },
   "settings": {
@@ -1597,10 +1603,10 @@
       "description": "La progression la plus récente de l’assistant sera perdue si vous quittez ou rechargez la page avant la réussite de la sauvegarde locale."
     },
     "entry": {
-      "title": "Créer un CV principal",
-      "upload": {
-        "title": "Téléverser un CV",
-        "action": "Choisir un fichier"
+      "title": "CV principal",
+      "manual": {
+        "title": "Créateur manuel",
+        "action": "Commencer"
       },
       "wizard": {
         "title": "Créateur IA",
@@ -1747,7 +1753,7 @@
       "jobUrlPlaceholder": "Collez un lien public vers une offre d’emploi",
       "importUrl": "Importer l’offre",
       "importingUrl": "Importation…",
-      "jobUrlHint": "CVKA remplira la description, le poste, l’entreprise et l’identifiant. Vérifiez les données avant l’ajout.",
+      "jobUrlHint": "Collez un lien public d’un site pris en charge, puis cliquez sur Importer l’offre. Nous récupérerons la description et l’insérerons ci-dessous pour vérification.",
       "imported": "Offre importée. Choisissez l’intensité et ajoutez-la à la file."
     },
     "monitor": {

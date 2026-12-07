@@ -9,20 +9,20 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useTranslations } from '@/lib/i18n';
-import { UploadSimple, Robot } from '@phosphor-icons/react';
+import { PencilSimple, Robot } from '@phosphor-icons/react';
 
 interface MasterResumeChoiceDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onChooseUpload: () => void;
   onChooseWizard: () => void;
+  onChooseManual?: () => void;
 }
 
 export function MasterResumeChoiceDialog({
   open,
   onOpenChange,
-  onChooseUpload,
   onChooseWizard,
+  onChooseManual = () => {},
 }: MasterResumeChoiceDialogProps) {
   const { t } = useTranslations();
 
@@ -34,24 +34,24 @@ export function MasterResumeChoiceDialog({
         </DialogHeader>
 
         <DialogBody className="grid gap-4 md:grid-cols-2">
-          <section className="flex min-h-48 flex-col border border-line bg-white p-5 shadow-sw-nested">
+          <section className="flex min-h-48 flex-col border border-line bg-white p-4 shadow-sw-nested">
             <div className="mb-4 flex h-12 w-12 items-center justify-center border-2 border-line bg-canvas">
-              <UploadSimple className="h-6 w-6 text-ink" aria-hidden="true" />
+              <PencilSimple className="h-6 w-6 text-ink" aria-hidden="true" />
             </div>
             <h3 className="font-serif text-xl font-bold leading-tight text-balance">
-              {t('resumeWizard.entry.upload.title')}
+              {t('resumeWizard.entry.manual.title')}
             </h3>
             <Button
               type="button"
               variant="outline"
               className="mt-auto w-full"
-              onClick={onChooseUpload}
+              onClick={onChooseManual}
             >
-              {t('resumeWizard.entry.upload.action')}
+              {t('resumeWizard.entry.manual.action')}
             </Button>
           </section>
 
-          <section className="flex min-h-48 flex-col border border-line bg-white p-5 shadow-sw-nested">
+          <section className="flex min-h-48 flex-col border border-line bg-white p-4 shadow-sw-nested">
             <div className="mb-4 flex h-12 w-12 items-center justify-center border-2 border-line bg-primary text-on-accent">
               <Robot className="h-6 w-6" aria-hidden="true" />
             </div>

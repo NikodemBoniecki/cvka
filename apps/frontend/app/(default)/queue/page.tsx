@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { ArrowsClockwise, SpinnerGap, Trash } from '@phosphor-icons/react';
+import { ArrowsClockwise, SpinnerGap, Trash, X } from '@phosphor-icons/react';
 import {
   fetchResumeList,
   fetchJobQueue,
@@ -580,24 +580,49 @@ export default function QueuePage() {
           <div className="space-y-2">
             <Label htmlFor="queue-job-url">{t('queue.form.jobUrlLabel')}</Label>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Input
-                id="queue-job-url"
-                type="url"
-                placeholder={t('queue.form.jobUrlPlaceholder')}
-                value={jobUrlInput}
-                onChange={(e) => {
-                  setJobUrlInput(e.target.value);
-                  setJobSourceUrl('');
-                }}
-                disabled={isImportingUrl || isAddingToQueue || !selectedResumeId}
-              />
+              <div className="relative min-w-0 flex-1">
+                <Input
+                  id="queue-job-url"
+                  type="url"
+                  placeholder={t('queue.form.jobUrlPlaceholder')}
+                  value={jobUrlInput}
+                  onChange={(e) => {
+                    setJobUrlInput(e.target.value);
+                    setJobSourceUrl('');
+                  }}
+                  disabled={isImportingUrl || isAddingToQueue || !selectedResumeId}
+                  className="pr-10"
+                />
+                {jobUrlInput && (
+                  <button
+                    type="button"
+                    aria-label={t('common.clearInput')}
+                    title={t('common.clearInput')}
+                    disabled={isImportingUrl || isAddingToQueue || !selectedResumeId}
+                    onClick={() => {
+                      setJobUrlInput('');
+                      setJobSourceUrl('');
+                      setQueueError(null);
+                      setQueueSuccessMessage(null);
+                    }}
+                    className="group absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center text-ink/40 opacity-60 transition-colors duration-200 hover:text-black hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30"
+                  >
+                    <X
+                      aria-hidden="true"
+                      size={18}
+                      className="transition-transform duration-200 group-hover:scale-110 group-hover:[stroke-width:2.5]"
+                    />
+                  </button>
+                )}
+              </div>
               <Button
                 type="button"
-                variant="outline"
+                variant={selectedResumeId && jobUrlInput.trim() ? 'default' : 'outline'}
                 onClick={handleImportJobUrl}
                 disabled={
                   isImportingUrl || isAddingToQueue || !selectedResumeId || !jobUrlInput.trim()
                 }
+                className={cn(selectedResumeId && jobUrlInput.trim() && 'button-ready')}
               >
                 {isImportingUrl ? (
                   <>

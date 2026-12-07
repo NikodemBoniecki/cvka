@@ -22,6 +22,7 @@
     "finish": "Finalizar",
     "optional": "Opcional",
     "close": "Cerrar",
+    "clearInput": "Limpiar campo",
     "notifications": "Notificaciones",
     "dismissNotification": "Cerrar notificación",
     "ok": "OK",
@@ -153,6 +154,12 @@
     "editMode": "Modo Edición",
     "previewMode": "Modo Vista Previa",
     "createAndPreview": "Crear y previsualizar",
+    "manualCreate": {
+      "button": "Crear CV",
+      "creating": "Creando CV...",
+      "nameRequired": "Introduce tu nombre para crear el CV.",
+      "createFailed": "No se pudo crear el CV. Inténtalo de nuevo."
+    },
     "unsavedDraft": "Borrador sin guardar",
     "autoSave": {
       "saving": "Sincronizando...",
@@ -931,9 +938,9 @@
     "subtitle": "Optimiza tu currículum para un trabajo específico",
     "heroTitle": "Personaliza tu currículum",
     "selectResume": "Seleccionar Currículum",
-    "pasteJobDescription": "Pegar Descripción del Trabajo",
+    "pasteJobDescription": "Descripción del puesto",
     "pasteJobDescriptionBelow": "Pega la descripción del trabajo abajo",
-    "jobDescriptionPlaceholder": "Pega la descripción del trabajo aquí...",
+    "jobDescriptionPlaceholder": "Aquí aparecerá la descripción completa del puesto...",
     "promptLabel": "Intensidad de ajuste",
     "promptDescription": "Elige qué tanto alinear tu currículum con la descripción del puesto.",
     "heavyQuestionsTitle": "Confirm missing details",
@@ -1064,7 +1071,6 @@
     },
     "selectResumeDescription": "Las viñetas se toman de este currículum maestro.",
     "tailoringLabel": "Personalizando:",
-    "jobDescriptionHint": "Pega la oferta completa, con responsabilidades y requisitos (mínimo 50 caracteres).",
     "steps": {
       "label": "Cómo funciona la personalización",
       "paste": "Pega la descripción del trabajo",
@@ -1191,7 +1197,7 @@
       "scoreChange": "Puntuación ATS {before} → {after}",
       "limitReached": "Puedes añadir hasta {max} palabras clave a un currículum."
     },
-    "offerUrlHint": "Pega un enlace público de un portal compatible. Obtendremos la descripción y la insertaremos abajo para que la revises.",
+    "offerUrlHint": "Pega un enlace público de un portal compatible y pulsa Importar oferta. Obtendremos la descripción y la insertaremos abajo para que la revises.",
     "offerImported": "La oferta se ha cargado abajo. Revísala antes de generar el CV adaptado."
   },
   "settings": {
@@ -1597,10 +1603,10 @@
       "description": "El progreso más reciente del asistente se perderá si sales o recargas antes de que la copia local se complete."
     },
     "entry": {
-      "title": "Crear CV principal",
-      "upload": {
-        "title": "Subir un currículum",
-        "action": "Elegir archivo"
+      "title": "CV principal",
+      "manual": {
+        "title": "Creador manual",
+        "action": "Empezar"
       },
       "wizard": {
         "title": "Creador con IA",
@@ -1747,7 +1753,7 @@
       "jobUrlPlaceholder": "Pega un enlace público de una oferta de empleo",
       "importUrl": "Importar oferta",
       "importingUrl": "Importando…",
-      "jobUrlHint": "CVKA completará la descripción, el puesto, la empresa y el ID. Revisa los datos antes de añadir la oferta.",
+      "jobUrlHint": "Pega un enlace público de un portal compatible y pulsa Importar oferta. Obtendremos la descripción y la insertaremos abajo para que la revises.",
       "imported": "Oferta importada. Elige la intensidad y añádela a la cola."
     },
     "monitor": {

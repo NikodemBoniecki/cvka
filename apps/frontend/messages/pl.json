@@ -22,6 +22,7 @@
     "finish": "Zakończ",
     "optional": "Opcjonalnie",
     "close": "Zamknij",
+    "clearInput": "Wyczyść pole",
     "notifications": "Powiadomienia",
     "dismissNotification": "Zamknij powiadomienie",
     "ok": "OK",
@@ -153,6 +154,12 @@
     "editMode": "Tryb edycji",
     "previewMode": "Tryb podglądu",
     "createAndPreview": "Utwórz i wyświetl podgląd",
+    "manualCreate": {
+      "button": "Utwórz CV",
+      "creating": "Tworzenie CV...",
+      "nameRequired": "Wpisz imię i nazwisko, aby utworzyć CV.",
+      "createFailed": "Nie udało się utworzyć CV. Spróbuj ponownie."
+    },
     "unsavedDraft": "Niezapisany szkic",
     "autoSave": {
       "saving": "Synchronizowanie…",
@@ -931,9 +938,9 @@
     "subtitle": "Dopasuj CV do konkretnej oferty pracy",
     "heroTitle": "Dopasuj CV do oferty",
     "selectResume": "Wybierz CV",
-    "pasteJobDescription": "Wklej opis stanowiska",
+    "pasteJobDescription": "Opis Stanowiska",
     "pasteJobDescriptionBelow": "Wklej opis stanowiska poniżej",
-    "jobDescriptionPlaceholder": "Wklej tutaj opis stanowiska…",
+    "jobDescriptionPlaceholder": "Tutaj pojawi się pełny opis stanowiska…",
     "promptLabel": "Intensywność dopasowania",
     "promptDescription": "Wybierz, jak mocno dopasować CV do treści oferty.",
     "heavyQuestionsTitle": "Potwierdź brakujące informacje",
@@ -1064,7 +1071,6 @@
     },
     "selectResumeDescription": "Punkty zostaną pobrane z tego głównego CV.",
     "tailoringLabel": "Dopasowanie:",
-    "jobDescriptionHint": "Wklej pełną ofertę pracy, wraz z obowiązkami i wymaganiami (co najmniej 50 znaków).",
     "steps": {
       "label": "Jak działa dopasowanie",
       "paste": "Wklej opis stanowiska",
@@ -1191,7 +1197,7 @@
       "scoreChange": "Wynik ATS: {before} → {after}",
       "limitReached": "Do jednego CV możesz dodać maksymalnie {max} słów kluczowych."
     },
-    "offerUrlHint": "Wklej publiczny link z obsługiwanego portalu. Pobierzemy treść oferty i wstawimy ją niżej do sprawdzenia.",
+    "offerUrlHint": "Wklej publiczny link z obsługiwanego portalu, a następnie kliknij Pobierz ofertę. Pobierzemy treść oferty i wstawimy ją niżej do sprawdzenia.",
     "offerImported": "Treść oferty została wczytana poniżej. Sprawdź ją przed wygenerowaniem dopasowanego CV."
   },
   "settings": {
@@ -1597,10 +1603,10 @@
       "description": "Najnowszy postęp zostanie utracony, jeśli wyjdziesz lub odświeżysz stronę przed zapisaniem lokalnej kopii."
     },
     "entry": {
-      "title": "Utwórz główne CV",
-      "upload": {
-        "title": "Prześlij CV",
-        "action": "Wybierz plik"
+      "title": "Główne CV",
+      "manual": {
+        "title": "Kreator ręczny",
+        "action": "Rozpocznij"
       },
       "wizard": {
         "title": "Kreator AI",
@@ -1730,7 +1736,7 @@
       "title": "Dodaj ofertę pracy",
       "masterDescription": "Każde CV w kolejce będzie dopasowane do tego głównego CV.",
       "noMaster": "Najpierw prześlij główne CV na panelu.",
-      "jobDescriptionLabel": "Opis stanowiska",
+      "jobDescriptionLabel": "Opis Stanowiska",
       "jobDescriptionHint": "Stanowisko, firma i identyfikator oferty są wykrywane bez użycia AI. Popraw je, jeśli są nieprawidłowe.",
       "detectedTitle": "Wykryte informacje",
       "roleLabel": "Stanowisko",
@@ -1747,7 +1753,7 @@
       "jobUrlPlaceholder": "Wklej publiczny link do oferty z obsługiwanego portalu",
       "importUrl": "Pobierz ofertę",
       "importingUrl": "Pobieranie…",
-      "jobUrlHint": "CVKA uzupełni opis stanowiska, nazwę firmy i identyfikator oferty. Sprawdź pobrane dane przed dodaniem.",
+      "jobUrlHint": "Wklej publiczny link z obsługiwanego portalu, a następnie kliknij Pobierz ofertę. Pobierzemy treść oferty i wstawimy ją niżej do sprawdzenia.",
       "imported": "Pobrano dane oferty. Wybierz intensywność dopasowania i dodaj ją do kolejki."
     },
     "monitor": {

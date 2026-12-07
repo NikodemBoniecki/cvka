@@ -116,8 +116,7 @@ describe.each(['normal', 'StrictMode'] as const)('dashboard upload propagation (
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(screen.getByTestId('counters')).toHaveTextContent('0:false');
-    fireEvent.click(screen.getByRole('button', { name: 'dashboard.initializeMasterResume' }));
-    fireEvent.click(screen.getByRole('button', { name: 'resumeWizard.entry.upload.action' }));
+    fireEvent.click(screen.getByRole('button', { name: 'dashboard.uploadResume' }));
     const input = document.querySelector<HTMLInputElement>('input[type="file"]');
     expect(input).not.toBeNull();
     // Once accepted, the upload is a master in the server list the dashboard reloads.

@@ -22,6 +22,7 @@
     "finish": "Finish",
     "optional": "Optional",
     "close": "Close",
+    "clearInput": "Clear field",
     "notifications": "Notifications",
     "dismissNotification": "Dismiss notification",
     "ok": "OK",
@@ -153,6 +154,12 @@
     "editMode": "Edit Mode",
     "previewMode": "Preview Mode",
     "createAndPreview": "Create & Preview",
+    "manualCreate": {
+      "button": "Create resume",
+      "creating": "Creating resume...",
+      "nameRequired": "Enter your name to create a resume.",
+      "createFailed": "Couldn't create the resume. Please try again."
+    },
     "unsavedDraft": "Unsaved Draft",
     "autoSave": {
       "saving": "Syncing...",
@@ -931,9 +938,9 @@
     "subtitle": "Optimize your resume for a specific job",
     "heroTitle": "Tailor Your Resume",
     "selectResume": "Select Resume",
-    "pasteJobDescription": "Paste Job Description",
+    "pasteJobDescription": "Job Description",
     "pasteJobDescriptionBelow": "Paste Job Description Below",
-    "jobDescriptionPlaceholder": "Paste the job description here...",
+    "jobDescriptionPlaceholder": "The full job description will appear here...",
     "promptLabel": "Tailoring intensity",
     "promptDescription": "Choose how strongly to align your resume to the job description.",
     "heavyQuestionsTitle": "Confirm missing details",
@@ -1064,7 +1071,6 @@
     },
     "selectResumeDescription": "Bullets are drawn from this master resume.",
     "tailoringLabel": "Tailoring:",
-    "jobDescriptionHint": "Paste the full job posting, including responsibilities and requirements (at least 50 characters).",
     "steps": {
       "label": "How tailoring works",
       "paste": "Paste the job description",
@@ -1191,7 +1197,7 @@
       "scoreChange": "ATS score {before} → {after}",
       "limitReached": "You can add up to {max} keywords to one resume."
     },
-    "offerUrlHint": "Paste a public link from a supported job site. We’ll fetch the description and place it below for review.",
+    "offerUrlHint": "Paste a public link from a supported job site, then click Import offer. We’ll fetch the description and place it below for review.",
     "offerImported": "Offer text loaded below. Review it before generating your tailored resume."
   },
   "settings": {
@@ -1597,10 +1603,10 @@
       "description": "Your latest wizard progress will be lost if you leave or reload before the local backup succeeds."
     },
     "entry": {
-      "title": "Create a master resume",
-      "upload": {
-        "title": "Upload a resume",
-        "action": "Choose a file"
+      "title": "Master Resume",
+      "manual": {
+        "title": "Manual builder",
+        "action": "Start"
       },
       "wizard": {
         "title": "AI builder",
@@ -1730,7 +1736,7 @@
       "title": "Add a job",
       "masterDescription": "Every queued job is tailored from this master resume.",
       "noMaster": "Upload a master resume on the dashboard first.",
-      "jobDescriptionLabel": "Job description",
+      "jobDescriptionLabel": "Job Description",
       "jobDescriptionHint": "Role, company and job ID are detected from the text without an AI call. Edit them if they are wrong.",
       "detectedTitle": "Detected details",
       "roleLabel": "Role",
@@ -1747,7 +1753,7 @@
       "jobUrlPlaceholder": "Paste a public job offer URL from a supported portal",
       "importUrl": "Import offer",
       "importingUrl": "Importing…",
-      "jobUrlHint": "CVKA will fill in the job description, role, company and offer ID. Review the imported details before adding it.",
+      "jobUrlHint": "Paste a public link from a supported job site, then click Import offer. We’ll fetch the description and place it below for review.",
       "imported": "Offer details imported. Choose the tailoring intensity and add it to the queue."
     },
     "monitor": {

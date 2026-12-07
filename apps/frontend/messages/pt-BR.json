@@ -22,6 +22,7 @@
     "finish": "Finalizar",
     "optional": "Opcional",
     "close": "Fechar",
+    "clearInput": "Limpar campo",
     "notifications": "Notificações",
     "dismissNotification": "Fechar notificação",
     "ok": "OK",
@@ -153,6 +154,12 @@
     "editMode": "Modo Edição",
     "previewMode": "Modo Visualização",
     "createAndPreview": "Criar e Visualizar",
+    "manualCreate": {
+      "button": "Criar currículo",
+      "creating": "Criando currículo...",
+      "nameRequired": "Digite seu nome para criar o currículo.",
+      "createFailed": "Não foi possível criar o currículo. Tente novamente."
+    },
     "unsavedDraft": "Rascunho Não Salvo",
     "autoSave": {
       "saving": "Sincronizando...",
@@ -931,9 +938,9 @@
     "subtitle": "Otimize seu currículo para uma vaga específica",
     "heroTitle": "Personalize Seu Currículo",
     "selectResume": "Selecionar Currículo",
-    "pasteJobDescription": "Colar Descrição da Vaga",
+    "pasteJobDescription": "Descrição da vaga",
     "pasteJobDescriptionBelow": "Cole a Descrição da Vaga Abaixo",
-    "jobDescriptionPlaceholder": "Cole a descrição da vaga aqui...",
+    "jobDescriptionPlaceholder": "A descrição completa da vaga aparecerá aqui...",
     "promptLabel": "Intensidade de personalização",
     "promptDescription": "Escolha o quanto alinhar seu currículo à descrição da vaga.",
     "heavyQuestionsTitle": "Confirm missing details",
@@ -1064,7 +1071,6 @@
     },
     "selectResumeDescription": "Os marcadores são extraídos deste currículo principal.",
     "tailoringLabel": "Personalizando:",
-    "jobDescriptionHint": "Cole o anúncio completo da vaga, com responsabilidades e requisitos (mínimo de 50 caracteres).",
     "steps": {
       "label": "Como funciona a personalização",
       "paste": "Cole a descrição da vaga",
@@ -1191,7 +1197,7 @@
       "scoreChange": "Pontuação ATS {before} → {after}",
       "limitReached": "Você pode adicionar até {max} palavras-chave a um currículo."
     },
-    "offerUrlHint": "Cole um link público de um portal compatível. Vamos buscar a descrição e inseri-la abaixo para você revisar.",
+    "offerUrlHint": "Cole um link público de um portal compatível e clique em Importar vaga. Vamos buscar a descrição e inseri-la abaixo para você revisar.",
     "offerImported": "O texto da vaga foi carregado abaixo. Revise-o antes de gerar o currículo personalizado."
   },
   "settings": {
@@ -1597,10 +1603,10 @@
       "description": "O progresso mais recente do assistente será perdido se você sair ou recarregar antes que o backup local seja concluído."
     },
     "entry": {
-      "title": "Criar currículo principal",
-      "upload": {
-        "title": "Enviar um currículo",
-        "action": "Escolher arquivo"
+      "title": "Currículo principal",
+      "manual": {
+        "title": "Criador manual",
+        "action": "Começar"
       },
       "wizard": {
         "title": "Criador com IA",
@@ -1747,7 +1753,7 @@
       "jobUrlPlaceholder": "Cole o link público de uma vaga",
       "importUrl": "Importar vaga",
       "importingUrl": "Importando…",
-      "jobUrlHint": "O CVKA preencherá a descrição, o cargo, a empresa e o ID da vaga. Revise os dados antes de adicionar.",
+      "jobUrlHint": "Cole um link público de um portal compatível e clique em Importar vaga. Vamos buscar a descrição e inseri-la abaixo para você revisar.",
       "imported": "Vaga importada. Escolha a intensidade e adicione à fila."
     },
     "monitor": {
