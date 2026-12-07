@@ -81,14 +81,12 @@ from app.schemas.writing import ApplyKeywordsRequest
 from app.schemas.writing_report import WritingReport
 from app.services.ats import compute_ats_score
 from app.services.ats_matching import ats_term_matches, skill_phrase_matches
-from app.services.bullet_selector import SELECTABLE_SECTIONS
 from app.services.cover_letter import (
     generate_cover_letter,
     generate_outreach_message,
     generate_resume_title,
 )
 from app.services.heavy_grounding import (
-    analyze_heavy_offer,
     get_original_resume_data,
     missing_heavy_questions,
     source_fingerprint,
@@ -116,7 +114,7 @@ from app.services.improver import (
 )
 from app.services.interview_prep import generate_interview_prep
 from app.services.keyword_forcing import force_keywords, keyword_placements
-from app.services.page_fit import page_limit, render_drafts, resume_print_url
+from app.services.page_fit import render_drafts, resume_print_url
 from app.services.parser import (
     MAX_EXTRACTED_TEXT_BYTES,
     MAX_PDF_PREFLIGHT_PAGES,
@@ -148,7 +146,6 @@ from app.services.resume_preservation import (
 from app.services.resume_quota import ResumeCreationLimitError
 from app.services.tailor_selection import (
     PAGE_FIT_FINAL_OVER_WARNING,
-    final_page_check,
     run_bullet_selection,
 )
 from app.services.text_match import keyword_in_text
@@ -387,6 +384,25 @@ def _validate_ai_sources(
 
 def _get_original_resume_data(resume: dict[str, Any]) -> dict[str, Any] | None:
     return get_original_resume_data(resume)
+
+
+def _heavy_answers_cover_questions(
+    questions: list[dict[str, str]], answers: list[dict[str, str]]
+) -> bool:
+    """Require one matching answer for each prepared Heavy question."""
+    expected = {
+        question["id"]: question["keyword"].casefold() for question in questions
+    }
+    received = {str(answer.get("id") or ""): answer for answer in answers}
+    if len(received) != len(answers) or set(received) != set(expected):
+        return False
+    return all(
+        isinstance(answer.get("keyword"), str)
+        and answer["keyword"].strip().casefold() == expected[answer_id]
+        and answer.get("level") in {"used", "basic", "none"}
+        and len(answer.get("context", "")) <= 240
+        for answer_id, answer in received.items()
+    )
 
 
 def _heavy_rewrite_required_paths(
@@ -1028,6 +1044,9 @@ def _validate_confirm_payload(
     improved_data: dict[str, Any],
     *,
     allow_appended_rows: bool = False,
+    allow_removed_rows: bool = False,
+    allow_removed_entries: bool = False,
+    allow_condensed_changes: bool = False,
     allow_restructured_rows: bool = False,
     allow_skill_rewrite: bool = False,
     allow_headline_rewrite: bool = False,
@@ -1074,6 +1093,9 @@ def _validate_confirm_payload(
         original_data,
         improved_data,
         allow_appended_rows=allow_appended_rows,
+        allow_removed_rows=allow_removed_rows,
+        allow_removed_entries=allow_removed_entries,
+        allow_condensed_changes=allow_condensed_changes,
         allow_restructured_rows=allow_restructured_rows,
         allow_skill_rewrite=allow_skill_rewrite,
     )
@@ -1690,31 +1712,33 @@ async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
     source = source_with_confirmed_skills(
         source, resume.get("confirmed_skills"), get_content_language()
     )
-    keywords = await extract_job_keywords(job["content"])
-    questions = missing_heavy_questions(
-        source,
-        keywords,
-        get_content_language(),
-        confirmed_skills=resume.get("confirmed_skills"),
-    )
-    plan: dict[str, Any] | None = None
     if request.prompt_id == "heavy":
-        plan = await analyze_heavy_offer(
+        with tracked_progress(request.progress_id, "prepare_questions", timed=True):
+            keywords = await extract_job_keywords(job["content"])
+            questions = missing_heavy_questions(
+                source,
+                keywords,
+                get_content_language(),
+                confirmed_skills=resume.get("confirmed_skills"),
+            )
+            await _cache_job_keywords(
+                request.job_id, _hash_job_content(job["content"]), keywords
+            )
+    else:
+        keywords = await extract_job_keywords(job["content"])
+        questions = missing_heavy_questions(
             source,
-            job["content"],
+            keywords,
             get_content_language(),
-            scored_terms=job_keyword_terms(keywords),
+            confirmed_skills=resume.get("confirmed_skills"),
         )
-        if plan["clean_role_title"]:
-            keywords["clean_role_title"] = plan["clean_role_title"]
-        keywords["semantic_bridges"] = plan.get("semantic_bridges", [])
-    await _cache_job_keywords(
-        request.job_id, _hash_job_content(job["content"]), keywords
-    )
+        await _cache_job_keywords(
+            request.job_id, _hash_job_content(job["content"]), keywords
+        )
     return {
         "fingerprint": fingerprint,
         "questions": questions,
-        "ats_plan": plan,
+        "ats_plan": None,
     }
 
 
@@ -1853,7 +1877,36 @@ async def _improve_preview_flow(
         await _cache_job_keywords(request.job_id, content_hash, job_keywords)
     progress["stage"] = "load_original_resume"
     original_resume_data = _get_original_resume_data(resume)
-    if request.heavy_answers:
+    if prompt_id == "heavy":
+        if not original_resume_data:
+            raise PreviewConflictError(
+                "Heavy tailoring requires a structured master CV"
+            )
+        expected_questions = missing_heavy_questions(
+            original_resume_data,
+            job_keywords,
+            language,
+            confirmed_skills=resume.get("confirmed_skills"),
+        )
+        if not expected_questions:
+            raise PreviewConflictError(
+                "Heavy tailoring requires answered clarification questions"
+            )
+        if (
+            expected_questions
+            and request.heavy_source_fingerprint
+            != source_fingerprint(original_resume_data, job["content"])
+        ):
+            raise PreviewConflictError(
+                "Please answer every Heavy clarification question"
+            )
+        if not _heavy_answers_cover_questions(
+            expected_questions, request.heavy_answers
+        ):
+            raise PreviewConflictError(
+                "Please answer every Heavy clarification question"
+            )
+    elif request.heavy_answers:
         if (
             not original_resume_data
             or request.heavy_source_fingerprint
@@ -1880,6 +1933,11 @@ async def _improve_preview_flow(
         for answer in request.heavy_answers
         if answer.get("level") in {"used", "basic"} and answer.get("keyword")
     ]
+    verified_answers = [
+        answer
+        for answer in request.heavy_answers
+        if answer.get("level") in {"used", "basic"} and answer.get("keyword")
+    ]
     if original_resume_data:
         original_resume_data = source_with_confirmed_skills(
             original_resume_data,
@@ -1890,32 +1948,11 @@ async def _improve_preview_flow(
     response_warnings: list[str] = []
     allow_appended_rows = False
 
-    source_content = resume["content"]
     bullet_selection = None
-    if original_resume_data and (
-        request.max_bullets_per_entry is not None or request.page_fit is not None
-    ):
-        progress["stage"] = "select_bullets"
-        selection = await run_bullet_selection(
-            source_data=original_resume_data,
-            job_description=job["content"],
-            job_keywords=job_keywords,
-            max_per_entry=request.max_bullets_per_entry,
-            page_fit=request.page_fit,
-            max_pages=request.max_pages,
-        )
-        # The condensed, fitted source replaces the full master for every
-        # downstream step so preservation contracts hold at confirm time.
-        original_resume_data = selection.data
-        source_content = json.dumps(original_resume_data, ensure_ascii=False)
-        bullet_selection = selection.summary
-        response_warnings.extend(selection.warnings)
-    # Non-heavy modes keep the selector's row count; Heavy may add targeted bullets.
-    fixed_row_sections = (
-        SELECTABLE_SECTIONS
-        if bullet_selection is not None and prompt_id != "heavy"
-        else ()
-    )
+    source_content = resume["content"]
+    # Page selection runs after the writer has compressed the content so fitting
+    # follows the user's preferred order: edit wording, trim bullets, condense entries.
+    fixed_row_sections: tuple[str, ...] = ()
 
     # Heavy is a full-document author; other modes retain verified diffs.
     if original_resume_data and prompt_id == "heavy":
@@ -1924,7 +1961,7 @@ async def _improve_preview_flow(
             job["content"],
             job_keywords,
             language,
-            answers=request.heavy_answers,
+            answers=verified_answers,
             strength=request.heavy_strength,
             target_pages=request.max_pages or 1,
             progress=progress,
@@ -2145,19 +2182,24 @@ async def _improve_preview_flow(
 
     improved_data = _set_tailored_headline(improved_data, prompt_id, job_keywords)
 
-    if (
-        bullet_selection is not None
-        and request.page_fit is not None
-        and bullet_selection.page_fit in ("fits", "trimmed")
-    ):
-        progress["stage"] = "final_page_check"
-        final_pages = await final_page_check(improved_data, request.page_fit)
-        bullet_selection.final_check = "skipped" if final_pages is None else "ok"
-        if final_pages is not None:
-            bullet_selection.final_pages = final_pages
-            limit = page_limit(request.page_fit, request.max_pages)
-            if limit is not None and final_pages > limit:
-                response_warnings.append(PAGE_FIT_FINAL_OVER_WARNING)
+    if original_resume_data and request.page_fit is not None:
+        progress["stage"] = "select_bullets"
+        selection = await run_bullet_selection(
+            source_data=improved_data,
+            job_description=job["content"],
+            job_keywords=job_keywords,
+            max_per_entry=None,
+            page_fit=request.page_fit,
+            max_pages=request.max_pages,
+        )
+        improved_data = selection.data
+        bullet_selection = selection.summary
+        bullet_selection.final_check = (
+            "skipped" if selection.summary.page_fit == "unavailable" else "ok"
+        )
+        response_warnings.extend(selection.warnings)
+        if selection.summary.page_fit == "over":
+            response_warnings.append(PAGE_FIT_FINAL_OVER_WARNING)
 
     if prompt_id == "heavy":
         trace_heavy_decision(
@@ -2409,9 +2451,22 @@ async def apply_keywords_endpoint(
             status_code=504, detail="Applying keywords timed out. Please try again."
         ) from e
     final = ResumeData.model_validate(
-        preserve_heavy(source, forced)
+        preserve_heavy(
+            source,
+            forced,
+            allow_removed_rows=True,
+            allow_removed_entries=True,
+            allow_condensed_changes=True,
+        )
         if preview["prompt_id"] == "heavy"
-        else finalize_ai_resume(source, forced, allow_appended_rows=True)
+        else finalize_ai_resume(
+            source,
+            forced,
+            allow_appended_rows=True,
+            allow_removed_rows=True,
+            allow_removed_entries=True,
+            allow_condensed_changes=True,
+        )
     ).model_dump()
     final = _set_tailored_headline(final, preview["prompt_id"] or "", job_keywords)
     placements = keyword_placements(current, final, keywords)
@@ -2514,10 +2569,21 @@ async def improve_resume_confirm_endpoint(
             heavy = claim.prompt_id == "heavy"
             validation_source = copy.deepcopy(original)
             canonical = ResumeData.model_validate(
-                preserve_heavy(validation_source, improved_data)
+                preserve_heavy(
+                    validation_source,
+                    improved_data,
+                    allow_removed_rows=True,
+                    allow_removed_entries=True,
+                    allow_condensed_changes=True,
+                )
                 if heavy
                 else finalize_ai_resume(
-                    original, improved_data, allow_appended_rows=True
+                    original,
+                    improved_data,
+                    allow_appended_rows=True,
+                    allow_removed_rows=True,
+                    allow_removed_entries=True,
+                    allow_condensed_changes=True,
                 )
             ).model_dump()
             if canonical != improved_data:
@@ -2528,6 +2594,9 @@ async def improve_resume_confirm_endpoint(
                 validation_source,
                 improved_data,
                 allow_appended_rows=True,
+                allow_removed_rows=True,
+                allow_removed_entries=True,
+                allow_condensed_changes=True,
                 allow_restructured_rows=heavy,
                 allow_skill_rewrite=heavy,
                 allow_headline_rewrite=heavy,
@@ -2747,6 +2816,23 @@ async def _execute_tailoring_pipeline_inner(
     original_resume_data = _get_original_resume_data(resume)
     response_warnings: list[str] = []
     allow_appended_rows = False
+    verified_queue_answers = [
+        answer
+        for answer in heavy_answers or []
+        if answer.get("level") in {"used", "basic"} and answer.get("keyword")
+    ]
+
+    if effective_prompt_id == "heavy":
+        if not original_resume_data:
+            raise HTTPException(
+                status_code=409,
+                detail="Heavy tailoring requires a structured master CV",
+            )
+        if not heavy_answers:
+            raise HTTPException(
+                status_code=409,
+                detail="Heavy tailoring requires answers to its clarification questions",
+            )
 
     # Heavy is a full-document author; other modes retain verified diffs.
     if original_resume_data:
@@ -2764,7 +2850,7 @@ async def _execute_tailoring_pipeline_inner(
             language,
             strength=heavy_strength,
             target_pages=max_pages or 1,
-            answers=heavy_answers,
+            answers=verified_queue_answers,
             progress=progress,
             warnings=response_warnings,
         )
@@ -3052,10 +3138,8 @@ async def _execute_tailoring_pipeline_inner(
         )
         improved_data = fitted.data
         response_warnings.extend(fitted.warnings)
-        if fitted.summary.page_fit in ("fits", "trimmed"):
-            final_pages = await final_page_check(improved_data, page_fit)
-            if final_pages is None or final_pages > max_pages:
-                response_warnings.append(PAGE_FIT_FINAL_OVER_WARNING)
+        if fitted.summary.page_fit == "over":
+            response_warnings.append(PAGE_FIT_FINAL_OVER_WARNING)
 
     if effective_prompt_id == "heavy":
         trace_heavy_decision(

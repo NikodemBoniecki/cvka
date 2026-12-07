@@ -508,6 +508,11 @@
           "github": "github.com/utilisateur/projet",
           "website": "https://demo-projet.com",
           "description": "Détail du projet..."
+        },
+        "condense": {
+          "label": "Raccourcir le projet",
+          "description": "Le CV affichera le nom du projet, le rôle et les dates.",
+          "bulletsNotice": "Les puces de description sont conservées."
         }
       }
     },
@@ -933,6 +938,8 @@
     "promptDescription": "Choisissez dans quelle mesure aligner votre CV sur la fiche de poste.",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyNoQuestions": "No clarification questions were found. Heavy requires answers about skills from the job offer.",
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
     "heavyChoiceNone": "Do not know",
@@ -1069,10 +1076,12 @@
     "pageFit": {
       "fits": "Respecte la limite de pages",
       "trimmed": "{count} de plus supprimées pour respecter la limite de pages",
-      "over": "Dépasse la limite de pages ; toutes les puces sélectionnées sont conservées",
+      "over": "Dépasse toujours la limite après réduction des puces et condensation des entrées",
       "unavailable": "Ajustement à la page indisponible",
       "finalOver": "Pourrait dépasser la limite de pages après réécriture",
-      "notRechecked": "Respect de la limite de pages non revérifié après la réécriture"
+      "notRechecked": "Respect de la limite de pages non revérifié après la réécriture",
+      "condensedEntries": "Entrées condensées : {count}",
+      "removedEntries": "Entrées supprimées : {count}"
     },
     "heavyWarning": "These lines were reframed for the job using confirmed facts. Make sure you can explain them in an interview.",
     "progress": {
@@ -1088,6 +1097,21 @@
         "critique": "Relire la rédaction",
         "rewrite": "Réécrire les lignes faibles",
         "verify": "Vérifier et préparer la revue"
+      },
+      "heavySteps": {
+        "uploadOffer": "Charger l’offre d’emploi",
+        "prepareQuestions": "Préparer les questions sur les compétences",
+        "loadKeywords": "Lire les exigences de l’offre",
+        "loadResume": "Charger le CV de référence",
+        "selectBullets": "Choisir les points et la limite de pages",
+        "heavyPlan": "Planifier l’adaptation Heavy",
+        "heavyGenerate": "Réécrire le CV",
+        "heavyFactCheck": "Vérifier les faits et corriger les affirmations",
+        "preserveSource": "Préserver les données sources",
+        "pageCheck": "Vérifier le nombre de pages",
+        "registerPreview": "Préparer l’aperçu",
+        "calculateDiff": "Comparer au CV de référence",
+        "serializePreview": "Assembler l’aperçu"
       },
       "state": {
         "done": "terminé",

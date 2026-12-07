@@ -94,6 +94,7 @@ function getLegacyPresetSection(
         sectionType: 'itemList',
         items: (resumeData.personalProjects ?? []).map((project) => ({
           id: project.id,
+          condensed: project.condensed,
           title: project.name,
           subtitle: project.role,
           years: project.years,
@@ -200,7 +201,9 @@ const ItemListSectionContent: React.FC<{
             )}
 
             {/* Description Points */}
-            <DescriptionList items={item.description} styles={item.descriptionStyles} />
+            {!item.condensed && (
+              <DescriptionList items={item.description} styles={item.descriptionStyles} />
+            )}
           </div>
         );
       })}

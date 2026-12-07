@@ -174,7 +174,8 @@ class Settings(BaseSettings):
     port: int = 8000
     reload: bool = False
     log_level: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "INFO"
-    capture_heavy_prompt_traces: bool = False
+    # Default on for local debugging; heavy_prompt_traces_enabled blocks hosted setups.
+    capture_heavy_prompt_traces: bool = True
     frontend_base_url: str = "http://localhost:3000"
     auth_enabled: bool = False
     google_oauth_client_id: str = ""
@@ -327,6 +328,18 @@ class Settings(BaseSettings):
     def sqlite_path(self) -> Path:
         """Path to the SQLite database file (primary data store)."""
         return self.data_dir / "resume_matcher.db"
+
+    @property
+    def heavy_prompt_traces_enabled(self) -> bool:
+        """Allow sensitive Heavy traces only for an explicitly enabled local SQLite app."""
+        frontend_host = urlsplit(self.frontend_base_url.strip()).hostname
+        local_hosts = {"localhost", "127.0.0.1", "::1"}
+        return (
+            self.capture_heavy_prompt_traces
+            and self.database_url is None
+            and self.host in local_hosts
+            and frontend_host in local_hosts
+        )
 
     @property
     def config_path(self) -> Path:

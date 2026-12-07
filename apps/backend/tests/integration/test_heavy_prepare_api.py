@@ -18,22 +18,14 @@ async def test_prepare_returns_missing_skill_question_and_fingerprint(
         "required_skills": ["SAP"],
         "preferred_skills": [],
     }
+    alignment_model_call = AsyncMock()
     with (
         patch(
             "app.routers.resumes.extract_job_keywords",
             new_callable=AsyncMock,
             return_value=keywords,
         ),
-        patch(
-            "app.routers.resumes.analyze_heavy_offer",
-            new_callable=AsyncMock,
-            return_value={
-                "clean_role_title": "IT Specialist",
-                "clarifying_questions": [
-                    {"id": "q1", "keyword": "SAP", "question": "Have you used SAP?"}
-                ],
-            },
-        ),
+        patch("app.services.heavy_grounding.complete_json", alignment_model_call),
     ):
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
@@ -47,6 +39,7 @@ async def test_prepare_returns_missing_skill_question_and_fingerprint(
     assert len(result["fingerprint"]) == 64
     assert any(question["keyword"] == "SAP" for question in result["questions"])
     assert all(len(question["id"]) > 0 for question in result["questions"])
+    alignment_model_call.assert_not_awaited()
 
 
 async def test_keywords_mode_asks_three_questions_without_heavy_planning(
@@ -63,11 +56,6 @@ async def test_keywords_mode_asks_three_questions_without_heavy_planning(
             "app.routers.resumes.extract_job_keywords",
             new_callable=AsyncMock,
             return_value=keywords,
-        ),
-        patch(
-            "app.routers.resumes.analyze_heavy_offer",
-            new_callable=AsyncMock,
-            side_effect=AssertionError("keyword mode does not need a Heavy ATS plan"),
         ),
     ):
         async with AsyncClient(
@@ -113,11 +101,6 @@ async def test_prepare_endpoints_return_all_missing_requirements(
             new_callable=AsyncMock,
             return_value=keywords,
         ),
-        patch(
-            "app.routers.resumes.analyze_heavy_offer",
-            new_callable=AsyncMock,
-            return_value={"clean_role_title": "Engineer", "clarifying_questions": []},
-        ),
     ):
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
@@ -150,11 +133,6 @@ async def test_prepare_text_returns_queue_questions_without_saving_a_job(
             "app.routers.resumes.extract_job_keywords",
             new_callable=AsyncMock,
             return_value={"required_skills": ["SAP"], "preferred_skills": []},
-        ),
-        patch(
-            "app.routers.resumes.analyze_heavy_offer",
-            new_callable=AsyncMock,
-            side_effect=AssertionError("queue preparation does not need an ATS plan"),
         ),
     ):
         async with AsyncClient(
@@ -189,17 +167,6 @@ async def test_confirmed_skill_is_saved_and_missing_questions_still_reach_three(
         "preferred_skills": [],
     }
 
-    async def plan(source: dict, *args: object, **kwargs: object) -> dict:
-        skills = source["additional"]["technicalSkills"]
-        return {
-            "clean_role_title": "IT Specialist",
-            "clarifying_questions": (
-                []
-                if any(str(skill).startswith(expected_label) for skill in skills)
-                else [{"id": "q1", "keyword": "SAP", "question": "Do you know SAP?"}]
-            ),
-        }
-
     async def grounded(source: dict, *args: object, **kwargs: object) -> dict:
         result = copy.deepcopy(source)
         result["personalInfo"]["title"] = "IT Specialist"
@@ -211,7 +178,6 @@ async def test_confirmed_skill_is_saved_and_missing_questions_still_reach_three(
             new_callable=AsyncMock,
             return_value=keywords,
         ),
-        patch("app.routers.resumes.analyze_heavy_offer", side_effect=plan),
         patch("app.routers.resumes.rewrite_heavy", side_effect=grounded),
         patch(
             "app.routers.resumes.generate_resume_title",
@@ -237,16 +203,13 @@ async def test_confirmed_skill_is_saved_and_missing_questions_still_reach_three(
                     "heavy_source_fingerprint": prepare.json()["fingerprint"],
                     "heavy_answers": [
                         {
-                            "id": "q1",
-                            "keyword": "SAP",
-                            "level": level,
+                            "id": question["id"],
+                            "keyword": question["keyword"],
+                            "level": level if question["keyword"] == "SAP" else "none",
                             "context": "",
-                            "answer": (
-                                "I have used SAP in practice."
-                                if level == "used"
-                                else "I have basic knowledge of SAP."
-                            ),
+                            "answer": "Answered clarification.",
                         }
+                        for question in prepare.json()["questions"]
                     ],
                 },
             )
@@ -326,9 +289,29 @@ async def test_heavy_preview_and_confirm_keep_natural_headline(
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
+            prepare = await client.post(
+                "/api/v1/resumes/improve/heavy/prepare",
+                json={"resume_id": resume_id, "job_id": job_id, "prompt_id": "heavy"},
+            )
+            assert prepare.status_code == 200, prepare.text
             preview = await client.post(
                 "/api/v1/resumes/improve/preview",
-                json={"resume_id": resume_id, "job_id": job_id, "prompt_id": "heavy"},
+                json={
+                    "resume_id": resume_id,
+                    "job_id": job_id,
+                    "prompt_id": "heavy",
+                    "heavy_source_fingerprint": prepare.json()["fingerprint"],
+                    "heavy_answers": [
+                        {
+                            "id": question["id"],
+                            "keyword": question["keyword"],
+                            "level": "none",
+                            "context": "",
+                            "answer": "I do not have this experience.",
+                        }
+                        for question in prepare.json()["questions"]
+                    ],
+                },
             )
             assert preview.status_code == 200, preview.text
             data = preview.json()["data"]
@@ -403,9 +386,28 @@ async def test_direct_heavy_saves_the_plan_used_for_its_ats_score(
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as client:
+            prepare = await client.post(
+                "/api/v1/resumes/improve/heavy/prepare",
+                json={"resume_id": resume_id, "job_id": job_id, "prompt_id": "heavy"},
+            )
+            assert prepare.status_code == 200, prepare.text
             response = await client.post(
                 "/api/v1/resumes/improve",
-                json={"resume_id": resume_id, "job_id": job_id, "prompt_id": "heavy"},
+                json={
+                    "resume_id": resume_id,
+                    "job_id": job_id,
+                    "prompt_id": "heavy",
+                    "heavy_answers": [
+                        {
+                            "id": question["id"],
+                            "keyword": question["keyword"],
+                            "level": "none",
+                            "context": "",
+                            "answer": "I do not have this experience.",
+                        }
+                        for question in prepare.json()["questions"]
+                    ],
+                },
             )
     assert response.status_code == 200, response.text
     stored_job = await db.get_job(job_id)

@@ -29,12 +29,10 @@ import {
 import { newProgressId, subscribeToProgress } from '@/lib/api/progress';
 import {
   DEFAULT_TAILOR_LENGTH,
-  TAILOR_BULLET_CAPS,
   TAILOR_PAGE_LIMITS,
   buildPreviewLengthOptions,
   readTailorLength,
   writeTailorLength,
-  type TailorBulletCap,
   type TailorLengthSettings,
   type TailorPageLimit,
 } from '@/lib/utils/tailor-length-settings';
@@ -83,6 +81,8 @@ export default function TailorPage() {
   const hasUserSelectedPrompt = useRef(false);
   // Live stage of the running preview (null until the first update).
   const [progressStage, setProgressStage] = useState<string | null>(null);
+  const [progressStageComplete, setProgressStageComplete] = useState(false);
+  const [withHeavyPreparation, setWithHeavyPreparation] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   // Page limit / bullet cap for tailoring; loaded from storage after mount.
   const [tailorLength, setTailorLength] = useState<TailorLengthSettings>(DEFAULT_TAILOR_LENGTH);
@@ -110,6 +110,11 @@ export default function TailorPage() {
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = null;
     setElapsed(0);
+  }, []);
+
+  const pauseTimer = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -285,32 +290,56 @@ export default function TailorPage() {
     token: number,
     prepared?: HeavyPreparation & { resumeId: string; jobId: string },
     skipAnswers = false
-  ) => {
+  ): Promise<boolean | undefined> => {
     setError(null);
     setProgressStage(null);
+    setProgressStageComplete(false);
+    setWithHeavyPreparation(selectedPromptId === 'heavy');
     setIsGenerating(true);
-    const progressId = newProgressId();
-    const stopProgress = subscribeToProgress(progressId, (stage) => {
-      if (isCurrent(token)) setProgressStage(stage);
-    });
+    let stopProgress: (() => void) | null = null;
     try {
       // 1. Upload Job Description
       // The API expects an array of strings
       previewSourceIdRef.current = resumeId;
+      if (!prepared && selectedPromptId === 'heavy') setProgressStage('upload_offer');
       const jobId = prepared?.jobId ?? (await uploadJobDescriptions([description], resumeId));
       if (!isCurrent(token)) return;
       if (!prepared) incrementJobs();
       if (!prepared) {
-        const preparation = await prepareHeavy(resumeId, jobId, selectedPromptId);
+        const preparationProgressId = selectedPromptId === 'heavy' ? newProgressId() : undefined;
+        if (preparationProgressId) {
+          stopProgress = subscribeToProgress(preparationProgressId, (stage) => {
+            if (isCurrent(token)) setProgressStage(stage);
+          });
+          setProgressStage('prepare_questions');
+        }
+        const preparation = await prepareHeavy(
+          resumeId,
+          jobId,
+          selectedPromptId,
+          preparationProgressId
+        );
+        stopProgress?.();
+        stopProgress = null;
         if (!isCurrent(token)) return;
         if (preparation.questions.length > 0) {
+          setProgressStage('prepare_questions_done');
+          setProgressStageComplete(true);
           setHeavyPreparation({ ...preparation, resumeId, jobId });
           setHeavyAnswers({});
-          return;
+          return true;
+        }
+        if (selectedPromptId === 'heavy') {
+          setError(t('tailor.heavyNoQuestions'));
+          return false;
         }
       }
 
       // 2. Preview Resume
+      const progressId = newProgressId();
+      stopProgress = subscribeToProgress(progressId, (stage) => {
+        if (isCurrent(token)) setProgressStage(stage);
+      });
       // Fit pages the way the source resume is formatted.
       const templateSettings =
         masters.find((m) => m.resume_id === resumeId)?.template_settings ??
@@ -321,16 +350,21 @@ export default function TailorPage() {
         ...(prepared
           ? {
               heavyAnswers: prepared.questions
-                .filter(
-                  (question) =>
-                    !skipAnswers && ['used', 'basic'].includes(heavyAnswers[question.id]?.level)
-                )
+                .filter((question) => {
+                  const level = heavyAnswers[question.id]?.level;
+                  return (
+                    !skipAnswers &&
+                    (selectedPromptId === 'heavy'
+                      ? Boolean(level)
+                      : ['used', 'basic'].includes(level ?? ''))
+                  );
+                })
                 .map((question) => ({
                   id: question.id,
                   keyword: question.keyword,
-                  level: heavyAnswers[question.id].level as 'used' | 'basic',
+                  level: heavyAnswers[question.id].level,
                   context: heavyAnswers[question.id].context.trim(),
-                  answer: `${heavyAnswers[question.id].level === 'used' ? 'I have used' : 'I have basic knowledge of'} ${question.keyword}${heavyAnswers[question.id].level === 'used' ? ' in practice' : ''}.${heavyAnswers[question.id].context.trim() ? ` ${heavyAnswers[question.id].context.trim()}` : ''}`,
+                  answer: `${heavyAnswers[question.id].level === 'used' ? 'I have used' : heavyAnswers[question.id].level === 'basic' ? 'I have basic knowledge of' : 'I do not have experience with'} ${question.keyword}${heavyAnswers[question.id].level === 'used' ? ' in practice' : ''}.${heavyAnswers[question.id].context.trim() ? ` ${heavyAnswers[question.id].context.trim()}` : ''}`,
                 })),
               heavySourceFingerprint: prepared.fingerprint,
             }
@@ -344,18 +378,26 @@ export default function TailorPage() {
         console.error(confirmError);
         setError(t('tailor.errors.failedToConfirm'));
       }
+      return false;
     } catch (err) {
       if (!isCurrent(token)) return;
       console.error(err);
       setError(getPreviewErrorMessage(err, t));
     } finally {
-      stopProgress();
+      stopProgress?.();
       if (isCurrent(token)) setIsGenerating(false);
     }
   };
 
   const handleHeavyContinue = async (skipAnswers = false) => {
     if (!heavyPreparation || isLoading) return;
+    if (
+      selectedPromptId === 'heavy' &&
+      (skipAnswers ||
+        !heavyPreparation.questions.every((question) => Boolean(heavyAnswers[question.id]?.level)))
+    ) {
+      return;
+    }
     const token = begin();
     if (token === null) return;
     setIsLoading(true);
@@ -393,12 +435,14 @@ export default function TailorPage() {
     setIsLoading(true);
     setError(null);
     startTimer();
+    let questionsPending = false;
     try {
-      await runGenerate(resumeId, trimmedDescription, token);
+      questionsPending = (await runGenerate(resumeId, trimmedDescription, token)) === true;
     } finally {
       if (isCurrent(token)) {
         setIsLoading(false);
-        stopTimer();
+        if (questionsPending) pauseTimer();
+        else stopTimer();
       }
     }
   };
@@ -424,6 +468,10 @@ export default function TailorPage() {
       setIsImportingOffer(false);
     }
   };
+
+  const allHeavyQuestionsAnswered =
+    heavyPreparation?.questions.every((question) => Boolean(heavyAnswers[question.id]?.level)) ??
+    true;
 
   const fallbackPromptOptions = [
     {
@@ -486,7 +534,7 @@ export default function TailorPage() {
             />
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4">
             {masters.length > 1 ? (
               <Dropdown
                 label={t('tailor.selectResume')}
@@ -539,21 +587,6 @@ export default function TailorPage() {
               }
               label={t('tailor.length.pageLimitLabel')}
               description={t('tailor.length.pageLimitDescription')}
-              disabled={isLoading}
-            />
-            <Dropdown
-              options={TAILOR_BULLET_CAPS.map((cap) => ({
-                id: String(cap ?? 'all'),
-                label: t(`tailor.length.bulletOptions.${cap ?? 'all'}`),
-              }))}
-              value={String(tailorLength.maxBulletsPerEntry ?? 'all')}
-              onChange={(value) =>
-                updateTailorLength({
-                  maxBulletsPerEntry: (value === 'all' ? null : Number(value)) as TailorBulletCap,
-                })
-              }
-              label={t('tailor.length.bulletsLabel')}
-              description={t('tailor.length.bulletsDescription')}
               disabled={isLoading}
             />
           </div>
@@ -641,7 +674,13 @@ export default function TailorPage() {
               aria-label={t('tailor.heavyQuestionsTitle')}
             >
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
-              <p className="text-sm text-ink-soft">{t('tailor.heavyQuestionsHelp')}</p>
+              <p className="text-sm text-ink-soft">
+                {t(
+                  selectedPromptId === 'heavy'
+                    ? 'tailor.heavyQuestionsRequiredHelp'
+                    : 'tailor.heavyQuestionsHelp'
+                )}
+              </p>
               {heavyPreparation.questions.map((question) => (
                 <div key={question.id} className="space-y-2 border border-line p-3">
                   <p className="text-sm font-medium">{question.question}</p>
@@ -694,16 +733,23 @@ export default function TailorPage() {
                 </div>
               ))}
               <div className="flex flex-wrap gap-3">
-                <Button onClick={() => handleHeavyContinue(false)} disabled={isLoading}>
+                <Button
+                  onClick={() => handleHeavyContinue(false)}
+                  disabled={
+                    isLoading || (selectedPromptId === 'heavy' && !allHeavyQuestionsAnswered)
+                  }
+                >
                   {t('tailor.heavyContinue')}
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => handleHeavyContinue(true)}
-                  disabled={isLoading}
-                >
-                  {t('tailor.heavySkip')}
-                </Button>
+                {selectedPromptId !== 'heavy' && (
+                  <Button
+                    variant="outline"
+                    onClick={() => handleHeavyContinue(true)}
+                    disabled={isLoading}
+                  >
+                    {t('tailor.heavySkip')}
+                  </Button>
+                )}
               </div>
             </section>
           )}
@@ -741,13 +787,15 @@ export default function TailorPage() {
             )}
           </Button>
 
-          {isGenerating && (
+          {(isGenerating || (heavyPreparation && selectedPromptId === 'heavy')) && (
             <TailorProgress
               stage={progressStage}
               elapsed={elapsed}
-              withSelection={
-                tailorLength.maxPages != null || tailorLength.maxBulletsPerEntry != null
-              }
+              stageComplete={progressStageComplete}
+              isHeavy={selectedPromptId === 'heavy'}
+              withHeavyPreparation={withHeavyPreparation}
+              withSelection={tailorLength.maxPages != null}
+              withPageCheck={tailorLength.maxPages != null}
               withRewrite={selectedPromptId !== 'nudge' && selectedPromptId !== 'heavy'}
             />
           )}

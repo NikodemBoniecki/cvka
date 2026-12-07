@@ -170,6 +170,10 @@ def preserve_heavy(
     source: dict[str, Any],
     candidate: dict[str, Any],
     fixed_row_sections: tuple[str, ...] = (),
+    *,
+    allow_removed_rows: bool = False,
+    allow_removed_entries: bool = False,
+    allow_condensed_changes: bool = False,
 ) -> dict[str, Any]:
     """Preserve non-target sections while allowing Heavy fields to be re-authored."""
     result = finalize_ai_resume(
@@ -177,6 +181,9 @@ def preserve_heavy(
         candidate,
         allow_review_claims=True,
         allow_appended_rows=True,
+        allow_removed_rows=allow_removed_rows,
+        allow_removed_entries=allow_removed_entries,
+        allow_condensed_changes=allow_condensed_changes,
         allow_restructured_rows=True,
         allow_novel_claims=False,
         allow_skill_rewrite=True,
@@ -258,6 +265,8 @@ async def rewrite_heavy(
     warnings: list[str] | None = None,
 ) -> dict[str, Any]:
     """Write once from source evidence, then independently audit before release."""
+    if progress is not None:
+        progress["stage"] = "heavy_plan"
     plan = await analyze_heavy_offer(
         source,
         job_description,
@@ -288,7 +297,6 @@ async def rewrite_heavy(
         fact_base=json.dumps(facts, ensure_ascii=False),
         ats_plan=json.dumps(plan, ensure_ascii=False),
         job_description=_sanitize_user_input(job_description),
-        source=json.dumps(source, ensure_ascii=False),
     )
     raw = await complete_json(
         prompt=prompt,

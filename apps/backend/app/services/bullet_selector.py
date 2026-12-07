@@ -36,6 +36,8 @@ class FitResult:
     data: dict[str, Any]
     status: PageFitStatus
     trimmed: int
+    condensed_entries: int
+    removed_entries: int
     pages: int | None
     renders: int
 
@@ -117,7 +119,7 @@ def select_bullets(
 
 
 def trim_order(data: dict[str, Any], scores: dict[BulletKey, float]) -> list[BulletKey]:
-    """Deterministic drop sequence: least relevant entry first, never below 1 per entry."""
+    """Drop lower-scored bullets first, preserving entry identities for now."""
     counts: dict[tuple[str, int], int] = {}
     entry_scores: dict[tuple[str, int], list[float]] = {}
     candidates: list[tuple[int, str, int, int]] = []
@@ -155,6 +157,54 @@ def trim_order(data: dict[str, Any], scores: dict[BulletKey, float]) -> list[Bul
     return order
 
 
+def entry_drop_order(
+    data: dict[str, Any], scores: dict[BulletKey, float]
+) -> list[tuple[str, int]]:
+    """Order whole entries from least to most relevant, retaining the best one."""
+    entries: list[tuple[float, int, int, str, int]] = []
+    section_rank = {section: index for index, section in enumerate(SELECTABLE_SECTIONS)}
+    for section in SELECTABLE_SECTIONS:
+        for entry_index, _entry, description in _entries(data, section):
+            relevance = _entry_relevance(section, entry_index, description, scores)
+            entries.append(
+                (relevance, -section_rank[section], -entry_index, section, entry_index)
+            )
+    entries.sort()
+    return [(section, entry_index) for _, _, _, section, entry_index in entries[:-1]]
+
+
+def condense_order(
+    data: dict[str, Any], scores: dict[BulletKey, float]
+) -> list[tuple[str, int]]:
+    """Order entries to render as metadata-only lines after bullet trimming."""
+    candidates: list[tuple[float, int, int, str, int]] = []
+    for section_rank, section in enumerate(SELECTABLE_SECTIONS):
+        for entry_index, entry, description in _entries(data, section):
+            if entry.get("condensed"):
+                continue
+            relevance = _entry_relevance(section, entry_index, description, scores)
+            candidates.append(
+                (relevance, -section_rank, -entry_index, section, entry_index)
+            )
+    candidates.sort()
+    return [(section, entry_index) for _, _, _, section, entry_index in candidates]
+
+
+def _entry_relevance(
+    section: str,
+    entry_index: int,
+    description: list[Any],
+    scores: dict[BulletKey, float],
+) -> float:
+    """Use the whole entry's average relevance, not its single best bullet."""
+    if not description:
+        return 0.0
+    return sum(
+        scores.get((section, entry_index, index), 0.0)
+        for index in range(len(description))
+    ) / len(description)
+
+
 def drop_bullets(data: dict[str, Any], drops: list[BulletKey]) -> dict[str, Any]:
     """Return a copy without the given bullets (keys index into ``data``)."""
     result = copy.deepcopy(data)
@@ -168,12 +218,43 @@ def drop_bullets(data: dict[str, Any], drops: list[BulletKey]) -> dict[str, Any]
     return result
 
 
+def apply_trim_actions(
+    data: dict[str, Any],
+    bullet_drops: list[BulletKey],
+    condensed_entries: list[tuple[str, int]],
+    entry_drops: list[tuple[str, int]],
+) -> dict[str, Any]:
+    """Trim bullets, condense entries, then remove entries as a last resort."""
+    result = drop_bullets(data, bullet_drops)
+    for section, entry_index in condensed_entries:
+        entries = result.get(section)
+        if (
+            isinstance(entries, list)
+            and 0 <= entry_index < len(entries)
+            and isinstance(entries[entry_index], dict)
+        ):
+            entries[entry_index]["condensed"] = True
+    for section in SELECTABLE_SECTIONS:
+        removed = {
+            entry_index
+            for drop_section, entry_index in entry_drops
+            if drop_section == section
+        }
+        entries = result.get(section)
+        if isinstance(entries, list) and removed:
+            result[section] = [
+                entry for index, entry in enumerate(entries) if index not in removed
+            ]
+    return result
+
+
 async def fit_to_page_limit(
     data: dict[str, Any],
     scores: dict[BulletKey, float],
     measure: Callable[[dict[str, Any]], Awaitable[int]],
     max_pages: int | None = 1,
     max_renders: int = MAX_FIT_RENDERS,
+    initial_pages: int | None = None,
 ) -> FitResult:
     """Drop the fewest ranked bullets so the rendered draft fits ``max_pages``.
 
@@ -183,24 +264,48 @@ async def fit_to_page_limit(
     When even the maximum trim (one bullet per entry) spills over the limit,
     the draft is returned untrimmed: gutting every entry gains nothing.
     """
-    order = trim_order(data, scores)
-    renders = 0
+    bullet_order = trim_order(data, scores)
+    condensed_order = condense_order(data, scores)
+    entry_order = entry_drop_order(data, scores)
+    action_count = len(bullet_order) + len(condensed_order) + len(entry_order)
+    renders = 1 if initial_pages is not None else 0
 
     async def pages_for(k: int) -> int:
         nonlocal renders
         renders += 1
-        return await measure(drop_bullets(data, order[:k]))
+        bullet_count = min(k, len(bullet_order))
+        condensed_count = min(max(0, k - len(bullet_order)), len(condensed_order))
+        entry_count = max(0, k - len(bullet_order) - len(condensed_order))
+        return await measure(
+            apply_trim_actions(
+                data,
+                bullet_order[:bullet_count],
+                condensed_order[:condensed_count],
+                entry_order[:entry_count],
+            )
+        )
 
     try:
-        base_pages = await pages_for(0)
+        base_pages = initial_pages if initial_pages is not None else await pages_for(0)
         if max_pages is None or base_pages <= max_pages:
-            return FitResult(copy.deepcopy(data), "fits", 0, base_pages, renders)
-        if not order:
-            return FitResult(copy.deepcopy(data), "over", 0, base_pages, renders)
-        top = len(order)
+            return FitResult(copy.deepcopy(data), "fits", 0, 0, 0, base_pages, renders)
+        if not action_count:
+            return FitResult(copy.deepcopy(data), "over", 0, 0, 0, base_pages, renders)
+        top = action_count
         top_pages = await pages_for(top)
         if top_pages > max_pages:
-            return FitResult(copy.deepcopy(data), "over", 0, base_pages, renders)
+            most_trimmed = apply_trim_actions(
+                data, bullet_order, condensed_order, entry_order
+            )
+            return FitResult(
+                most_trimmed,
+                "over",
+                count_bullets(data) - count_bullets(most_trimmed),
+                len(condensed_order),
+                len(entry_order),
+                top_pages,
+                renders,
+            )
         low, high, high_pages = 0, top, top_pages
         try:
             while high - low > 1 and renders < max_renders:
@@ -215,9 +320,24 @@ async def fit_to_page_limit(
             logger.warning(
                 "Page fit search stopped early; keeping trim %d: %s", high, e
             )
+        bullet_count = min(high, len(bullet_order))
+        condensed_count = min(max(0, high - len(bullet_order)), len(condensed_order))
+        entry_count = max(0, high - len(bullet_order) - len(condensed_order))
+        fitted = apply_trim_actions(
+            data,
+            bullet_order[:bullet_count],
+            condensed_order[:condensed_count],
+            entry_order[:entry_count],
+        )
         return FitResult(
-            drop_bullets(data, order[:high]), "trimmed", high, high_pages, renders
+            fitted,
+            "trimmed",
+            count_bullets(data) - count_bullets(fitted),
+            condensed_count,
+            entry_count,
+            high_pages,
+            renders,
         )
     except PageMeasureError as e:
         logger.warning("Page fit skipped; draft could not be measured: %s", e)
-        return FitResult(copy.deepcopy(data), "unavailable", 0, None, renders)
+        return FitResult(copy.deepcopy(data), "unavailable", 0, 0, 0, None, renders)

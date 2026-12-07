@@ -508,6 +508,11 @@
           "github": "github.com/username/project",
           "website": "https://project-demo.com",
           "description": "项目细节..."
+        },
+        "condense": {
+          "label": "精简项目",
+          "description": "简历将显示项目名称、角色和日期。",
+          "bulletsNotice": "描述要点会保留。"
         }
       }
     },
@@ -933,6 +938,8 @@
     "promptDescription": "选择与职位描述对齐的程度。",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyNoQuestions": "No clarification questions were found. Heavy requires answers about skills from the job offer.",
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
     "heavyChoiceNone": "Do not know",
@@ -1069,10 +1076,12 @@
     "pageFit": {
       "fits": "符合页数上限",
       "trimmed": "为符合页数上限又删减了 {count} 条",
-      "over": "超出页数上限；已保留所有选中的要点",
+      "over": "删减要点并精简条目后仍超出页数上限",
       "unavailable": "无法进行页面适配",
       "finalOver": "改写后可能超出页数上限",
-      "notRechecked": "改写后未重新检查是否符合页数上限"
+      "notRechecked": "改写后未重新检查是否符合页数上限",
+      "condensedEntries": "精简的条目：{count}",
+      "removedEntries": "删除的条目：{count}"
     },
     "heavyWarning": "These lines were reframed for the job using confirmed facts. Make sure you can explain them in an interview.",
     "progress": {
@@ -1088,6 +1097,21 @@
         "critique": "评审文字",
         "rewrite": "改写薄弱的行",
         "verify": "核对并准备审阅"
+      },
+      "heavySteps": {
+        "uploadOffer": "加载职位信息",
+        "prepareQuestions": "准备技能确认问题",
+        "loadKeywords": "读取职位要求",
+        "loadResume": "加载主简历",
+        "selectBullets": "选择要点和页数限制",
+        "heavyPlan": "规划 Heavy 匹配方案",
+        "heavyGenerate": "改写简历",
+        "heavyFactCheck": "核对事实并修正表述",
+        "preserveSource": "保留源数据",
+        "pageCheck": "检查页数",
+        "registerPreview": "准备预览",
+        "calculateDiff": "与主简历比较",
+        "serializePreview": "整理预览"
       },
       "state": {
         "done": "已完成",

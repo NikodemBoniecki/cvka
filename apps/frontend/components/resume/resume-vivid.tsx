@@ -242,11 +242,12 @@ export const VividProjectItem: React.FC<{ project: Project; roleClassName?: stri
         <span className={`${styles.entryMeta} ml-2`}>{formatDateRange(project.years)}</span>
       )}
     </div>
-    {renderArrowBullets(
-      project.description,
-      baseStyles['resume-text-xs'],
-      project.descriptionStyles
-    )}
+    {!project.condensed &&
+      renderArrowBullets(
+        project.description,
+        baseStyles['resume-text-xs'],
+        project.descriptionStyles
+      )}
   </div>
 );
 

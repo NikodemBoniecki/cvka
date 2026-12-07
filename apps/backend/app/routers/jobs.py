@@ -157,7 +157,12 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
     await db.ensure_resume_creation_available()
 
     heavy_answers: list[dict[str, str]] = []
-    if request.heavy_answers:
+    if request.prompt_id == "heavy" and not request.heavy_answers:
+        raise HTTPException(
+            status_code=409,
+            detail="Heavy queue items require answers to the prepared questions",
+        )
+    if request.prompt_id == "heavy" or request.heavy_answers:
         source = get_original_resume_data(resume)
         if (
             request.prompt_id not in {"keywords", "heavy"}
@@ -176,12 +181,28 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
             if (
                 not re.fullmatch(r"q[1-9]\d*", str(answer.get("id") or ""))
                 or not keyword
-                or level not in {"used", "basic"}
+                or level
+                not in (
+                    {"used", "basic", "none"}
+                    if request.prompt_id == "heavy"
+                    else {"used", "basic"}
+                )
                 or len(context) > 240
             ):
                 raise HTTPException(
                     status_code=409, detail="Unknown clarification answer"
                 )
+            if level == "none":
+                heavy_answers.append(
+                    {
+                        "id": answer["id"],
+                        "keyword": keyword,
+                        "level": level,
+                        "context": context,
+                        "answer": f"I do not have experience with {keyword}.",
+                    }
+                )
+                continue
             statement = (
                 f"I have used {keyword} in practice."
                 if level == "used"
@@ -211,17 +232,19 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
 
     item_id = str(uuid4())
 
-    if heavy_answers:
+    confirmed_skills = [
+        {
+            "keyword": item["keyword"],
+            "level": item["level"],
+            "context": item["context"],
+        }
+        for item in heavy_answers
+        if item["level"] in {"used", "basic"}
+    ]
+    if confirmed_skills:
         await db.save_confirmed_skills(
             request.resume_id,
-            [
-                {
-                    "keyword": item["keyword"],
-                    "level": item["level"],
-                    "context": item["context"],
-                }
-                for item in heavy_answers
-            ],
+            confirmed_skills,
         )
 
     item = await db.create_queue_item(

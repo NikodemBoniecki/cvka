@@ -24,8 +24,8 @@ BULLET_SCORING_FALLBACK_WARNING = (
     "Bullet relevance scoring fell back to keyword matching"
 )
 PAGE_FIT_OVER_WARNING = (
-    "Resume exceeds the page limit even at one bullet per role; "
-    "all selected bullets were kept"
+    "Resume still exceeds the page limit after trimming bullets, condensing entries, "
+    "and removing the least relevant entries"
 )
 PAGE_FIT_UNAVAILABLE_WARNING = "Page fit skipped: the resume could not be rendered"
 PAGE_FIT_FINAL_OVER_WARNING = (
@@ -37,6 +37,9 @@ FINAL_CHECK_RESERVE_SECONDS = 10
 # so the LLM stages after it keep their budget on slow machines.
 PAGE_FIT_TOTAL_BUDGET_SECONDS = 60
 PAGE_FIT_BUDGET_SHARE = 0.25
+# Avoid moving an LLM call later in the operation unless enough time remains
+# for it after a page-fit preflight reports that trimming is needed.
+BULLET_SCORE_PREFLIGHT_RESERVE_SECONDS = 60
 
 
 @dataclass
@@ -55,7 +58,71 @@ async def run_bullet_selection(
     page_fit: PageFitSettings | None,
     max_pages: int = 1,
 ) -> SelectionOutcome:
-    scores, scoring = await score_bullets(source_data, job_description, job_keywords)
+    limit = page_limit(page_fit, max_pages)
+    if page_fit is not None:
+        try:
+            if remaining_timeout() <= FINAL_CHECK_RESERVE_SECONDS:
+                return _unavailable_outcome(source_data, max_per_entry, limit)
+        except AIOperationDeadlineExceeded:
+            return _unavailable_outcome(source_data, max_per_entry, limit)
+
+    preflight_pages: int | None = None
+    preflight_elapsed = 0.0
+    can_preflight = False
+    if page_fit is not None and limit is not None and max_per_entry is None:
+        try:
+            remaining = remaining_timeout()
+            preflight_allowance = min(
+                PAGE_FIT_TOTAL_BUDGET_SECONDS,
+                remaining * PAGE_FIT_BUDGET_SHARE,
+            )
+            can_preflight = (
+                remaining
+                > preflight_allowance
+                + BULLET_SCORE_PREFLIGHT_RESERVE_SECONDS
+                + FINAL_CHECK_RESERVE_SECONDS
+            )
+        except AIOperationDeadlineExceeded:
+            can_preflight = False
+
+    if can_preflight:
+        preflight_deadline = _page_fit_deadline()
+        preflight_started = monotonic()
+        try:
+            preflight_pages = await _measure_within_budget(
+                source_data, page_fit, fit_deadline=preflight_deadline
+            )
+        except PageMeasureError:
+            # A render failure cannot tell us which content to trim. Preserve the
+            # draft, as the normal page-fit path does, without scoring every row.
+            return _unavailable_outcome(source_data, max_per_entry, limit)
+        preflight_elapsed = max(0.0, monotonic() - preflight_started)
+        if preflight_pages <= limit:
+            selection = select_bullets(source_data, {}, max_per_entry)
+            return SelectionOutcome(
+                data=selection.data,
+                summary=BulletSelectionSummary(
+                    max_per_entry=max_per_entry,
+                    max_pages=limit,
+                    bullets_before=selection.bullets_before,
+                    bullets_after=count_bullets(selection.data),
+                    scoring="skipped",
+                    page_fit="fits",
+                    final_pages=preflight_pages,
+                ),
+            )
+
+    needs_scores = max_per_entry is not None or (
+        page_fit is not None and limit is not None
+    )
+    if needs_scores:
+        scores, scoring = await score_bullets(
+            source_data, job_description, job_keywords
+        )
+    else:
+        # CV mode measures the page count without trimming; an LLM relevance pass
+        # cannot change that result, so avoid spending a model call.
+        scores, scoring = {}, "skipped"
     selection = select_bullets(source_data, scores, max_per_entry)
     warnings: list[str] = []
     if scoring == "keyword_fallback":
@@ -63,10 +130,13 @@ async def run_bullet_selection(
     data = selection.data
     status: PageFitStatus = "skipped"
     trimmed = 0
+    condensed_entries = 0
+    removed_entries = 0
     pages: int | None = None
-    limit = page_limit(page_fit, max_pages)
     if page_fit is not None:
-        fit_deadline = _page_fit_deadline()
+        # The original render happened after scoring. Restore its elapsed time
+        # so a trim run gets the same remaining fit budget as before preflight.
+        fit_deadline = _page_fit_deadline(preflight_elapsed)
 
         async def measure(draft: dict[str, Any]) -> int:
             return await _measure_within_budget(
@@ -74,9 +144,15 @@ async def run_bullet_selection(
             )
 
         fit = await fit_to_page_limit(
-            selection.data, selection.scores, measure, max_pages=limit
+            selection.data,
+            selection.scores,
+            measure,
+            max_pages=limit,
+            initial_pages=preflight_pages,
         )
         data, status, trimmed, pages = fit.data, fit.status, fit.trimmed, fit.pages
+        condensed_entries = fit.condensed_entries
+        removed_entries = fit.removed_entries
         if status == "over":
             warnings.append(PAGE_FIT_OVER_WARNING)
         elif status == "unavailable":
@@ -87,6 +163,8 @@ async def run_bullet_selection(
         bullets_before=selection.bullets_before,
         bullets_after=count_bullets(data),
         trimmed_for_fit=trimmed,
+        condensed_entries=condensed_entries,
+        removed_entries=removed_entries,
         scoring=scoring,
         page_fit=status,
         final_pages=pages,
@@ -94,10 +172,29 @@ async def run_bullet_selection(
     return SelectionOutcome(data=data, summary=summary, warnings=warnings)
 
 
-def _page_fit_deadline() -> float:
+def _unavailable_outcome(
+    source_data: dict[str, Any], max_per_entry: int | None, limit: int | None
+) -> SelectionOutcome:
+    """Leave the resume intact when the request budget cannot cover AI scoring."""
+    return SelectionOutcome(
+        data=source_data,
+        summary=BulletSelectionSummary(
+            max_per_entry=max_per_entry,
+            max_pages=limit,
+            bullets_before=count_bullets(source_data),
+            bullets_after=count_bullets(source_data),
+            scoring="skipped",
+            page_fit="unavailable",
+            final_pages=None,
+        ),
+        warnings=[PAGE_FIT_UNAVAILABLE_WARNING],
+    )
+
+
+def _page_fit_deadline(remaining_bonus_seconds: float = 0.0) -> float:
     """Monotonic time at which page fit stops rendering, fixed when fitting starts."""
     try:
-        share = remaining_timeout() * PAGE_FIT_BUDGET_SHARE
+        share = (remaining_timeout() + remaining_bonus_seconds) * PAGE_FIT_BUDGET_SHARE
     except AIOperationDeadlineExceeded:
         share = 0.0
     return monotonic() + min(PAGE_FIT_TOTAL_BUDGET_SECONDS, share)

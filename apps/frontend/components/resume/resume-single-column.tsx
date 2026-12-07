@@ -300,7 +300,12 @@ export const ResumeSingleColumn: React.FC<ResumeSingleColumnProps> = ({
                       <span>{project.role}</span>
                     </div>
                   )}
-                  <DescriptionList items={project.description} styles={project.descriptionStyles} />
+                  {!project.condensed && (
+                    <DescriptionList
+                      items={project.description}
+                      styles={project.descriptionStyles}
+                    />
+                  )}
                 </div>
               ))}
             </div>

@@ -508,6 +508,11 @@
           "github": "github.com/username/project",
           "website": "https://project-demo.com",
           "description": "Szczegóły projektu..."
+        },
+        "condense": {
+          "label": "Skróć wpis",
+          "description": "W CV zostanie nazwa projektu, rola i daty.",
+          "bulletsNotice": "Opis punktowy jest zachowany."
         }
       }
     },
@@ -933,6 +938,8 @@
     "promptDescription": "Wybierz, jak mocno dopasować CV do treści oferty.",
     "heavyQuestionsTitle": "Potwierdź brakujące informacje",
     "heavyQuestionsHelp": "Pytania są opcjonalne. Potwierdzone umiejętności zapiszemy przy bazowym CV na kolejne oferty.",
+    "heavyQuestionsRequiredHelp": "Odpowiedz na każde pytanie. Potwierdzone umiejętności zapiszemy przy bazowym CV na kolejne oferty.",
+    "heavyNoQuestions": "Nie znaleziono pytań do potwierdzenia. Heavy wymaga odpowiedzi na pytania o wymagania z oferty.",
     "heavyChoiceUsed": "Używałem(-am) w praktyce",
     "heavyChoiceBasic": "Znam podstawy",
     "heavyChoiceNone": "Nie znam",
@@ -1069,10 +1076,12 @@
     "pageFit": {
       "fits": "Mieści się w limicie stron",
       "trimmed": "Usunięto jeszcze {count} punktów, aby zmieścić się w limicie",
-      "over": "Przekroczono limit stron; zachowano wszystkie wybrane punkty",
+      "over": "Nadal przekracza limit po skróceniu punktów i wpisów",
       "unavailable": "Nie można sprawdzić liczby stron",
       "finalOver": "Po przeredagowaniu CV może przekroczyć limit stron",
-      "notRechecked": "Nie sprawdzono ponownie liczby stron po przeredagowaniu"
+      "notRechecked": "Nie sprawdzono ponownie liczby stron po przeredagowaniu",
+      "condensedEntries": "Skrócone wpisy: {count}",
+      "removedEntries": "Usunięte wpisy: {count}"
     },
     "heavyWarning": "Punkty przeformułowano pod ofertę na podstawie potwierdzonych faktów. Upewnij się, że potrafisz je omówić na rozmowie.",
     "progress": {
@@ -1088,6 +1097,21 @@
         "critique": "Ocena tekstu",
         "rewrite": "Poprawianie słabszych zdań",
         "verify": "Weryfikacja i przygotowanie podglądu"
+      },
+      "heavySteps": {
+        "uploadOffer": "Wczytanie oferty pracy",
+        "prepareQuestions": "Przygotowanie pytań o umiejętności",
+        "loadKeywords": "Odczytanie wymagań oferty",
+        "loadResume": "Wczytanie bazowego CV",
+        "selectBullets": "Wybór punktów i limitu stron",
+        "heavyPlan": "Planowanie dopasowania Heavy",
+        "heavyGenerate": "Przeredagowanie CV",
+        "heavyFactCheck": "Kontrola faktów i korekta twierdzeń",
+        "preserveSource": "Zachowanie danych źródłowych",
+        "pageCheck": "Sprawdzenie liczby stron",
+        "registerPreview": "Przygotowanie podglądu",
+        "calculateDiff": "Porównanie z bazowym CV",
+        "serializePreview": "Złożenie podglądu"
       },
       "state": {
         "done": "gotowe",

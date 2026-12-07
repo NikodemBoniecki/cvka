@@ -243,7 +243,8 @@ export const ResumeModernDeedy: React.FC<ResumeModernDeedyProps> = ({
                       </span>
                     )}
                   </div>
-                  {renderBullets(project.description, project.descriptionStyles)}
+                  {!project.condensed &&
+                    renderBullets(project.description, project.descriptionStyles)}
                 </div>
               ))}
             </div>

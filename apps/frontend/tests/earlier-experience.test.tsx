@@ -9,6 +9,7 @@ import {
 import Resume, { type ResumeData } from '@/components/dashboard/resume-component';
 import { TEMPLATE_OPTIONS } from '@/lib/types/template-settings';
 import { ExperienceForm } from '@/components/builder/forms/experience-form';
+import { ProjectsForm } from '@/components/builder/forms/projects-form';
 
 vi.mock('@/lib/i18n', () => ({
   useTranslations: () => ({ t: (key: string) => key }),
@@ -64,6 +65,16 @@ describe('every template renders condensed roles as one-liners', () => {
   const data: ResumeData = {
     personalInfo: { name: 'Sarah Chen' },
     workExperience: jobs,
+    personalProjects: [
+      {
+        id: 8,
+        name: 'Compact project',
+        role: 'Maintainer',
+        years: '2021 - 2022',
+        description: ['Hidden project bullet'],
+        condensed: true,
+      },
+    ],
   } as ResumeData;
 
   it.each(TEMPLATE_OPTIONS.map((o) => o.id))('%s', (template) => {
@@ -78,7 +89,31 @@ describe('every template renders condensed roles as one-liners', () => {
     expect(container.textContent).toContain('Earlier experience');
     expect(container.textContent).toMatch(/Junior Developer, Contoso, 2004/);
     expect(container.textContent).not.toContain('Hidden bullet for a condensed role');
+    expect(container.textContent).toContain('Compact project');
+    expect(container.textContent).toContain('2021');
+    expect(container.textContent).not.toContain('Hidden project bullet');
     unmount();
+  });
+});
+
+describe('ProjectsForm condense toggle', () => {
+  it('keeps project bullets while enabling the compact rendering flag', () => {
+    const onChange = vi.fn();
+    const project = {
+      id: 8,
+      name: 'Compact project',
+      years: '2021 - 2022',
+      description: ['Stored project bullet'],
+    };
+    render(<ProjectsForm data={[project]} onChange={onChange} />);
+    fireEvent.click(screen.getByRole('switch', { name: /builder.forms.projects.condense.label/ }));
+    expect(onChange).toHaveBeenCalledWith([
+      expect.objectContaining({
+        id: 8,
+        condensed: true,
+        description: ['Stored project bullet'],
+      }),
+    ]);
   });
 });
 

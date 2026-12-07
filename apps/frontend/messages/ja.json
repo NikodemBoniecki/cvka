@@ -508,6 +508,11 @@
           "github": "github.com/username/project",
           "website": "https://project-demo.com",
           "description": "プロジェクト詳細..."
+        },
+        "condense": {
+          "label": "プロジェクトを短く表示",
+          "description": "プロジェクト名、役割、期間を履歴書に表示します。",
+          "bulletsNotice": "説明の箇条書きは保存されます。"
         }
       }
     },
@@ -933,6 +938,8 @@
     "promptDescription": "求人情報にどの程度合わせるかを選択してください。",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyNoQuestions": "No clarification questions were found. Heavy requires answers about skills from the job offer.",
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
     "heavyChoiceNone": "Do not know",
@@ -1069,10 +1076,12 @@
     "pageFit": {
       "fits": "ページ数の上限内に収まります",
       "trimmed": "上限内に収めるためさらに{count}件削除",
-      "over": "ページ数の上限を超えています。選択した箇条書きはすべて保持しました",
+      "over": "箇条書きと項目を短縮してもページ上限を超えています",
       "unavailable": "ページ調整は利用できません",
       "finalOver": "書き換え後にページ数の上限を超える可能性があります",
-      "notRechecked": "書き換え後のページ数上限への収まりは再確認されていません"
+      "notRechecked": "書き換え後のページ数上限への収まりは再確認されていません",
+      "condensedEntries": "短縮した項目: {count}",
+      "removedEntries": "削除した項目: {count}"
     },
     "heavyWarning": "These lines were reframed for the job using confirmed facts. Make sure you can explain them in an interview.",
     "progress": {
@@ -1088,6 +1097,21 @@
         "critique": "文章を評価する",
         "rewrite": "弱い行を書き直す",
         "verify": "確認してレビューを準備する"
+      },
+      "heavySteps": {
+        "uploadOffer": "求人情報を読み込む",
+        "prepareQuestions": "スキル確認の質問を準備",
+        "loadKeywords": "求人要件を読み取る",
+        "loadResume": "マスター履歴書を読み込む",
+        "selectBullets": "項目とページ数を選択",
+        "heavyPlan": "Heavy の調整を計画",
+        "heavyGenerate": "履歴書を書き換える",
+        "heavyFactCheck": "事実を確認し記述を修正",
+        "preserveSource": "元データを保持",
+        "pageCheck": "ページ数を確認",
+        "registerPreview": "プレビューを準備",
+        "calculateDiff": "元の履歴書と比較",
+        "serializePreview": "プレビューを組み立てる"
       },
       "state": {
         "done": "完了",

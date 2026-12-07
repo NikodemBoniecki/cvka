@@ -1,10 +1,24 @@
 'use client';
 
 import { Check, SpinnerGap } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 export type TailorStep =
+  | 'prepareQuestions'
+  | 'uploadOffer'
+  | 'loadKeywords'
+  | 'loadResume'
+  | 'selectBullets'
+  | 'heavyPlan'
+  | 'heavyGenerate'
+  | 'heavyFactCheck'
+  | 'preserveSource'
+  | 'pageCheck'
+  | 'registerPreview'
+  | 'calculateDiff'
+  | 'serializePreview'
   | 'keywords'
   | 'select'
   | 'plan'
@@ -16,12 +30,12 @@ export type TailorStep =
 
 const STEPS: TailorStep[] = [
   'keywords',
-  'select',
   'plan',
   'tailor',
   'refine',
   'critique',
   'rewrite',
+  'select',
   'verify',
 ];
 
@@ -46,6 +60,24 @@ const STAGE_TO_STEP: Record<string, TailorStep> = {
   serialize_preview: 'verify',
 };
 
+const HEAVY_STAGE_TO_STEP: Record<string, TailorStep> = {
+  prepare_questions: 'prepareQuestions',
+  prepare_questions_done: 'prepareQuestions',
+  upload_offer: 'uploadOffer',
+  load_job_keywords: 'loadKeywords',
+  load_original_resume: 'loadResume',
+  select_bullets: 'selectBullets',
+  heavy_plan: 'heavyPlan',
+  heavy_generate: 'heavyGenerate',
+  heavy_fact_check: 'heavyFactCheck',
+  generate_resume: 'heavyGenerate',
+  preserve_source_fields: 'preserveSource',
+  final_page_check: 'pageCheck',
+  register_preview: 'registerPreview',
+  calculate_diff: 'calculateDiff',
+  serialize_preview: 'serializePreview',
+};
+
 /** After this many seconds the list explains that slow models are normal. */
 export const SLOW_AFTER_SECONDS = 30;
 
@@ -57,6 +89,11 @@ interface TailorProgressProps {
   withSelection: boolean;
   /** The run rewrites weak lines (every mode except Light nudge). */
   withRewrite: boolean;
+  /** Show the backend's one-to-one Heavy pipeline stages. */
+  isHeavy?: boolean;
+  withPageCheck?: boolean;
+  withHeavyPreparation?: boolean;
+  stageComplete?: boolean;
   /** Only part of the pipeline runs (e.g. Improve writing in the Builder). */
   steps?: TailorStep[];
 }
@@ -67,14 +104,85 @@ export function TailorProgress({
   elapsed,
   withSelection,
   withRewrite,
+  isHeavy = false,
+  withPageCheck = false,
+  withHeavyPreparation = true,
+  stageComplete = false,
   steps,
 }: TailorProgressProps) {
   const { t } = useTranslations();
-  const visible = (steps ?? STEPS).filter(
-    (step) => (step !== 'select' || withSelection) && (step !== 'rewrite' || withRewrite)
-  );
-  const step = stage ? STAGE_TO_STEP[stage] : undefined;
+  const [stageSeconds, setStageSeconds] = useState<Record<string, number>>({});
+  const [currentSeconds, setCurrentSeconds] = useState(0);
+  const stageStartedAt = useRef<number | null>(null);
+  const currentStage = stage
+    ? isHeavy
+      ? HEAVY_STAGE_TO_STEP[stage]
+      : STAGE_TO_STEP[stage]
+    : undefined;
+  const previousStage = useRef<TailorStep | undefined>(undefined);
+
+  useEffect(() => {
+    if (stageComplete) {
+      if (previousStage.current && stageStartedAt.current !== null) {
+        const duration = Math.floor((Date.now() - stageStartedAt.current) / 1000);
+        setStageSeconds((current) => ({
+          ...current,
+          [previousStage.current as TailorStep]: duration,
+        }));
+        setCurrentSeconds(duration);
+        previousStage.current = undefined;
+        stageStartedAt.current = null;
+      }
+      return;
+    }
+    if (!currentStage) return;
+    const now = Date.now();
+    if (previousStage.current !== currentStage) {
+      if (previousStage.current && stageStartedAt.current !== null) {
+        setStageSeconds((current) => ({
+          ...current,
+          [previousStage.current as TailorStep]: Math.floor((now - stageStartedAt.current!) / 1000),
+        }));
+      }
+      previousStage.current = currentStage;
+      stageStartedAt.current = now;
+      setCurrentSeconds(0);
+    }
+    const timer = window.setInterval(() => {
+      if (stageStartedAt.current !== null) {
+        setCurrentSeconds(Math.floor((Date.now() - stageStartedAt.current) / 1000));
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [currentStage, stageComplete]);
+
+  const heavySteps: TailorStep[] = [
+    ...(withHeavyPreparation ? ['uploadOffer' as const, 'prepareQuestions' as const] : []),
+    'loadKeywords',
+    'loadResume',
+    'heavyPlan',
+    'heavyGenerate',
+    'heavyFactCheck',
+    'preserveSource',
+    ...(withSelection ? ['selectBullets' as const] : []),
+    ...(withPageCheck ? ['pageCheck' as const] : []),
+    'registerPreview',
+    'calculateDiff',
+    'serializePreview',
+  ];
+  const visible = isHeavy
+    ? (steps ?? heavySteps)
+    : (steps ?? STEPS).filter(
+        (step) => (step !== 'select' || withSelection) && (step !== 'rewrite' || withRewrite)
+      );
+  const step = currentStage;
   const current = Math.max(0, step ? visible.indexOf(step) : 0);
+
+  const formatSeconds = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    const remainder = seconds % 60;
+    return `${minutes}:${String(remainder).padStart(2, '0')}`;
+  };
 
   return (
     <section
@@ -94,7 +202,12 @@ export function TailorProgress({
       </div>
       <ol className="space-y-2">
         {visible.map((name, index) => {
-          const state = index < current ? 'done' : index === current ? 'current' : 'pending';
+          const state =
+            index < current || (stageComplete && index === current)
+              ? 'done'
+              : index === current
+                ? 'current'
+                : 'pending';
           return (
             <li
               key={name}
@@ -123,8 +236,16 @@ export function TailorProgress({
                   state === 'current' ? 'font-bold text-ink' : 'text-ink-soft'
                 )}
               >
-                {t(`tailor.progress.steps.${name}`)}
+                {t(`tailor.progress.${isHeavy ? 'heavySteps' : 'steps'}.${name}`)}
                 <span className="sr-only"> ({t(`tailor.progress.state.${state}`)})</span>
+              </span>
+              <span
+                className="ml-auto font-mono text-xs tabular-nums text-ink-soft"
+                aria-label={`${t(`tailor.progress.${isHeavy ? 'heavySteps' : 'steps'}.${name}`)}: ${state === 'pending' ? '—' : formatSeconds(state === 'current' ? currentSeconds : (stageSeconds[name] ?? 0))}`}
+              >
+                {state === 'pending'
+                  ? '—'
+                  : formatSeconds(state === 'current' ? currentSeconds : (stageSeconds[name] ?? 0))}
               </span>
             </li>
           );

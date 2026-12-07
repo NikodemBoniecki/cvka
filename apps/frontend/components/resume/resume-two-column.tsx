@@ -430,11 +430,13 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
                           <span>{project.role}</span>
                         </div>
                       )}
-                      <DescriptionList
-                        items={project.description}
-                        styles={project.descriptionStyles}
-                        textClassName={baseStyles['resume-text-xs']}
-                      />
+                      {!project.condensed && (
+                        <DescriptionList
+                          items={project.description}
+                          styles={project.descriptionStyles}
+                          textClassName={baseStyles['resume-text-xs']}
+                        />
+                      )}
                     </div>
                   ))}
                 </div>

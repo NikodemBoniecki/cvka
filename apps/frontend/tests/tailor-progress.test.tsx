@@ -12,13 +12,14 @@ describe('TailorProgress Heavy stages', () => {
       <TailorProgress
         stage="heavy_generate"
         elapsed={1}
+        isHeavy
         withSelection={false}
         withRewrite={false}
       />
     );
 
     expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(
-      'tailor.progress.steps.tailor'
+      'tailor.progress.heavySteps.heavyGenerate'
     );
     expect(screen.queryByText('tailor.progress.steps.rewrite')).toBeNull();
 
@@ -26,12 +27,13 @@ describe('TailorProgress Heavy stages', () => {
       <TailorProgress
         stage="heavy_fact_check"
         elapsed={2}
+        isHeavy
         withSelection={false}
         withRewrite={false}
       />
     );
     expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(
-      'tailor.progress.steps.critique'
+      'tailor.progress.heavySteps.heavyFactCheck'
     );
   });
 });

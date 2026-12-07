@@ -27,7 +27,15 @@ _ENTRY_FIELDS: dict[str, tuple[str, ...]] = {
 _PROTECTED_FIELDS: dict[str, tuple[str, ...]] = {
     "workExperience": ("id", "title", "company", "location", "years", "condensed"),
     "education": ("id", "institution", "degree", "years"),
-    "personalProjects": ("id", "name", "role", "years", "github", "website"),
+    "personalProjects": (
+        "id",
+        "name",
+        "role",
+        "years",
+        "github",
+        "website",
+        "condensed",
+    ),
     "customItems": ("id", "title", "subtitle", "location", "years"),
 }
 # Yes/no entry flags: a missing key reads as false, so legacy data compares equal.
@@ -451,6 +459,7 @@ def _merge_description_rows(
     *,
     allow_review_claims: bool,
     allow_appended_rows: bool,
+    allow_removed_rows: bool = False,
     fixed_rows: bool = False,
     allow_restructured_rows: bool = False,
     allow_novel_claims: bool = False,
@@ -514,14 +523,15 @@ def _merge_description_rows(
             else "bullet"
         )
 
-    for source_index in sorted(available):
-        merged_rows.append(str(source_rows[source_index]))
-        merged_styles.append(
-            styles[source_index]
-            if source_index < len(styles)
-            and styles[source_index] in {"bullet", "plain"}
-            else "bullet"
-        )
+    if not allow_removed_rows:
+        for source_index in sorted(available):
+            merged_rows.append(str(source_rows[source_index]))
+            merged_styles.append(
+                styles[source_index]
+                if source_index < len(styles)
+                and styles[source_index] in {"bullet", "plain"}
+                else "bullet"
+            )
     if allow_appended_rows:
         for candidate_row in candidate_list[len(source_rows) :]:
             match = _best_source_row(
@@ -542,6 +552,7 @@ def _description_contract_preserved(
     candidate_entry: dict[str, Any],
     *,
     allow_appended_rows: bool = False,
+    allow_removed_rows: bool = False,
     allow_restructured_rows: bool = False,
 ) -> bool:
     source_rows = source_entry.get("description")
@@ -565,9 +576,14 @@ def _description_contract_preserved(
                 )
             )
         )
-    if not isinstance(candidate_rows, list) or len(candidate_rows) < len(source_rows):
+    if not isinstance(candidate_rows, list):
         return False
-    if not allow_appended_rows and len(candidate_rows) != len(source_rows):
+    if allow_removed_rows:
+        if not allow_appended_rows and len(candidate_rows) > len(source_rows):
+            return False
+    elif len(candidate_rows) < len(source_rows) or (
+        not allow_appended_rows and len(candidate_rows) != len(source_rows)
+    ):
         return False
     if "descriptionStyles" not in source_entry:
         return True
@@ -605,6 +621,9 @@ def _merge_entries(
     *,
     allow_review_claims: bool,
     allow_appended_rows: bool,
+    allow_removed_rows: bool = False,
+    allow_removed_entries: bool = False,
+    allow_condensed_changes: bool = False,
     fixed_rows: bool = False,
     allow_restructured_rows: bool = False,
     allow_novel_claims: bool = False,
@@ -633,6 +652,13 @@ def _merge_entries(
         source_entry = source_dicts[source_index]
         merged = copy.deepcopy(candidate_entry)
         protected_fields = _PROTECTED_FIELDS[section]
+        if allow_condensed_changes and section in {
+            "workExperience",
+            "personalProjects",
+        }:
+            protected_fields = tuple(
+                field for field in protected_fields if field != "condensed"
+            )
         if allow_entry_identity_rewrite and section in {
             "workExperience",
             "personalProjects",
@@ -654,6 +680,7 @@ def _merge_entries(
                 merged,
                 allow_review_claims=allow_review_claims,
                 allow_appended_rows=allow_appended_rows,
+                allow_removed_rows=allow_removed_rows,
                 fixed_rows=fixed_rows,
                 allow_restructured_rows=allow_restructured_rows,
                 allow_novel_claims=allow_novel_claims
@@ -691,8 +718,9 @@ def _merge_entries(
                 merged["description"] = source_description
         result.append(merged)
 
-    for source_index in sorted(available):
-        result.append(copy.deepcopy(source_dicts[source_index]))
+    if not allow_removed_entries:
+        for source_index in sorted(available):
+            result.append(copy.deepcopy(source_dicts[source_index]))
     return result
 
 
@@ -756,6 +784,9 @@ def _merge_custom_sections(
     *,
     allow_review_claims: bool,
     allow_appended_rows: bool,
+    allow_removed_rows: bool = False,
+    allow_removed_entries: bool = False,
+    allow_condensed_changes: bool = False,
     allow_restructured_rows: bool = False,
 ) -> dict[str, Any]:
     if not isinstance(source, dict):
@@ -781,6 +812,9 @@ def _merge_custom_sections(
             "customItems",
             allow_review_claims=allow_review_claims,
             allow_appended_rows=allow_appended_rows,
+            allow_removed_rows=allow_removed_rows,
+            allow_removed_entries=allow_removed_entries,
+            allow_condensed_changes=allow_condensed_changes,
             allow_restructured_rows=allow_restructured_rows,
         )
         result[key] = merged_section
@@ -793,6 +827,9 @@ def finalize_ai_resume(
     *,
     allow_review_claims: bool = True,
     allow_appended_rows: bool = False,
+    allow_removed_rows: bool = False,
+    allow_removed_entries: bool = False,
+    allow_condensed_changes: bool = False,
     fixed_row_sections: tuple[str, ...] = (),
     allow_restructured_rows: bool = False,
     allow_novel_claims: bool = False,
@@ -848,6 +885,9 @@ def finalize_ai_resume(
             allow_review_claims=allow_review_claims,
             allow_appended_rows=allow_appended_rows
             and section not in fixed_row_sections,
+            allow_removed_rows=allow_removed_rows,
+            allow_removed_entries=allow_removed_entries,
+            allow_condensed_changes=allow_condensed_changes,
             fixed_rows=section in fixed_row_sections,
             allow_restructured_rows=allow_restructured_rows,
             allow_novel_claims=allow_novel_claims,
@@ -863,6 +903,9 @@ def finalize_ai_resume(
         result.get("customSections"),
         allow_review_claims=allow_review_claims,
         allow_appended_rows=allow_appended_rows,
+        allow_removed_rows=allow_removed_rows,
+        allow_removed_entries=allow_removed_entries,
+        allow_condensed_changes=allow_condensed_changes,
         allow_restructured_rows=allow_restructured_rows,
     )
     if "sectionMeta" in source:
@@ -897,6 +940,8 @@ def _entry_bucket_violation(
     section: str,
     *,
     allow_appended_rows: bool,
+    allow_removed_rows: bool = False,
+    allow_condensed_changes: bool = False,
     allow_restructured_rows: bool = False,
 ) -> str | None:
     """Validate one identity bucket using the finalizer's content matching."""
@@ -909,15 +954,24 @@ def _entry_bucket_violation(
             return "identity"
         available.remove(source_index)
         source_entry = source_entries[source_index]
+        protected_fields = _PROTECTED_FIELDS[section]
+        if allow_condensed_changes and section in {
+            "workExperience",
+            "personalProjects",
+        }:
+            protected_fields = tuple(
+                field for field in protected_fields if field != "condensed"
+            )
         if any(
             _protected_field_changed(field, source_entry, candidate_entry)
-            for field in _PROTECTED_FIELDS[section]
+            for field in protected_fields
         ):
             return "identity"
         if not _description_contract_preserved(
             source_entry,
             candidate_entry,
             allow_appended_rows=allow_appended_rows,
+            allow_removed_rows=allow_removed_rows,
             allow_restructured_rows=allow_restructured_rows,
         ):
             return "descriptions"
@@ -929,6 +983,9 @@ def validate_confirmed_resume(
     candidate: dict[str, Any],
     *,
     allow_appended_rows: bool = False,
+    allow_removed_rows: bool = False,
+    allow_removed_entries: bool = False,
+    allow_condensed_changes: bool = False,
     allow_restructured_rows: bool = False,
     allow_skill_rewrite: bool = False,
 ) -> list[str]:
@@ -944,18 +1001,29 @@ def validate_confirmed_resume(
     for section in ("workExperience", "education", "personalProjects"):
         source_map = _entry_map(source.get(section), section)
         candidate_map = _entry_map(candidate.get(section), section)
-        if Counter({key: len(value) for key, value in source_map.items()}) != Counter(
+        source_counts = Counter({key: len(value) for key, value in source_map.items()})
+        candidate_counts = Counter(
             {key: len(value) for key, value in candidate_map.items()}
-        ):
+        )
+        counts_invalid = (
+            source_counts != candidate_counts
+            if not allow_removed_entries
+            else any(
+                count > source_counts[key] for key, count in candidate_counts.items()
+            )
+        )
+        if counts_invalid:
             violations.append(f"{section}.entries")
             continue
-        for key, source_entries in source_map.items():
-            candidate_entries = candidate_map[key]
+        for key, candidate_entries in candidate_map.items():
+            source_entries = source_map[key]
             violation = _entry_bucket_violation(
                 source_entries,
                 candidate_entries,
                 section,
                 allow_appended_rows=allow_appended_rows,
+                allow_removed_rows=allow_removed_rows,
+                allow_condensed_changes=allow_condensed_changes,
                 allow_restructured_rows=allow_restructured_rows,
             )
             if violation is not None:
@@ -967,7 +1035,9 @@ def validate_confirmed_resume(
         candidate_custom_dict = (
             candidate_custom if isinstance(candidate_custom, dict) else {}
         )
-        if set(source_custom) - set(candidate_custom_dict):
+        if not allow_removed_entries and set(source_custom) - set(
+            candidate_custom_dict
+        ):
             violations.append("customSections")
         for key, source_section in source_custom.items():
             candidate_section = candidate_custom_dict.get(key)
@@ -990,19 +1060,33 @@ def validate_confirmed_resume(
                 continue
             source_map = _entry_map(source_section.get("items"), "customItems")
             candidate_map = _entry_map(candidate_section.get("items"), "customItems")
-            if Counter(
+            source_counts = Counter(
                 {identity: len(entries) for identity, entries in source_map.items()}
-            ) != Counter(
+            )
+            candidate_counts = Counter(
                 {identity: len(entries) for identity, entries in candidate_map.items()}
-            ):
+            )
+            counts_invalid = (
+                source_counts != candidate_counts
+                if not allow_removed_entries
+                else any(
+                    count > source_counts[identity]
+                    for identity, count in candidate_counts.items()
+                )
+            )
+            if counts_invalid:
                 violations.append(f"customSections.{key}.entries")
                 continue
-            for identity, source_entries in source_map.items():
+            for identity, candidate_entries in candidate_map.items():
+                source_entries = source_map[identity]
                 violation = _entry_bucket_violation(
                     source_entries,
-                    candidate_map[identity],
+                    candidate_entries,
                     "customItems",
                     allow_appended_rows=allow_appended_rows,
+                    allow_removed_rows=allow_removed_rows,
+                    allow_condensed_changes=allow_condensed_changes,
+                    allow_restructured_rows=allow_restructured_rows,
                 )
                 if violation is not None:
                     violations.append(f"customSections.{key}.{violation}")

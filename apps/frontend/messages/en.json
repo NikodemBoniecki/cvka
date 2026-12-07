@@ -508,6 +508,11 @@
           "github": "github.com/username/project",
           "website": "https://project-demo.com",
           "description": "Project detail..."
+        },
+        "condense": {
+          "label": "Shorten project",
+          "description": "The CV will show the project name, role and dates.",
+          "bulletsNotice": "Description bullets are kept."
         }
       }
     },
@@ -933,6 +938,8 @@
     "promptDescription": "Choose how strongly to align your resume to the job description.",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyNoQuestions": "No clarification questions were found. Heavy requires answers about skills from the job offer.",
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
     "heavyChoiceNone": "Do not know",
@@ -1069,10 +1076,12 @@
     "pageFit": {
       "fits": "Fits the page limit",
       "trimmed": "Trimmed {count} more to fit the page limit",
-      "over": "Over the page limit; all selected bullets kept",
+      "over": "Still over the page limit after trimming bullets and condensing entries",
       "unavailable": "Page fit unavailable",
       "finalOver": "May run over the page limit after rewriting",
-      "notRechecked": "Page fit not re-checked after rewriting"
+      "notRechecked": "Page fit not re-checked after rewriting",
+      "condensedEntries": "Condensed entries: {count}",
+      "removedEntries": "Removed entries: {count}"
     },
     "heavyWarning": "These lines were reframed for the job using confirmed facts. Make sure you can explain them in an interview.",
     "progress": {
@@ -1088,6 +1097,21 @@
         "critique": "Critique the writing",
         "rewrite": "Rewrite weak lines",
         "verify": "Verify and prepare the review"
+      },
+      "heavySteps": {
+        "uploadOffer": "Load job offer",
+        "prepareQuestions": "Prepare skill questions",
+        "loadKeywords": "Read job requirements",
+        "loadResume": "Load master resume",
+        "selectBullets": "Select bullets and page limit",
+        "heavyPlan": "Plan Heavy alignment",
+        "heavyGenerate": "Rewrite resume",
+        "heavyFactCheck": "Check facts and correct claims",
+        "preserveSource": "Preserve source data",
+        "pageCheck": "Check page count",
+        "registerPreview": "Prepare preview",
+        "calculateDiff": "Compare with master resume",
+        "serializePreview": "Assemble preview"
       },
       "state": {
         "done": "done",

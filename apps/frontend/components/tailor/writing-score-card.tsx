@@ -1,6 +1,7 @@
 'use client';
 
 import type { ResumeData } from '@/components/dashboard/resume-component';
+import { Button } from '@/components/ui/button';
 import type { WritingFinding, WritingReport } from '@/lib/api/writing';
 import { useTranslations } from '@/lib/i18n';
 import { lineAt, locatePath } from '@/lib/utils/resume-paths';
@@ -10,6 +11,8 @@ interface WritingScoreCardProps {
   writing: WritingReport;
   /** The resume the paths point into; used to name each line. */
   resume?: ResumeData | null;
+  /** Applies a deterministic fix to the resume line without calling a model. */
+  onFixLongDash?: (path: string) => void;
 }
 
 type Band = 'high' | 'mid' | 'low';
@@ -21,7 +24,7 @@ const BAND_TEXT: Record<Band, string> = {
 };
 
 /** Writing score from the code rules, the lines to fix and the AI reviewer's notes. */
-export function WritingScoreCard({ writing, resume }: WritingScoreCardProps) {
+export function WritingScoreCard({ writing, resume, onFixLongDash }: WritingScoreCardProps) {
   const { t } = useTranslations();
   const {
     score,
@@ -154,34 +157,47 @@ export function WritingScoreCard({ writing, resume }: WritingScoreCardProps) {
             {t('tailor.writingScore.findingsTitle')}
           </p>
           <ul className="space-y-3">
-            {lines.map(([path, lineFindings]) => (
-              <li key={path} className="border border-line bg-paper p-3">
-                <p className="font-mono text-xs uppercase tracking-wider text-ink-soft">
-                  {where(path)}
-                </p>
-                <p className="mt-1 text-sm text-ink">
-                  {lineAt(resume, path) ?? lineFindings[0].excerpt}
-                </p>
-                <ul className="mt-2 flex flex-wrap gap-2">
-                  {lineFindings.map((finding) => (
-                    <li
-                      key={finding.rule}
-                      className={cn(
-                        'border px-2 py-1 font-mono text-xs',
-                        finding.severity === 'hard'
-                          ? 'border-destructive bg-destructive-tint text-destructive'
-                          : 'border-line bg-white text-ink-soft'
-                      )}
-                    >
-                      <span className="sr-only">
-                        {t(`tailor.writingScore.severity.${finding.severity}`)}:{' '}
-                      </span>
-                      {t(`tailor.writingScore.rules.${finding.rule}`)}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
+            {lines.map(([path, lineFindings]) => {
+              const line = lineAt(resume, path) ?? lineFindings[0].excerpt;
+              const canFixLongDash =
+                onFixLongDash &&
+                lineFindings.some((finding) => finding.rule === 'em_dash') &&
+                /[—–]|-{2,3}/.test(line);
+
+              return (
+                <li key={path} className="border border-line bg-paper p-3">
+                  <p className="font-mono text-xs uppercase tracking-wider text-ink-soft">
+                    {where(path)}
+                  </p>
+                  <p className="mt-1 text-sm text-ink">{line}</p>
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {lineFindings.map((finding) => (
+                      <li
+                        key={finding.rule}
+                        className={cn(
+                          'border px-2 py-1 font-mono text-xs',
+                          finding.severity === 'hard'
+                            ? 'border-destructive bg-destructive-tint text-destructive'
+                            : 'border-line bg-white text-ink-soft'
+                        )}
+                      >
+                        <span className="sr-only">
+                          {t(`tailor.writingScore.severity.${finding.severity}`)}:{' '}
+                        </span>
+                        {t(`tailor.writingScore.rules.${finding.rule}`)}
+                      </li>
+                    ))}
+                    {canFixLongDash && (
+                      <li>
+                        <Button variant="outline" size="sm" onClick={() => onFixLongDash?.(path)}>
+                          {t('tailor.writingScore.severity.hard')}
+                        </Button>
+                      </li>
+                    )}
+                  </ul>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

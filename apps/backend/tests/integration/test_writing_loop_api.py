@@ -396,9 +396,29 @@ async def test_heavy_preview_uses_grounded_writer_and_preserves_rewritten_bullet
         ),
     ):
         async with _client() as client:
+            prepare = await client.post(
+                "/api/v1/resumes/improve/heavy/prepare",
+                json={"resume_id": resume_id, "job_id": job_id, "prompt_id": "heavy"},
+            )
+            assert prepare.status_code == 200, prepare.text
             response = await client.post(
                 "/api/v1/resumes/improve/preview",
-                json={"resume_id": resume_id, "job_id": job_id, "prompt_id": "heavy"},
+                json={
+                    "resume_id": resume_id,
+                    "job_id": job_id,
+                    "prompt_id": "heavy",
+                    "heavy_source_fingerprint": prepare.json()["fingerprint"],
+                    "heavy_answers": [
+                        {
+                            "id": question["id"],
+                            "keyword": question["keyword"],
+                            "level": "none",
+                            "context": "",
+                            "answer": "I do not have this experience.",
+                        }
+                        for question in prepare.json()["questions"]
+                    ],
+                },
             )
             assert response.status_code == 200, response.text
             data = response.json()["data"]
@@ -455,6 +475,15 @@ async def test_heavy_queue_completes_every_required_rewrite(
         "Security operations",
         rate_limit_seconds=0,
         prompt_id="heavy",
+        heavy_answers=[
+            {
+                "id": "q1",
+                "keyword": "Elastic SIEM",
+                "level": "none",
+                "context": "",
+                "answer": "I do not have this experience.",
+            }
+        ],
     )
     draft = copy.deepcopy(source)
     draft["summary"] = "Builds Python services and monitors infrastructure."

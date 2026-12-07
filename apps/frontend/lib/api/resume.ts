@@ -123,7 +123,9 @@ export interface BulletSelectionSummary {
   bullets_before: number;
   bullets_after: number;
   trimmed_for_fit: number;
-  scoring: 'llm' | 'keyword_fallback';
+  condensed_entries: number;
+  removed_entries: number;
+  scoring: 'llm' | 'keyword_fallback' | 'skipped';
   page_fit: 'fits' | 'trimmed' | 'over' | 'unavailable' | 'skipped';
   final_pages: number | null;
   /** Re-render of the rewritten result: 'skipped' means final_pages predates the rewrite. */
@@ -313,12 +315,14 @@ export interface HeavyPreparation {
 export async function prepareHeavy(
   resumeId: string,
   jobId: string,
-  promptId: string = 'heavy'
+  promptId: string = 'heavy',
+  progressId?: string
 ): Promise<HeavyPreparation> {
   const response = await apiPost('/resumes/improve/heavy/prepare', {
     resume_id: resumeId,
     job_id: jobId,
     prompt_id: promptId,
+    ...(progressId ? { progress_id: progressId } : {}),
   });
   if (!response.ok) throw new Error(`Heavy preparation failed with status ${response.status}`);
   return (await response.json()) as HeavyPreparation;
@@ -354,7 +358,7 @@ export async function previewImproveResume(
       id: string;
       keyword: string;
       answer: string;
-      level?: 'used' | 'basic';
+      level?: 'used' | 'basic' | 'none';
       context?: string;
     }>;
     heavySourceFingerprint?: string;
@@ -816,7 +820,7 @@ export async function addJobToQueue(
   heavyAnswers?: Array<{
     id: string;
     keyword: string;
-    level: 'used' | 'basic';
+    level: 'used' | 'basic' | 'none';
     context: string;
   }>,
   heavySourceFingerprint?: string
@@ -830,10 +834,8 @@ export async function addJobToQueue(
     job_req_id: jobReqId || undefined,
     source_url: sourceUrl || undefined,
     prompt_id: promptId || undefined,
-    ...(heavyAnswers?.length ? { heavy_answers: heavyAnswers } : {}),
-    ...(heavyAnswers?.length && heavySourceFingerprint
-      ? { heavy_source_fingerprint: heavySourceFingerprint }
-      : {}),
+    ...(heavyAnswers ? { heavy_answers: heavyAnswers } : {}),
+    ...(heavySourceFingerprint ? { heavy_source_fingerprint: heavySourceFingerprint } : {}),
   });
   if (!res.ok) {
     const errorText = await res.text();

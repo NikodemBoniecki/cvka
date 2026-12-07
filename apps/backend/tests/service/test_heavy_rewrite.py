@@ -178,6 +178,8 @@ async def test_writer_gets_original_tasks_and_skills(
     assert sample_resume["workExperience"][0]["description"][0] in prompt
     assert "Kubernetes" in prompt
     assert "the complete, verified truth about the candidate" in prompt
+    assert "source_sections" in prompt
+    assert "SOURCE_CV" not in prompt
 
 
 async def test_user_answers_are_visible_to_writer_and_critic(

@@ -112,7 +112,7 @@ def _rendered_content(resume: dict[str, Any]) -> dict[str, Any]:
 
     Section labels in sectionMeta ("Summary", "Experience", ...) are
     configuration, not content, and hidden sections are not rendered. A
-    condensed work entry prints only its title, company and years.
+    Condensed work and project entries print their heading and dates only.
     """
     content = {
         key: value
@@ -126,6 +126,17 @@ def _rendered_content(resume: dict[str, Any]) -> dict[str, Any]:
             if isinstance(entry, dict) and entry.get("condensed")
             else entry
             for entry in work
+        ]
+    projects = content.get("personalProjects")
+    if isinstance(projects, list):
+        content["personalProjects"] = [
+            {
+                key: entry.get(key)
+                for key in ("id", "name", "role", "years", "github", "website")
+            }
+            if isinstance(entry, dict) and entry.get("condensed")
+            else entry
+            for entry in projects
         ]
     custom = content.get("customSections")
     if isinstance(custom, dict):

@@ -249,7 +249,12 @@ export const ResumeClean: React.FC<ResumeCleanProps> = ({
                       <span className={styles.entryMeta}>{formatDateRange(project.years)}</span>
                     )}
                   </div>
-                  <DescriptionList items={project.description} styles={project.descriptionStyles} />
+                  {!project.condensed && (
+                    <DescriptionList
+                      items={project.description}
+                      styles={project.descriptionStyles}
+                    />
+                  )}
                 </div>
               ))}
             </div>

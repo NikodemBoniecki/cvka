@@ -346,6 +346,8 @@ class Project(BaseModel):
     website: str | None = None
     description: list[str] = Field(default_factory=list)
     descriptionStyles: list[Literal["bullet", "plain"]] = Field(default_factory=list)
+    # Keep project name, role and dates visible while its description stays stored.
+    condensed: bool = False
 
     @field_validator("description", mode="before")
     @classmethod
@@ -358,6 +360,13 @@ class Project(BaseModel):
         cls, value: Any
     ) -> list[Literal["bullet", "plain"]]:
         return _coerce_description_styles(value)
+
+    @field_validator("condensed", mode="before")
+    @classmethod
+    def _normalize_condensed(cls, value: Any) -> bool:
+        if isinstance(value, bool):
+            return value
+        return str(value).strip().lower() == "true"
 
     @model_validator(mode="after")
     def _sync_description_styles(self) -> "Project":
@@ -917,7 +926,9 @@ class BulletSelectionSummary(BaseModel):
     bullets_before: int
     bullets_after: int
     trimmed_for_fit: int = 0
-    scoring: Literal["llm", "keyword_fallback"]
+    condensed_entries: int = 0
+    removed_entries: int = 0
+    scoring: Literal["llm", "keyword_fallback", "skipped"]
     page_fit: Literal["fits", "trimmed", "over", "unavailable", "skipped"]
     final_pages: int | None = None
     # Re-render of the rewritten result: "ok" = final_pages measures it, "skipped" =

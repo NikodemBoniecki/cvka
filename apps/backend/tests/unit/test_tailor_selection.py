@@ -65,6 +65,63 @@ async def test_selection_with_page_fit_trims_and_warns_on_fallback(
     assert tailor_selection.BULLET_SCORING_FALLBACK_WARNING in out.warnings
 
 
+async def test_page_fit_skips_scoring_when_the_rewritten_draft_already_fits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    score = AsyncMock(return_value=(SCORES, "llm"))
+    measure = AsyncMock(return_value=2)
+    monkeypatch.setattr(tailor_selection, "score_bullets", score)
+    monkeypatch.setattr(tailor_selection, "measure_page_count", measure)
+    monkeypatch.setattr(tailor_selection, "remaining_timeout", lambda: 240.0)
+
+    out = await tailor_selection.run_bullet_selection(
+        source_data=DATA,
+        job_description="JD",
+        job_keywords={},
+        max_per_entry=None,
+        page_fit=PageFitSettings(),
+        max_pages=2,
+    )
+
+    score.assert_not_awaited()
+    measure.assert_awaited_once()
+    assert out.data == DATA
+    assert out.summary.scoring == "skipped"
+    assert out.summary.page_fit == "fits"
+    assert out.summary.final_pages == 2
+    assert out.warnings == []
+
+
+async def test_page_fit_scores_only_after_preflight_finds_overflow(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    score = AsyncMock(return_value=(SCORES, "llm"))
+    renders: list[dict[str, Any]] = []
+
+    async def measure(data: dict[str, Any], fit: PageFitSettings) -> int:
+        renders.append(data)
+        bullets = len(data["workExperience"][0]["description"])
+        return 1 if bullets <= 2 else 3
+
+    monkeypatch.setattr(tailor_selection, "score_bullets", score)
+    monkeypatch.setattr(tailor_selection, "measure_page_count", measure)
+    monkeypatch.setattr(tailor_selection, "remaining_timeout", lambda: 240.0)
+
+    out = await tailor_selection.run_bullet_selection(
+        source_data=DATA,
+        job_description="JD",
+        job_keywords={},
+        max_per_entry=None,
+        page_fit=PageFitSettings(),
+        max_pages=2,
+    )
+
+    score.assert_awaited_once()
+    assert renders.count(DATA) == 1  # The preflight measurement is reused by fitting.
+    assert out.summary.page_fit == "trimmed"
+    assert out.summary.final_pages == 1
+
+
 @pytest.mark.parametrize(
     ("cv_mode", "status", "max_pages", "over_warned"),
     [(False, "over", 2, True), (True, "fits", None, False)],
@@ -92,11 +149,16 @@ async def test_cv_mode_lifts_the_page_cap_and_reports_pages(
     assert out.summary.page_fit == status and out.summary.max_pages == max_pages
     assert out.summary.final_pages == 4
     assert (tailor_selection.PAGE_FIT_OVER_WARNING in out.warnings) is over_warned
-    assert out.summary.trimmed_for_fit == 0
-    assert (
-        out.data["workExperience"][0]["description"]
-        == DATA["workExperience"][0]["description"]
-    )
+    if cv_mode:
+        assert out.summary.trimmed_for_fit == 0
+        assert (
+            out.data["workExperience"][0]["description"]
+            == DATA["workExperience"][0]["description"]
+        )
+    else:
+        assert out.summary.trimmed_for_fit == 4
+        assert out.summary.condensed_entries == 1
+        assert out.data["workExperience"][0]["description"] == ["d"]
     if cv_mode:
         measure.assert_awaited_once()  # one measurement, no search
 
@@ -167,7 +229,7 @@ async def test_operation_deadline_during_a_render_is_not_a_slow_render(
 @pytest.mark.parametrize(
     ("remaining", "render_cost", "expected_renders", "expected_status"),
     [
-        (1000.0, 1.0, [3, 1, 2], "trimmed"),  # quick renders never reach the cap
+        (1000.0, 1.0, [3, 1, 2, 1], "trimmed"),  # quick renders never reach the cap
         (200.0, 25.0, [3, 1], "trimmed"),  # 25% share binds: cap 50 s, not 60 s
         (1000.0, 35.0, [3, 1], "trimmed"),  # 60 s ceiling binds, not 25% (250 s)
         (40.0, 30.0, [3], "unavailable"),  # cap 10 s is gone after the first render

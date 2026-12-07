@@ -3,6 +3,7 @@
 import React, { useId } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ToggleSwitch } from '@/components/ui/toggle-switch';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 
@@ -57,6 +58,10 @@ export const ProjectsForm: React.FC<ProjectsFormProps> = ({ data, onChange }) =>
 
   const handleDescriptionPatch = (id: number, patch: DescriptionPatch) => {
     onChange(data.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  };
+
+  const handleCondensedChange = (id: number, condensed: boolean) => {
+    onChange(data.map((item) => (item.id === id ? { ...item, condensed } : item)));
   };
 
   return (
@@ -167,13 +172,27 @@ export const ProjectsForm: React.FC<ProjectsFormProps> = ({ data, onChange }) =>
                 </div>
               </div>
 
-              <DescriptionPointsEditor
-                id={`projects-${item.id}-points`}
-                description={item.description}
-                descriptionStyles={item.descriptionStyles}
-                placeholder={t('builder.forms.projects.placeholders.description')}
-                onChange={(patch) => handleDescriptionPatch(item.id, patch)}
+              <ToggleSwitch
+                variant="inline"
+                checked={Boolean(item.condensed)}
+                onCheckedChange={(checked) => handleCondensedChange(item.id, checked)}
+                label={t('builder.forms.projects.condense.label')}
+                description={t('builder.forms.projects.condense.description')}
               />
+
+              {item.condensed ? (
+                <p className="border-l-2 border-line pl-3 text-sm text-steel">
+                  {t('builder.forms.projects.condense.bulletsNotice')}
+                </p>
+              ) : (
+                <DescriptionPointsEditor
+                  id={`projects-${item.id}-points`}
+                  description={item.description}
+                  descriptionStyles={item.descriptionStyles}
+                  placeholder={t('builder.forms.projects.placeholders.description')}
+                  onChange={(patch) => handleDescriptionPatch(item.id, patch)}
+                />
+              )}
             </div>
           )}
         </SortableItemList>

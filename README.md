@@ -60,9 +60,12 @@ without anchoring on old bullet wording. Job extraction asks for concise, atomic
 skill labels rather than full requirement sentences. Heavy skips the older
 master-only keyword injector and separate writing rewrite.
 
-With `CAPTURE_HEAVY_PROMPT_TRACES` enabled, private JSONL traces also contain
-`heavy_decision` events: baseline, accepted candidates, repaired paths,
-selection and final output/score (after page fitting), including hard finding rule
-and path details. Traces and resume data remain gitignored. Preview records persist
-their strategy so confirmation retains heavy restructuring; the nullable column
-is migrated automatically for SQLite/PostgreSQL.
+Local Heavy traces are enabled by default; set `CAPTURE_HEAVY_PROMPT_TRACES=false`
+to disable them. The backend only honors capture when bound to loopback, using a
+localhost frontend and SQLite. It writes
+private JSONL files to `apps/backend/data/heavy_prompt_traces/`, including pipeline
+stage starts and durations, each model request and raw model output, and
+`heavy_decision` events. These traces can contain resume data and prompts; the
+folder is gitignored. Preview records persist their strategy so confirmation
+retains Heavy restructuring; the nullable column is migrated automatically for
+SQLite/PostgreSQL.

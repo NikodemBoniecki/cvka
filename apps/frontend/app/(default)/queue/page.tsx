@@ -320,11 +320,16 @@ export default function QueuePage() {
     const answers =
       preparation && !skipAnswers
         ? preparation.questions
-            .filter((question) => ['used', 'basic'].includes(heavyAnswers[question.id]?.level))
+            .filter((question) => {
+              const level = heavyAnswers[question.id]?.level;
+              return selectedPromptId === 'heavy'
+                ? Boolean(level)
+                : ['used', 'basic'].includes(level ?? '');
+            })
             .map((question) => ({
               id: question.id,
               keyword: question.keyword,
-              level: heavyAnswers[question.id].level as 'used' | 'basic',
+              level: heavyAnswers[question.id].level as 'used' | 'basic' | 'none',
               context: heavyAnswers[question.id].context.trim(),
             }))
         : [];
@@ -337,8 +342,8 @@ export default function QueuePage() {
       jobReqIdInput.trim() || undefined,
       selectedPromptId,
       jobSourceUrl || undefined,
-      answers.length ? answers : undefined,
-      answers.length ? preparation?.fingerprint : undefined
+      preparation ? answers : undefined,
+      preparation?.fingerprint
     );
     queueRequest.current++;
     setQueueItems((prev) => [newItem, ...prev.filter((i) => i.item_id !== newItem.item_id)]);
@@ -356,6 +361,7 @@ export default function QueuePage() {
   };
 
   const handleAddToQueue = async (skipQuestions = false) => {
+    if (selectedPromptId === 'heavy' && skipQuestions) return;
     if (!selectedResumeId) {
       setQueueError(t('queue.form.noMaster'));
       return;
@@ -374,15 +380,22 @@ export default function QueuePage() {
     try {
       if (!skipQuestions) {
         const prepared = await prepareQueueHeavy(selectedResumeId, trimmed, selectedPromptId);
+        const preparationWithSource = {
+          ...prepared,
+          resumeId: selectedResumeId,
+          jobDescription: trimmed,
+        };
+        if (selectedPromptId === 'heavy' && !prepared.questions.length) {
+          setQueueError(t('tailor.heavyNoQuestions'));
+          return;
+        }
         if (prepared.questions.length) {
-          setQueueHeavyPreparation({
-            ...prepared,
-            resumeId: selectedResumeId,
-            jobDescription: trimmed,
-          });
+          setQueueHeavyPreparation(preparationWithSource);
           setHeavyAnswers({});
           return;
         }
+        await submitQueue(trimmed, preparationWithSource, false);
+        return;
       }
       await submitQueue(trimmed, null, false);
     } catch (err) {
@@ -400,6 +413,13 @@ export default function QueuePage() {
   const handleHeavyContinue = async (skipAnswers: boolean) => {
     const preparation = queueHeavyPreparation;
     if (!preparation) return;
+    if (
+      selectedPromptId === 'heavy' &&
+      (skipAnswers ||
+        !preparation.questions.every((question) => Boolean(heavyAnswers[question.id]?.level)))
+    ) {
+      return;
+    }
     const trimmed = trimPracujApplicationTail(jobDescriptionInput.trim());
     if (preparation.resumeId !== selectedResumeId || preparation.jobDescription !== trimmed) {
       setQueueHeavyPreparation(null);
@@ -428,6 +448,10 @@ export default function QueuePage() {
     queueHeavyPreparation?.jobDescription === trimPracujApplicationTail(jobDescriptionInput.trim())
       ? queueHeavyPreparation
       : null;
+  const allHeavyQuestionsAnswered =
+    activeQueueHeavyPreparation?.questions.every((question) =>
+      Boolean(heavyAnswers[question.id]?.level)
+    ) ?? true;
 
   const handleDeleteItem = async (itemId: string) => {
     const resumeId = selectedResumeId;
@@ -676,7 +700,13 @@ export default function QueuePage() {
               aria-label={t('tailor.heavyQuestionsTitle')}
             >
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
-              <p className="text-sm text-ink-soft">{t('tailor.heavyQuestionsHelp')}</p>
+              <p className="text-sm text-ink-soft">
+                {t(
+                  selectedPromptId === 'heavy'
+                    ? 'tailor.heavyQuestionsRequiredHelp'
+                    : 'tailor.heavyQuestionsHelp'
+                )}
+              </p>
               {activeQueueHeavyPreparation.questions.map((question) => (
                 <div key={question.id} className="space-y-2 border border-line p-3">
                   <p className="text-sm font-medium">{question.question}</p>
@@ -723,16 +753,23 @@ export default function QueuePage() {
                 </div>
               ))}
               <div className="flex flex-wrap gap-3">
-                <Button onClick={() => handleHeavyContinue(false)} disabled={isAddingToQueue}>
+                <Button
+                  onClick={() => handleHeavyContinue(false)}
+                  disabled={
+                    isAddingToQueue || (selectedPromptId === 'heavy' && !allHeavyQuestionsAnswered)
+                  }
+                >
                   {t('tailor.heavyContinue')}
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => handleHeavyContinue(true)}
-                  disabled={isAddingToQueue}
-                >
-                  {t('tailor.heavySkip')}
-                </Button>
+                {selectedPromptId !== 'heavy' && (
+                  <Button
+                    variant="outline"
+                    onClick={() => handleHeavyContinue(true)}
+                    disabled={isAddingToQueue}
+                  >
+                    {t('tailor.heavySkip')}
+                  </Button>
+                )}
               </div>
             </section>
           )}
@@ -761,7 +798,7 @@ export default function QueuePage() {
               t('queue.form.submit')
             )}
           </Button>
-          {!activeQueueHeavyPreparation && !agentMode && (
+          {!activeQueueHeavyPreparation && !agentMode && selectedPromptId !== 'heavy' && (
             <Button
               variant="outline"
               className="w-full"

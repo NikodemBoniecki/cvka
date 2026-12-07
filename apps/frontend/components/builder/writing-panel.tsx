@@ -16,7 +16,7 @@ import {
 } from '@/lib/api/writing';
 import { useOptionalStatusCache } from '@/lib/context/status-cache';
 import { useTranslations } from '@/lib/i18n';
-import { locatePath } from '@/lib/utils/resume-paths';
+import { lineAt, locatePath } from '@/lib/utils/resume-paths';
 
 const CHECK_DEBOUNCE_MS = 800;
 
@@ -151,6 +151,43 @@ export function WritingPanel({
     setProposal(null);
   };
 
+  const handleFixLongDash = (path: string) => {
+    const currentLine = lineAt(resumeData, path);
+    if (!currentLine) return;
+    const fixedLine = currentLine.replace(/[—–]|-{2,3}/g, '-');
+    if (fixedLine === currentLine) return;
+
+    if (path === 'summary') {
+      onApply({ ...resumeData, summary: fixedLine });
+      return;
+    }
+
+    const match = /^(workExperience|personalProjects)\[(\d+)\]\.description\[(\d+)\]$/.exec(path);
+    if (!match) return;
+
+    const [, section, entryIndex, lineIndex] = match;
+    const index = Number(entryIndex);
+    const descriptionIndex = Number(lineIndex);
+    if (section === 'workExperience') {
+      const entries = [...(resumeData.workExperience ?? [])];
+      const entry = entries[index];
+      if (!entry?.description?.[descriptionIndex]) return;
+      const description = [...entry.description];
+      description[descriptionIndex] = fixedLine;
+      entries[index] = { ...entry, description };
+      onApply({ ...resumeData, workExperience: entries });
+      return;
+    }
+
+    const projects = [...(resumeData.personalProjects ?? [])];
+    const project = projects[index];
+    if (!project?.description?.[descriptionIndex]) return;
+    const description = [...project.description];
+    description[descriptionIndex] = fixedLine;
+    projects[index] = { ...project, description };
+    onApply({ ...resumeData, personalProjects: projects });
+  };
+
   const where = (path: string) => {
     const location = locatePath(resumeData, path);
     if (location.kind === 'summary') return t('tailor.forceKeywords.where.summary');
@@ -246,7 +283,7 @@ export function WritingPanel({
       {proposal ? (
         <WritingScoreCard writing={proposal.writing} resume={proposal.improved_data} />
       ) : report ? (
-        <WritingScoreCard writing={report} resume={resumeData} />
+        <WritingScoreCard writing={report} resume={resumeData} onFixLongDash={handleFixLongDash} />
       ) : checkFailed ? (
         <Alert tone="error">{t('builder.writing.checkError')}</Alert>
       ) : null}

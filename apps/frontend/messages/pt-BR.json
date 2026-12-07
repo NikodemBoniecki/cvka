@@ -508,6 +508,11 @@
           "github": "github.com/usuario/projeto",
           "website": "https://projeto-demo.com",
           "description": "Detalhe do projeto..."
+        },
+        "condense": {
+          "label": "Resumir projeto",
+          "description": "O currículo mostrará o nome do projeto, a função e as datas.",
+          "bulletsNotice": "Os tópicos da descrição são mantidos."
         }
       }
     },
@@ -933,6 +938,8 @@
     "promptDescription": "Escolha o quanto alinhar seu currículo à descrição da vaga.",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyNoQuestions": "No clarification questions were found. Heavy requires answers about skills from the job offer.",
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
     "heavyChoiceNone": "Do not know",
@@ -1069,10 +1076,12 @@
     "pageFit": {
       "fits": "Cabe no limite de páginas",
       "trimmed": "Mais {count} removidos para caber no limite de páginas",
-      "over": "Acima do limite de páginas; todos os tópicos selecionados foram mantidos",
+      "over": "Ainda excede o limite após reduzir tópicos e condensar entradas",
       "unavailable": "Ajuste de página indisponível",
       "finalOver": "Pode passar do limite de páginas após a reescrita",
-      "notRechecked": "Ajuste ao limite de páginas não verificado após a reescrita"
+      "notRechecked": "Ajuste ao limite de páginas não verificado após a reescrita",
+      "condensedEntries": "Entradas condensadas: {count}",
+      "removedEntries": "Entradas removidas: {count}"
     },
     "heavyWarning": "These lines were reframed for the job using confirmed facts. Make sure you can explain them in an interview.",
     "progress": {
@@ -1088,6 +1097,21 @@
         "critique": "Revisar a escrita",
         "rewrite": "Reescrever linhas fracas",
         "verify": "Verificar e preparar a revisão"
+      },
+      "heavySteps": {
+        "uploadOffer": "Carregar a vaga",
+        "prepareQuestions": "Preparar perguntas sobre habilidades",
+        "loadKeywords": "Ler requisitos da vaga",
+        "loadResume": "Carregar currículo mestre",
+        "selectBullets": "Selecionar tópicos e limite de páginas",
+        "heavyPlan": "Planejar alinhamento Heavy",
+        "heavyGenerate": "Reescrever currículo",
+        "heavyFactCheck": "Verificar fatos e corrigir afirmações",
+        "preserveSource": "Preservar dados de origem",
+        "pageCheck": "Verificar número de páginas",
+        "registerPreview": "Preparar prévia",
+        "calculateDiff": "Comparar com currículo mestre",
+        "serializePreview": "Montar prévia"
       },
       "state": {
         "done": "concluído",

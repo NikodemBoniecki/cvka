@@ -564,7 +564,7 @@ def _capture_heavy_prompt_trace(
     response: Any = None,
 ) -> None:
     """Append the exact heavy request and provider body to a private local trace."""
-    if not settings.capture_heavy_prompt_traces:
+    if not settings.heavy_prompt_traces_enabled:
         return
 
     messages = kwargs.get("messages")
@@ -602,7 +602,7 @@ def _capture_heavy_prompt_trace(
 
 def append_heavy_trace(progress_id: str, record: dict[str, Any]) -> None:
     """Append a model or pipeline decision to the same private JSONL trace."""
-    if not settings.capture_heavy_prompt_traces:
+    if not settings.heavy_prompt_traces_enabled:
         return
     safe_trace_id = re.sub(r"[^a-zA-Z0-9._-]", "_", progress_id)[:100]
     trace_dir = settings.sqlite_path.parent / "heavy_prompt_traces"

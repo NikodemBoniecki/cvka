@@ -128,7 +128,7 @@ async function generate(
 }
 
 describe('actual tailor page transaction boundaries', () => {
-  it('asks before Heavy generation and treats skipped answers as unconfirmed', async () => {
+  it('requires a response to Heavy questions and sends a none answer explicitly', async () => {
     api.prompt = 'heavy';
     api.prepare.mockResolvedValue({
       fingerprint: 'x'.repeat(64),
@@ -139,6 +139,7 @@ describe('actual tailor page transaction boundaries', () => {
     await generate();
     expect(api.preview).not.toHaveBeenCalled();
     expect(screen.getByText('Have you used SAP?')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'tailor.heavyContinue' })).toBeDisabled();
     await act(async () => screen.getByRole('button', { name: 'tailor.heavyChoiceNone' }).click());
     await act(async () => screen.getByRole('button', { name: 'tailor.heavyContinue' }).click());
     expect(api.preview).toHaveBeenCalledWith(
@@ -146,7 +147,7 @@ describe('actual tailor page transaction boundaries', () => {
       'job',
       'heavy',
       expect.objectContaining({
-        heavyAnswers: [],
+        heavyAnswers: [expect.objectContaining({ keyword: 'SAP', level: 'none' })],
         heavySourceFingerprint: 'x'.repeat(64),
       })
     );
@@ -160,7 +161,7 @@ describe('actual tailor page transaction boundaries', () => {
     render(<TailorPage />);
     await act(async () => {});
     await generate();
-    expect(api.prepare).toHaveBeenCalledWith('master', 'job', 'keywords');
+    expect(api.prepare).toHaveBeenCalledWith('master', 'job', 'keywords', undefined);
     expect(api.preview).not.toHaveBeenCalled();
     expect(screen.getByText('Have you used SAP?')).toBeVisible();
     await act(async () => screen.getByRole('button', { name: 'tailor.heavyChoiceBasic' }).click());
@@ -196,7 +197,7 @@ describe('actual tailor page transaction boundaries', () => {
     );
   });
 
-  it('generates immediately when Heavy questions are skipped', async () => {
+  it('does not offer a skip action for Heavy questions', async () => {
     api.prompt = 'heavy';
     api.prepare.mockResolvedValue({
       fingerprint: 'x'.repeat(64),
@@ -205,14 +206,8 @@ describe('actual tailor page transaction boundaries', () => {
     render(<TailorPage />);
     await act(async () => {});
     await generate('An IT specialist role using SAP to manage enterprise systems and workflows.');
-    await act(async () => screen.getByRole('button', { name: 'tailor.heavyChoiceUsed' }).click());
-    await act(async () => screen.getByRole('button', { name: 'tailor.heavySkip' }).click());
-    expect(api.preview).toHaveBeenCalledWith(
-      'master',
-      'job',
-      'heavy',
-      expect.objectContaining({ heavyAnswers: [] })
-    );
+    expect(screen.queryByRole('button', { name: 'tailor.heavySkip' })).toBeNull();
+    expect(api.preview).not.toHaveBeenCalled();
   });
 
   it('clears the missing-diff confirmation state after successful save', async () => {

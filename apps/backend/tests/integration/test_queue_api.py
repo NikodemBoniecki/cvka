@@ -102,7 +102,12 @@ async def test_add_persists_detected_metadata_and_wakes_worker(
 async def test_heavy_strength_is_validated_and_persisted(
     isolated_db: Database, enqueue: MagicMock, client: AsyncClient
 ) -> None:
+    from app.services.heavy_grounding import source_fingerprint
+
     resume_id = await _master(isolated_db)
+    resume = await isolated_db.get_resume(resume_id)
+    assert resume is not None
+    fingerprint = source_fingerprint(resume["processed_data"], JOB_DESCRIPTION)
     async with client:
         invalid = await client.post(
             "/api/v1/jobs/queue",
@@ -120,6 +125,15 @@ async def test_heavy_strength_is_validated_and_persisted(
                 "job_description": JOB_DESCRIPTION,
                 "prompt_id": "heavy",
                 "heavy_strength": "strong",
+                "heavy_source_fingerprint": fingerprint,
+                "heavy_answers": [
+                    {
+                        "id": "q1",
+                        "keyword": "SAP",
+                        "level": "basic",
+                        "context": "Reporting",
+                    }
+                ],
             },
         )
     assert invalid.status_code == 422

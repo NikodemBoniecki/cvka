@@ -202,7 +202,7 @@ describe('queue page', () => {
     expect(within(queued).queryByText(/tailor\.heavyStrong/)).toBeNull();
   });
 
-  it('asks optional Heavy questions before adding the job to the queue', async () => {
+  it('requires answers to Heavy questions before adding the job to the queue', async () => {
     promptConfig.mockResolvedValue({
       default_prompt_id: 'heavy',
       prompt_options: [{ id: 'heavy' }],
@@ -223,10 +223,24 @@ describe('queue page', () => {
     expect(prepareQueueHeavy).toHaveBeenCalledWith('m1', JOB_DESCRIPTION, 'heavy');
     expect(addJob).not.toHaveBeenCalled();
     expect(screen.getByText('Have you used Jira?')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'tailor.heavyContinue' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceNone' }));
     await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavySkip' }))
+      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
     );
     expect(addJob).toHaveBeenCalledTimes(1);
+    expect(addJob).toHaveBeenCalledWith(
+      'm1',
+      JOB_DESCRIPTION,
+      5,
+      undefined,
+      undefined,
+      undefined,
+      'heavy',
+      undefined,
+      [expect.objectContaining({ keyword: 'Jira', level: 'none' })],
+      'f'.repeat(64)
+    );
   });
 
   it('asks skill questions in the default keyword mode before queueing', async () => {
@@ -265,10 +279,14 @@ describe('queue page', () => {
     );
   });
 
-  it('lets the candidate skip Heavy questions without waiting for preparation', async () => {
+  it('does not offer a bypass for preparing Heavy questions', async () => {
     promptConfig.mockResolvedValue({
       default_prompt_id: 'heavy',
       prompt_options: [{ id: 'heavy' }],
+    });
+    prepareQueueHeavy.mockResolvedValue({
+      fingerprint: 'f'.repeat(64),
+      questions: [{ id: 'q1', keyword: 'Jira', question: 'Have you used Jira?' }],
     });
     addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'heavy' }));
     render(<QueuePage />);
@@ -276,11 +294,12 @@ describe('queue page', () => {
     fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
       target: { value: JOB_DESCRIPTION },
     });
+    expect(screen.queryByRole('button', { name: 'tailor.heavySkip' })).toBeNull();
     await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavySkip' }))
+      fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }))
     );
-    expect(prepareQueueHeavy).not.toHaveBeenCalled();
-    expect(addJob).toHaveBeenCalledTimes(1);
+    expect(prepareQueueHeavy).toHaveBeenCalledWith('m1', JOB_DESCRIPTION, 'heavy');
+    expect(addJob).not.toHaveBeenCalled();
   });
 
   it('sends confirmed Heavy answers with the preparation fingerprint', async () => {

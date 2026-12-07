@@ -175,6 +175,8 @@ class TestAntiFabricationClausesPresent:
 
 def test_heavy_mode_requires_confirmed_facts():
     assert "the complete, verified truth about the candidate" in HEAVY_REWRITE_PROMPT
+    assert "FACT_BASE.source_sections" in HEAVY_REWRITE_PROMPT
+    assert "SOURCE_CV" not in HEAVY_REWRITE_PROMPT
     assert "semantic_bridges" in HEAVY_REWRITE_PROMPT
     assert (
         "Never invent a missing section, company, credential, metric, or tool"

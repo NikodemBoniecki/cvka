@@ -94,6 +94,7 @@ export interface Project {
   website?: string;
   description?: string[];
   descriptionStyles?: ('bullet' | 'plain')[];
+  condensed?: boolean;
 }
 
 export interface AdditionalInfo {
@@ -161,6 +162,7 @@ export interface SectionMeta {
 // Generic item for custom item-based sections
 export interface CustomSectionItem {
   id: number;
+  condensed?: boolean;
   title?: string; // Primary title
   url?: string; // Optional link attached to the title
   subtitle?: string; // Secondary info (company, institution, etc.)

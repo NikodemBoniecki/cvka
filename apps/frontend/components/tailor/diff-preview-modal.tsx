@@ -418,21 +418,26 @@ function formatSelectionSummary(
           max: summary.max_per_entry,
         });
   if (summary.page_fit === 'skipped') return kept;
-  const fitBeforeRewrite = summary.page_fit === 'fits' || summary.page_fit === 'trimmed';
-  // Without the final re-render, the page fit of the rewritten result is unverified.
-  if (fitBeforeRewrite && summary.final_check === 'skipped') {
+  const fitMeasured = summary.page_fit === 'fits' || summary.page_fit === 'trimmed';
+  if (fitMeasured && summary.final_check === 'skipped') {
     return `${kept} · ${t('tailor.pageFit.notRechecked')}`;
   }
-  // A draft that fit before rewriting can still spill over; the final check reports it.
   const maxPages = summary.max_pages ?? 1;
-  const finalOver =
-    fitBeforeRewrite && summary.final_pages != null && summary.final_pages > maxPages;
+  const finalOver = fitMeasured && summary.final_pages != null && summary.final_pages > maxPages;
   const fit = finalOver
     ? t('tailor.pageFit.finalOver')
     : summary.page_fit === 'trimmed'
       ? t('tailor.pageFit.trimmed', { count: summary.trimmed_for_fit })
       : t(`tailor.pageFit.${summary.page_fit}`);
-  return `${kept} · ${fit}`;
+  const stagedChanges = [
+    summary.condensed_entries > 0
+      ? t('tailor.pageFit.condensedEntries', { count: summary.condensed_entries })
+      : null,
+    summary.removed_entries > 0
+      ? t('tailor.pageFit.removedEntries', { count: summary.removed_entries })
+      : null,
+  ].filter(Boolean);
+  return `${kept} · ${fit}${stagedChanges.length ? ` · ${stagedChanges.join(' · ')}` : ''}`;
 }
 
 // Helper component: stat card

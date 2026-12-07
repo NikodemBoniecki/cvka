@@ -8,6 +8,7 @@ import { DEFAULT_TEMPLATE_SETTINGS } from '@/lib/types/template-settings';
 const api = vi.hoisted(() => ({
   upload: vi.fn(),
   preview: vi.fn(),
+  prepareHeavy: vi.fn(),
   confirm: vi.fn(),
   list: vi.fn(),
   push: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t, locale: 'es' }) }));
 vi.mock('@/lib/api/resume', () => ({
   uploadJobDescriptions: api.upload,
   previewImproveResume: api.preview,
+  prepareHeavy: api.prepareHeavy,
   confirmImproveResume: api.confirm,
   fetchResumeList: api.list,
   toPageFitSettings: (settings: { template: string }, locale?: string) => ({
@@ -100,6 +102,7 @@ beforeEach(() => {
   localStorage.clear();
   api.upload.mockResolvedValue('job');
   api.preview.mockResolvedValue(PREVIEW_RESULT);
+  api.prepareHeavy.mockResolvedValue({ questions: [] });
   api.confirm.mockResolvedValue(CONFIRMED);
 });
 
@@ -110,7 +113,7 @@ async function renderPage() {
 }
 
 async function fillJobDescriptionAndGenerate() {
-  fireEvent.change(screen.getByRole('textbox'), {
+  fireEvent.change(screen.getByPlaceholderText('tailor.jobDescriptionPlaceholder'), {
     target: { value: 'A software engineer role building useful tools with Python and SQL.' },
   });
   await act(async () => screen.getByRole('button', { name: 'tailor.generateTailored' }).click());
@@ -129,7 +132,7 @@ async function confirmDiff() {
 }
 
 describe('tailor page master picker', () => {
-  it('preselects the default master and sends the stored bullet cap', async () => {
+  it('preselects the default master and ignores the legacy bullet cap', async () => {
     localStorage.setItem(
       'tailor_length_settings',
       JSON.stringify({ maxPages: 2, maxBulletsPerEntry: 3 })
@@ -141,12 +144,11 @@ describe('tailor page master picker', () => {
     await renderPage();
     expect(await screen.findByText('Solutions Eng')).toBeInTheDocument();
     await fillJobDescriptionAndGenerate();
-    expect(api.preview).toHaveBeenCalledWith(
-      'm2',
-      'job',
-      PROMPT_ID,
-      expect.objectContaining({ maxBulletsPerEntry: 3 })
-    );
+    expect(api.preview).toHaveBeenCalledWith('m2', 'job', PROMPT_ID, {
+      pageFit: expect.any(Object),
+      maxPages: 2,
+      progressId: expect.any(String),
+    });
   });
 
   it("sends page-fit settings built from the source resume's formatting and UI locale", async () => {
@@ -178,29 +180,25 @@ describe('tailor page master picker', () => {
     });
   });
 
-  it('sends and remembers the chosen page limit and bullet cap', async () => {
+  it('sends and remembers the chosen page limit without a manual bullet cap', async () => {
     api.list.mockResolvedValue([master('m1', true, 'DevRel')]);
     await renderPage();
     fireEvent.click(screen.getByRole('button', { name: /tailor\.length\.pageLimitLabel/ }));
     fireEvent.click(screen.getByRole('option', { name: /tailor\.length\.pageLimitOptions\.none/ }));
-    fireEvent.click(screen.getByRole('button', { name: /tailor\.length\.bulletsLabel/ }));
-    fireEvent.click(screen.getByRole('option', { name: /tailor\.length\.bulletOptions\.5/ }));
     await fillJobDescriptionAndGenerate();
-    // No page limit: no page fit is requested, only the per-role cap.
+    // No page limit: no page fit or user-selected bullet cap is sent.
     expect(api.preview).toHaveBeenCalledWith('m1', 'job', PROMPT_ID, {
-      maxBulletsPerEntry: 5,
       progressId: expect.any(String),
     });
     expect(JSON.parse(localStorage.getItem('tailor_length_settings') ?? '{}')).toEqual({
       maxPages: null,
-      maxBulletsPerEntry: 5,
     });
   });
 
   it('keeps Generate disabled until a source master is resolved', async () => {
     api.list.mockReturnValue(new Promise(() => {})); // the resume list never arrives
     await renderPage();
-    fireEvent.change(screen.getByRole('textbox'), {
+    fireEvent.change(screen.getByPlaceholderText('tailor.jobDescriptionPlaceholder'), {
       target: { value: 'A software engineer role building useful tools with Python and SQL.' },
     });
     expect(screen.getByRole('button', { name: 'tailor.generateTailored' })).toBeDisabled();
@@ -314,6 +312,8 @@ describe('tailor page pinned preview source', () => {
           bullets_before: 9,
           bullets_after: 6,
           trimmed_for_fit: 0,
+          condensed_entries: 0,
+          removed_entries: 0,
           scoring: 'llm',
           page_fit: 'fits',
           final_pages: 1,
@@ -336,7 +336,9 @@ describe('tailor page in agent mode', () => {
       expect(screen.queryByText('tailor.noApiKeyMessage')).toBeNull();
 
       const job = 'A software engineer role building useful tools with Python and SQL.';
-      fireEvent.change(screen.getByRole('textbox'), { target: { value: job } });
+      fireEvent.change(screen.getByPlaceholderText('tailor.jobDescriptionPlaceholder'), {
+        target: { value: job },
+      });
       await act(async () => screen.getByRole('button', { name: 'agentPrompt.getPrompt' }).click());
 
       expect(screen.getByRole('dialog', { name: 'agentPrompt.tailor.title' })).toBeInTheDocument();

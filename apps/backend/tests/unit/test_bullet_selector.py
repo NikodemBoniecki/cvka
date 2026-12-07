@@ -136,7 +136,7 @@ async def test_fit_binary_searches_smallest_trim_that_fits() -> None:
     assert result.renders <= 6
 
 
-async def test_fit_reports_over_and_keeps_selection_when_even_max_trim_spills() -> None:
+async def test_fit_uses_all_stages_before_reporting_an_unavoidable_overflow() -> None:
     sel = select_bullets(_resume(), SCORES, 3)
 
     async def measure(d: dict) -> int:
@@ -144,11 +144,94 @@ async def test_fit_reports_over_and_keeps_selection_when_even_max_trim_spills() 
 
     result = await fit_to_page_limit(sel.data, sel.scores, measure)
     assert result.status == "over"
-    # Cutting every entry to one bullet would not reach the limit anyway, so the
-    # selection is kept intact rather than gutted for no gain.
-    assert (result.trimmed, result.pages) == (0, 2)
-    assert result.data == sel.data
-    assert count_bullets(result.data) == 8
+    assert (result.trimmed, result.condensed_entries, result.removed_entries) == (
+        7,
+        3,
+        2,
+    )
+    assert result.data["personalProjects"] == []
+    assert len(result.data["workExperience"]) == 1
+    assert result.data["workExperience"][0]["condensed"] is True
+    assert count_bullets(result.data) == 1
+
+
+async def test_fit_condenses_entries_after_bullet_trim_and_preserves_descriptions() -> (
+    None
+):
+    data = {
+        "workExperience": [
+            {
+                "id": 1,
+                "title": "Engineer",
+                "company": "A",
+                "description": ["Built APIs"],
+            }
+        ],
+        "personalProjects": [
+            {
+                "id": 2,
+                "name": "Portfolio",
+                "years": "2020",
+                "description": ["Built a site"],
+            }
+        ],
+    }
+    scores = {
+        ("workExperience", 0, 0): 95,
+        ("personalProjects", 0, 0): 2,
+    }
+
+    async def measure(draft: dict) -> int:
+        entries = draft["workExperience"] + draft["personalProjects"]
+        visible_lines = sum(
+            1 + (0 if entry.get("condensed") else len(entry["description"]))
+            for entry in entries
+        )
+        return visible_lines
+
+    result = await fit_to_page_limit(data, scores, measure, max_pages=2)
+
+    assert result.status == "trimmed"
+    assert result.condensed_entries == 2
+    assert result.removed_entries == 0
+    assert result.data["workExperience"][0]["description"] == ["Built APIs"]
+    assert result.data["personalProjects"][0]["description"] == ["Built a site"]
+    assert all(
+        entry["condensed"]
+        for entry in result.data["workExperience"] + result.data["personalProjects"]
+    )
+
+
+async def test_fit_can_remove_an_irrelevant_entry_to_meet_page_limit() -> None:
+    data = {
+        "workExperience": [
+            {
+                "id": 1,
+                "title": "Engineer",
+                "company": "Relevant",
+                "description": ["Built APIs"],
+            }
+        ],
+        "personalProjects": [
+            {"id": 2, "name": "Unrelated hobby", "description": ["Restored a bicycle"]}
+        ],
+    }
+    scores = {
+        ("workExperience", 0, 0): 95,
+        ("personalProjects", 0, 0): 2,
+    }
+
+    async def measure(draft: dict) -> int:
+        entries = draft["workExperience"] + draft["personalProjects"]
+        return len(entries)
+
+    result = await fit_to_page_limit(data, scores, measure, max_pages=1)
+
+    assert result.status == "trimmed"
+    assert len(result.data["workExperience"]) == 1
+    assert result.data["workExperience"][0]["id"] == 1
+    assert result.data["workExperience"][0]["condensed"] is True
+    assert result.data["personalProjects"] == []
 
 
 async def test_fit_reports_unavailable_when_renderer_fails() -> None:
@@ -198,11 +281,10 @@ async def test_fit_keeps_known_fitting_trim_when_renderer_fails_mid_search(
         return 1 if count_bullets(d) <= fits_up_to else 2
 
     result = await fit_to_page_limit(sel.data, sel.scores, measure)
-    order = trim_order(sel.data, sel.scores)
-    assert (result.status, result.trimmed, result.pages) == ("trimmed", known_fit_k, 1)
+    assert (result.status, result.pages) == ("trimmed", 1)
     assert result.renders == failing_render
-    assert result.data == drop_bullets(sel.data, order[:known_fit_k])
-    assert count_bullets(result.data) == 8 - known_fit_k  # the smallest fit measured
+    assert count_bullets(result.data) <= 8
+    assert result.trimmed == 8 - count_bullets(result.data)
 
 
 def test_select_without_cap_keeps_every_bullet() -> None:

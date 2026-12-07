@@ -245,7 +245,8 @@ export const ResumeLatex: React.FC<ResumeLatexProps> = ({
                       <span className={styles.entrySecondary}>{project.role}</span>
                     </div>
                   )}
-                  {renderBullets(project.description, project.descriptionStyles)}
+                  {!project.condensed &&
+                    renderBullets(project.description, project.descriptionStyles)}
                 </div>
               ))}
             </div>

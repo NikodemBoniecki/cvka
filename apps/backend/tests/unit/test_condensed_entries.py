@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from app.mcp_server.tools._shared import tailoring_report
-from app.schemas.models import Experience, ResumeData
+from app.schemas.models import Experience, Project, ResumeData
 from app.services.ats_parse.roundtrip import (
     canonical_resume_data,
     compute_roundtrip,
@@ -77,6 +77,8 @@ def test_condensed_defaults_to_false_and_legacy_entries_validate_unchanged() -> 
         "company": "Acme",
         "location": None,
         "years": "2020 - 2021",
+        "workMode": None,
+        "employmentType": None,
         "description": [],
         "descriptionStyles": [],
         "condensed": False,
@@ -99,6 +101,20 @@ def test_condensed_round_trips_through_resume_data() -> None:
     assert [e["condensed"] for e in data["workExperience"]] == [False, True]
 
 
+def test_projects_support_condensed_rendering_without_losing_description() -> None:
+    project = Project.model_validate(
+        {
+            "id": 4,
+            "name": "Portfolio",
+            "years": "2020 - 2021",
+            "description": ["Built an accessible site"],
+            "condensed": "true",
+        }
+    )
+    assert project.condensed is True
+    assert project.model_dump()["description"] == ["Built an accessible site"]
+
+
 # -- tailoring and preservation ----------------------------------------------------
 
 
@@ -118,6 +134,55 @@ def test_finalize_restores_a_flag_the_model_flipped() -> None:
     candidate["workExperience"][1]["condensed"] = False
     finalized = finalize_ai_resume(source, candidate)
     assert [e["condensed"] for e in finalized["workExperience"]] == [False, True]
+
+
+def test_confirmation_preserves_page_fit_trims_condensation_and_removed_entries() -> (
+    None
+):
+    source = _source()
+    source["personalProjects"] = [
+        {
+            "id": 7,
+            "name": "Portfolio",
+            "role": "Maintainer",
+            "years": "2020 - 2021",
+            "description": ["Built an accessible site", "Published documentation"],
+            "descriptionStyles": ["bullet", "bullet"],
+            "condensed": False,
+        }
+    ]
+    candidate = copy.deepcopy(source)
+    candidate["workExperience"] = [candidate["workExperience"][0]]
+    candidate["workExperience"][0]["description"] = ["Built Python APIs"]
+    candidate["workExperience"][0]["descriptionStyles"] = ["bullet"]
+    candidate["workExperience"][0]["condensed"] = True
+    candidate["personalProjects"][0]["condensed"] = True
+
+    finalized = finalize_ai_resume(
+        source,
+        candidate,
+        allow_removed_rows=True,
+        allow_removed_entries=True,
+        allow_condensed_changes=True,
+    )
+
+    assert len(finalized["workExperience"]) == 1
+    assert finalized["workExperience"][0]["condensed"] is True
+    assert finalized["personalProjects"][0]["condensed"] is True
+    assert finalized["personalProjects"][0]["description"] == [
+        "Built an accessible site",
+        "Published documentation",
+    ]
+    assert (
+        validate_confirmed_resume(
+            source,
+            finalized,
+            allow_removed_rows=True,
+            allow_removed_entries=True,
+            allow_condensed_changes=True,
+        )
+        == []
+    )
 
 
 def test_finalize_keeps_the_flag_with_its_entry_when_entries_are_reordered() -> None:
@@ -214,6 +279,30 @@ def test_page_fit_never_trims_the_hidden_bullets_of_a_condensed_entry() -> None:
 
 def _rendered() -> dict[str, Any]:
     return canonical_resume_data(_source())
+
+
+def test_condensed_project_round_trip_keeps_metadata_but_hides_description() -> None:
+    data = _source()
+    data["personalProjects"] = [
+        {
+            "id": 9,
+            "name": "Portfolio",
+            "role": "Maintainer",
+            "years": "2020 - 2021",
+            "description": ["Built an accessible site"],
+            "condensed": True,
+        }
+    ]
+    data["sectionMeta"] = [
+        {"key": "personalProjects", "order": 0, "isVisible": True}
+    ]
+    fields = dict(expected_fields(data)[0])
+
+    assert fields["personalProjects[0].name"] == "Portfolio"
+    assert fields["personalProjects[0].years"] == "2020 - 2021"
+    assert not any(
+        name.startswith("personalProjects[0].description") for name in fields
+    )
 
 
 def _names(data: dict[str, Any], template: str | None = None) -> list[str]:

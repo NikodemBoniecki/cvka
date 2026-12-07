@@ -23,12 +23,12 @@ USER_ANSWERS:
 {user_answers}
 """
 
-HEAVY_REWRITE_PROMPT = """Write a complete, high-impact CV in TARGET_LANGUAGE using the source schema. Return JSON only.
+HEAVY_REWRITE_PROMPT = """Write a complete, high-impact CV in TARGET_LANGUAGE using the schema and field values in FACT_BASE.source_sections. Return JSON only.
 TARGET_LANGUAGE: {target_language}
 Rewrite relevant experience and project bullets into compact Action + verified context/tool + purpose statements.
 Follow ATS_PLAN.entry_budgets for every entry. Never pad unrelated roles or split one factual action into trivial bullets.
 
-FACT_BASE (the complete, verified truth about the candidate):
+FACT_BASE (the complete, verified truth about the candidate; source_sections is the full structural baseline, while the other fields index its supported evidence):
 {fact_base}
 
 ATS_PLAN (target role, vocabulary, and verified semantic bridges):
@@ -49,9 +49,6 @@ RULES:
 
 JOB_OFFER (target vocabulary, not evidence):
 {job_description}
-
-SOURCE_CV (structural baseline only — rewrite its prose):
-{source}
 """
 
 HEAVY_CRITIC_PROMPT = """Audit the ENTIRE DRAFT_CV in the context of the ENTIRE FACT_BASE. Return JSON only with keys "resume" and "violations". Keep the source schema. If violations is empty, resume MUST be identical to DRAFT_CV. Each violation must identify a concrete unsupported claim and its path. Never edit style, paraphrases, sentence length or supported facts.

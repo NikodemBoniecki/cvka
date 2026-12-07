@@ -457,7 +457,7 @@ export const ResumeDeedy: React.FC<ResumeDeedyProps> = ({
                       ].filter(Boolean)
                     )
                 )}
-                {bullets(project.description, project.descriptionStyles)}
+                {!project.condensed && bullets(project.description, project.descriptionStyles)}
               </div>
             );
           })}

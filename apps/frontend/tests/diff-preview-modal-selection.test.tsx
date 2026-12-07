@@ -25,6 +25,8 @@ const selection = (overrides: Partial<BulletSelectionSummary> = {}): BulletSelec
   bullets_before: 9,
   bullets_after: 6,
   trimmed_for_fit: 0,
+  condensed_entries: 0,
+  removed_entries: 0,
   scoring: 'llm',
   page_fit: 'fits',
   final_pages: 1,

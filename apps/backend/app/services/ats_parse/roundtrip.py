@@ -35,6 +35,7 @@ ENTRY_ORDER: dict[str, tuple[str, ...]] = {
 }
 # A condensed entry is one line, "Title, Company, years", in every template.
 CONDENSED_ORDER = ("title", "company", "years")
+CONDENSED_PROJECT_ORDER = ("name", "role", "years", "github", "website")
 _TWO_COLUMN_ENTRY_ORDER = {
     "workExperience": ("title", "company", "location", "years"),
     "education": ("institution", "years", "degree"),
@@ -117,6 +118,11 @@ def _section_fields(
             for f in (
                 _condensed_fields(f"{key}[{i}]", e)
                 if key == "workExperience" and e.get("condensed")
+                else [
+                    (f"{key}[{i}].{field}", _join(e.get(field)))
+                    for field in CONDENSED_PROJECT_ORDER
+                ]
+                if key == "personalProjects" and e.get("condensed")
                 else _entry_fields(f"{key}[{i}]", e, order)
             )
         ]

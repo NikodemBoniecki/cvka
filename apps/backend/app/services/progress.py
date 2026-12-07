@@ -26,8 +26,18 @@ _REGISTRATION_WAIT_SECONDS = 15.0
 _POLL_SECONDS = 0.25
 
 
+def _append_timing_trace(record: dict[str, str | int]) -> None:
+    """Best-effort append of timing metadata to the local Heavy JSONL trace."""
+    try:
+        from app.llm import append_heavy_trace
+
+        append_heavy_trace(str(record["progress_id"]), record)
+    except Exception:
+        logger.warning("Could not append Heavy timing event", exc_info=True)
+
+
 class _TimedProgress(dict[str, str]):
-    """Progress dict that records elapsed stage durations for heavy rewrites."""
+    """Progress dict that records elapsed stage durations for Heavy operations."""
 
     def __init__(self, progress_id: str | None, stage: str) -> None:
         super().__init__(stage=stage)
@@ -36,6 +46,14 @@ class _TimedProgress(dict[str, str]):
         self.stage_started_at = self.started_at
         self.stage_count = 1
         self.finished = False
+        _append_timing_trace(
+            {
+                "event": "stage_start",
+                "progress_id": self.trace_id,
+                "stage": stage,
+                "elapsed_ms": 0,
+            }
+        )
         logger.info(
             f"[heavy-timing] event=stage_start progress_id={self.trace_id} stage={stage}"
         )
@@ -51,6 +69,14 @@ class _TimedProgress(dict[str, str]):
                     f"progress_id={self.trace_id} stage={previous} "
                     f"duration_ms={duration_ms}"
                 )
+                _append_timing_trace(
+                    {
+                        "event": "stage_complete",
+                        "progress_id": self.trace_id,
+                        "stage": previous,
+                        "duration_ms": duration_ms,
+                    }
+                )
             super().__setitem__(key, value)
             self.stage_started_at = now
             self.stage_count += 1
@@ -59,6 +85,14 @@ class _TimedProgress(dict[str, str]):
                 HEAVY_TIMING_CONTEXT.set((self.trace_id, value))
             logger.info(
                 f"[heavy-timing] event=stage_start progress_id={self.trace_id} stage={value}"
+            )
+            _append_timing_trace(
+                {
+                    "event": "stage_start",
+                    "progress_id": self.trace_id,
+                    "stage": value,
+                    "elapsed_ms": round((now - self.started_at) * 1000),
+                }
             )
             return
         super().__setitem__(key, value)
@@ -76,10 +110,27 @@ class _TimedProgress(dict[str, str]):
             f"progress_id={self.trace_id} stage={stage} "
             f"duration_ms={stage_duration_ms}"
         )
+        _append_timing_trace(
+            {
+                "event": "stage_complete",
+                "progress_id": self.trace_id,
+                "stage": stage,
+                "duration_ms": stage_duration_ms,
+            }
+        )
         logger.info(
             "[heavy-timing] event=operation_complete "
             f"progress_id={self.trace_id} status={status} "
             f"duration_ms={total_duration_ms} stages={self.stage_count}"
+        )
+        _append_timing_trace(
+            {
+                "event": "operation_complete",
+                "progress_id": self.trace_id,
+                "status": status,
+                "duration_ms": total_duration_ms,
+                "stages": self.stage_count,
+            }
         )
         super().__setitem__("done", "1")
         self.finished = True
@@ -89,7 +140,7 @@ class _TimedProgress(dict[str, str]):
 def tracked_progress(
     progress_id: str | None, stage: str, *, timed: bool = False
 ) -> Iterator[dict[str, str]]:
-    """Yield progress state, optionally timing only a heavy rewrite operation."""
+    """Yield progress state, optionally timing a Heavy operation."""
     progress: dict[str, str] = (
         _TimedProgress(progress_id, stage) if timed else {"stage": stage}
     )
