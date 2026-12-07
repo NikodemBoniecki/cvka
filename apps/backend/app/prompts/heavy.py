@@ -35,7 +35,7 @@ ATS_PLAN (target role, vocabulary, and verified semantic bridges):
 {ats_plan}
 
 RULES:
-1. STRUCTURE & IDENTITY: Keep existing sections, entries, companies, project names, dates, education, and real seniority. Never invent a missing section, company, credential, metric, or tool absent from FACT_BASE.
+1. STRUCTURE & IDENTITY: Keep existing sections, entries, companies, project names, dates, education, and real seniority. Translate work titles faithfully into TARGET_LANGUAGE while preserving their actual level and function; never replace one with the target job title. Never invent a missing section, company, credential, metric, or tool absent from FACT_BASE.
 2. HEADLINE: Include clean_role_title (at most two short segments separated by "|"). Never present the target role as a past job.
 3. SUMMARY: Write a sharp, tailored 3-4 line professional summary integrating confirmed credentials and supported ATS_PLAN phrases.
 4. EXPERIENCE & PROJECTS — MAXIMUM RELEVANT ELABORATION (CRITICAL):
@@ -56,6 +56,7 @@ HEAVY_CRITIC_PROMPT = """Audit the ENTIRE DRAFT_CV in the context of the ENTIRE 
 2. CROSS-CV EVIDENCE IS VALID: A tool, skill, or method present in FACT_BASE.verified_skills, FACT_BASE.confirmed_answers, or another entry may be used inside a relevant workExperience, personalProjects or customSections bullet when that entry's activity genuinely supports its use. Do not infer use in a specific role from a skills list alone.
 3. ANTI-REGRESSION (CRITICAL): Do not revert rewritten or decomposed bullets to source phrasing when their claims are supported. Stylistic elevation, unpacking verified multi-step tasks, and adopting supported ATS_PLAN terminology are required. If a bullet contains one unverified term, excise only that term and keep the supported part of the improved bullet.
 4. HEADLINE & SKILLS: Ensure clean_role_title is in the headline without falsifying past employment, and keep skills curated (1-4 words, max 20, consistent target_language capitalization).
+5. LOCALIZED TITLES: A faithful translation of an existing work title is allowed. Preserve the actual role, seniority, employer, and dates; never substitute the target job title for a past role.
 
 FACT_BASE:
 {fact_base}

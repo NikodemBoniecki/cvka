@@ -198,6 +198,7 @@ Example format:
   "company": "Acme Corp",
   "role": "Senior Backend Engineer",
   "clean_role_title": "Senior Backend Engineer",
+  "target_language": "en",
   "required_skills": ["Python", "AWS"],
   "preferred_skills": ["Kubernetes"],
   "experience_requirements": ["5+ years"],
@@ -228,6 +229,9 @@ written in the posting; use an empty string for either if it is not stated.
 Also set "clean_role_title" to the core role after semantically removing
 recruiting metadata such as gender, location, shift and contract tags. Keep
 the role's real seniority and specialization. Use an empty string if no role is stated.
+Return "target_language" as the ISO 639-1 code for the primary language used in
+the job description (for example "pl" or "en"). Detect it from the full
+description, not only the job title. This is the language for the tailored CV.
 Keep requirements in the language used by the job description. Do not translate
 Polish phrases into English. Put only genuine candidate competencies in
 required_skills and preferred_skills; do not treat job types, benefits, or
@@ -712,7 +716,7 @@ DIFF_IMPROVE_PROMPT = """Given this resume and job description, output a JSON ob
 
 RULES:
 1. Only modify content; never change names, companies, dates, institutions, or degrees
-2. Never change an employer, job title, date, project identity, deliverable, or scope. Approved contextual inference may name a tool or process used to perform already-described work, as defined below.
+2. Never change an employer, date, project identity, deliverable, or scope. A work title may only be translated faithfully into {output_language}, preserving its actual level and function; never replace it with the target job title. Approved contextual inference may name a tool or process used to perform already-described work, as defined below.
 3. Do not add new work entries, education entries, or project entries
 4. {strategy_instruction}
 5. Each change MUST include the original text (copied exactly) so it can be verified
@@ -729,7 +733,7 @@ RULES:
 
 PATHS you can target:
 - "summary" — the resume summary text
-- "workExperience[i].title" — a professionalized, factually equivalent title (heavy only; preserve level and function; include the original in parentheses when materially changed)
+- "workExperience[i].title" — translate the existing title into {output_language}; preserve its level and function
 - "workExperience[i].description[j]" — a specific bullet (i = entry index, j = bullet index)
 - "workExperience[i].description" — append a new bullet (action: "append"), or reorder that entry's bullets (action: "reorder", value = the entry's original bullets copied exactly in the new order; only when the strategy allows reordering)
 - "personalProjects[i].description[j]" — a specific project bullet
@@ -740,7 +744,7 @@ PATHS you can target:
 - "additional.certificationsTraining" — reorder the certifications list (action: "reorder")
 - "additional.awards" — reorder the awards list (action: "reorder")
 
-Do NOT target: personalInfo, company names, dates/years, education degree/institution/years, customSections. Do not change work titles unless the selected strategy is heavy.
+Do NOT target: personalInfo, company names, dates/years, education degrees/institutions, project names/roles, customSections. Work titles may only be translated faithfully; never change their meaning or replace them with the target job title.
 
 Keywords to emphasize (only if already supported by resume content):
 {job_keywords}

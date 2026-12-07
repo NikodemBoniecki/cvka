@@ -124,7 +124,7 @@
       "parsingFailed": "CV téléversé mais l'analyse par IA a échoué. Vous pouvez toujours le personnaliser manuellement.",
       "failed": "Échec du téléversement.",
       "dropzoneTitle": "Cliquez ou déposez un fichier",
-      "dropzoneSubtitle": "PDF, DOCX (Max 4 Mo)",
+      "dropzoneSubtitle": "PDF, DOCX (Max 50 Mo)",
       "tryDifferentFile": "Essayer un autre fichier",
       "parsingFailedKeepOpen": "L'analyse par IA a échoué. Essayez un autre fichier ou fermez cette boîte de dialogue."
     },

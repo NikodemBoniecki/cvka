@@ -24,6 +24,49 @@ _ENTRY_FIELDS: dict[str, tuple[str, ...]] = {
     "personalProjects": ("name", "role"),
     "customItems": ("title", "subtitle"),
 }
+_TRANSLATABLE_ENTRY_LABELS: dict[str, tuple[str, ...]] = {
+    "workExperience": ("title",),
+}
+_ENGLISH_SECTION_LABELS: dict[str, str] = {
+    "dane osobowe": "Personal Information",
+    "personal info": "Personal Information",
+    "personal information": "Personal Information",
+    "podsumowanie": "Summary",
+    "summary": "Summary",
+    "profil": "Profile",
+    "profile": "Profile",
+    "doświadczenie": "Experience",
+    "doswiadczenie": "Experience",
+    "doświadczenie zawodowe": "Experience",
+    "doswiadczenie zawodowe": "Experience",
+    "experience": "Experience",
+    "work experience": "Experience",
+    "wykształcenie": "Education",
+    "wyksztalcenie": "Education",
+    "education": "Education",
+    "projekty": "Projects",
+    "projekty osobiste": "Projects",
+    "projects": "Projects",
+    "personal projects": "Projects",
+    "umiejętności": "Skills",
+    "umiejetnosci": "Skills",
+    "kompetencje": "Skills",
+    "umiejętności i nagrody": "Skills",
+    "umiejetnosci i nagrody": "Skills",
+    "umiejętności i certyfikaty": "Skills",
+    "umiejetnosci i certyfikaty": "Skills",
+    "skills": "Skills",
+    "skills & awards": "Skills",
+    "dodatkowe informacje": "Additional Information",
+    "additional information": "Additional Information",
+    "certyfikaty": "Certifications",
+    "certifications": "Certifications",
+    "języki": "Languages",
+    "jezyki": "Languages",
+    "languages": "Languages",
+    "nagrody": "Awards",
+    "awards": "Awards",
+}
 _PROTECTED_FIELDS: dict[str, tuple[str, ...]] = {
     "workExperience": ("id", "title", "company", "location", "years", "condensed"),
     "education": ("id", "institution", "degree", "years"),
@@ -168,19 +211,23 @@ def _normalized(value: Any) -> str:
     return " ".join(str(value or "").split()).casefold()
 
 
-def _identity(entry: dict[str, Any], section: str) -> tuple[str, ...]:
+def _identity(
+    entry: dict[str, Any], section: str, *, allow_translated_titles: bool = False
+) -> tuple[str, ...]:
     entry_id = entry.get("id")
     if isinstance(entry_id, int) and entry_id != 0:
         return ("id", str(entry_id))
     return (
         "fields",
-        *(_normalized(entry.get(field)) for field in _ENTRY_FIELDS[section]),
+        *(
+            _normalized(entry.get(field))
+            for field in _ENTRY_FIELDS[section]
+            if not (
+                allow_translated_titles
+                and field in _TRANSLATABLE_ENTRY_LABELS.get(section, ())
+            )
+        ),
     )
-
-
-def _field_identity(entry: dict[str, Any], section: str) -> tuple[str, ...] | None:
-    identity = tuple(_normalized(entry.get(field)) for field in _ENTRY_FIELDS[section])
-    return identity if any(identity) else None
 
 
 def _matching_source_index(
@@ -188,6 +235,8 @@ def _matching_source_index(
     source_entries: list[dict[str, Any]],
     available: set[int],
     section: str,
+    *,
+    allow_translated_titles: bool = False,
 ) -> int | None:
     candidate_id = candidate.get("id")
     if isinstance(candidate_id, int) and candidate_id != 0:
@@ -195,13 +244,25 @@ def _matching_source_index(
             if source_entries[index].get("id") == candidate_id:
                 return index
 
-    candidate_identity = _field_identity(candidate, section)
-    if candidate_identity is None:
+    identity_fields = _ENTRY_FIELDS[section]
+    if allow_translated_titles:
+        identity_fields = tuple(
+            field
+            for field in identity_fields
+            if field not in _TRANSLATABLE_ENTRY_LABELS.get(section, ())
+        )
+    candidate_identity = tuple(
+        _normalized(candidate.get(field)) for field in identity_fields
+    )
+    if not any(candidate_identity):
         return None
     matches = [
         index
         for index in sorted(available)
-        if _field_identity(source_entries[index], section) == candidate_identity
+        if tuple(
+            _normalized(source_entries[index].get(field)) for field in identity_fields
+        )
+        == candidate_identity
     ]
     if not matches:
         return None
@@ -628,6 +689,7 @@ def _merge_entries(
     allow_restructured_rows: bool = False,
     allow_novel_claims: bool = False,
     allow_entry_identity_rewrite: bool = False,
+    allow_translated_titles: bool = False,
 ) -> list[dict[str, Any]]:
     if not isinstance(source_entries, list):
         return []
@@ -645,6 +707,7 @@ def _merge_entries(
             source_dicts,
             available,
             section,
+            allow_translated_titles=allow_translated_titles,
         )
         if source_index is None:
             continue
@@ -652,6 +715,12 @@ def _merge_entries(
         source_entry = source_dicts[source_index]
         merged = copy.deepcopy(candidate_entry)
         protected_fields = _PROTECTED_FIELDS[section]
+        if allow_translated_titles and section in _TRANSLATABLE_ENTRY_LABELS:
+            protected_fields = tuple(
+                field
+                for field in protected_fields
+                if field not in _TRANSLATABLE_ENTRY_LABELS[section]
+            )
         if allow_condensed_changes and section in {
             "workExperience",
             "personalProjects",
@@ -837,6 +906,8 @@ def finalize_ai_resume(
     allow_skill_rewrite: bool = False,
     allow_headline_rewrite: bool = False,
     allow_cross_section_summary_facts: bool = False,
+    allow_translated_titles: bool = False,
+    target_language: str = "pl",
 ) -> dict[str, Any]:
     """Return a non-mutating AI result that preserves the requested source contract.
 
@@ -892,6 +963,7 @@ def finalize_ai_resume(
             allow_restructured_rows=allow_restructured_rows,
             allow_novel_claims=allow_novel_claims,
             allow_entry_identity_rewrite=allow_entry_identity_rewrite,
+            allow_translated_titles=allow_translated_titles,
         )
     result["additional"] = _merge_additional(
         source.get("additional"),
@@ -910,17 +982,32 @@ def finalize_ai_resume(
     )
     if "sectionMeta" in source:
         result["sectionMeta"] = copy.deepcopy(source["sectionMeta"])
+        if target_language.casefold() in {"en", "english"}:
+            for meta in result["sectionMeta"]:
+                if not isinstance(meta, dict):
+                    continue
+                display_name = meta.get("displayName")
+                if isinstance(display_name, str):
+                    english_label = _ENGLISH_SECTION_LABELS.get(
+                        _normalized(display_name)
+                    )
+                    if english_label:
+                        meta["displayName"] = english_label
     return result
 
 
 def _entry_map(
-    entries: Any, section: str
+    entries: Any, section: str, *, allow_translated_titles: bool = False
 ) -> dict[tuple[str, ...], list[dict[str, Any]]]:
     result: dict[tuple[str, ...], list[dict[str, Any]]] = defaultdict(list)
     if isinstance(entries, list):
         for entry in entries:
             if isinstance(entry, dict):
-                result[_identity(entry, section)].append(entry)
+                result[
+                    _identity(
+                        entry, section, allow_translated_titles=allow_translated_titles
+                    )
+                ].append(entry)
     return result
 
 
@@ -943,18 +1030,29 @@ def _entry_bucket_violation(
     allow_removed_rows: bool = False,
     allow_condensed_changes: bool = False,
     allow_restructured_rows: bool = False,
+    allow_translated_titles: bool = False,
 ) -> str | None:
     """Validate one identity bucket using the finalizer's content matching."""
     available = set(range(len(source_entries)))
     for candidate_entry in candidate_entries:
         source_index = _matching_source_index(
-            candidate_entry, source_entries, available, section
+            candidate_entry,
+            source_entries,
+            available,
+            section,
+            allow_translated_titles=allow_translated_titles,
         )
         if source_index is None:
             return "identity"
         available.remove(source_index)
         source_entry = source_entries[source_index]
         protected_fields = _PROTECTED_FIELDS[section]
+        if allow_translated_titles and section in _TRANSLATABLE_ENTRY_LABELS:
+            protected_fields = tuple(
+                field
+                for field in protected_fields
+                if field not in _TRANSLATABLE_ENTRY_LABELS[section]
+            )
         if allow_condensed_changes and section in {
             "workExperience",
             "personalProjects",
@@ -988,6 +1086,7 @@ def validate_confirmed_resume(
     allow_condensed_changes: bool = False,
     allow_restructured_rows: bool = False,
     allow_skill_rewrite: bool = False,
+    allow_translated_titles: bool = False,
 ) -> list[str]:
     """Return stable source-contract violation codes for a confirm payload."""
     violations: list[str] = []
@@ -999,8 +1098,16 @@ def validate_confirmed_resume(
         violations.append("summary")
 
     for section in ("workExperience", "education", "personalProjects"):
-        source_map = _entry_map(source.get(section), section)
-        candidate_map = _entry_map(candidate.get(section), section)
+        source_map = _entry_map(
+            source.get(section),
+            section,
+            allow_translated_titles=allow_translated_titles,
+        )
+        candidate_map = _entry_map(
+            candidate.get(section),
+            section,
+            allow_translated_titles=allow_translated_titles,
+        )
         source_counts = Counter({key: len(value) for key, value in source_map.items()})
         candidate_counts = Counter(
             {key: len(value) for key, value in candidate_map.items()}
@@ -1025,6 +1132,7 @@ def validate_confirmed_resume(
                 allow_removed_rows=allow_removed_rows,
                 allow_condensed_changes=allow_condensed_changes,
                 allow_restructured_rows=allow_restructured_rows,
+                allow_translated_titles=allow_translated_titles,
             )
             if violation is not None:
                 violations.append(f"{section}.{violation}")

@@ -1095,6 +1095,8 @@ async def audit_heavy(
         allow_skill_rewrite=True,
         allow_headline_rewrite=True,
         allow_cross_section_summary_facts=True,
+        allow_translated_titles=True,
+        target_language=str(plan.get("target_language") or "pl"),
         fixed_row_sections=fixed_row_sections,
     )
     checked, code_issues = deterministic_audit(

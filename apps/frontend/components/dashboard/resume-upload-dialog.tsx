@@ -39,7 +39,7 @@ const ACCEPTED_FILE_TYPES = [
   '.docx',
   // Legacy .doc is not accepted: the server cannot convert it.
 ];
-const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
 export function ResumeUploadDialog({
   trigger,

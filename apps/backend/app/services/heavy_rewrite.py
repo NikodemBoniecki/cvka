@@ -174,6 +174,7 @@ def preserve_heavy(
     allow_removed_rows: bool = False,
     allow_removed_entries: bool = False,
     allow_condensed_changes: bool = False,
+    target_language: str = "pl",
 ) -> dict[str, Any]:
     """Preserve non-target sections while allowing Heavy fields to be re-authored."""
     result = finalize_ai_resume(
@@ -189,6 +190,8 @@ def preserve_heavy(
         allow_skill_rewrite=True,
         allow_headline_rewrite=True,
         allow_cross_section_summary_facts=True,
+        allow_translated_titles=True,
+        target_language=target_language,
         fixed_row_sections=fixed_row_sections,
     )
     # Formal qualifications are not inferred by a narrative rewrite.

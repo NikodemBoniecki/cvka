@@ -124,7 +124,7 @@
       "parsingFailed": "CV przesłano, ale AI nie odczytała danych. Nadal możesz dopasować je ręcznie.",
       "failed": "Nie udało się przesłać pliku.",
       "dropzoneTitle": "Kliknij lub przeciągnij plik",
-      "dropzoneSubtitle": "PDF, DOCX (maks. 4 MB)",
+      "dropzoneSubtitle": "PDF, DOCX (maks. 50 MB)",
       "tryDifferentFile": "Spróbuj z innym plikiem",
       "parsingFailedKeepOpen": "AI nie odczytała danych. Spróbuj z innym plikiem lub zamknij to okno."
     },

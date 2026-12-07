@@ -2,6 +2,8 @@
 
 Heavy uses the edited structured master CV as its factual source. The job offer controls relevance and wording; it is never evidence of past work. Confirmed answers to optional questions about missing named tools, standards or credentials are stored with the master profile. Basic familiarity remains a qualified skill and does not prove use in a job.
 
+Tailoring detects the primary language of the job description and uses it for generated CV text. Work titles may be translated faithfully, while company names, dates, and other protected source facts remain unchanged. Standard section labels such as “Doświadczenie” and “Umiejętności” are localized from a fixed label map; custom labels are preserved.
+
 ## Pipeline
 
 1. `extract_job_keywords` returns the existing fields for other consumers and `requirement_categories`: `hard_skills_and_tools`, `responsibilities_and_processes`, `behavioral_traits`, and `logistics_and_conditions`. Each requirement belongs to one category. The ATS term list uses the first three categories; logistics is excluded from its denominator. Existing cached payloads without categories retain their legacy scoring behavior.

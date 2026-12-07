@@ -72,6 +72,12 @@ def _validate_string_list_field(
 def _validate_keyword_result(result: dict[str, Any]) -> dict[str, Any]:
     """Validate keyword fields consumed by tailoring while allowing sparse output."""
     validated = dict(result)
+    target_language = result.get("target_language", "pl")
+    if not isinstance(target_language, str) or not re.fullmatch(
+        r"[A-Za-z]{2}(?:-[A-Za-z]{2,8})?", target_language.strip()
+    ):
+        target_language = "pl"
+    validated["target_language"] = target_language.strip().split("-")[0].lower()
     categories = result.get("requirement_categories")
     if isinstance(categories, dict):
         fields = (

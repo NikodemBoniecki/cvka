@@ -951,6 +951,16 @@ def _set_tailored_headline(
     return resume_data
 
 
+def _offer_content_language(job_keywords: dict[str, Any], fallback: str) -> str:
+    """Use the language detected from the offer for the tailored CV content."""
+    target_language = job_keywords.get("target_language")
+    if isinstance(target_language, str) and re.fullmatch(
+        r"[a-z]{2}", target_language.strip().lower()
+    ):
+        return target_language.strip().lower()
+    return fallback
+
+
 def _finalized_refinement_stats(
     stats: RefinementStats,
     applied_keywords: list[str],
@@ -1050,6 +1060,7 @@ def _validate_confirm_payload(
     allow_restructured_rows: bool = False,
     allow_skill_rewrite: bool = False,
     allow_headline_rewrite: bool = False,
+    allow_translated_titles: bool = False,
 ) -> None:
     if not original_data:
         logger.warning(
@@ -1098,6 +1109,7 @@ def _validate_confirm_payload(
         allow_condensed_changes=allow_condensed_changes,
         allow_restructured_rows=allow_restructured_rows,
         allow_skill_rewrite=allow_skill_rewrite,
+        allow_translated_titles=allow_translated_titles,
     )
     if preservation_violations:
         raise ValueError(
@@ -1218,7 +1230,7 @@ PASSWORD_PDF_DETAIL = (
 # Browsers report "" or application/octet-stream when the OS has no MIME
 # mapping for the extension (e.g. .docx on Windows without Office).
 UNKNOWN_CONTENT_TYPES = {None, "", "application/octet-stream"}
-MAX_FILE_SIZE = 4 * 1024 * 1024  # 4MB
+MAX_FILE_SIZE = 50 * 1024 * 1024  # 50MB
 UPLOAD_READ_CHUNK_SIZE = 64 * 1024
 MASTER_LIMIT_DETAIL = (
     "You can keep up to 5 master resumes. Delete one before adding another."
@@ -1771,11 +1783,12 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
     ) as progress:
         _set_pipeline_stage(progress, "extract_job_keywords")
         keywords = await extract_job_keywords(description)
+        language = _offer_content_language(keywords, get_content_language())
         _set_pipeline_stage(progress, "plan_skill_targets")
         questions = missing_heavy_questions(
             grounded_source,
             keywords,
-            get_content_language(),
+            language,
             confirmed_skills=resume.get("confirmed_skills"),
         )
     return {
@@ -1879,9 +1892,14 @@ async def _improve_preview_flow(
     job_keywords = job.get("job_keywords")
     job_keywords_hash = job.get("job_keywords_hash")
     content_hash = _hash_job_content(job["content"])
-    if not job_keywords or job_keywords_hash != content_hash:
+    if (
+        not job_keywords
+        or job_keywords_hash != content_hash
+        or not job_keywords.get("target_language")
+    ):
         job_keywords = await extract_job_keywords(job["content"])
         await _cache_job_keywords(request.job_id, content_hash, job_keywords)
+    language = _offer_content_language(job_keywords, language)
     progress["stage"] = "load_original_resume"
     original_resume_data = _get_original_resume_data(resume)
     if prompt_id == "heavy":
@@ -2015,7 +2033,7 @@ async def _improve_preview_flow(
             allowed_skill_targets=skill_targets,
             fixed_row_sections=fixed_row_sections,
             allow_bullet_reorder=prompt_id == "heavy",
-            allow_work_title_rewrite=prompt_id == "heavy",
+            allow_work_title_rewrite=True,
             require_skill_evidence=prompt_id == "heavy",
         )
 
@@ -2062,7 +2080,7 @@ async def _improve_preview_flow(
             result=improved_data,
             applied_changes=applied_changes,
             job_keywords=job_keywords,
-            allow_work_title_rewrite=prompt_id == "heavy",
+            allow_work_title_rewrite=True,
         )
         response_warnings.extend(diff_warnings)
 
@@ -2174,6 +2192,8 @@ async def _improve_preview_flow(
             allow_skill_rewrite=prompt_id == "heavy",
             allow_headline_rewrite=prompt_id == "heavy",
             allow_cross_section_summary_facts=prompt_id == "heavy",
+            allow_translated_titles=True,
+            target_language=language,
             fixed_row_sections=fixed_row_sections,
         )
         response_warnings.extend(
@@ -2429,7 +2449,7 @@ async def apply_keywords_endpoint(
             # this missing job term belongs in the candidate's skills list.
             attested_keywords.add(term.casefold())
 
-    language = get_content_language()
+    language = _offer_content_language(job_keywords, get_content_language())
     job_skill_terms = {
         term.strip().casefold()
         for field in ("required_skills", "preferred_skills")
@@ -2464,6 +2484,7 @@ async def apply_keywords_endpoint(
             allow_removed_rows=True,
             allow_removed_entries=True,
             allow_condensed_changes=True,
+            target_language=language,
         )
         if preview["prompt_id"] == "heavy"
         else finalize_ai_resume(
@@ -2473,6 +2494,8 @@ async def apply_keywords_endpoint(
             allow_removed_rows=True,
             allow_removed_entries=True,
             allow_condensed_changes=True,
+            allow_translated_titles=True,
+            target_language=language,
         )
     ).model_dump()
     final = _set_tailored_headline(final, preview["prompt_id"] or "", job_keywords)
@@ -2564,7 +2587,8 @@ async def improve_resume_confirm_endpoint(
         # database transaction checks again when the CV is committed.
         await db.ensure_resume_creation_available()
 
-        language = get_content_language()
+        job_keywords = job.get("job_keywords") or {}
+        language = _offer_content_language(job_keywords, get_content_language())
         forced_keywords = _clean_keywords(request.forced_keywords)
 
         try:
@@ -2582,6 +2606,7 @@ async def improve_resume_confirm_endpoint(
                     allow_removed_rows=True,
                     allow_removed_entries=True,
                     allow_condensed_changes=True,
+                    target_language=language,
                 )
                 if heavy
                 else finalize_ai_resume(
@@ -2591,6 +2616,8 @@ async def improve_resume_confirm_endpoint(
                     allow_removed_rows=True,
                     allow_removed_entries=True,
                     allow_condensed_changes=True,
+                    allow_translated_titles=True,
+                    target_language=language,
                 )
             ).model_dump()
             if canonical != improved_data:
@@ -2607,6 +2634,7 @@ async def improve_resume_confirm_endpoint(
                 allow_restructured_rows=heavy,
                 allow_skill_rewrite=heavy,
                 allow_headline_rewrite=heavy,
+                allow_translated_titles=True,
             )
         except ValueError as e:
             logger.warning("Resume confirm rejected: %s", e)
@@ -2810,6 +2838,7 @@ async def _execute_tailoring_pipeline_inner(
     _set_pipeline_stage(progress, "extract_job_keywords")
     logger.info("Tailoring job=%s stage=extract_job_keywords started", job_id)
     job_keywords = await extract_job_keywords(job["content"])
+    language = _offer_content_language(job_keywords, language)
     logger.info("Tailoring job=%s stage=extract_job_keywords completed", job_id)
     # The refreshed job carries the extracted company/role for the tracker card.
     job = (
@@ -2918,7 +2947,7 @@ async def _execute_tailoring_pipeline_inner(
             ),
             allowed_skill_targets=skill_targets,
             allow_bullet_reorder=effective_prompt_id == "heavy",
-            allow_work_title_rewrite=effective_prompt_id == "heavy",
+            allow_work_title_rewrite=True,
             require_skill_evidence=effective_prompt_id == "heavy",
         )
         logger.info(
@@ -2974,7 +3003,7 @@ async def _execute_tailoring_pipeline_inner(
             result=improved_data,
             applied_changes=applied_changes,
             job_keywords=job_keywords,
-            allow_work_title_rewrite=effective_prompt_id == "heavy",
+            allow_work_title_rewrite=True,
         )
         response_warnings.extend(diff_warnings)
 
@@ -3081,6 +3110,8 @@ async def _execute_tailoring_pipeline_inner(
             allow_skill_rewrite=effective_prompt_id == "heavy",
             allow_headline_rewrite=effective_prompt_id == "heavy",
             allow_cross_section_summary_facts=effective_prompt_id == "heavy",
+            allow_translated_titles=True,
+            target_language=language,
         )
         response_warnings.extend(
             grounding_review_warnings(original_resume_data, improved_data)
