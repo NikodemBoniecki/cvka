@@ -12,6 +12,7 @@ import {
   settingsToCssVars,
 } from '@/lib/types/template-settings';
 import baseStyles from '@/components/resume/styles/_base.module.css';
+import { protectResumeText } from '@/lib/utils/resume-typography';
 // The Serif, Sans and Mono faces (lib/types/template-settings.ts), one file per weight
 // the templates use. The preview renders in the reader's browser and the PDF in the
 // server's Chromium, which have different local fonts, so both load these files to
@@ -238,6 +239,7 @@ const Resume: React.FC<ResumeProps> = ({
 
   // Convert settings to CSS variables
   const cssVars = settingsToCssVars(mergedSettings, locale);
+  const displayData = protectResumeText(resumeData) as ResumeData;
   const gdprText =
     mergedSettings.gdprConsent === 'current'
       ? 'Wyrażam zgodę na przetwarzanie moich danych osobowych dla potrzeb niezbędnych do realizacji procesu rekrutacji zgodnie z Rozporządzeniem Parlamentu Europejskiego i Rady (UE) 2016/679 z dnia 27 kwietnia 2016 r. w sprawie ochrony osób fizycznych w związku z przetwarzaniem danych osobowych i w sprawie swobodnego przepływu takich danych oraz uchylenia dyrektywy 95/46/WE (RODO).'
@@ -277,7 +279,7 @@ const Resume: React.FC<ResumeProps> = ({
         >
           <Image
             src={visiblePhoto.dataUrl}
-            alt={resumeData.personalInfo?.name || 'Zdjęcie'}
+            alt={displayData.personalInfo?.name || 'Zdjęcie'}
             width={photoWidth}
             height={photoHeight}
             unoptimized
@@ -294,7 +296,7 @@ const Resume: React.FC<ResumeProps> = ({
         template={mergedSettings.template}
         theme={mergedSettings.theme}
         photo={visiblePhoto}
-        data={resumeData}
+        data={displayData}
         showContactIcons={mergedSettings.showContactIcons}
         additionalSectionLabels={additionalSectionLabels}
         sectionHeadings={sectionHeadings}
@@ -302,7 +304,10 @@ const Resume: React.FC<ResumeProps> = ({
         earlierExperienceLabel={sectionHeadings?.earlierExperience}
       />
       {gdprText && (
-        <footer className="mt-5 min-h-[12mm] break-inside-avoid border-t border-[#666] pt-2 text-[9.5px] leading-[1.25] text-[#666]">
+        <footer
+          data-no-break
+          className="mt-5 min-h-[12mm] break-inside-avoid border-t border-[#666] pt-2 text-[9.5px] leading-[1.25] text-[#666]"
+        >
           {gdprText}
         </footer>
       )}

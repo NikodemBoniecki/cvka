@@ -619,7 +619,7 @@ DIFF_STRATEGY_INSTRUCTIONS = {
     "nudge": "Make minimal edits. Only rephrase where there is a clear match. Do not add new bullet points.",
     "keywords": "Weave in relevant keywords where evidence already exists. You may rephrase bullets but do not add new ones.",
     "full": "Make targeted adjustments. You may rephrase bullets, add verified JD skills, and add new bullets that elaborate on existing work, but do not invent new responsibilities.",
-    "heavy": "Heavy rewrite grounded in the original resume. Rewrite for clarity and job relevance while preserving the original role, project domain, principal tasks, tools and experience level. Do not infer named tools, procedures, outcomes or responsibilities from the job offer. Missing requirements may remain missing. Keep skill labels short and the headline natural; never copy the posting title verbatim.",
+    "heavy": "Heavy rewrite grounded in the original resume. Rewrite for clarity and job relevance while preserving the original role, project domain, principal tasks, tools and experience level. Do not infer named tools, procedures, outcomes or responsibilities from the job offer. Missing requirements may remain missing. Keep technical skills (tools, systems, technologies and specialist methods) in technicalSkills and people-focused capabilities such as communication, customer service, training, onboarding, teamwork and coordination in softSkills; never mix the categories. Keep skill labels short and the headline natural; never copy the posting title verbatim.",
 }
 
 # Appended to the strategy rule when the harness already chose the bullets (bullet selection).

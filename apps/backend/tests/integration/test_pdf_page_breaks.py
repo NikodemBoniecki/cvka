@@ -254,8 +254,9 @@ async def _summary_heights_that_push_experience(
     return pushed
 
 
-# Summary heights that put an entry's end at the bottom of page 1, per entry list.
-SWEEP_ENTRY = {"resume-items": range(140, 166), "entries": range(120, 146)}
+# Summary heights that sweep an entry's end across the bottom of page 1, per
+# entry list. These values include the page-end crossing at the sixth entry.
+SWEEP_ENTRY = {"resume-items": range(130, 156), "entries": range(112, 138)}
 
 TWO_COLUMN_TEMPLATES = [
     "swiss-two-column.module.css",
@@ -287,7 +288,7 @@ async def test_an_entry_margin_at_the_page_end_does_not_push_the_section_two_col
     split: bool,
 ) -> None:
     pushed = await _summary_heights_that_push_experience(
-        range(124, 150),
+        range(116, 142),
         crossing="#experience [data-resume-item]",
         entries=8,
         split=split,

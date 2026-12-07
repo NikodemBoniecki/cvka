@@ -15,8 +15,11 @@ import { AgentPromptDialog } from '@/components/agent/agent-prompt-dialog';
 import { FadePresence } from '@/components/common/presence';
 import {
   addJobToQueue,
+  fetchTailoringOperation,
   importJobOfferUrl,
   prepareQueueHeavy,
+  startTailoringOperation,
+  type QueueItem,
   type HeavyPreparation,
   fetchResumeList,
   type ResumeListItem,
@@ -72,6 +75,16 @@ export default function TailorPage() {
   const [progressStageComplete, setProgressStageComplete] = useState(false);
   const [withHeavyPreparation, setWithHeavyPreparation] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isQueueing, setIsQueueing] = useState(false);
+  const [tailoringOperation, setTailoringOperation] = useState<QueueItem | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const {
+    status: systemStatus,
+    isLoading: statusLoading,
+    incrementJobs,
+    incrementImprovements,
+    incrementResumes,
+  } = useStatusCache();
   // Page limit / bullet cap for tailoring; loaded from storage after mount.
   const [tailorLength, setTailorLength] = useState<TailorLengthSettings>(DEFAULT_TAILOR_LENGTH);
 
@@ -79,13 +92,80 @@ export default function TailorPage() {
     setTailorLength(readTailorLength());
   }, []);
 
+  useEffect(() => {
+    const operationId = localStorage.getItem('active_tailor_operation_id');
+    if (!operationId) return;
+    const savedDescription = localStorage.getItem('active_tailor_job_description');
+    if (savedDescription) setJobDescription(savedDescription);
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const operation = await fetchTailoringOperation(operationId);
+        if (cancelled) return;
+        setTailoringOperation(operation);
+        setMasterResumeId(operation.resume_id);
+        localStorage.setItem('master_resume_id', operation.resume_id);
+        setSelectedPromptId(operation.prompt_id || 'keywords');
+        hasUserSelectedPrompt.current = true;
+        setWithHeavyPreparation(operation.prompt_id === 'heavy');
+        setIsGenerating(operation.status === 'pending' || operation.status === 'processing');
+        const startedAt = Date.parse(operation.created_at);
+        if (Number.isFinite(startedAt)) {
+          setElapsed(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+        }
+        window.clearInterval(interval);
+      } catch {
+        // The start request may still be committing after a quick page refresh.
+      }
+    };
+    const interval = window.setInterval(() => void refresh(), 2000);
+    void refresh();
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!tailoringOperation || !['pending', 'processing'].includes(tailoringOperation.status))
+      return;
+    let cancelled = false;
+    const refresh = async () => {
+      try {
+        const operation = await fetchTailoringOperation(tailoringOperation.item_id);
+        if (cancelled) return;
+        setTailoringOperation(operation);
+        setIsGenerating(operation.status === 'pending' || operation.status === 'processing');
+        const startedAt = Date.parse(operation.created_at);
+        if (Number.isFinite(startedAt)) {
+          setElapsed(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+        }
+        if (operation.status === 'completed') {
+          incrementImprovements();
+          incrementResumes();
+        }
+      } catch (err) {
+        console.error('Failed to refresh tailoring operation', err);
+      }
+    };
+    const interval = window.setInterval(() => void refresh(), 2000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [incrementImprovements, incrementResumes, tailoringOperation]);
+
+  useEffect(() => {
+    if (!tailoringOperation?.job_id || tailoringOperation.status !== 'processing') return;
+    return subscribeToProgress(tailoringOperation.job_id, setProgressStage);
+  }, [tailoringOperation?.job_id, tailoringOperation?.status]);
+
   const updateTailorLength = (patch: Partial<TailorLengthSettings>) => {
     const next = { ...tailorLength, ...patch };
     setTailorLength(next);
     writeTailorLength(next);
   };
   // Elapsed timer for long operations
-  const [elapsed, setElapsed] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const startTimer = useCallback(() => {
@@ -112,7 +192,8 @@ export default function TailorPage() {
   }, []);
 
   const router = useRouter();
-  const { status: systemStatus, isLoading: statusLoading, incrementJobs } = useStatusCache();
+  const operationRunning =
+    tailoringOperation?.status === 'pending' || tailoringOperation?.status === 'processing';
 
   // Check if LLM is configured
   const isLlmConfigured = !statusLoading && systemStatus?.llm_configured;
@@ -218,24 +299,111 @@ export default function TailorPage() {
             context: heavyAnswers[question.id].context.trim(),
           }))
       : undefined;
-    await addJobToQueue(
+    const operationId = crypto.randomUUID();
+    localStorage.setItem('active_tailor_operation_id', operationId);
+    localStorage.setItem('active_tailor_job_description', description);
+    localStorage.setItem('active_tailor_prompt_id', selectedPromptId);
+    localStorage.setItem('master_resume_id', resumeId);
+    const operation = await startTailoringOperation(
+      operationId,
       resumeId,
       description,
-      0,
-      undefined,
-      undefined,
-      undefined,
       selectedPromptId,
-      offerImported ? jobOfferUrl.trim() : undefined,
-      answers,
-      preparation?.fingerprint,
-      tailorLength.maxPages
+      answers ?? [],
+      preparation?.fingerprint ?? '',
+      tailorLength.maxPages,
+      offerImported ? jobOfferUrl.trim() : undefined
     );
+    setTailoringOperation(operation);
+    setIsGenerating(operation.status === 'pending' || operation.status === 'processing');
     incrementJobs();
     setHeavyPreparation(null);
     setHeavyAnswers({});
     localStorage.setItem('master_resume_id', resumeId);
-    router.push('/queue');
+  };
+
+  const handleAddQuestionsToQueue = async () => {
+    if (!heavyPreparation || isQueueing || !masterResumeId) return;
+    if (selectedPromptId === 'heavy' && !allHeavyQuestionsAnswered) return;
+    setIsQueueing(true);
+    setError(null);
+    try {
+      const answers = heavyPreparation.questions
+        .filter((question) => {
+          const level = heavyAnswers[question.id]?.level;
+          return selectedPromptId === 'heavy'
+            ? Boolean(level)
+            : ['used', 'basic'].includes(level ?? '');
+        })
+        .map((question) => ({
+          id: question.id,
+          keyword: question.keyword,
+          level: heavyAnswers[question.id].level,
+          context: heavyAnswers[question.id].context.trim(),
+        }));
+      await addJobToQueue(
+        masterResumeId,
+        heavyPreparation.jobDescription,
+        0,
+        undefined,
+        undefined,
+        undefined,
+        selectedPromptId,
+        offerImported ? jobOfferUrl.trim() : undefined,
+        answers,
+        heavyPreparation.fingerprint,
+        tailorLength.maxPages
+      );
+      incrementJobs();
+      router.push('/queue');
+    } catch (err) {
+      console.error('Failed to add tailoring to queue', err);
+      setError(t('queue.errors.addFailed'));
+    } finally {
+      setIsQueueing(false);
+    }
+  };
+
+  const handleQueueCurrentOffer = async () => {
+    if (!masterResumeId || isQueueing || operationRunning) return;
+    if (selectedPromptId === 'heavy' && !heavyPreparation) {
+      await handleGenerate();
+      return;
+    }
+    if (heavyPreparation) {
+      await handleAddQuestionsToQueue();
+      return;
+    }
+    const description = jobDescription.trim();
+    const validationError = getGenerateValidationError(description);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setIsQueueing(true);
+    setError(null);
+    try {
+      await addJobToQueue(
+        masterResumeId,
+        description,
+        0,
+        undefined,
+        undefined,
+        undefined,
+        selectedPromptId,
+        offerImported ? jobOfferUrl.trim() : undefined,
+        undefined,
+        undefined,
+        tailorLength.maxPages
+      );
+      incrementJobs();
+      router.push('/queue');
+    } catch (err) {
+      console.error('Failed to add tailoring to queue', err);
+      setError(t('queue.errors.addFailed'));
+    } finally {
+      setIsQueueing(false);
+    }
   };
 
   const runGenerate = async (resumeId: string, description: string, token: number) => {
@@ -646,6 +814,15 @@ export default function TailorPage() {
                     {t('tailor.heavySkip')}
                   </Button>
                 )}
+                <Button
+                  variant="outline"
+                  onClick={handleAddQuestionsToQueue}
+                  disabled={
+                    isQueueing || (selectedPromptId === 'heavy' && !allHeavyQuestionsAnswered)
+                  }
+                >
+                  {isQueueing ? t('common.processing') : t('queue.form.submit')}
+                </Button>
               </div>
             </section>
           )}
@@ -655,6 +832,7 @@ export default function TailorPage() {
             onClick={agentMode ? () => setShowAgentPrompt(true) : handleGenerate}
             disabled={
               isLoading ||
+              operationRunning ||
               statusLoading ||
               !jobDescription.trim() ||
               !(isLlmConfigured || agentMode) ||
@@ -663,7 +841,7 @@ export default function TailorPage() {
             }
             className="w-full"
           >
-            {isLoading ? (
+            {isLoading || operationRunning ? (
               <>
                 <SpinnerGap className="w-5 h-5 animate-spin" />
                 {t('common.processing')}
@@ -683,7 +861,38 @@ export default function TailorPage() {
             )}
           </Button>
 
-          {(isGenerating || (heavyPreparation && selectedPromptId === 'heavy')) && (
+          {!heavyPreparation && (
+            <Button
+              variant="outline"
+              onClick={handleQueueCurrentOffer}
+              disabled={
+                isQueueing ||
+                operationRunning ||
+                isLoading ||
+                statusLoading ||
+                !jobDescription.trim() ||
+                !masterResumeId
+              }
+              className="w-full"
+            >
+              {isQueueing ? t('common.processing') : t('queue.form.submit')}
+            </Button>
+          )}
+
+          {tailoringOperation?.status === 'completed' && tailoringOperation.tailored_resume_id && (
+            <Alert tone="success">
+              <Link href={`/resumes/${encodeURIComponent(tailoringOperation.tailored_resume_id)}`}>
+                {t('queue.monitor.viewResume')}
+              </Link>
+            </Alert>
+          )}
+          {tailoringOperation?.status === 'failed' && (
+            <Alert tone="error">{t('queue.errors.item.failed')}</Alert>
+          )}
+
+          {(isGenerating ||
+            operationRunning ||
+            (heavyPreparation && selectedPromptId === 'heavy')) && (
             <TailorProgress
               stage={progressStage}
               elapsed={elapsed}

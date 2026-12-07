@@ -1732,6 +1732,7 @@ async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
                 keywords,
                 get_content_language(),
                 confirmed_skills=resume.get("confirmed_skills"),
+                job_description=job["content"],
             )
             await _cache_job_keywords(
                 request.job_id, _hash_job_content(job["content"]), keywords
@@ -1743,6 +1744,7 @@ async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
             keywords,
             get_content_language(),
             confirmed_skills=resume.get("confirmed_skills"),
+            job_description=job["content"],
         )
         await _cache_job_keywords(
             request.job_id, _hash_job_content(job["content"]), keywords
@@ -1790,6 +1792,7 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
             keywords,
             language,
             confirmed_skills=resume.get("confirmed_skills"),
+            job_description=description,
         )
     return {
         "fingerprint": fingerprint,
@@ -1912,6 +1915,7 @@ async def _improve_preview_flow(
             job_keywords,
             language,
             confirmed_skills=resume.get("confirmed_skills"),
+            job_description=job["content"],
         )
         if not expected_questions:
             raise PreviewConflictError(

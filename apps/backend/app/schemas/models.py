@@ -1345,6 +1345,7 @@ class JobQueueAddRequest(BaseModel):
 
     resume_id: str
     job_description: str
+    operation_id: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     role: str | None = None
     company: str | None = None
     job_req_id: str | None = None

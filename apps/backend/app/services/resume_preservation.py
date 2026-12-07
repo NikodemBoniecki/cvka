@@ -799,17 +799,23 @@ def _merge_additional(
     source_dict = source if isinstance(source, dict) else {}
     candidate_dict = candidate if isinstance(candidate, dict) else {}
     result: dict[str, list[str]] = {}
-    for field in ("technicalSkills", "languages", "certificationsTraining", "awards"):
+    for field in (
+        "technicalSkills",
+        "softSkills",
+        "languages",
+        "certificationsTraining",
+        "awards",
+    ):
         source_items = [
             item for item in source_dict.get(field, []) if isinstance(item, str)
         ]
         candidate_items = [
             item for item in candidate_dict.get(field, []) if isinstance(item, str)
         ]
-        if field == "technicalSkills" and allow_skill_rewrite:
+        if field in {"technicalSkills", "softSkills"} and allow_skill_rewrite:
             result[field] = candidate_items
             continue
-        if field != "technicalSkills":
+        if field not in {"technicalSkills", "softSkills"}:
             remaining_source_items = Counter(_normalized(item) for item in source_items)
             preserved_candidate_items: list[str] = []
             for item in candidate_items:
@@ -1207,11 +1213,12 @@ def validate_confirmed_resume(
         )
         for field in (
             "technicalSkills",
+            "softSkills",
             "languages",
             "certificationsTraining",
             "awards",
         ):
-            if field == "technicalSkills" and allow_skill_rewrite:
+            if field in {"technicalSkills", "softSkills"} and allow_skill_rewrite:
                 continue
             source_items = Counter(
                 _normalized(item)
@@ -1225,7 +1232,7 @@ def validate_confirmed_resume(
             )
             missing = source_items - candidate_items
             extras = candidate_items - source_items
-            if missing or (field != "technicalSkills" and extras):
+            if missing or (field not in {"technicalSkills", "softSkills"} and extras):
                 violations.append(f"additional.{field}")
     return list(dict.fromkeys(violations))
 

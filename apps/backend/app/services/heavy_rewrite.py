@@ -18,7 +18,11 @@ from app.llm import (
 from app.prompts.heavy import HEAVY_REWRITE_PROMPT
 from app.prompts.templates import LANGUAGE_NAMES
 from app.services.ats import compute_ats_score
-from app.services.ats_matching import ats_term_matches, ats_term_matches_with_bridges
+from app.services.ats_matching import (
+    ats_term_matches,
+    ats_term_matches_with_bridges,
+    skill_phrase_matches,
+)
 from app.services.heavy_grounding import (
     analyze_heavy_offer,
     audit_heavy,
@@ -206,13 +210,34 @@ def preserve_heavy(
 def include_supported_ats_skills(
     candidate: dict[str, Any], plan: dict[str, Any]
 ) -> dict[str, Any]:
-    """Offer only vetted professional skill terms to the independent critic."""
+    """Offer separately vetted technical and interpersonal skills to the critic."""
     result = copy.deepcopy(candidate)
     additional = result.setdefault("additional", {})
     skills = additional.setdefault("technicalSkills", [])
-    professional_terms = plan.get("professional_skill_terms")
-    if professional_terms is None:
-        professional_terms = [
+    soft_skills = additional.get("softSkills")
+    if not isinstance(soft_skills, list):
+        soft_skills = []
+        additional["softSkills"] = soft_skills
+    soft_terms = plan.get("soft_skill_terms")
+    if not isinstance(soft_terms, list):
+        soft_terms = []
+    prioritized_soft = [
+        phrase
+        for phrase in soft_terms
+        if isinstance(phrase, str) and 1 <= len(phrase.split()) <= 4
+    ]
+
+    def is_soft_skill(skill: str) -> bool:
+        return any(
+            skill_phrase_matches(skill, phrase) or skill_phrase_matches(phrase, skill)
+            for phrase in prioritized_soft
+        )
+
+    technical_terms = plan.get("technical_skill_terms")
+    if technical_terms is None:
+        technical_terms = plan.get("professional_skill_terms")
+    if technical_terms is None:
+        technical_terms = [
             bridge.get("offer_phrase")
             for bridge in plan.get("semantic_bridges", [])
             if isinstance(bridge, dict)
@@ -221,13 +246,19 @@ def include_supported_ats_skills(
         ]
     prioritized = [
         phrase
-        for phrase in professional_terms
-        if isinstance(phrase, str) and 1 <= len(phrase.split()) <= 4
+        for phrase in technical_terms
+        if isinstance(phrase, str)
+        and 1 <= len(phrase.split()) <= 4
+        and not is_soft_skill(phrase)
     ]
     known: set[str] = set()
     ordered: list[str] = []
+    moved_soft_skills: list[str] = []
     for skill in [*prioritized, *skills]:
         if not isinstance(skill, str) or not skill.strip():
+            continue
+        if is_soft_skill(skill.strip()):
+            moved_soft_skills.append(skill.strip())
             continue
         normalized = skill.strip().casefold()
         if normalized in known:
@@ -251,6 +282,18 @@ def include_supported_ats_skills(
         ]
         ordered.insert(position, "Git/GitHub")
     additional["technicalSkills"] = ordered[:20]
+
+    known_soft: set[str] = set()
+    ordered_soft: list[str] = []
+    for skill in [*prioritized_soft, *soft_skills, *moved_soft_skills]:
+        if not isinstance(skill, str) or not skill.strip():
+            continue
+        normalized = skill.strip().casefold()
+        if normalized in known_soft:
+            continue
+        ordered_soft.append(skill.strip())
+        known_soft.add(normalized)
+    additional["softSkills"] = ordered_soft[:20]
     return result
 
 

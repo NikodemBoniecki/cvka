@@ -2,11 +2,10 @@ import React from 'react';
 import baseStyles from './styles/_base.module.css';
 
 /**
- * Items as pill tags in the text flow, joined by a transparent ", ".
+ * Skill names as plain inline text, joined by visible commas.
  *
- * The pills mark the item boundaries on the page; the comma keeps them in the
- * text that copy/paste, screen readers and the PDF text layer (what an ATS
- * parses) see, so the list reads "Python, Java, Go", never "PythonJavaGo".
+ * The separator keeps copy/paste, screen readers and the PDF text layer (what
+ * an ATS parses) reading "Python, Java, Go" instead of "PythonJavaGo".
  */
 export const TagList: React.FC<{ items: string[] }> = ({ items }) => (
   <span className={baseStyles['resume-tag-list']}>

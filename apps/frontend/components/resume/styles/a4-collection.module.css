@@ -336,6 +336,16 @@
   grid-column: 1;
   grid-row: 1;
 }
+.template :global([class*='grid']:has(> [class*='sidebarColumn']:empty)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.template :global([class*='grid']:has(> [class*='sidebarColumn']:empty) > [class*='mainColumn']) {
+  grid-column: 1 / -1;
+}
+.template
+  :global([class*='grid']:has(> [class*='sidebarColumn']:empty) > [class*='sidebarColumn']) {
+  display: none;
+}
 .warsaw-corporate-navy :global([class*='sidebarColumn']) {
   background: var(--design-sidebar);
   color: white;
@@ -346,6 +356,9 @@
 .warsaw-corporate-navy :global([class*='sidebarColumn']) {
   grid-column: 1;
   grid-row: 1;
+}
+.template[data-main-column='right'] :global([class*='grid']) {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
 }
 .warsaw-corporate-navy :global([class*='sidebarColumn'] [data-resume-section-title]),
 .warsaw-corporate-navy :global([class*='sidebarColumn'] h4) {

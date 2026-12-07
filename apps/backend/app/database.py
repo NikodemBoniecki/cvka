@@ -306,6 +306,7 @@ class Database:
             "company": row.company,
             "job_req_id": row.job_req_id,
             "source_url": row.source_url,
+            "visible_in_queue": row.visible_in_queue,
             "status": row.status,
             "job_id": row.job_id,
             "tailored_resume_id": row.tailored_resume_id,
@@ -1617,6 +1618,7 @@ class Database:
         heavy_strength: str = "safe",
         heavy_answers: list[dict[str, str]] | None = None,
         max_pages: int | None = 3,
+        visible_in_queue: bool = True,
     ) -> dict[str, Any]:
         """Persist one pending tailoring request."""
         now = _now()
@@ -1628,6 +1630,7 @@ class Database:
             company=company,
             job_req_id=job_req_id,
             source_url=source_url,
+            visible_in_queue=visible_in_queue,
             status="pending",
             rate_limit_seconds=rate_limit_seconds,
             max_pages=max_pages,
@@ -1652,7 +1655,7 @@ class Database:
         self, resume_id: str | None = None, limit: int = 100
     ) -> list[dict[str, Any]]:
         """List queue items, newest first, optionally for one master resume."""
-        stmt = select(QueueItem)
+        stmt = select(QueueItem).where(QueueItem.visible_in_queue.is_(True))
         if resume_id:
             stmt = stmt.where(QueueItem.resume_id == resume_id)
         stmt = stmt.order_by(
@@ -1695,7 +1698,11 @@ class Database:
             result = await session.execute(
                 select(QueueItem)
                 .where(QueueItem.status == "pending")
-                .order_by(QueueItem.created_at, QueueItem.item_id)
+                .order_by(
+                    QueueItem.visible_in_queue.asc(),
+                    QueueItem.created_at,
+                    QueueItem.item_id,
+                )
                 .limit(1)
             )
             row = result.scalars().first()
@@ -1724,7 +1731,9 @@ class Database:
 
         The item the worker is tailoring is never cleared; it finishes first.
         """
-        stmt = delete(QueueItem).where(QueueItem.status != "processing")
+        stmt = delete(QueueItem).where(
+            QueueItem.status != "processing", QueueItem.visible_in_queue.is_(True)
+        )
         if status:
             stmt = stmt.where(QueueItem.status == status)
         if resume_id:

@@ -49,6 +49,15 @@ const data: ResumeData = {
   },
 };
 
+const rightMainColumnTemplates = new Set([
+  'warsaw-corporate-navy',
+  'startup-product',
+  'architect-mono',
+  'junior-student-fresh',
+  'horeca-retail-friendly',
+  'compact-1-page-express',
+]);
+
 describe.each(TEMPLATE_OPTIONS.map((option) => option.id))(
   'page-break hooks in the %s template',
   (template) => {
@@ -75,5 +84,36 @@ describe.each(TEMPLATE_OPTIONS.map((option) => option.id))(
       expect(entry('Code Club')).toHaveAttribute('data-resume-item', '');
       expect(container.querySelectorAll('[data-resume-item="split"]')).toHaveLength(1);
     });
+
+    it('keeps the GDPR footer together across preview pages', () => {
+      const { container } = render(<Resume resumeData={data} template={template} />);
+      expect(container.querySelector('footer')?.hasAttribute('data-no-break')).toBe(true);
+    });
+
+    it('declares the main-column side used by its grid proportions', () => {
+      const { container } = render(<Resume resumeData={data} template={template} />);
+      const layout = container.querySelector('[data-template-style]');
+      expect(layout).toHaveAttribute(
+        'data-main-column',
+        rightMainColumnTemplates.has(template) ? 'right' : 'left'
+      );
+    });
   }
 );
+
+describe('resume text line breaking', () => {
+  it('keeps one-letter words together with the following word in the rendered CV', () => {
+    const { container } = render(
+      <Resume
+        resumeData={{
+          personalInfo: { name: 'Jan Nowak' },
+          summary: 'Studiuję w zespole i tworzę aplikacje.',
+        }}
+        template="harvard-classic"
+      />
+    );
+    expect(container.querySelector('p')?.textContent).toBe(
+      'Studiuję w\u00a0zespole i\u00a0tworzę aplikacje.'
+    );
+  });
+});

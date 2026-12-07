@@ -32,6 +32,15 @@ const TWO_COLUMN_DESIGNS: ReadonlySet<TemplateType> = new Set([
   'compact-1-page-express',
 ]);
 
+const MAIN_COLUMN_RIGHT_DESIGNS: ReadonlySet<TemplateType> = new Set([
+  'warsaw-corporate-navy',
+  'startup-product',
+  'architect-mono',
+  'junior-student-fresh',
+  'horeca-retail-friendly',
+  'compact-1-page-express',
+]);
+
 interface ResumeA4CollectionProps {
   template: TemplateType;
   theme?: TemplateTheme;
@@ -82,6 +91,7 @@ export const ResumeA4Collection: React.FC<ResumeA4CollectionProps> = ({
       style={style}
       data-template-style={template}
       data-template-theme={theme}
+      data-main-column={MAIN_COLUMN_RIGHT_DESIGNS.has(template) ? 'right' : 'left'}
     >
       {TWO_COLUMN_DESIGNS.has(template) ? (
         <ResumeTwoColumn

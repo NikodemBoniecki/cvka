@@ -850,6 +850,43 @@ export async function addJobToQueue(
   return res.json();
 }
 
+/** Starts a durable Tailor-page operation without listing it in the queue. */
+export async function startTailoringOperation(
+  operationId: string,
+  resumeId: string,
+  jobDescription: string,
+  promptId: string,
+  heavyAnswers: NonNullable<Parameters<typeof addJobToQueue>[8]>,
+  heavySourceFingerprint: string,
+  maxPages: number | null,
+  sourceUrl?: string
+): Promise<QueueItem> {
+  const res = await apiPost('/jobs/tailor', {
+    operation_id: operationId,
+    resume_id: resumeId,
+    job_description: jobDescription,
+    ...(sourceUrl ? { source_url: sourceUrl } : {}),
+    rate_limit_seconds: 0,
+    max_pages: maxPages,
+    prompt_id: promptId,
+    heavy_answers: heavyAnswers,
+    heavy_source_fingerprint: heavySourceFingerprint,
+  });
+  if (!res.ok) {
+    const errorText = await res.text();
+    if (isOpenRouterResumeLimit(errorText)) throw new ResumeCreationQuotaError();
+    throw new Error(`Failed to start tailoring (${res.status}): ${errorText}`);
+  }
+  return res.json();
+}
+
+/** Reads the durable status of a Tailor-page operation after reload. */
+export async function fetchTailoringOperation(itemId: string): Promise<QueueItem> {
+  const res = await apiFetch(`/jobs/tailor/${encodeURIComponent(itemId)}`);
+  if (!res.ok) throw new Error(`Failed to load tailoring operation (${res.status})`);
+  return res.json();
+}
+
 /** Fetch all queue items for a resume */
 export async function fetchJobQueue(resumeId?: string): Promise<QueueItem[]> {
   const path = resumeId ? `/jobs/queue?resume_id=${encodeURIComponent(resumeId)}` : '/jobs/queue';

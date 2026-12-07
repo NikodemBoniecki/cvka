@@ -25,6 +25,17 @@ _NON_CONCRETE_REQUIREMENT = re.compile(
     r"creative|adaptability|elastycznoś\w*|samodzielnoś\w*|independence)\b",
     re.I,
 )
+_OFFER_SECTION = re.compile(
+    r"^\s*(?:zakres\s+obowiązków|obowiązki|odpowiedzialności|wymagania|"
+    r"doświadczenie|kwalifikacje|responsibilities|key\s+responsibilities|"
+    r"duties|tasks|requirements|experience|qualifications)\s*[:\-–]?\s*(.*)$",
+    re.IGNORECASE,
+)
+_NON_SKILL_OFFER_TEXT = re.compile(
+    r"\b(?:benefit\w*|multisport|ubezpieczeni\w*|prywatn\w+\s+opiek\w+|"
+    r"pełn\w+\s+etat|full[- ]time|salary|wynagrodzeni\w*|premi\w*)\b",
+    re.IGNORECASE,
+)
 
 
 def source_with_confirmed_skills(
@@ -65,6 +76,7 @@ def missing_heavy_questions(
     keywords: dict[str, Any],
     language: str = "en",
     confirmed_skills: list[dict[str, Any]] | None = None,
+    job_description: str = "",
 ) -> list[dict[str, str]]:
     """Ask 3–10 questions about offer skills, prioritizing those missing from the CV."""
     categories = keywords.get("requirement_categories")
@@ -77,6 +89,7 @@ def missing_heavy_questions(
         *(keywords.get("required_skills") or []),
         *(keywords.get("preferred_skills") or []),
         *(hard if isinstance(hard, list) else []),
+        *(keywords.get("key_responsibilities") or []),
     ]
     requirements.extend(keywords.get("keywords") or [])
     logistics = (
@@ -101,7 +114,7 @@ def missing_heavy_questions(
         if not isinstance(requirement, str) or not requirement.strip():
             continue
         term = requirement.strip()
-        if len(term.split()) > 4:
+        if len(term.split()) > 12:
             continue
         key = term.casefold()
         if key in seen or key in logistics:
@@ -120,6 +133,8 @@ def missing_heavy_questions(
     selected = missing[:10]
     if len(selected) < 3:
         selected.extend(already_present[: 3 - len(selected)])
+    if not selected and job_description.strip():
+        selected = [_fallback_offer_requirement(job_description, language)]
     questions: list[dict[str, str]] = []
     for term in selected[:10]:
         supported = term in already_present
@@ -143,6 +158,76 @@ def missing_heavy_questions(
             }
         )
     return questions
+
+
+def _fallback_offer_requirement(job_description: str, language: str) -> str:
+    """Choose one concrete offer phrase when keyword extraction found no skills."""
+    lines = [
+        line.strip(" \t-*•") for line in job_description.splitlines() if line.strip()
+    ]
+    preferred_labels = (
+        "zakres obowiązków",
+        "obowiązki",
+        "odpowiedzialności",
+        "responsibilities",
+        "key responsibilities",
+        "duties",
+        "tasks",
+        "wymagania",
+        "requirements",
+        "doświadczenie",
+        "experience",
+        "kwalifikacje",
+        "qualifications",
+    )
+    sections: dict[str, list[str]] = {label: [] for label in preferred_labels}
+    current: str | None = None
+    for line in lines:
+        match = _OFFER_SECTION.match(line)
+        if match:
+            heading = line.split(":", 1)[0].split("-", 1)[0].strip().casefold()
+            current = next(
+                (label for label in preferred_labels if label == heading), None
+            )
+            inline = match.group(1).strip()
+            if current and inline:
+                sections[current].append(inline)
+            continue
+        if current:
+            sections[current].append(line)
+
+    priority = (
+        "zakres obowiązków",
+        "obowiązki",
+        "odpowiedzialności",
+        "responsibilities",
+        "key responsibilities",
+        "duties",
+        "tasks",
+        "wymagania",
+        "requirements",
+        "doświadczenie",
+        "experience",
+        "kwalifikacje",
+        "qualifications",
+    )
+    candidates = [
+        phrase.strip(" \t-*•.")
+        for label in priority
+        for line in sections[label]
+        for phrase in re.split(r"[,;|\n]+", line)
+    ]
+    candidates.extend(
+        phrase.strip(" \t-*•.") for phrase in re.split(r"[,;|\n]+", job_description)
+    )
+    for candidate in candidates:
+        if candidate and not _NON_SKILL_OFFER_TEXT.search(candidate):
+            return candidate[:160]
+    return (
+        "wymagania z oferty"
+        if language.startswith("pl")
+        else "job requirements in the offer"
+    )
 
 
 def _is_clarifiable_requirement(row: dict[str, Any], keyword: str) -> bool:
@@ -490,15 +575,30 @@ async def analyze_heavy_offer(
     verified_stems = _skill_word_stems(
         " ".join(_source_texts(source) + _source_texts(approved_answers))
     )
-    professional_skill_terms = list(
-        dict.fromkeys(
-            term.strip()
-            for term in (raw.get("professional_skill_terms") or [])
-            if isinstance(term, str)
-            and 1 <= len(term.strip().split()) <= 4
-            and term.strip().casefold() not in {phrase.casefold() for phrase in hard}
-            and _skill_word_stems(term) & verified_stems
+    hard_phrases = {phrase.casefold() for phrase in hard}
+
+    def verified_skill_terms(values: Any) -> list[str]:
+        if not isinstance(values, list):
+            return []
+        return list(
+            dict.fromkeys(
+                term.strip()
+                for term in values
+                if isinstance(term, str)
+                and 1 <= len(term.strip().split()) <= 4
+                and term.strip().casefold() not in hard_phrases
+                and _skill_word_stems(term) & verified_stems
+            )
         )
+
+    technical_skill_terms = verified_skill_terms(
+        raw.get("technical_skill_terms")
+        if raw.get("technical_skill_terms") is not None
+        else raw.get("professional_skill_terms")
+    )
+    soft_skill_terms = verified_skill_terms(raw.get("soft_skill_terms"))
+    professional_skill_terms = list(
+        dict.fromkeys([*technical_skill_terms, *soft_skill_terms])
     )
     source_skills = {
         skill.strip().casefold(): skill.strip()
@@ -568,6 +668,8 @@ async def analyze_heavy_offer(
         "semantic_bridges": bridges,
         "entry_budgets": entry_budgets,
         "professional_skill_terms": professional_skill_terms,
+        "technical_skill_terms": technical_skill_terms,
+        "soft_skill_terms": soft_skill_terms,
         "skills_to_drop": skills_to_drop,
         "clarifying_questions": questions,
         "confirmed_answer_ids": [str(answer["id"]) for answer in approved_answers],
@@ -988,6 +1090,29 @@ def deterministic_audit(
     if len(unique_skills) > 20:
         issues.append(f"excess skill tags: {len(unique_skills) - 20}")
     additional["technicalSkills"] = unique_skills[:20]
+    soft_skills: list[str] = []
+    raw_soft_skills = additional.get("softSkills", [])
+    if not isinstance(raw_soft_skills, list):
+        issues.append("invalid soft skills list")
+        raw_soft_skills = []
+    for skill in raw_soft_skills:
+        if not isinstance(skill, str) or not skill.strip() or len(skill.split()) > 4:
+            issues.append(f"invalid soft skill: {skill}")
+            continue
+        skill = skill.strip()
+        if not (
+            keyword_in_text(skill, approved_global)
+            or any(skill_phrase_matches(skill, term) for term in professional_concepts)
+            or skill.casefold() in approved_skill_labels
+            and _skill_word_stems(skill) <= source_stems
+        ):
+            issues.append(f"unsupported soft skill: {skill}")
+            continue
+        if skill.casefold() not in {item.casefold() for item in soft_skills}:
+            soft_skills.append(skill)
+    if len(soft_skills) > 20:
+        issues.append(f"excess soft skill tags: {len(soft_skills) - 20}")
+    additional["softSkills"] = soft_skills[:20]
     info = result.setdefault("personalInfo", {})
     original_info = source.get("personalInfo")
     original_title = (
@@ -1074,9 +1199,10 @@ async def audit_heavy(
             plan,
             critic_approved_skills={
                 skill
-                for skill in (candidate.get("additional") or {}).get(
-                    "technicalSkills", []
-                )
+                for skill in [
+                    *(candidate.get("additional") or {}).get("technicalSkills", []),
+                    *(candidate.get("additional") or {}).get("softSkills", []),
+                ]
                 if isinstance(skill, str)
             },
         )
@@ -1107,9 +1233,10 @@ async def audit_heavy(
         plan,
         critic_approved_skills={
             skill
-            for skill in (raw["resume"].get("additional") or {}).get(
-                "technicalSkills", []
-            )
+            for skill in [
+                *(raw["resume"].get("additional") or {}).get("technicalSkills", []),
+                *(raw["resume"].get("additional") or {}).get("softSkills", []),
+            ]
             if isinstance(skill, str)
         },
     )

@@ -127,4 +127,11 @@ describe('collectKeepZones', () => {
       { top: 0, bottom: 60 },
     ]);
   });
+
+  it('keeps a no-break footer together when a page ends inside it', () => {
+    const container = layout('<footer data-no-break data-y="950,1100">Consent</footer>');
+    const zones = collectKeepZones(container);
+    expect(zones).toEqual([{ top: 950, bottom: 1100 }]);
+    expect(computePageStarts(1500, 1000, zones)).toEqual([0, 950]);
+  });
 });

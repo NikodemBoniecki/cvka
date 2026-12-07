@@ -142,6 +142,31 @@ async def parse_job_metadata(
 @router.post("/queue", response_model=JobQueueItemResponse)
 async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
     """Queue a single job description for sequential background resume tailoring."""
+    if request.operation_id:
+        raise HTTPException(
+            status_code=422, detail="operation_id is only valid for Tailor"
+        )
+    return await _create_tailoring_item(request, visible_in_queue=True)
+
+
+@router.post("/tailor", response_model=JobQueueItemResponse)
+async def start_tailoring(request: JobQueueAddRequest) -> JobQueueItemResponse:
+    """Start a durable tailoring operation monitored on the Tailor page."""
+    immediate_request = request.model_copy(update={"rate_limit_seconds": 0})
+    return await _create_tailoring_item(immediate_request, visible_in_queue=False)
+
+
+async def _create_tailoring_item(
+    request: JobQueueAddRequest, *, visible_in_queue: bool
+) -> JobQueueItemResponse:
+    if request.operation_id:
+        existing = await db.get_queue_item(request.operation_id)
+        if existing:
+            if not existing.get("visible_in_queue", True):
+                return _format_queue_item(existing)
+            raise HTTPException(
+                status_code=409, detail="Operation ID is already in use"
+            )
     if not request.job_description or not request.job_description.strip():
         raise HTTPException(status_code=400, detail="Job description cannot be empty")
     # Refuse oversized raw input before cleanup, then store a clean JD so it
@@ -231,7 +256,7 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
     except JobImportError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    item_id = str(uuid4())
+    item_id = request.operation_id or str(uuid4())
 
     confirmed_skills = [
         {
@@ -263,9 +288,19 @@ async def add_to_queue(request: JobQueueAddRequest) -> JobQueueItemResponse:
         ),
         heavy_answers=heavy_answers,
         max_pages=request.max_pages,
+        visible_in_queue=visible_in_queue,
     )
 
     queue_manager.notify()
+    return _format_queue_item(item)
+
+
+@router.get("/tailor/{item_id}", response_model=JobQueueItemResponse)
+async def get_tailoring_operation(item_id: str) -> JobQueueItemResponse:
+    """Read the durable status of a Tailor-page operation."""
+    item = await db.get_queue_item(item_id)
+    if item is None or item.get("visible_in_queue", True):
+        raise HTTPException(status_code=404, detail="Tailoring operation not found")
     return _format_queue_item(item)
 
 
