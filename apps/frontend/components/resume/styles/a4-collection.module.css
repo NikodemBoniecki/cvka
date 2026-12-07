@@ -463,6 +463,30 @@
 .template :global([class*='mainColumn']) {
   display: contents;
 }
+.template
+  :global([class*='grid'] > [class*='mainColumn'] > [data-resume-section] [class*='resume-items']) {
+  display: block;
+}
+.template
+  :global(
+    [class*='grid']
+      > [class*='mainColumn']
+      > [data-resume-section]
+      [class*='resume-items']
+      > [data-resume-item]
+  ) {
+  margin-bottom: calc(var(--item-gap) * 2);
+}
+.template
+  :global(
+    [class*='grid']
+      > [class*='mainColumn']
+      > [data-resume-section]
+      [class*='resume-items']
+      > [data-resume-item]:last-child
+  ) {
+  margin-bottom: 0;
+}
 .template[data-main-column='right'] :global([class*='sidebarColumn']) {
   float: left;
   margin: 0 var(--section-gap) var(--section-gap) 0;
