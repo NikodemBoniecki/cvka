@@ -211,6 +211,32 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
     sectionType: Exclude<SectionType, 'personalInfo'>,
     presetId?: string
   ) => {
+    const defaultSectionId = presetId?.startsWith('default:')
+      ? presetId.slice('default:'.length)
+      : undefined;
+
+    if (defaultSectionId) {
+      const defaultSection = DEFAULT_SECTION_META.find(
+        (section) => section.id === defaultSectionId
+      );
+      if (!defaultSection || allSections.some((section) => section.id === defaultSectionId)) return;
+
+      const currentMeta = resumeData.sectionMeta?.length
+        ? resumeData.sectionMeta
+        : DEFAULT_SECTION_META;
+      const nextOrder = Math.max(-1, ...allSections.map((section) => section.order)) + 1;
+      onUpdate({
+        ...resumeData,
+        sectionMeta: [
+          ...currentMeta.filter(
+            (section) => !(section.id === defaultSectionId && section.isDeleted)
+          ),
+          { ...defaultSection, order: nextOrder, isVisible: true, isDeleted: false },
+        ],
+      });
+      return;
+    }
+
     const newSection = presetId
       ? createPresetSection(allSections, presetId, displayName, sectionType)
       : createCustomSection(allSections, displayName, sectionType);

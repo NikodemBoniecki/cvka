@@ -51,13 +51,22 @@ export const DEFAULT_SECTION_META: SectionMeta[] = [
     order: 3,
   },
   {
+    id: 'personalProjects',
+    key: 'personalProjects',
+    displayName: 'Projects',
+    sectionType: 'itemList',
+    isDefault: true,
+    isVisible: true,
+    order: 4,
+  },
+  {
     id: 'additional',
     key: 'additional',
     displayName: 'Skills',
     sectionType: 'stringList',
     isDefault: true,
     isVisible: true,
-    order: 4,
+    order: 5,
   },
 ];
 

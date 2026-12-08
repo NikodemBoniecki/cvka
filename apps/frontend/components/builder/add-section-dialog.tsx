@@ -26,9 +26,41 @@ interface SectionPreset {
   id: string;
   group: PresetGroup;
   type: SelectableSectionType;
+  labelKey?: string;
 }
 
 const SECTION_PRESETS: SectionPreset[] = [
+  {
+    id: 'default:personalInfo',
+    group: 'basic',
+    type: 'text',
+    labelKey: 'resume.sections.personalInfo',
+  },
+  { id: 'default:summary', group: 'basic', type: 'text', labelKey: 'resume.sections.summary' },
+  {
+    id: 'default:workExperience',
+    group: 'basic',
+    type: 'itemList',
+    labelKey: 'resume.sections.experience',
+  },
+  {
+    id: 'default:education',
+    group: 'basic',
+    type: 'itemList',
+    labelKey: 'resume.sections.education',
+  },
+  {
+    id: 'default:personalProjects',
+    group: 'basic',
+    type: 'itemList',
+    labelKey: 'resume.sections.projects',
+  },
+  {
+    id: 'default:additional',
+    group: 'basic',
+    type: 'stringList',
+    labelKey: 'resume.sections.skills',
+  },
   { id: 'languages', group: 'basic', type: 'stringList' },
   { id: 'courses', group: 'additional', type: 'itemList' },
   { id: 'certificates', group: 'additional', type: 'itemList' },
@@ -111,8 +143,9 @@ export const AddSectionDialog: React.FC<AddSectionDialogProps> = ({
                   key={preset.id}
                   preset={preset}
                   existing={
-                    existingSectionKeys.includes(`preset:${preset.id}`) ||
-                    (preset.id === 'projects' && existingSectionKeys.includes('personalProjects'))
+                    existingSectionKeys.includes(sectionKey(preset)) ||
+                    (preset.id.endsWith(':personalProjects') &&
+                      existingSectionKeys.includes('personalProjects'))
                   }
                   onAdd={onAdd}
                 />
@@ -130,7 +163,7 @@ export const AddSectionDialog: React.FC<AddSectionDialogProps> = ({
                   key={preset.id}
                   preset={preset}
                   existing={
-                    existingSectionKeys.includes(`preset:${preset.id}`) ||
+                    existingSectionKeys.includes(sectionKey(preset)) ||
                     (preset.id === 'projects' && existingSectionKeys.includes('personalProjects'))
                   }
                   onAdd={onAdd}
@@ -210,11 +243,15 @@ export const AddSectionDialog: React.FC<AddSectionDialogProps> = ({
         className="h-auto min-h-11 w-full min-w-0 justify-between gap-2 overflow-hidden py-2 text-left"
         disabled={existing}
         onClick={() =>
-          add(t(`builder.customSections.catalog.sections.${preset.id}`), preset.type, preset.id)
+          add(
+            t(preset.labelKey ?? `builder.customSections.catalog.sections.${preset.id}`),
+            preset.type,
+            preset.id
+          )
         }
       >
         <span className="min-w-0 flex-1 whitespace-normal break-words">
-          {t(`builder.customSections.catalog.sections.${preset.id}`)}
+          {t(preset.labelKey ?? `builder.customSections.catalog.sections.${preset.id}`)}
         </span>
         {existing ? (
           <span className="text-xs">{t('builder.customSections.catalog.added')}</span>
@@ -225,6 +262,12 @@ export const AddSectionDialog: React.FC<AddSectionDialogProps> = ({
     );
   }
 };
+
+function sectionKey(preset: SectionPreset): string {
+  return preset.id.startsWith('default:')
+    ? preset.id.slice('default:'.length)
+    : `preset:${preset.id}`;
+}
 
 interface AddSectionButtonProps {
   onAdd: AddSectionDialogProps['onAdd'];
