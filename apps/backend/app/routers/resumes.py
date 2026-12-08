@@ -1505,7 +1505,8 @@ async def upload_resume(
             "photo": {
                 "dataUrl": photo_data_url,
                 "position": "right",
-                "size": "medium",
+                "size": "portrait",
+                "shape": "original",
                 "zoom": 1,
                 "cropX": 0,
                 "cropY": 0,

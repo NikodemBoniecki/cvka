@@ -700,10 +700,19 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
             | (NonNullable<TemplateSettings['photo']> & { position?: string })
             | null
             | undefined;
+          const wasExtractedOnUpload = savedPhoto?.position === 'right';
           const photo = savedPhoto
-            ? (Object.fromEntries(
-                Object.entries(savedPhoto).filter(([key]) => key !== 'position')
-              ) as TemplateSettings['photo'])
+            ? ({
+                ...Object.fromEntries(
+                  Object.entries(savedPhoto).filter(([key]) => key !== 'position')
+                ),
+                ...(wasExtractedOnUpload && !savedPhoto.shape
+                  ? {
+                      shape: 'original',
+                      size: savedPhoto.size === 'medium' ? 'portrait' : savedPhoto.size,
+                    }
+                  : {}),
+              } as TemplateSettings['photo'])
             : null;
           setTemplateSettings({
             ...DEFAULT_TEMPLATE_SETTINGS,

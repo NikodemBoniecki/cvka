@@ -19,7 +19,7 @@ import { formatDate } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 
 // Optimized Imports for Performance (No Barrel Imports)
-import { ArrowsClockwise, FileText, Plus } from '@phosphor-icons/react';
+import { ArrowsClockwise, FileText, Plus, Trash } from '@phosphor-icons/react';
 
 import {
   fetchResume,
@@ -74,6 +74,8 @@ export default function DashboardPage() {
   const [switchingMasterId, setSwitchingMasterId] = useState<string | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('loading');
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [resumeToDelete, setResumeToDelete] = useState<ResumeListItem | null>(null);
+  const [deletingResumeId, setDeletingResumeId] = useState<string | null>(null);
   const [listError, setListError] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
   // One dialog for failed tile actions (set default, duplicate, re-upload default).
@@ -514,6 +516,26 @@ export default function DashboardPage() {
     }
   };
 
+  const confirmDeleteTailoredResume = async () => {
+    if (!resumeToDelete || deletingResumeId) return;
+    const resumeId = resumeToDelete.resume_id;
+    setDeletingResumeId(resumeId);
+    try {
+      await deleteResume(resumeId);
+      decrementResumes();
+      setTailoredResumes((current) => current.filter((resume) => resume.resume_id !== resumeId));
+      delete jobSnippetCacheRef.current[resumeId];
+      setResumeToDelete(null);
+      void loadTailoredResumes(true);
+    } catch (err) {
+      console.error('Failed to delete tailored resume:', err);
+      setResumeToDelete(null);
+      setActionError(t('dashboard.errors.deleteFailed'));
+    } finally {
+      setDeletingResumeId(null);
+    }
+  };
+
   // Persistent state is a StatusIndicator square; SpinnerGap marks in-flight work only.
   const getStatusDisplay = (): { text: string; tone: StatusTone; busy: boolean } => {
     switch (processingStatus) {
@@ -670,13 +692,26 @@ export default function DashboardPage() {
                   </Link>
                 </CardTitle>
                 <CardDescription
-                  className={cn('mt-auto pt-4 uppercase tabular-nums', TILE_ON_ACCENT)}
+                  className={cn('mt-auto pt-4 pr-12 uppercase tabular-nums', TILE_ON_ACCENT)}
                 >
                   {t('dashboard.edited', {
                     date: formatEditedDate(resume.updated_at || resume.created_at),
                   })}
                 </CardDescription>
               </div>
+              <button
+                type="button"
+                aria-label={`${t('dashboard.deleteResume')}: ${title}`}
+                title={t('dashboard.deleteResume')}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setResumeToDelete(resume);
+                }}
+                className="absolute bottom-4 right-4 z-10 grid size-9 place-items-center border border-line bg-canvas text-ink transition-colors hover:bg-primary hover:text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <Trash aria-hidden="true" size={18} />
+              </button>
             </Card>
           );
         })}
@@ -736,6 +771,22 @@ export default function DashboardPage() {
         cancelLabel={t('common.cancel')}
         onConfirm={confirmDeleteAndReupload}
         onCancel={() => setDeleteError(false)}
+        variant="danger"
+      />
+
+      <ConfirmDialog
+        open={resumeToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deletingResumeId) setResumeToDelete(null);
+        }}
+        title={t('confirmations.deleteResume')}
+        description={t('confirmations.deleteResumeDescription')}
+        confirmLabel={t('confirmations.deleteResumeConfirmLabel')}
+        cancelLabel={t('confirmations.keepResumeCancelLabel')}
+        confirmDisabled={deletingResumeId !== null}
+        cancelDisabled={deletingResumeId !== null}
+        closeOnConfirm={false}
+        onConfirm={confirmDeleteTailoredResume}
         variant="danger"
       />
 

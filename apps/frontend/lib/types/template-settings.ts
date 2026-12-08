@@ -259,6 +259,10 @@ export const RESUME_PHOTO_DIMENSIONS: Record<ResumePhotoSize, { width: number; h
 export interface ResumePhotoSettings {
   dataUrl: string;
   size: ResumePhotoSize;
+  /** Preserve an image's source shape instead of applying the template's photo mask. */
+  shape?: 'original' | 'template';
+  /** Legacy marker used on photos extracted during CV upload. */
+  position?: string;
   zoom: number;
   cropX: number;
   cropY: number;

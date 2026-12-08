@@ -184,7 +184,10 @@ export const SwissGrid = ({
   return (
     <PageFrame height="screen" width="wide" className="md:flex-row">
       <aside className="z-30 flex shrink-0 flex-col border-b border-line bg-paper md:w-64 md:border-r md:border-b-0">
-        <Link href="/dashboard" className="flex items-center gap-3 border-b border-line p-4">
+        <Link
+          href="/dashboard"
+          className="hidden items-center gap-3 border-b border-line p-4 md:flex"
+        >
           <Image src="/logo.svg" alt="221 Studio" width={42} height={20} className="h-5 w-auto" />
           <CvkaWordmark />
         </Link>
@@ -239,7 +242,19 @@ export const SwissGrid = ({
             <p className="truncate font-serif text-base font-bold">
               {masterResumeData?.personalInfo?.name || t('dashboard.profileNamePlaceholder')}
             </p>
+            {accountEmail && (
+              <p className="truncate font-mono text-xs text-steel md:hidden">{accountEmail}</p>
+            )}
           </div>
+          {accountEmail && (
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="shrink-0 text-right font-mono text-xs uppercase text-ink underline underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
+            >
+              {t('nav.signOut')}
+            </button>
+          )}
         </div>
 
         <nav
@@ -263,7 +278,7 @@ export const SwissGrid = ({
         </nav>
 
         {accountEmail && (
-          <div className="border-t border-line p-4">
+          <div className="hidden border-t border-line p-4 md:block">
             <p className="truncate font-mono text-xs text-steel">{accountEmail}</p>
             <button
               type="button"
@@ -284,11 +299,14 @@ export const SwissGrid = ({
         <div className="flex-1 overflow-y-auto overflow-x-hidden">
           {banner && <div className="space-y-4 px-4 pt-4 md:px-8">{banner}</div>}
           <main className="w-full p-4 md:p-8">
-            <header className="mb-8">
-              <h1 className="font-serif text-3xl font-bold tracking-tight md:text-4xl">
-                {t('dashboard.welcome')}!
-              </h1>
-              <p className="mt-2 text-base text-steel">{t('dashboard.subtitle')}</p>
+            <header className="mb-8 flex items-start justify-between gap-4">
+              <div>
+                <h1 className="font-serif text-3xl font-bold tracking-tight md:text-4xl">
+                  {t('dashboard.welcome')}!
+                </h1>
+                <p className="mt-2 text-base text-steel">{t('dashboard.subtitle')}</p>
+              </div>
+              <CvkaWordmark className="size-16 shrink-0 md:hidden" />
             </header>
 
             <section

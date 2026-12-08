@@ -51,6 +51,8 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
   photo,
 }) => {
   const { personalInfo, summary, workExperience, education, personalProjects, additional } = data;
+  const photoSize = photo?.shape === 'original' || photo?.position ? 'portrait' : photo?.size;
+  const photoDimensions = photoSize ? RESUME_PHOTO_DIMENSIONS[photoSize] : null;
 
   // Drop blank/whitespace-only entries so empty lines (e.g. from editing in the
   // builder) never render in the resume or PDF (issue #763).
@@ -298,18 +300,21 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
           {photo?.dataUrl && (
             <div
               data-resume-photo
+              data-photo-shape={photo.shape ?? (photo.position ? 'original' : 'template')}
               className="mx-auto mb-2 overflow-hidden"
               style={{
-                width: RESUME_PHOTO_DIMENSIONS[photo.size].width,
+                width: photoDimensions?.width,
                 maxWidth: '100%',
-                aspectRatio: `${RESUME_PHOTO_DIMENSIONS[photo.size].width} / ${RESUME_PHOTO_DIMENSIONS[photo.size].height}`,
+                aspectRatio: photoDimensions
+                  ? `${photoDimensions.width} / ${photoDimensions.height}`
+                  : undefined,
               }}
             >
               <Image
                 src={photo.dataUrl}
                 alt={data.personalInfo?.name || 'Zdjęcie'}
-                width={RESUME_PHOTO_DIMENSIONS[photo.size].width}
-                height={RESUME_PHOTO_DIMENSIONS[photo.size].height}
+                width={photoDimensions?.width ?? RESUME_PHOTO_DIMENSIONS[photo.size].width}
+                height={photoDimensions?.height ?? RESUME_PHOTO_DIMENSIONS[photo.size].height}
                 unoptimized
                 draggable={false}
                 className="size-full object-cover"

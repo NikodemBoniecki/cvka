@@ -435,3 +435,7 @@
 .resume-body[class~='resume-template-junior-student-fresh'] [data-resume-photo] {
   border: 3px solid #fff;
 }
+
+.resume-body [data-resume-photo][data-photo-shape='original'] {
+  border-radius: 0;
+}
