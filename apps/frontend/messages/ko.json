@@ -151,6 +151,17 @@
     },
     "title": "이력서 빌더",
     "copySuffix": "(사본)",
+    "copyFromResume": {
+      "button": "다른 이력서에서 복사",
+      "title": "{section}에 복사",
+      "sourceLabel": "원본 이력서",
+      "chooseSource": "이력서 선택",
+      "noSources": "사용할 수 있는 다른 이력서가 없습니다.",
+      "noContent": "이 섹션에는 복사할 내용이 없습니다.",
+      "loadFailed": "선택한 이력서를 불러오지 못했습니다. 다시 시도하세요.",
+      "untitled": "제목 없는 항목",
+      "copySelected": "선택 항목 복사 ({count})"
+    },
     "editMode": "편집 모드",
     "previewMode": "미리보기 모드",
     "createAndPreview": "만들고 미리보기",

@@ -151,6 +151,17 @@
     },
     "title": "履歴書ビルダー",
     "copySuffix": "(コピー)",
+    "copyFromResume": {
+      "button": "別のCVからコピー",
+      "title": "{section}にコピー",
+      "sourceLabel": "コピー元のCV",
+      "chooseSource": "CVを選択",
+      "noSources": "他に利用できるCVはありません。",
+      "noContent": "このセクションにはコピーできる内容がありません。",
+      "loadFailed": "選択したCVを読み込めませんでした。もう一度お試しください。",
+      "untitled": "無題の項目",
+      "copySelected": "選択項目をコピー（{count}）"
+    },
     "editMode": "編集モード",
     "previewMode": "プレビューモード",
     "createAndPreview": "作成＆プレビュー",

@@ -151,6 +151,17 @@
     },
     "title": "Criar Currículo",
     "copySuffix": "(Cópia)",
+    "copyFromResume": {
+      "button": "Copiar de outro CV",
+      "title": "Copiar para {section}",
+      "sourceLabel": "CV de origem",
+      "chooseSource": "Escolha um CV",
+      "noSources": "Não há outros CVs disponíveis.",
+      "noContent": "Esta seção não tem conteúdo para copiar.",
+      "loadFailed": "Não foi possível carregar o CV selecionado. Tente novamente.",
+      "untitled": "Item sem título",
+      "copySelected": "Copiar selecionados ({count})"
+    },
     "editMode": "Modo Edição",
     "previewMode": "Modo Visualização",
     "createAndPreview": "Criar e Visualizar",

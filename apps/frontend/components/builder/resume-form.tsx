@@ -33,6 +33,7 @@ import { GenericTextForm } from './forms/generic-text-form';
 import { GenericItemForm } from './forms/generic-item-form';
 import { GenericListForm } from './forms/generic-list-form';
 import { parseCertificationEntry } from '@/components/resume/certification-link';
+import { CopyFromResumeButton, type CopyOption } from './copy-from-resume-button';
 import { AddSectionButton } from './add-section-dialog';
 import { DraggableSectionWrapper } from './draggable-section-wrapper';
 import {
@@ -47,10 +48,15 @@ import { useTranslations } from '@/lib/i18n';
 
 interface ResumeFormProps {
   resumeData: ResumeData;
+  currentResumeId?: string | null;
   onUpdate: (data: ResumeData) => void;
 }
 
-export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) => {
+export const ResumeForm: React.FC<ResumeFormProps> = ({
+  resumeData,
+  currentResumeId = null,
+  onUpdate,
+}) => {
   const { t } = useTranslations();
 
   // Get section metadata, falling back to defaults
@@ -67,6 +73,129 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) 
       ...resumeData,
       sectionMeta: sections,
     });
+  };
+
+  const importSection = (section: SectionMeta, selected: CopyOption[]) => {
+    if (!selected.length) return;
+    const updated: ResumeData = { ...resumeData };
+    const selectedFor = (group: string) => selected.filter((item) => item.group === group);
+    const nextId = <T extends { id: number }>(items: T[]) =>
+      Math.max(0, ...items.map((item) => item.id)) + 1;
+
+    if (section.key === 'personalInfo') {
+      const personalInfo = {
+        ...resumeData.personalInfo,
+        customFields: [...(resumeData.personalInfo?.customFields ?? [])],
+      };
+      selected.forEach((item) => {
+        if (item.group === 'customFields') {
+          const field = item.value as NonNullable<
+            NonNullable<ResumeData['personalInfo']>['customFields']
+          >[number];
+          personalInfo.customFields?.push({
+            ...field,
+            id: `custom-${Date.now()}-${personalInfo.customFields.length}`,
+          });
+        } else {
+          (personalInfo as Record<string, unknown>)[item.group] = item.value;
+        }
+      });
+      updated.personalInfo = personalInfo;
+    } else if (section.key === 'summary') {
+      updated.summary = String(selected[0].value);
+    } else if (section.key === 'workExperience') {
+      const items = [...(resumeData.workExperience ?? [])];
+      selectedFor('workExperience').forEach((item) => {
+        items.push({
+          ...(item.value as NonNullable<ResumeData['workExperience']>[number]),
+          id: nextId(items),
+        });
+      });
+      const pointGroups = new Map<
+        string,
+        {
+          entry: NonNullable<ResumeData['workExperience']>[number];
+          points: string[];
+          styles: ('bullet' | 'plain')[];
+        }
+      >();
+      selected
+        .filter((item) => item.group.startsWith('experience-points:'))
+        .forEach((item) => {
+          const { entry, point, pointIndex } = item.value as {
+            entry: NonNullable<ResumeData['workExperience']>[number];
+            point: string;
+            pointIndex: number;
+          };
+          const group = item.group;
+          const value = pointGroups.get(group) ?? { entry, points: [], styles: [] };
+          value.points.push(point);
+          value.styles.push(entry.descriptionStyles?.[pointIndex] ?? 'bullet');
+          pointGroups.set(group, value);
+        });
+      pointGroups.forEach(({ entry, points, styles }) => {
+        items.push({ ...entry, id: nextId(items), description: points, descriptionStyles: styles });
+      });
+      updated.workExperience = items;
+    } else if (section.key === 'education') {
+      const items = [...(resumeData.education ?? [])];
+      selectedFor('education').forEach((item) => {
+        items.push({
+          ...(item.value as NonNullable<ResumeData['education']>[number]),
+          id: nextId(items),
+        });
+      });
+      updated.education = items;
+    } else if (section.key === 'personalProjects' || section.key === 'preset:projects') {
+      const items = [...(resumeData.personalProjects ?? [])];
+      selectedFor('personalProjects').forEach((item) => {
+        items.push({
+          ...(item.value as NonNullable<ResumeData['personalProjects']>[number]),
+          id: nextId(items),
+        });
+      });
+      updated.personalProjects = items;
+    } else if (
+      section.key === 'additional' ||
+      section.key === 'preset:languages' ||
+      section.key === 'preset:awards' ||
+      section.key === 'preset:certificates'
+    ) {
+      const additional = { ...resumeData.additional };
+      selected.forEach((item) => {
+        const group =
+          section.key === 'preset:languages'
+            ? 'languages'
+            : section.key === 'preset:awards'
+              ? 'awards'
+              : section.key === 'preset:certificates'
+                ? 'certificationsTraining'
+                : item.group;
+        const current = [...(additional[group as keyof typeof additional] ?? [])];
+        current.push(String(item.value));
+        (additional as Record<string, string[]>)[group] = current;
+      });
+      updated.additional = additional;
+    } else {
+      const existing = resumeData.customSections?.[section.key] ?? {
+        sectionType: section.sectionType,
+      };
+      const custom = { ...existing };
+      selected.forEach((item) => {
+        if (item.group === 'customText') custom.text = String(item.value);
+        if (item.group === 'customStrings')
+          custom.strings = [...(custom.strings ?? []), String(item.value)];
+        if (item.group === 'customItems') {
+          const entries = [...(custom.items ?? [])];
+          const value = item.value as NonNullable<typeof custom.items>[number];
+          entries.push({ ...value, id: nextId(entries) });
+          custom.items = entries;
+        }
+      });
+      updated.customSections = { ...resumeData.customSections, [section.key]: custom };
+    }
+
+    onUpdate(updated);
   };
 
   // Handle adding a new custom section
@@ -334,7 +463,18 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) 
 
     // PersonalInfo is special - render without wrapper
     if (isPersonalInfo) {
-      return renderContent();
+      return (
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <CopyFromResumeButton
+              section={section}
+              currentResumeId={currentResumeId}
+              onImport={(selected) => importSection(section, selected)}
+            />
+          </div>
+          {renderContent()}
+        </div>
+      );
     }
 
     // Other default sections get SectionHeader with visibility/reorder controls
@@ -342,6 +482,13 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) 
     return (
       <SectionHeader
         section={section}
+        copyFromResume={
+          <CopyFromResumeButton
+            section={section}
+            currentResumeId={currentResumeId}
+            onImport={(selected) => importSection(section, selected)}
+          />
+        }
         onRename={(name) =>
           handleRename(
             section.id,
@@ -502,6 +649,13 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({ resumeData, onUpdate }) 
     return (
       <SectionHeader
         section={section}
+        copyFromResume={
+          <CopyFromResumeButton
+            section={section}
+            currentResumeId={currentResumeId}
+            onImport={(selected) => importSection(section, selected)}
+          />
+        }
         onRename={(name) => handleRename(section.id, name)}
         onDelete={() => handleDelete(section.id)}
         onMoveUp={() => handleMoveUp(section.id)}

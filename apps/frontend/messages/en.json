@@ -151,6 +151,17 @@
     },
     "title": "Resume Builder",
     "copySuffix": "(Copy)",
+    "copyFromResume": {
+      "button": "Copy from another CV",
+      "title": "Copy into {section}",
+      "sourceLabel": "Source CV",
+      "chooseSource": "Choose a CV",
+      "noSources": "No other CVs are available.",
+      "noContent": "This section has no content to copy.",
+      "loadFailed": "Couldn't load the selected CV. Please try again.",
+      "untitled": "Untitled entry",
+      "copySelected": "Copy selected ({count})"
+    },
     "editMode": "Edit Mode",
     "previewMode": "Preview Mode",
     "createAndPreview": "Create & Preview",

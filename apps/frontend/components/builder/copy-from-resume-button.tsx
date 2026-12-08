@@ -1,0 +1,352 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { Copy, SpinnerGap } from '@phosphor-icons/react';
+import type { ResumeData, SectionMeta } from '@/components/dashboard/resume-component';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { fetchResume, fetchResumeList, type ResumeListItem } from '@/lib/api/resume';
+import { useTranslations } from '@/lib/i18n';
+
+interface CopyOption {
+  id: string;
+  label: string;
+  detail?: string;
+  value: unknown;
+  group: string;
+}
+
+interface CopyFromResumeButtonProps {
+  section: SectionMeta;
+  currentResumeId: string | null;
+  onImport: (selected: CopyOption[]) => void;
+}
+
+const PERSONAL_FIELDS = [
+  'name',
+  'title',
+  'email',
+  'phone',
+  'location',
+  'website',
+  'linkedin',
+  'github',
+  'dateOfBirth',
+  'gitlab',
+  'behance',
+  'dribbble',
+  'instagram',
+  'tiktok',
+  'youtube',
+  'x',
+  'orcid',
+  'googleScholar',
+  'researchGate',
+  'whatsapp',
+  'telegram',
+] as const;
+
+const getOptions = (section: SectionMeta, data: ResumeData, t: (key: string) => string) => {
+  const options: CopyOption[] = [];
+  const addEntries = <T,>(group: string, entries: T[], getLabel: (value: T) => string) => {
+    entries.forEach((value, index) => {
+      options.push({ id: `${group}:${index}`, group, label: getLabel(value), value });
+    });
+  };
+
+  if (section.key === 'personalInfo') {
+    PERSONAL_FIELDS.forEach((field) => {
+      const value = data.personalInfo?.[field];
+      if (typeof value === 'string' && value.trim()) {
+        options.push({ id: `personalInfo:${field}`, group: field, label: field, value });
+      }
+    });
+    data.personalInfo?.customFields?.forEach((value, index) => {
+      options.push({
+        id: `personalInfo:custom:${index}`,
+        group: 'customFields',
+        label: value.label || value.id,
+        detail: value.value,
+        value,
+      });
+    });
+  } else if (section.key === 'summary') {
+    if (data.summary?.trim()) {
+      options.push({ id: 'summary', group: 'summary', label: data.summary, value: data.summary });
+    }
+  } else if (section.key === 'workExperience') {
+    (data.workExperience ?? []).forEach((entry, index) => {
+      const heading =
+        [entry.title, entry.company].filter(Boolean).join(' · ') ||
+        t('builder.copyFromResume.untitled');
+      if (entry.description?.length) {
+        entry.description.forEach((point, pointIndex) => {
+          if (!point.trim()) return;
+          options.push({
+            id: `experience-point:${index}:${pointIndex}`,
+            group: `experience-points:${index}`,
+            label: point,
+            detail: heading,
+            value: { entry, point, pointIndex },
+          });
+        });
+      } else {
+        options.push({
+          id: `workExperience:${index}`,
+          group: 'workExperience',
+          label: heading,
+          value: entry,
+        });
+      }
+    });
+  } else if (section.key === 'education') {
+    addEntries(
+      'education',
+      data.education ?? [],
+      (entry) =>
+        [entry.degree, entry.institution].filter(Boolean).join(' · ') ||
+        t('builder.copyFromResume.untitled')
+    );
+  } else if (section.key === 'personalProjects' || section.key === 'preset:projects') {
+    addEntries(
+      'personalProjects',
+      data.personalProjects ?? [],
+      (entry) => entry.name || t('builder.copyFromResume.untitled')
+    );
+  } else if (section.key === 'additional') {
+    const groups = [
+      ['technicalSkills', 'resume.sections.skills'],
+      ['softSkills', 'resume.sections.skills'],
+      ['languages', 'resume.sections.languages'],
+      ['certificationsTraining', 'resume.sections.certifications'],
+      ['awards', 'resume.sections.awards'],
+    ] as const;
+    groups.forEach(([group, labelKey]) => {
+      addEntries(group, data.additional?.[group] ?? [], (entry) => `${t(labelKey)}: ${entry}`);
+    });
+  } else if (section.key.startsWith('preset:')) {
+    const preset = section.key.slice('preset:'.length);
+    if (preset === 'certificates') {
+      addEntries('certificationsTraining', data.additional?.certificationsTraining ?? [], String);
+    } else if (preset === 'languages' || preset === 'awards') {
+      addEntries(preset, data.additional?.[preset] ?? [], String);
+    }
+  }
+
+  const sourceSection = data.sectionMeta?.find(
+    (candidate) =>
+      candidate.key === section.key ||
+      (candidate.displayName === section.displayName &&
+        candidate.sectionType === section.sectionType)
+  );
+  const custom = data.customSections?.[sourceSection?.key ?? section.key];
+  if (custom) {
+    if (custom.text?.trim()) {
+      options.push({
+        id: 'custom:text',
+        group: 'customText',
+        label: custom.text,
+        value: custom.text,
+      });
+    }
+    custom.strings?.forEach((value, index) => {
+      options.push({ id: `custom:string:${index}`, group: 'customStrings', label: value, value });
+    });
+    custom.items?.forEach((value, index) => {
+      options.push({
+        id: `custom:item:${index}`,
+        group: 'customItems',
+        label: value.title || t('builder.copyFromResume.untitled'),
+        detail: value.subtitle,
+        value,
+      });
+    });
+  }
+
+  return options;
+};
+
+export const CopyFromResumeButton: React.FC<CopyFromResumeButtonProps> = ({
+  section,
+  currentResumeId,
+  onImport,
+}) => {
+  const { t } = useTranslations();
+  const [open, setOpen] = useState(false);
+  const [resumes, setResumes] = useState<ResumeListItem[]>([]);
+  const [sourceId, setSourceId] = useState('');
+  const [sourceData, setSourceData] = useState<ResumeData | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [loadingList, setLoadingList] = useState(false);
+  const [loadingResume, setLoadingResume] = useState(false);
+  const [error, setError] = useState('');
+  const availableResumes = useMemo(
+    () => resumes.filter((resume) => resume.resume_id !== currentResumeId),
+    [currentResumeId, resumes]
+  );
+  const options = useMemo(
+    () => (sourceData ? getOptions(section, sourceData, t) : []),
+    [section, sourceData, t]
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setLoadingList(true);
+    setError('');
+    fetchResumeList(true)
+      .then((items) => {
+        if (!active) return;
+        setResumes(items);
+        const firstId = items.find((item) => item.resume_id !== currentResumeId)?.resume_id ?? '';
+        setSourceId(firstId);
+      })
+      .catch(() => {
+        if (active) setError(t('builder.copyFromResume.loadFailed'));
+      })
+      .finally(() => {
+        if (active) setLoadingList(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentResumeId, open, t]);
+
+  useEffect(() => {
+    if (!open || !sourceId) {
+      setSourceData(null);
+      setSelectedIds([]);
+      return;
+    }
+    let active = true;
+    setLoadingResume(true);
+    setError('');
+    fetchResume(sourceId)
+      .then((record) => {
+        if (active) {
+          setSourceData((record.processed_resume ?? record.raw_resume) as ResumeData);
+          setSelectedIds([]);
+        }
+      })
+      .catch(() => {
+        if (active) setError(t('builder.copyFromResume.loadFailed'));
+      })
+      .finally(() => {
+        if (active) setLoadingResume(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, sourceId, t]);
+
+  const toggleOption = (id: string) => {
+    setSelectedIds((current) =>
+      current.includes(id) ? current.filter((value) => value !== id) : [...current, id]
+    );
+  };
+
+  const handleImport = () => {
+    if (!sourceData) return;
+    onImport(options.filter((option) => selectedIds.includes(option.id)));
+    setOpen(false);
+  };
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-steel hover:text-ink-soft"
+        onClick={() => setOpen(true)}
+      >
+        <Copy aria-hidden="true" />
+        {t('builder.copyFromResume.button')}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent size="lg">
+          <DialogHeader>
+            <DialogTitle>
+              {t('builder.copyFromResume.title', { section: section.displayName })}
+            </DialogTitle>
+          </DialogHeader>
+          <DialogBody className="space-y-4">
+            <label className="block space-y-2">
+              <span className="font-mono text-xs uppercase tracking-wider text-steel">
+                {t('builder.copyFromResume.sourceLabel')}
+              </span>
+              <select
+                className="w-full border border-ink bg-canvas px-3 py-2 text-ink focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary"
+                value={sourceId}
+                onChange={(event) => setSourceId(event.target.value)}
+                disabled={loadingList || availableResumes.length === 0}
+              >
+                <option value="">{t('builder.copyFromResume.chooseSource')}</option>
+                {availableResumes.map((resume) => (
+                  <option key={resume.resume_id} value={resume.resume_id}>
+                    {resume.title || resume.filename || resume.resume_id}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {error && (
+              <p role="alert" className="text-sm text-warning">
+                {error}
+              </p>
+            )}
+            {loadingList || loadingResume ? (
+              <div className="flex items-center gap-2 text-sm text-steel">
+                <SpinnerGap className="animate-spin" aria-hidden="true" />
+                {t('common.loading')}
+              </div>
+            ) : availableResumes.length === 0 ? (
+              <p className="text-sm text-steel">{t('builder.copyFromResume.noSources')}</p>
+            ) : sourceData && options.length === 0 ? (
+              <p className="text-sm text-steel">{t('builder.copyFromResume.noContent')}</p>
+            ) : (
+              <div className="max-h-80 space-y-2 overflow-y-auto border border-ink p-3">
+                {options.map((option) => (
+                  <label
+                    key={option.id}
+                    className="flex cursor-pointer gap-3 border-b border-line py-2 last:border-0"
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-1 accent-primary"
+                      checked={selectedIds.includes(option.id)}
+                      onChange={() => toggleOption(option.id)}
+                    />
+                    <span className="min-w-0 text-sm">
+                      <span className="block break-words">{option.label}</span>
+                      {option.detail && (
+                        <span className="block text-xs text-steel">{option.detail}</span>
+                      )}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            )}
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setOpen(false)}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                onClick={handleImport}
+                disabled={!sourceData || selectedIds.length === 0 || loadingResume}
+              >
+                {t('builder.copyFromResume.copySelected', { count: selectedIds.length })}
+              </Button>
+            </div>
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+};
+
+export type { CopyOption };

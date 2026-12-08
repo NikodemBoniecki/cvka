@@ -151,6 +151,17 @@
     },
     "title": "Kreator CV",
     "copySuffix": "(Kopia)",
+    "copyFromResume": {
+      "button": "Kopiuj z innego CV",
+      "title": "Kopiuj do sekcji: {section}",
+      "sourceLabel": "CV źródłowe",
+      "chooseSource": "Wybierz CV",
+      "noSources": "Nie ma innych dostępnych CV.",
+      "noContent": "Ta sekcja nie zawiera treści do skopiowania.",
+      "loadFailed": "Nie udało się wczytać wybranego CV. Spróbuj ponownie.",
+      "untitled": "Wpis bez tytułu",
+      "copySelected": "Kopiuj wybrane ({count})"
+    },
     "editMode": "Tryb edycji",
     "previewMode": "Tryb podglądu",
     "createAndPreview": "Utwórz i wyświetl podgląd",

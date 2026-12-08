@@ -28,6 +28,7 @@ interface SectionHeaderProps {
   onToggleVisibility: () => void;
   /** Custom sections only: renders a Copy button that duplicates the whole section. */
   onDuplicate?: () => void;
+  copyFromResume?: React.ReactNode;
   isFirst: boolean;
   isLast: boolean;
   canDelete: boolean;
@@ -52,6 +53,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
   onMoveDown,
   onToggleVisibility,
   onDuplicate,
+  copyFromResume,
   isFirst,
   isLast,
   canDelete,
@@ -194,6 +196,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
 
         {/* Section Controls */}
         <div className="flex items-center gap-3">
+          {copyFromResume}
           {/* Visibility Toggle. The parent container already applies
               opacity-60 when hidden, which carries the visual "faded" cue for
               the hidden state. The name stays static; aria-pressed carries the

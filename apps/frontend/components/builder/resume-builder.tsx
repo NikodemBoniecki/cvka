@@ -2197,6 +2197,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                     <ResumeForm
                       key={resumeFormKey}
                       resumeData={resumeData}
+                      currentResumeId={resumeId}
                       onUpdate={handleUpdate}
                     />
                   </>
