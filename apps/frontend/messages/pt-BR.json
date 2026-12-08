@@ -937,6 +937,7 @@
     "title": "Personalizar Currículo",
     "subtitle": "Otimize seu currículo para uma vaga específica",
     "heroTitle": "Personalize Seu Currículo",
+    "freeUsesRemaining": "Usos gratuitos restantes do OpenRouter: {remaining}/{limit}",
     "selectResume": "Selecionar Currículo",
     "pasteJobDescription": "Descrição da vaga",
     "pasteJobDescriptionBelow": "Cole a Descrição da Vaga Abaixo",
@@ -1065,7 +1066,7 @@
       "timeout": "A prévia do currículo expirou após {minutes} minutos. Tente novamente com uma descrição de vaga mais curta ou um prompt mais simples.",
       "failedToGenerate": "Não foi possível gerar o currículo. Tente novamente.",
       "failedToPreview": "Não foi possível preparar a prévia do currículo. Tente novamente.",
-      "resumeQuotaReached": "O limite de 3 currículos do OpenRouter foi atingido. Mude para o ChatGPT Plan para continuar.",
+      "resumeQuotaReached": "Os 10 usos gratuitos do OpenRouter foram esgotados (o limite conta currículos criados). Mude para o ChatGPT Plan em Configurações para continuar.",
       "failedToConfirm": "Não foi possível aplicar as alterações. Tente novamente.",
       "previewUnavailable": "Esta prévia expirou ou o currículo original mudou. Gere uma nova prévia antes de salvar."
     },
@@ -1777,11 +1778,11 @@
     },
     "errors": {
       "addFailed": "Não foi possível adicionar a vaga. Tente novamente.",
-      "resumeQuotaReached": "O limite de 3 currículos do OpenRouter foi atingido. Mude para o ChatGPT Plan para continuar.",
+      "resumeQuotaReached": "Os 10 usos gratuitos do OpenRouter foram esgotados (o limite conta currículos criados). Mude para o ChatGPT Plan em Configurações para continuar.",
       "item": {
         "not_found": "O currículo principal ou a vaga foi excluído.",
         "too_large": "A descrição da vaga ou o currículo é longo demais para personalizar.",
-        "openrouter_resume_limit": "O limite de 3 currículos do OpenRouter foi atingido.",
+        "openrouter_resume_limit": "Os 10 usos gratuitos do OpenRouter foram esgotados.",
         "timeout": "A personalização excedeu o tempo limite. Adicione a vaga de novo para tentar outra vez.",
         "failed": "A personalização falhou. Verifique seu provedor de IA nas Configurações e adicione a vaga de novo."
       },

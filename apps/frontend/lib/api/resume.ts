@@ -340,8 +340,11 @@ export async function prepareQueueHeavy(
     prompt_id: promptId,
     ...(progressId ? { progress_id: progressId } : {}),
   });
-  if (!response.ok)
+  if (!response.ok) {
+    const errorText = await response.text();
+    if (isOpenRouterResumeLimit(errorText)) throw new ResumeCreationQuotaError();
     throw new Error(`Queue Heavy preparation failed with status ${response.status}`);
+  }
   return (await response.json()) as HeavyPreparation;
 }
 
@@ -433,6 +436,22 @@ export async function fetchResumeList(includeMaster = false): Promise<ResumeList
   }
   const payload = (await res.json()) as { data: ResumeListItem[] };
   return payload.data;
+}
+
+export interface ResumeCreationQuota {
+  provider: string;
+  enabled: boolean;
+  limit: number | null;
+  used: number;
+  remaining: number | null;
+}
+
+export async function fetchResumeCreationQuota(): Promise<ResumeCreationQuota> {
+  const res = await apiFetch('/resumes/creation-quota', { cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error(`Failed to load resume creation quota (status ${res.status}).`);
+  }
+  return (await res.json()) as ResumeCreationQuota;
 }
 
 export async function updateResume(

@@ -937,6 +937,7 @@
     "title": "Dopasuj CV",
     "subtitle": "Dopasuj CV do konkretnej oferty pracy",
     "heroTitle": "Dopasuj CV do oferty",
+    "freeUsesRemaining": "Pozostałe bezpłatne użycia OpenRouter: {remaining}/{limit}",
     "selectResume": "Wybierz CV",
     "pasteJobDescription": "Opis Stanowiska",
     "pasteJobDescriptionBelow": "Wklej opis stanowiska poniżej",
@@ -1065,7 +1066,7 @@
       "timeout": "Podgląd CV przekroczył limit czasu ({minutes} min). Spróbuj skrócić opis stanowiska lub uprościć prompt.",
       "failedToGenerate": "Nie udało się wygenerować CV. Spróbuj ponownie.",
       "failedToPreview": "Nie udało się przygotować podglądu CV. Spróbuj ponownie.",
-      "resumeQuotaReached": "Wykorzystano limit 3 CV dla dostawcy OpenRouter. Wybierz ChatGPT Plan albo wróć po zwiększeniu limitu.",
+      "resumeQuotaReached": "Wykorzystano wszystkie 10 bezpłatnych użyć OpenRouter (limit dotyczy tworzonych CV). Wybierz ChatGPT Plan w Ustawieniach, aby kontynuować.",
       "failedToConfirm": "Nie udało się zastosować zmian. Spróbuj ponownie.",
       "previewUnavailable": "Podgląd wygasł lub źródłowe CV uległo zmianie. Wygeneruj nowy podgląd przed zapisaniem."
     },
@@ -1777,11 +1778,11 @@
     },
     "errors": {
       "addFailed": "Nie udało się dodać oferty. Spróbuj ponownie.",
-      "resumeQuotaReached": "Wykorzystano limit 3 CV dla dostawcy OpenRouter. Wybierz ChatGPT Plan, aby kontynuować.",
+      "resumeQuotaReached": "Wykorzystano wszystkie 10 bezpłatnych użyć OpenRouter (limit dotyczy tworzonych CV). Wybierz ChatGPT Plan w Ustawieniach, aby kontynuować.",
       "item": {
         "not_found": "Główne CV lub oferta pracy zostały usunięte.",
         "too_large": "Opis stanowiska lub CV jest za długi.",
-        "openrouter_resume_limit": "Wykorzystano limit 3 CV dla dostawcy OpenRouter.",
+        "openrouter_resume_limit": "Wykorzystano wszystkie 10 bezpłatnych użyć OpenRouter.",
         "timeout": "Dopasowywanie przekroczyło limit czasu. Dodaj ofertę ponownie, aby spróbować jeszcze raz.",
         "failed": "Dopasowywanie nie powiodło się. Sprawdź dostawcę AI w ustawieniach i ponownie dodaj ofertę."
       },

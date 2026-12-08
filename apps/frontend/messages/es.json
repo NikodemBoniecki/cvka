@@ -937,6 +937,7 @@
     "title": "Personalizar CV",
     "subtitle": "Optimiza tu currículum para un trabajo específico",
     "heroTitle": "Personaliza tu currículum",
+    "freeUsesRemaining": "Usos gratuitos restantes de OpenRouter: {remaining}/{limit}",
     "selectResume": "Seleccionar Currículum",
     "pasteJobDescription": "Descripción del puesto",
     "pasteJobDescriptionBelow": "Pega la descripción del trabajo abajo",
@@ -1065,7 +1066,7 @@
       "timeout": "La vista previa del currículum agotó el tiempo de espera tras {minutes} minutos. Inténtalo de nuevo con una descripción del trabajo más corta o un prompt más simple.",
       "failedToGenerate": "No se pudo generar el currículum. Inténtalo de nuevo.",
       "failedToPreview": "No se pudo preparar la vista previa del currículum. Inténtalo de nuevo.",
-      "resumeQuotaReached": "Se alcanzó el límite de 3 CV de OpenRouter. Cambia a ChatGPT Plan para continuar.",
+      "resumeQuotaReached": "Se agotaron los 10 usos gratuitos de OpenRouter (el límite cuenta los currículos creados). Cambia a ChatGPT Plan en Ajustes para continuar.",
       "failedToConfirm": "No se pudieron aplicar los cambios. Inténtalo de nuevo.",
       "previewUnavailable": "La vista previa caducó o el currículum original cambió. Genera una nueva vista previa antes de guardar."
     },
@@ -1777,11 +1778,11 @@
     },
     "errors": {
       "addFailed": "No se pudo añadir la oferta. Inténtalo de nuevo.",
-      "resumeQuotaReached": "Se alcanzó el límite de 3 CV de OpenRouter. Cambia a ChatGPT Plan para continuar.",
+      "resumeQuotaReached": "Se agotaron los 10 usos gratuitos de OpenRouter (el límite cuenta los currículos creados). Cambia a ChatGPT Plan en Ajustes para continuar.",
       "item": {
         "not_found": "Se eliminó el currículum maestro o la oferta.",
         "too_large": "La descripción del puesto o el currículum es demasiado largo para adaptarlo.",
-        "openrouter_resume_limit": "Se alcanzó el límite de 3 CV de OpenRouter.",
+        "openrouter_resume_limit": "Se agotaron los 10 usos gratuitos de OpenRouter.",
         "timeout": "Se agotó el tiempo de adaptación. Vuelve a añadir la oferta para reintentarlo.",
         "failed": "La adaptación falló. Revisa tu proveedor de IA en Ajustes y vuelve a añadir la oferta."
       },

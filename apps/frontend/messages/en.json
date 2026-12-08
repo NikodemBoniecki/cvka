@@ -937,6 +937,7 @@
     "title": "Tailor Resume",
     "subtitle": "Optimize your resume for a specific job",
     "heroTitle": "Tailor Your Resume",
+    "freeUsesRemaining": "OpenRouter free uses remaining: {remaining}/{limit}",
     "selectResume": "Select Resume",
     "pasteJobDescription": "Job Description",
     "pasteJobDescriptionBelow": "Paste Job Description Below",
@@ -1065,7 +1066,7 @@
       "timeout": "Resume preview timed out after {minutes} minutes. Try again with a shorter job description or a simpler prompt.",
       "failedToGenerate": "Couldn't generate the resume. Please try again.",
       "failedToPreview": "Couldn't prepare the resume preview. Please try again.",
-      "resumeQuotaReached": "The 3-resume OpenRouter limit has been reached. Switch to ChatGPT Plan to continue.",
+      "resumeQuotaReached": "All 10 free OpenRouter uses have been used (the limit counts created resumes). Switch to ChatGPT Plan in Settings to continue.",
       "failedToConfirm": "Couldn't apply the changes. Please try again.",
       "previewUnavailable": "This preview expired or the source resume changed. Generate a fresh preview before saving."
     },
@@ -1777,11 +1778,11 @@
     },
     "errors": {
       "addFailed": "Couldn't add the job. Please try again.",
-      "resumeQuotaReached": "The 3-resume OpenRouter limit has been reached. Switch to ChatGPT Plan to continue.",
+      "resumeQuotaReached": "All 10 free OpenRouter uses have been used (the limit counts created resumes). Switch to ChatGPT Plan in Settings to continue.",
       "item": {
         "not_found": "The master resume or job was deleted.",
         "too_large": "The job description or resume is too long to tailor.",
-        "openrouter_resume_limit": "The 3-resume OpenRouter limit has been reached.",
+        "openrouter_resume_limit": "All 10 free OpenRouter uses have been used.",
         "timeout": "Tailoring timed out. Add the job again to retry.",
         "failed": "Tailoring failed. Check your AI provider in Settings, then add the job again."
       },

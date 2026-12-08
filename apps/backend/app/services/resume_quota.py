@@ -2,7 +2,7 @@
 
 from app.llm import get_llm_config
 
-OPENROUTER_RESUME_CREATION_LIMIT = 3
+OPENROUTER_RESUME_CREATION_LIMIT = 10
 
 
 class ResumeCreationLimitError(Exception):
@@ -19,8 +19,8 @@ class ResumeCreationLimitError(Exception):
 
     def __str__(self) -> str:
         return (
-            "This account has reached its limit of 3 resumes created with OpenRouter. "
-            "Switch to the ChatGPT plan provider to continue."
+            f"This account has reached its limit of {self.limit} resumes created "
+            "with OpenRouter. Switch to the ChatGPT plan provider to continue."
         )
 
 

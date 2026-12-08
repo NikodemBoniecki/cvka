@@ -16,9 +16,11 @@ import { FadePresence } from '@/components/common/presence';
 import {
   addJobToQueue,
   fetchTailoringOperation,
+  fetchResumeCreationQuota,
   importJobOfferUrl,
   prepareQueueHeavy,
   startTailoringOperation,
+  ResumeCreationQuotaError,
   type QueueItem,
   type HeavyPreparation,
   fetchResumeList,
@@ -60,6 +62,10 @@ export default function TailorPage() {
   const [error, setError] = useState<string | null>(null);
   const [masterResumeId, setMasterResumeId] = useState<string | null>(null);
   const [masters, setMasters] = useState<ResumeListItem[]>([]);
+  const [resumeQuota, setResumeQuota] = useState<{
+    remaining: number;
+    limit: number;
+  } | null>(null);
   const [promptOptions, setPromptOptions] = useState<PromptOption[]>([]);
   const [selectedPromptId, setSelectedPromptId] = useState('keywords');
   const [heavyPreparation, setHeavyPreparation] = useState<
@@ -200,6 +206,26 @@ export default function TailorPage() {
   // Agent mode: the user's coding agent tailors; the button shows a prompt for it.
   const agentMode = !statusLoading && Boolean(systemStatus?.agent_mode);
   const [showAgentPrompt, setShowAgentPrompt] = useState(false);
+  const getQueueErrorMessage = (error: unknown) =>
+    error instanceof ResumeCreationQuotaError
+      ? t('queue.errors.resumeQuotaReached')
+      : t('queue.errors.addFailed');
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchResumeCreationQuota()
+      .then((quota) => {
+        if (!cancelled && quota.enabled && quota.limit != null && quota.remaining != null) {
+          setResumeQuota({ remaining: quota.remaining, limit: quota.limit });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setResumeQuota(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -358,7 +384,7 @@ export default function TailorPage() {
       router.push('/queue');
     } catch (err) {
       console.error('Failed to add tailoring to queue', err);
-      setError(t('queue.errors.addFailed'));
+      setError(getQueueErrorMessage(err));
     } finally {
       setIsQueueing(false);
     }
@@ -400,7 +426,7 @@ export default function TailorPage() {
       router.push('/queue');
     } catch (err) {
       console.error('Failed to add tailoring to queue', err);
-      setError(t('queue.errors.addFailed'));
+      setError(getQueueErrorMessage(err));
     } finally {
       setIsQueueing(false);
     }
@@ -443,7 +469,7 @@ export default function TailorPage() {
     } catch (err) {
       if (!isCurrent(token)) return;
       console.error(err);
-      setError(t('queue.errors.addFailed'));
+      setError(getQueueErrorMessage(err));
     } finally {
       stopProgress?.();
       if (isCurrent(token)) setIsGenerating(false);
@@ -474,7 +500,7 @@ export default function TailorPage() {
     } catch (err) {
       if (isCurrent(token)) {
         console.error('Failed to enqueue tailoring', err);
-        setError(t('queue.errors.addFailed'));
+        setError(getQueueErrorMessage(err));
       }
     } finally {
       if (isCurrent(token)) {
@@ -574,6 +600,14 @@ export default function TailorPage() {
         <PageHeader.Title>{t('tailor.heroTitle')}</PageHeader.Title>
         <PageHeader.Subtitle>{t('tailor.subtitle')}</PageHeader.Subtitle>
         <PageHeader.Actions>
+          {resumeQuota && (
+            <span className="border border-line px-3 py-2 font-mono text-xs font-bold uppercase text-ink">
+              {t('tailor.freeUsesRemaining', {
+                remaining: resumeQuota.remaining,
+                limit: resumeQuota.limit,
+              })}
+            </span>
+          )}
           <Link href="/queue" className={buttonClass({ variant: 'outline', size: 'sm' })}>
             <ListNumbers aria-hidden="true" />
             {t('nav.queue')}
