@@ -372,70 +372,13 @@
   min-height: 0;
 }
 
-.resume-body[class~='resume-template-harvard-classic'] [data-resume-photo],
-.resume-body[class~='resume-template-ats-pure-minimal'] [data-resume-photo],
-.resume-body[class~='resume-template-scandi-warm-minimal'] [data-resume-photo],
-.resume-body[class~='resume-template-startup-product'] [data-resume-photo],
-.resume-body[class~='resume-template-ux-ui-dark-accent'] [data-resume-photo],
-.resume-body[class~='resume-template-junior-student-fresh'] [data-resume-photo],
-.resume-body[class~='resume-template-horeca-retail-friendly'] [data-resume-photo] {
-  border-radius: 50%;
-}
-
-.resume-body[class~='resume-template-warsaw-corporate-navy'] [data-resume-photo],
-.resume-body[class~='resume-template-public-europass-modern'] [data-resume-photo],
-.resume-body[class~='resume-template-academic-medical'] [data-resume-photo],
-.resume-body[class~='resume-template-executive-c-level'] [data-resume-photo],
-.resume-body[class~='resume-template-fachowiec-techniczny'] [data-resume-photo] {
-  border-radius: 2px;
-}
-
-.resume-body[class~='resume-template-bold-creative-split'] [data-resume-photo] {
-  border: 4px solid white;
-  border-radius: 12px;
-}
-
-.resume-body[class~='resume-template-ux-ui-dark-accent'] [data-resume-photo] {
-  outline: 2px solid #6366f1;
-  outline-offset: 1px;
-}
-
-.resume-body[class~='resume-template-studio-editorial'] [data-resume-photo],
-.resume-body[class~='resume-template-architect-mono'] [data-resume-photo] {
+.resume-body [data-resume-photo] {
+  border: 0;
   border-radius: 0;
+  outline: 0;
+  box-shadow: none;
 }
 
-.resume-body[class~='resume-template-warsaw-corporate-navy'] [data-resume-photo] {
-  border: 2px solid #fff;
-  border-radius: 4px;
-}
-
-.resume-body[class~='resume-template-public-europass-modern'] [data-resume-photo] {
-  border-radius: 4px;
-}
-
-.resume-body[class~='resume-template-tech-data-slate'] [data-resume-photo] {
-  border-radius: 10px;
-}
-
-.resume-body[class~='resume-template-engineering-logistics'] [data-resume-photo] {
-  border: 1px solid #9ca3af;
-  border-radius: 4px;
-}
-
-.resume-body[class~='resume-template-executive-c-level'] [data-resume-photo] {
-  border: 1px solid #b48a5a;
-}
-
-.resume-body[class~='resume-template-career-switcher'] [data-resume-photo],
-.resume-body[class~='resume-template-compact-1-page-express'] [data-resume-photo] {
-  border-radius: 4px;
-}
-
-.resume-body[class~='resume-template-junior-student-fresh'] [data-resume-photo] {
-  border: 3px solid #fff;
-}
-
-.resume-body [data-resume-photo][data-photo-shape='original'] {
-  border-radius: 0;
+.resume-body [data-resume-header] .text-muted {
+  color: inherit;
 }

@@ -301,13 +301,9 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
             <div
               data-resume-photo
               data-photo-shape={photo.shape ?? (photo.position ? 'original' : 'template')}
-              className="mx-auto mb-2 overflow-hidden"
+              className="overflow-hidden"
               style={{
-                width: photoDimensions?.width,
-                maxWidth: '100%',
-                aspectRatio: photoDimensions
-                  ? `${photoDimensions.width} / ${photoDimensions.height}`
-                  : undefined,
+                width: '100%',
               }}
             >
               <Image
@@ -317,7 +313,7 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
                 height={photoDimensions?.height ?? RESUME_PHOTO_DIMENSIONS[photo.size].height}
                 unoptimized
                 draggable={false}
-                className="size-full object-cover"
+                className="block h-auto w-full object-contain"
                 style={{
                   transform: `scale(${photo.zoom ?? 1}) translate(${-(photo.cropX ?? 0)}%, ${-(photo.cropY ?? 0)}%)`,
                 }}

@@ -269,12 +269,12 @@ const Resume: React.FC<ResumeProps> = ({
         <div
           className="absolute z-10 overflow-hidden"
           data-resume-photo
+          data-photo-shape={visiblePhoto.shape ?? (visiblePhoto.position ? 'original' : 'template')}
           style={{
             top: 'var(--margin-top)',
             [photoPosition]:
               photoPosition === 'left' ? 'var(--margin-left)' : 'var(--margin-right)',
             width: photoWidth,
-            height: photoHeight,
           }}
         >
           <Image
@@ -284,7 +284,17 @@ const Resume: React.FC<ResumeProps> = ({
             height={photoHeight}
             unoptimized
             draggable={false}
-            className="size-full object-cover"
+            className="block h-auto w-full object-contain"
+            onLoad={(event) => {
+              const { naturalWidth, naturalHeight } = event.currentTarget;
+              if (!naturalWidth || !naturalHeight) return;
+              event.currentTarget
+                .closest<HTMLElement>('[class*="resume-body"]')
+                ?.style.setProperty(
+                  '--resume-photo-height',
+                  `${Math.round((photoWidth * naturalHeight) / naturalWidth)}px`
+                );
+            }}
             style={{
               transform: `scale(${visiblePhoto.zoom ?? 1}) translate(${-(visiblePhoto.cropX ?? 0)}%, ${-(visiblePhoto.cropY ?? 0)}%)`,
               transformOrigin: 'center',

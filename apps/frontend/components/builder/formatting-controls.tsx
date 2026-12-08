@@ -467,21 +467,15 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
                       aria-label={t('builder.formatting.photo.crop')}
                       onClick={() => setCropOpen(true)}
                       className="group relative w-[72px] shrink-0 overflow-hidden border border-line"
-                      style={{
-                        aspectRatio: `${RESUME_PHOTO_DIMENSIONS[settings.photo.size].width} / ${RESUME_PHOTO_DIMENSIONS[settings.photo.size].height}`,
-                      }}
                     >
                       <Image
                         src={settings.photo.dataUrl}
                         alt={t('builder.formatting.photo.previewAlt')}
-                        width={Math.round(
-                          (72 * RESUME_PHOTO_DIMENSIONS[settings.photo.size].width) /
-                            RESUME_PHOTO_DIMENSIONS[settings.photo.size].height
-                        )}
+                        width={72}
                         height={72}
                         unoptimized
                         draggable={false}
-                        className="pointer-events-none h-full w-full object-cover"
+                        className="pointer-events-none block h-auto w-full object-contain"
                         style={{
                           transform: `scale(${settings.photo.zoom ?? 1}) translate(${-(settings.photo.cropX ?? 0)}%, ${-(settings.photo.cropY ?? 0)}%)`,
                         }}
@@ -892,7 +886,9 @@ function PhotoCropDialog({ open, dataUrl, size, initial, onClose, onSave }: Phot
   const zoomId = useId();
   const { zoom: initialZoom, cropX: initialCropX, cropY: initialCropY } = initial;
   const cropDimensions = RESUME_PHOTO_DIMENSIONS[size];
-  const cropFrameWidth = Math.round((350 * cropDimensions.width) / cropDimensions.height);
+  const [sourceAspectRatio, setSourceAspectRatio] = useState<number | null>(null);
+  const cropAspectRatio = sourceAspectRatio ?? cropDimensions.width / cropDimensions.height;
+  const cropFrameWidth = Math.round(350 * cropAspectRatio);
   const [crop, setCrop] = useState(initial);
   const dragRef = useRef<{
     pointerId: number;
@@ -905,6 +901,21 @@ function PhotoCropDialog({ open, dataUrl, size, initial, onClose, onSave }: Phot
   useEffect(() => {
     if (open) setCrop({ zoom: initialZoom, cropX: initialCropX, cropY: initialCropY });
   }, [open, initialZoom, initialCropX, initialCropY]);
+
+  useEffect(() => {
+    setSourceAspectRatio(null);
+    if (!dataUrl) return;
+    const image = new window.Image();
+    image.onload = () => {
+      if (image.naturalWidth && image.naturalHeight) {
+        setSourceAspectRatio(image.naturalWidth / image.naturalHeight);
+      }
+    };
+    image.src = dataUrl;
+    return () => {
+      image.onload = null;
+    };
+  }, [dataUrl]);
 
   const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -951,7 +962,7 @@ function PhotoCropDialog({ open, dataUrl, size, initial, onClose, onSave }: Phot
               className="relative max-w-full touch-none cursor-grab overflow-hidden border border-line active:cursor-grabbing"
               style={{
                 width: cropFrameWidth,
-                aspectRatio: `${cropDimensions.width} / ${cropDimensions.height}`,
+                aspectRatio: `${cropAspectRatio}`,
               }}
               onPointerDown={startDrag}
               onPointerMove={moveDrag}

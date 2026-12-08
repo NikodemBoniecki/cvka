@@ -431,6 +431,12 @@
   padding: 0.65rem;
 }
 
+.template[data-photo-bleed='true'] :global([class*='sidebarColumn'] [data-resume-photo]) {
+  width: calc(100% + 1.3rem) !important;
+  max-width: none !important;
+  margin: -0.65rem -0.65rem 0;
+}
+
 .tech-data-slate :global([class*='resume-date']),
 .tech-data-slate :global([class*='resume-skill-pill']) {
   font-family: var(--resume-font-mono);

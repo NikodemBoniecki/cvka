@@ -214,6 +214,14 @@ export const TEMPLATE_PHOTO_SIDEBAR_DESIGNS: ReadonlySet<TemplateType> = new Set
   'beauty-fashion-pastel',
 ]);
 
+export const TEMPLATE_PHOTO_FULL_BLEED_DESIGNS: ReadonlySet<TemplateType> = new Set([
+  'warsaw-corporate-navy',
+  'public-europass-modern',
+  'scandi-warm-minimal',
+  'ux-ui-dark-accent',
+  'beauty-fashion-pastel',
+]);
+
 export const TEMPLATE_DEFAULT_HIDE_PHOTO: ReadonlySet<TemplateType> = new Set(['ats-pure-minimal']);
 
 export const TEMPLATE_THEMES = ['default', 'navy', 'sage', 'charcoal', 'blue', 'ochre'] as const;

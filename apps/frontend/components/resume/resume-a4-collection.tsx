@@ -7,6 +7,7 @@ import type {
 } from '@/components/dashboard/resume-component';
 import {
   TEMPLATE_PHOTO_SIDEBAR_DESIGNS,
+  TEMPLATE_PHOTO_FULL_BLEED_DESIGNS,
   TEMPLATE_THEME_COLORS,
   TEMPLATE_TYPEFACES,
   type ResumePhotoSettings,
@@ -91,6 +92,7 @@ export const ResumeA4Collection: React.FC<ResumeA4CollectionProps> = ({
       style={style}
       data-template-style={template}
       data-template-theme={theme}
+      data-photo-bleed={TEMPLATE_PHOTO_FULL_BLEED_DESIGNS.has(template) ? 'true' : undefined}
       data-main-column={MAIN_COLUMN_RIGHT_DESIGNS.has(template) ? 'right' : 'left'}
     >
       {TWO_COLUMN_DESIGNS.has(template) ? (
