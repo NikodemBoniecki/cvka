@@ -160,6 +160,7 @@
       "noContent": "Ta sekcja nie zawiera treści do skopiowania.",
       "loadFailed": "Nie udało się wczytać wybranego CV. Spróbuj ponownie.",
       "untitled": "Wpis bez tytułu",
+      "shiftSelectHint": "Wskazówka: kliknij pierwszy element, potem ostatni z Shiftem, aby zaznaczyć zakres.",
       "copySelected": "Kopiuj wybrane ({count})"
     },
     "editMode": "Tryb edycji",

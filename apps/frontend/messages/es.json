@@ -160,6 +160,7 @@
       "noContent": "Esta sección no tiene contenido para copiar.",
       "loadFailed": "No se pudo cargar el CV seleccionado. Inténtalo de nuevo.",
       "untitled": "Entrada sin título",
+      "shiftSelectHint": "Consejo: haz clic en el primer elemento y luego Mayús-clic en el último para seleccionar un rango.",
       "copySelected": "Copiar selección ({count})"
     },
     "editMode": "Modo Edición",

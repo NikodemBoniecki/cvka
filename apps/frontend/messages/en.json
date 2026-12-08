@@ -160,6 +160,7 @@
       "noContent": "This section has no content to copy.",
       "loadFailed": "Couldn't load the selected CV. Please try again.",
       "untitled": "Untitled entry",
+      "shiftSelectHint": "Tip: click the first item, then Shift-click the last to select a range.",
       "copySelected": "Copy selected ({count})"
     },
     "editMode": "Edit Mode",

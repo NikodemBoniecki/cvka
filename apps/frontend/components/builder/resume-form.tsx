@@ -22,6 +22,7 @@ import {
   SectionMeta,
   SectionType,
   CustomSection,
+  CustomSectionItem,
 } from '@/components/dashboard/resume-component';
 import { PersonalInfoForm } from './forms/personal-info-form';
 import { SummaryForm } from './forms/summary-form';
@@ -33,7 +34,10 @@ import { SectionHeader } from './section-header';
 import { GenericTextForm } from './forms/generic-text-form';
 import { GenericItemForm } from './forms/generic-item-form';
 import { GenericListForm } from './forms/generic-list-form';
-import { parseCertificationEntry } from '@/components/resume/certification-link';
+import {
+  formatCertificationEntry,
+  parseCertificationEntry,
+} from '@/components/resume/certification-link';
 import { CopyFromResumeButton, type CopyOption } from './copy-from-resume-button';
 import { AddSectionButton } from './add-section-dialog';
 import { DraggableSectionWrapper } from './draggable-section-wrapper';
@@ -153,7 +157,7 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
         });
       });
       updated.education = items;
-    } else if (section.key === 'personalProjects' || section.key === 'preset:projects') {
+    } else if (section.key === 'personalProjects') {
       const items = [...(resumeData.personalProjects ?? [])];
       selectedFor('personalProjects').forEach((item) => {
         items.push({
@@ -162,27 +166,98 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
         });
       });
       updated.personalProjects = items;
-    } else if (
-      section.key === 'additional' ||
-      section.key === 'preset:languages' ||
-      section.key === 'preset:awards' ||
-      section.key === 'preset:certificates'
-    ) {
+    } else if (section.key === 'additional') {
       const additional = { ...resumeData.additional };
-      selected.forEach((item) => {
-        const group =
-          section.key === 'preset:languages'
-            ? 'languages'
-            : section.key === 'preset:awards'
-              ? 'awards'
-              : section.key === 'preset:certificates'
-                ? 'certificationsTraining'
-                : item.group;
-        const current = [...(additional[group as keyof typeof additional] ?? [])];
-        current.push(String(item.value));
-        (additional as Record<string, string[]>)[group] = current;
+      (
+        ['technicalSkills', 'softSkills', 'languages', 'certificationsTraining', 'awards'] as const
+      ).forEach((group) => {
+        const incoming = selectedFor(group).map((item) => String(item.value));
+        if (incoming.length) additional[group] = [...(additional[group] ?? []), ...incoming];
       });
       updated.additional = additional;
+    } else if (
+      section.key === 'preset:languages' ||
+      section.key === 'preset:awards' ||
+      section.key === 'preset:certificates' ||
+      section.key === 'preset:projects'
+    ) {
+      const preset = section.key.slice('preset:'.length);
+      const customSection = resumeData.customSections?.[section.key];
+
+      if (customSection?.sectionType === 'stringList') {
+        const sourceGroup = preset === 'languages' ? 'languages' : 'awards';
+        const incoming = selected
+          .filter((item) => item.group === sourceGroup || item.group === 'customStrings')
+          .map((item) => String(item.value));
+        updated.customSections = {
+          ...resumeData.customSections,
+          [section.key]: {
+            ...customSection,
+            strings: [...(customSection.strings ?? []), ...incoming],
+          },
+        };
+      } else if (customSection?.sectionType === 'itemList') {
+        const items = [...(customSection.items ?? [])];
+        selected.forEach((item) => {
+          if (item.group === 'customItems') {
+            items.push({
+              ...(item.value as NonNullable<CustomSection['items']>[number]),
+              id: nextId(items),
+            });
+          } else if (preset === 'certificates' && item.group === 'certificationsTraining') {
+            const parsed = parseCertificationEntry(String(item.value));
+            items.push({
+              id: nextId(items),
+              title: parsed.name,
+              url: parsed.url || undefined,
+              description: [],
+            });
+          } else if (preset === 'projects' && item.group === 'personalProjects') {
+            const project = item.value as NonNullable<ResumeData['personalProjects']>[number];
+            items.push({
+              id: nextId(items),
+              title: project.name ?? '',
+              subtitle: project.role || undefined,
+              years: project.years,
+              description: project.description ?? [],
+              descriptionStyles: project.descriptionStyles,
+            });
+          }
+        });
+        updated.customSections = {
+          ...resumeData.customSections,
+          [section.key]: { ...customSection, items },
+        };
+      } else if (preset === 'projects') {
+        const projects = [...(resumeData.personalProjects ?? [])];
+        selected.forEach((item) => {
+          if (item.group === 'personalProjects') {
+            projects.push({
+              ...(item.value as NonNullable<ResumeData['personalProjects']>[number]),
+              id: nextId(projects),
+            });
+          }
+        });
+        updated.personalProjects = projects;
+      } else {
+        const group =
+          preset === 'languages'
+            ? 'languages'
+            : preset === 'awards'
+              ? 'awards'
+              : 'certificationsTraining';
+        const incoming = selected.flatMap((item) => {
+          if (item.group === group || item.group === 'customStrings') return [String(item.value)];
+          if (preset === 'certificates' && item.group === 'customItems') {
+            const value = item.value as CustomSectionItem;
+            return [formatCertificationEntry(value.title ?? '', value.url ?? '')];
+          }
+          return [];
+        });
+        const additional = { ...resumeData.additional };
+        additional[group] = [...(additional[group] ?? []), ...incoming];
+        updated.additional = additional;
+      }
     } else {
       const existing = resumeData.customSections?.[section.key] ?? {
         sectionType: section.sectionType,

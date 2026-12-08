@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, SpinnerGap } from '@phosphor-icons/react';
 import type { ResumeData, SectionMeta } from '@/components/dashboard/resume-component';
 import { Button } from '@/components/ui/button';
@@ -121,8 +121,8 @@ const getOptions = (section: SectionMeta, data: ResumeData, t: (key: string) => 
     );
   } else if (section.key === 'additional') {
     const groups = [
-      ['technicalSkills', 'resume.sections.skills'],
-      ['softSkills', 'resume.sections.skills'],
+      ['technicalSkills', 'resume.additional.technicalSkills'],
+      ['softSkills', 'resume.additional.softSkills'],
       ['languages', 'resume.sections.languages'],
       ['certificationsTraining', 'resume.sections.certifications'],
       ['awards', 'resume.sections.awards'],
@@ -186,6 +186,7 @@ export const CopyFromResumeButton: React.FC<CopyFromResumeButtonProps> = ({
   const [loadingList, setLoadingList] = useState(false);
   const [loadingResume, setLoadingResume] = useState(false);
   const [error, setError] = useState('');
+  const lastSelectedIndex = useRef<number | null>(null);
   const availableResumes = useMemo(
     () => resumes.filter((resume) => resume.resume_id !== currentResumeId),
     [currentResumeId, resumes]
@@ -222,6 +223,7 @@ export const CopyFromResumeButton: React.FC<CopyFromResumeButtonProps> = ({
     if (!open || !sourceId) {
       setSourceData(null);
       setSelectedIds([]);
+      lastSelectedIndex.current = null;
       return;
     }
     let active = true;
@@ -232,6 +234,7 @@ export const CopyFromResumeButton: React.FC<CopyFromResumeButtonProps> = ({
         if (active) {
           setSourceData((record.processed_resume ?? record.raw_resume) as ResumeData);
           setSelectedIds([]);
+          lastSelectedIndex.current = null;
         }
       })
       .catch(() => {
@@ -245,15 +248,31 @@ export const CopyFromResumeButton: React.FC<CopyFromResumeButtonProps> = ({
     };
   }, [open, sourceId, t]);
 
-  const toggleOption = (id: string) => {
-    setSelectedIds((current) =>
-      current.includes(id) ? current.filter((value) => value !== id) : [...current, id]
-    );
+  const toggleOptionAt = (option: CopyOption, index: number, shiftKey: boolean) => {
+    const anchor = lastSelectedIndex.current;
+    setSelectedIds((current) => {
+      const shouldSelect = !current.includes(option.id);
+      if (!shiftKey || anchor === null) {
+        return shouldSelect
+          ? [...current, option.id]
+          : current.filter((value) => value !== option.id);
+      }
+
+      const start = Math.min(anchor, index);
+      const end = Math.max(anchor, index);
+      const rangeIds = new Set(options.slice(start, end + 1).map((item) => item.id));
+      const next = shouldSelect
+        ? [...current, ...rangeIds]
+        : current.filter((value) => !rangeIds.has(value));
+      return [...new Set(next)];
+    });
+    lastSelectedIndex.current = index;
   };
 
   const handleImport = () => {
     if (!sourceData) return;
     onImport(options.filter((option) => selectedIds.includes(option.id)));
+    lastSelectedIndex.current = null;
     setOpen(false);
   };
 
@@ -310,7 +329,10 @@ export const CopyFromResumeButton: React.FC<CopyFromResumeButtonProps> = ({
               <p className="text-sm text-steel">{t('builder.copyFromResume.noContent')}</p>
             ) : (
               <div className="max-h-80 space-y-2 overflow-y-auto border border-ink p-3">
-                {options.map((option) => (
+                <p className="mb-2 font-mono text-xs text-steel">
+                  {t('builder.copyFromResume.shiftSelectHint')}
+                </p>
+                {options.map((option, index) => (
                   <label
                     key={option.id}
                     className="flex cursor-pointer gap-3 border-b border-line py-2 last:border-0"
@@ -319,7 +341,13 @@ export const CopyFromResumeButton: React.FC<CopyFromResumeButtonProps> = ({
                       type="checkbox"
                       className="mt-1 accent-primary"
                       checked={selectedIds.includes(option.id)}
-                      onChange={() => toggleOption(option.id)}
+                      onChange={(event) =>
+                        toggleOptionAt(
+                          option,
+                          index,
+                          event.nativeEvent instanceof MouseEvent && event.nativeEvent.shiftKey
+                        )
+                      }
                     />
                     <span className="min-w-0 text-sm">
                       <span className="block break-words">{option.label}</span>

@@ -160,6 +160,7 @@
       "noContent": "Esta seção não tem conteúdo para copiar.",
       "loadFailed": "Não foi possível carregar o CV selecionado. Tente novamente.",
       "untitled": "Item sem título",
+      "shiftSelectHint": "Dica: clique no primeiro item e depois Shift-clique no último para selecionar um intervalo.",
       "copySelected": "Copiar selecionados ({count})"
     },
     "editMode": "Modo Edição",
