@@ -13,6 +13,8 @@ from typing import Any, Literal
 logger = logging.getLogger(__name__)
 
 SELECTABLE_SECTIONS: tuple[str, ...] = ("workExperience", "personalProjects")
+PROJECT_RELEVANCE_FLOOR = 25.0
+MIN_DETAILED_WORK_ENTRIES = 2
 MAX_FIT_RENDERS = 6
 
 BulletKey = tuple[str, int, int]  # (section, entry_index, bullet_index)
@@ -76,6 +78,51 @@ def count_bullets(data: dict[str, Any]) -> int:
     return len(iter_bullet_rows(data))
 
 
+def drop_irrelevant_projects(
+    data: dict[str, Any],
+    scores: dict[BulletKey, float],
+    relevance_floor: float = PROJECT_RELEVANCE_FLOOR,
+) -> tuple[dict[str, Any], dict[BulletKey, float], int]:
+    """Remove projects whose bullets all score below the useful-relevance floor."""
+    projects = data.get("personalProjects")
+    if not isinstance(projects, list):
+        return copy.deepcopy(data), scores, 0
+
+    kept: list[tuple[int, dict[str, Any]]] = []
+    removed = 0
+    for old_index, project in enumerate(projects):
+        description = project.get("description") if isinstance(project, dict) else None
+        if not isinstance(description, list) or not description:
+            kept.append((old_index, project))
+            continue
+        project_scores = [
+            scores.get(("personalProjects", old_index, bullet_index), 0.0)
+            for bullet_index in range(len(description))
+        ]
+        if max(project_scores, default=0.0) < relevance_floor:
+            removed += 1
+        else:
+            kept.append((old_index, project))
+
+    if not removed:
+        return copy.deepcopy(data), scores, 0
+
+    result = copy.deepcopy(data)
+    result["personalProjects"] = [project for _old_index, project in kept]
+    index_map = {
+        old_index: new_index for new_index, (old_index, _project) in enumerate(kept)
+    }
+    remapped_scores: dict[BulletKey, float] = {}
+    for (section, entry_index, bullet_index), score in scores.items():
+        if section != "personalProjects":
+            remapped_scores[(section, entry_index, bullet_index)] = score
+            continue
+        new_index = index_map.get(entry_index)
+        if new_index is not None:
+            remapped_scores[(section, new_index, bullet_index)] = score
+    return result, remapped_scores, removed
+
+
 def _keep_rows(entry: dict[str, Any], keep: list[int]) -> None:
     rows = entry["description"]
     styles = entry.get("descriptionStyles")
@@ -119,11 +166,14 @@ def select_bullets(
 
 
 def trim_order(data: dict[str, Any], scores: dict[BulletKey, float]) -> list[BulletKey]:
-    """Drop lower-scored bullets first, preserving entry identities for now."""
+    """Trim projects before work bullets, retaining one bullet per entry."""
+    orders: dict[str, list[tuple[tuple[float, float, int, int], BulletKey]]] = {
+        "personalProjects": [],
+        "workExperience": [],
+    }
     counts: dict[tuple[str, int], int] = {}
     entry_scores: dict[tuple[str, int], list[float]] = {}
-    candidates: list[tuple[int, str, int, int]] = []
-    for section_rank, section in enumerate(SELECTABLE_SECTIONS):
+    for section in ("personalProjects", "workExperience"):
         for entry_index, entry, description in _entries(data, section):
             # A condensed entry renders as one line, so dropping its bullets saves nothing.
             if not description or entry.get("condensed"):
@@ -133,61 +183,73 @@ def trim_order(data: dict[str, Any], scores: dict[BulletKey, float]) -> list[Bul
                 scores.get((section, entry_index, i), 0.0)
                 for i in range(len(description))
             ]
-            candidates.extend(
-                (section_rank, section, entry_index, i) for i in range(len(description))
-            )
-
-    def key(candidate: tuple[int, str, int, int]) -> tuple[float, float, int, int, int]:
-        section_rank, section, entry_index, bullet_index = candidate
-        values = entry_scores[(section, entry_index)]
-        relevance = sum(values) / len(values)
-        return (
-            relevance,
-            values[bullet_index],
-            -section_rank,
-            -entry_index,
-            -bullet_index,
-        )
+            relevance = sum(entry_scores[(section, entry_index)]) / len(description)
+            for bullet_index, score in enumerate(entry_scores[(section, entry_index)]):
+                orders[section].append(
+                    (
+                        (relevance, score, -entry_index, -bullet_index),
+                        (section, entry_index, bullet_index),
+                    )
+                )
 
     order: list[BulletKey] = []
-    for _rank, section, entry_index, bullet_index in sorted(candidates, key=key):
-        if counts[(section, entry_index)] > 1:
-            counts[(section, entry_index)] -= 1
-            order.append((section, entry_index, bullet_index))
+    for section in ("personalProjects", "workExperience"):
+        for _key, bullet_key in sorted(orders[section], key=lambda row: row[0]):
+            _, entry_index, _bullet_index = bullet_key
+            if counts[(section, entry_index)] > 1:
+                counts[(section, entry_index)] -= 1
+                order.append(bullet_key)
     return order
 
 
 def entry_drop_order(
     data: dict[str, Any], scores: dict[BulletKey, float]
 ) -> list[tuple[str, int]]:
-    """Order whole entries from least to most relevant, retaining the best one."""
-    entries: list[tuple[float, int, int, str, int]] = []
-    section_rank = {section: index for index, section in enumerate(SELECTABLE_SECTIONS)}
-    for section in SELECTABLE_SECTIONS:
-        for entry_index, _entry, description in _entries(data, section):
-            relevance = _entry_relevance(section, entry_index, description, scores)
-            entries.append(
-                (relevance, -section_rank[section], -entry_index, section, entry_index)
-            )
+    """Order removable projects from least relevant; preserve every work date row."""
+    entries: list[tuple[float, float, int, str, int]] = []
+    for entry_index, _entry, description in _entries(data, "personalProjects"):
+        scores_for_entry = [
+            scores.get(("personalProjects", entry_index, index), 0.0)
+            for index in range(len(description))
+        ]
+        best_score = max(scores_for_entry, default=0.0)
+        average_score = sum(scores_for_entry) / len(scores_for_entry) if scores_for_entry else 0.0
+        entries.append((best_score, average_score, -entry_index, "personalProjects", entry_index))
     entries.sort()
-    return [(section, entry_index) for _, _, _, section, entry_index in entries[:-1]]
+    return [(section, entry_index) for _, _, _, section, entry_index in entries]
 
 
 def condense_order(
     data: dict[str, Any], scores: dict[BulletKey, float]
 ) -> list[tuple[str, int]]:
-    """Order entries to render as metadata-only lines after bullet trimming."""
-    candidates: list[tuple[float, int, int, str, int]] = []
-    for section_rank, section in enumerate(SELECTABLE_SECTIONS):
-        for entry_index, entry, description in _entries(data, section):
-            if entry.get("condensed"):
-                continue
-            relevance = _entry_relevance(section, entry_index, description, scores)
-            candidates.append(
-                (relevance, -section_rank, -entry_index, section, entry_index)
-            )
+    """Condense older or weaker work entries, protecting the two strongest roles."""
+    work_entries = _entries(data, "workExperience")
+    detailed_entries = [
+        (entry_index, entry, description)
+        for entry_index, entry, description in work_entries
+        if description and not entry.get("condensed")
+    ]
+    protected = {
+        entry_index
+        for entry_index, _entry, _description in sorted(
+            detailed_entries,
+            key=lambda row: (
+                -max(
+                    scores.get(("workExperience", row[0], index), 0.0)
+                    for index in range(len(row[2]))
+                ),
+                row[0],
+            ),
+        )[:MIN_DETAILED_WORK_ENTRIES]
+    }
+    candidates: list[tuple[float, int, str, int]] = []
+    for entry_index, entry, description in detailed_entries:
+        if entry_index in protected:
+            continue
+        relevance = _entry_relevance("workExperience", entry_index, description, scores)
+        candidates.append((relevance, -entry_index, "workExperience", entry_index))
     candidates.sort()
-    return [(section, entry_index) for _, _, _, section, entry_index in candidates]
+    return [(section, entry_index) for _, _, section, entry_index in candidates]
 
 
 def _entry_relevance(
@@ -265,23 +327,23 @@ async def fit_to_page_limit(
     the draft is returned untrimmed: gutting every entry gains nothing.
     """
     bullet_order = trim_order(data, scores)
-    condensed_order = condense_order(data, scores)
     entry_order = entry_drop_order(data, scores)
-    action_count = len(bullet_order) + len(condensed_order) + len(entry_order)
+    condensed_order = condense_order(data, scores)
+    action_count = len(bullet_order) + len(entry_order) + len(condensed_order)
     renders = 1 if initial_pages is not None else 0
 
     async def pages_for(k: int) -> int:
         nonlocal renders
         renders += 1
         bullet_count = min(k, len(bullet_order))
-        condensed_count = min(max(0, k - len(bullet_order)), len(condensed_order))
-        entry_count = max(0, k - len(bullet_order) - len(condensed_order))
+        project_count = min(max(0, k - len(bullet_order)), len(entry_order))
+        condensed_count = max(0, k - len(bullet_order) - len(entry_order))
         return await measure(
             apply_trim_actions(
                 data,
                 bullet_order[:bullet_count],
-                condensed_order[:condensed_count],
-                entry_order[:entry_count],
+                condensed_order[:min(condensed_count, len(condensed_order))],
+                entry_order[:project_count],
             )
         )
 
@@ -321,20 +383,23 @@ async def fit_to_page_limit(
                 "Page fit search stopped early; keeping trim %d: %s", high, e
             )
         bullet_count = min(high, len(bullet_order))
-        condensed_count = min(max(0, high - len(bullet_order)), len(condensed_order))
-        entry_count = max(0, high - len(bullet_order) - len(condensed_order))
+        project_count = min(max(0, high - len(bullet_order)), len(entry_order))
+        condensed_count = min(
+            max(0, high - len(bullet_order) - len(entry_order)),
+            len(condensed_order),
+        )
         fitted = apply_trim_actions(
             data,
             bullet_order[:bullet_count],
             condensed_order[:condensed_count],
-            entry_order[:entry_count],
+            entry_order[:project_count],
         )
         return FitResult(
             fitted,
             "trimmed",
             count_bullets(data) - count_bullets(fitted),
             condensed_count,
-            entry_count,
+            project_count,
             high_pages,
             renders,
         )

@@ -692,8 +692,11 @@ Rules:
    A copied job phrase, interest statement, negated claim, or bare skill list is
    not evidence of performed work. Give these low scores even when they contain
    exact job keywords. Recognize natural inflections and equivalent wording.
-3. Copy each bullet's path string exactly.
-4. Never score bullets that are not listed.
+3. For project bullets, use 0-24 when the project has no meaningful connection to
+   the target role. A shared tool name alone is not a meaningful connection. Scores
+   of 25 or higher must reflect a useful, supported connection to the role.
+4. Copy each bullet's path string exactly.
+5. Never score bullets that are not listed.
 
 Job description:
 {job_description}

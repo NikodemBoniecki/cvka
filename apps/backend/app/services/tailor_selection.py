@@ -13,6 +13,7 @@ from app.services.bullet_selector import (
     PageFitStatus,
     PageMeasureError,
     count_bullets,
+    drop_irrelevant_projects,
     fit_to_page_limit,
     select_bullets,
 )
@@ -24,8 +25,8 @@ BULLET_SCORING_FALLBACK_WARNING = (
     "Bullet relevance scoring fell back to keyword matching"
 )
 PAGE_FIT_OVER_WARNING = (
-    "Resume still exceeds the page limit after trimming bullets, condensing entries, "
-    "and removing the least relevant entries"
+    "Resume still exceeds the page limit after removing low-relevance projects and "
+    "condensing lower-priority work experience"
 )
 PAGE_FIT_UNAVAILABLE_WARNING = "Page fit skipped: the resume could not be rendered"
 PAGE_FIT_FINAL_OVER_WARNING = (
@@ -97,24 +98,10 @@ async def run_bullet_selection(
             # draft, as the normal page-fit path does, without scoring every row.
             return _unavailable_outcome(source_data, max_per_entry, limit)
         preflight_elapsed = max(0.0, monotonic() - preflight_started)
-        if preflight_pages <= limit:
-            selection = select_bullets(source_data, {}, max_per_entry)
-            return SelectionOutcome(
-                data=selection.data,
-                summary=BulletSelectionSummary(
-                    max_per_entry=max_per_entry,
-                    max_pages=limit,
-                    bullets_before=selection.bullets_before,
-                    bullets_after=count_bullets(selection.data),
-                    scoring="skipped",
-                    page_fit="fits",
-                    final_pages=preflight_pages,
-                ),
-            )
-
     needs_scores = max_per_entry is not None or (
         page_fit is not None and limit is not None
     )
+    bullets_before = count_bullets(source_data)
     if needs_scores:
         scores, scoring = await score_bullets(
             source_data, job_description, job_keywords
@@ -123,10 +110,32 @@ async def run_bullet_selection(
         # CV mode measures the page count without trimming; an LLM relevance pass
         # cannot change that result, so avoid spending a model call.
         scores, scoring = {}, "skipped"
-    selection = select_bullets(source_data, scores, max_per_entry)
+    filtered_data = source_data
+    irrelevant_projects_removed = 0
+    if scoring == "llm" and limit is not None:
+        filtered_data, scores, irrelevant_projects_removed = drop_irrelevant_projects(
+            source_data, scores
+        )
+    selection = select_bullets(filtered_data, scores, max_per_entry)
     warnings: list[str] = []
     if scoring == "keyword_fallback":
         warnings.append(BULLET_SCORING_FALLBACK_WARNING)
+    if preflight_pages is not None and preflight_pages <= limit:
+        return SelectionOutcome(
+            data=selection.data,
+            summary=BulletSelectionSummary(
+                max_per_entry=max_per_entry,
+                max_pages=limit,
+                bullets_before=bullets_before,
+                bullets_after=count_bullets(selection.data),
+                removed_entries=irrelevant_projects_removed,
+                scoring=scoring,
+                page_fit="trimmed" if irrelevant_projects_removed else "fits",
+                final_pages=preflight_pages,
+            ),
+            warnings=warnings,
+        )
+
     data = selection.data
     status: PageFitStatus = "skipped"
     trimmed = 0
@@ -148,11 +157,15 @@ async def run_bullet_selection(
             selection.scores,
             measure,
             max_pages=limit,
-            initial_pages=preflight_pages,
+            initial_pages=(
+                preflight_pages if not irrelevant_projects_removed else None
+            ),
         )
         data, status, trimmed, pages = fit.data, fit.status, fit.trimmed, fit.pages
+        if status == "fits" and irrelevant_projects_removed:
+            status = "trimmed"
         condensed_entries = fit.condensed_entries
-        removed_entries = fit.removed_entries
+        removed_entries = irrelevant_projects_removed + fit.removed_entries
         if status == "over":
             warnings.append(PAGE_FIT_OVER_WARNING)
         elif status == "unavailable":
@@ -160,7 +173,7 @@ async def run_bullet_selection(
     summary = BulletSelectionSummary(
         max_per_entry=max_per_entry,
         max_pages=limit if page_fit is not None else None,
-        bullets_before=selection.bullets_before,
+        bullets_before=bullets_before,
         bullets_after=count_bullets(data),
         trimmed_for_fit=trimmed,
         condensed_entries=condensed_entries,
