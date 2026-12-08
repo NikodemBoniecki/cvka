@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -15,6 +15,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
+import { Trash } from '@phosphor-icons/react';
 import {
   ResumeData,
   PersonalInfo,
@@ -45,6 +46,8 @@ import {
   localizeDefaultSectionMeta,
 } from '@/lib/utils/section-helpers';
 import { useTranslations } from '@/lib/i18n';
+import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface ResumeFormProps {
   resumeData: ResumeData;
@@ -58,6 +61,7 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
   onUpdate,
 }) => {
   const { t } = useTranslations();
+  const [confirmDeletePersonalInfo, setConfirmDeletePersonalInfo] = useState(false);
 
   // Get section metadata, falling back to defaults
   const allSections = getSectionMeta(resumeData);
@@ -71,7 +75,10 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
   const handleSectionMetaUpdate = (sections: SectionMeta[]) => {
     onUpdate({
       ...resumeData,
-      sectionMeta: sections,
+      sectionMeta: [
+        ...sections,
+        ...(resumeData.sectionMeta?.filter((section) => section.isDeleted) ?? []),
+      ],
     });
   };
 
@@ -282,9 +289,45 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
     const section = allSections.find((s) => s.id === sectionId);
     if (!section) return;
 
+    const deletedSectionMeta = resumeData.sectionMeta?.filter((item) => item.isDeleted) ?? [];
+
     if (section.isDefault) {
-      // For default sections, just hide them
-      handleToggleVisibility(sectionId);
+      const updatedSections = allSections.map((item) =>
+        item.id === sectionId ? { ...item, isVisible: false, isDeleted: true } : item
+      );
+      const nextResumeData: ResumeData = {
+        ...resumeData,
+        sectionMeta: [...updatedSections, ...deletedSectionMeta],
+      };
+
+      switch (section.key) {
+        case 'personalInfo':
+          nextResumeData.personalInfo = undefined;
+          break;
+        case 'summary':
+          nextResumeData.summary = '';
+          break;
+        case 'workExperience':
+          nextResumeData.workExperience = [];
+          break;
+        case 'education':
+          nextResumeData.education = [];
+          break;
+        case 'personalProjects':
+          nextResumeData.personalProjects = [];
+          break;
+        case 'additional':
+          nextResumeData.additional = {
+            technicalSkills: [],
+            softSkills: [],
+            languages: [],
+            certificationsTraining: [],
+            awards: [],
+          };
+          break;
+      }
+
+      onUpdate(nextResumeData);
     } else {
       // For custom sections, remove from both sectionMeta and customSections
       const updatedSections = allSections.filter((s) => s.id !== sectionId);
@@ -293,7 +336,7 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
 
       const nextResumeData: ResumeData = {
         ...resumeData,
-        sectionMeta: updatedSections,
+        sectionMeta: [...updatedSections, ...deletedSectionMeta],
         customSections: updatedCustomSections,
       };
       if (!resumeData.customSections?.[section.key]) {
@@ -465,14 +508,36 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
     if (isPersonalInfo) {
       return (
         <div className="space-y-4">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
             <CopyFromResumeButton
               section={section}
               currentResumeId={currentResumeId}
               onImport={(selected) => importSection(section, selected)}
             />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-destructive hover:text-destructive hover:bg-destructive-tint"
+              onClick={() => setConfirmDeletePersonalInfo(true)}
+              aria-label={t('builder.sectionHeader.deleteSection')}
+              title={t('builder.sectionHeader.deleteSection')}
+            >
+              <Trash aria-hidden="true" />
+            </Button>
           </div>
           {renderContent()}
+          <ConfirmDialog
+            open={confirmDeletePersonalInfo}
+            onOpenChange={setConfirmDeletePersonalInfo}
+            title={t('builder.sectionHeader.deleteTitle')}
+            description={t('builder.sectionHeader.deleteDescription', {
+              name: section.displayName,
+            })}
+            confirmLabel={t('common.delete')}
+            cancelLabel={t('common.cancel')}
+            variant="danger"
+            onConfirm={() => handleDelete(section.id)}
+          />
         </div>
       );
     }
@@ -562,7 +627,10 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
             onChange={(updatedItems) =>
               onUpdate({
                 ...resumeData,
-                sectionMeta: allSections,
+                sectionMeta: [
+                  ...allSections,
+                  ...(resumeData.sectionMeta?.filter((item) => item.isDeleted) ?? []),
+                ],
                 additional: {
                   ...resumeData.additional,
                   certificationsTraining: [],

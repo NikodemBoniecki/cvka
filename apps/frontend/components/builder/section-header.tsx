@@ -233,9 +233,8 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
             </Button>
           )}
 
-          {/* Delete: custom sections only. Default sections are hidden, never deleted,
-              and the visibility toggle above is their one control for that. */}
-          {canDelete && !section.isDefault && (
+          {/* Personal info has its own controls; other built-in and custom sections can be deleted. */}
+          {canDelete && !isPersonalInfo && (
             <Button
               variant="ghost"
               size="icon-sm"

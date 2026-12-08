@@ -157,6 +157,7 @@ export interface SectionMeta {
   sectionType: SectionType; // Type of section
   isDefault: boolean; // True for built-in sections
   isVisible: boolean; // Whether to show in resume
+  isDeleted?: boolean; // Tombstone: user removed this built-in section
   order: number; // Display order (0 = first after personalInfo)
 }
 

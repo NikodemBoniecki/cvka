@@ -61,13 +61,13 @@ export const DEFAULT_SECTION_META: SectionMeta[] = [
   },
 ];
 
-const DEFAULT_SECTION_DISPLAY_NAME_BY_ID: Readonly<Record<string, string>> = Object.freeze({
-  personalInfo: 'Personal Info',
-  summary: 'Summary',
-  workExperience: 'Experience',
-  education: 'Education',
-  personalProjects: 'Projects',
-  additional: 'Skills',
+const DEFAULT_SECTION_NAMES_BY_ID: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  personalInfo: ['Personal Info'],
+  summary: ['Summary'],
+  workExperience: ['Experience'],
+  education: ['Education'],
+  personalProjects: ['Projects'],
+  additional: ['Skills', 'Skills & Awards'],
 });
 
 const DEFAULT_SECTION_I18N_KEY_BY_ID: Readonly<Record<string, string>> = Object.freeze({
@@ -86,39 +86,70 @@ const LEGACY_PRESET_NAMES: Readonly<Record<string, string>> = Object.freeze({
   projects: 'Projects / portfolio',
 });
 
+const PRESET_SECTION_NAMES: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  languages: ['Languages'],
+  certificates: ['Certificates and licenses', 'Certificates & licenses'],
+  awards: ['Awards and honors', 'Awards & honors'],
+  projects: ['Projects / portfolio'],
+});
+
+const normalizeSectionName = (name: string) =>
+  name
+    .trim()
+    .replace(/&/g, 'and')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*:\s*$/, '')
+    .toLowerCase();
+
+const matchesDefaultName = (name: string, defaults: readonly string[]) => {
+  const normalizedName = normalizeSectionName(name);
+  return defaults.some((candidate) => normalizeSectionName(candidate) === normalizedName);
+};
+
+const getPresetId = (section: SectionMeta): string | undefined => {
+  const keyedPreset = section.key.startsWith('preset:')
+    ? section.key.slice('preset:'.length)
+    : undefined;
+  const idPreset = section.id.startsWith('preset_')
+    ? section.id.slice('preset_'.length)
+    : undefined;
+  const rawPreset = [section.key, section.id].find((id) => id in PRESET_SECTION_NAMES);
+  const candidate = keyedPreset ?? idPreset ?? rawPreset;
+  return candidate && candidate in PRESET_SECTION_NAMES ? candidate : undefined;
+};
+
 /**
- * Localize default section display names without overwriting user customizations.
+ * Localize recognized built-in section names without overwriting custom titles.
  *
  * Rules:
- * - Only affects built-in sections (isDefault === true)
- * - Only overwrites when the displayName still equals the original English default
+ * - Uses a stable built-in section id/key plus a known English default name
+ * - Leaves custom names and already-localized names untouched
  */
 export function localizeDefaultSectionMeta(
   sections: SectionMeta[],
   t: TranslationFunction
 ): SectionMeta[] {
   return sections.map((section) => {
-    if (!section.isDefault) {
-      const presetId = section.key.startsWith('preset:') ? section.key.slice('preset:'.length) : '';
-      const defaultName = LEGACY_PRESET_NAMES[presetId];
-      if (defaultName && section.displayName === defaultName) {
-        return {
-          ...section,
-          displayName: t(`builder.customSections.catalog.sections.${presetId}`),
-        };
-      }
-      return section;
+    const presetId = getPresetId(section);
+    if (presetId && matchesDefaultName(section.displayName, PRESET_SECTION_NAMES[presetId])) {
+      return {
+        ...section,
+        displayName: t(`builder.customSections.catalog.sections.${presetId}`),
+      };
     }
 
-    const i18nKey = DEFAULT_SECTION_I18N_KEY_BY_ID[section.id];
-    if (!i18nKey) return section;
+    const defaultSectionId = [section.id, section.key].find(
+      (id) => id in DEFAULT_SECTION_I18N_KEY_BY_ID
+    );
+    if (!defaultSectionId) return section;
 
-    const defaultDisplayName = DEFAULT_SECTION_DISPLAY_NAME_BY_ID[section.id];
-    if (!defaultDisplayName) return section;
+    const defaultNames = DEFAULT_SECTION_NAMES_BY_ID[defaultSectionId];
+    if (!defaultNames || !matchesDefaultName(section.displayName, defaultNames)) return section;
 
-    if (section.displayName !== defaultDisplayName) return section;
-
-    return { ...section, displayName: t(i18nKey) };
+    return {
+      ...section,
+      displayName: t(DEFAULT_SECTION_I18N_KEY_BY_ID[defaultSectionId]),
+    };
   });
 }
 
@@ -141,13 +172,13 @@ export function withLocalizedDefaultSections(
  * Get section metadata from resume data, falling back to defaults.
  */
 export function getSectionMeta(resumeData: ResumeData): SectionMeta[] {
-  const sections = (
-    resumeData.sectionMeta?.length ? resumeData.sectionMeta : DEFAULT_SECTION_META
-  ).map((section) =>
-    section.key === 'preset:certificates' && section.sectionType === 'stringList'
-      ? { ...section, sectionType: 'itemList' as const }
-      : section
-  );
+  const sections = (resumeData.sectionMeta?.length ? resumeData.sectionMeta : DEFAULT_SECTION_META)
+    .filter((section) => !section.isDeleted)
+    .map((section) =>
+      section.key === 'preset:certificates' && section.sectionType === 'stringList'
+        ? { ...section, sectionType: 'itemList' as const }
+        : section
+    );
   const existingKeys = new Set(sections.map((section) => section.key));
   const legacyPresets: Array<{
     id: string;
@@ -302,6 +333,7 @@ export function duplicateCustomSection(
     ...shifted.slice(0, sourceIndex + 1),
     copy,
     ...shifted.slice(sourceIndex + 1),
+    ...(resumeData.sectionMeta?.filter((section) => section.isDeleted) ?? []),
   ];
 
   const sourceData = resumeData.customSections?.[source.key];

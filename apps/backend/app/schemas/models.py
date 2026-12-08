@@ -414,6 +414,7 @@ class SectionMeta(BaseModel):
     sectionType: SectionType  # Type of section
     isDefault: bool = True  # True for built-in sections
     isVisible: bool = True  # Whether to show in resume
+    isDeleted: bool = False  # Tombstone for a built-in section removed by the user
     order: int = 0  # Display order (0 = first after personalInfo)
 
 
@@ -535,7 +536,7 @@ DEFAULT_SECTION_META: list[dict[str, Any]] = [
     {
         "id": "additional",
         "key": "additional",
-        "displayName": "Skills & Awards",
+        "displayName": "Skills",
         "sectionType": SectionType.STRING_LIST,
         "isDefault": True,
         "isVisible": True,

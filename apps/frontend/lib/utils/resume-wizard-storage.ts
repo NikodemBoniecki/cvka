@@ -176,6 +176,7 @@ function normalizeSectionMeta(value: unknown): SectionMeta[] {
         sectionType: entry.sectionType as SectionType,
         isDefault: entry.isDefault === true,
         isVisible: entry.isVisible !== false,
+        isDeleted: entry.isDeleted === true,
         order: integerInRange(entry.order, 0, 0, Number.MAX_SAFE_INTEGER),
       },
     ];

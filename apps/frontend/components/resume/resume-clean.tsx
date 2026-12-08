@@ -346,7 +346,7 @@ const AdditionalSection: React.FC<{
   additional: ResumeData['additional'];
   displayName?: string;
   labels?: Partial<AdditionalSectionLabels>;
-}> = ({ additional, displayName = 'Skills & Awards', labels }) => {
+}> = ({ additional, displayName = 'Skills', labels }) => {
   if (!additional) return null;
 
   const clean = (items?: string[]) =>
