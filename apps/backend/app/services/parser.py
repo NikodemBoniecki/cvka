@@ -8,6 +8,7 @@ import io
 import logging
 import re
 import tempfile
+import unicodedata
 import zipfile
 import zlib
 from collections.abc import Callable
@@ -823,12 +824,109 @@ def restore_skills_from_markdown(
     if not isinstance(additional, dict):
         return parsed_data
     skills = additional.get("technicalSkills")
-    if not isinstance(skills, list) or not skills:
+    if not isinstance(skills, list):
+        skills = []
+    soft_skills = additional.get("softSkills")
+    if not isinstance(soft_skills, list):
+        soft_skills = []
+    if not skills and not soft_skills:
         return parsed_data
 
-    anchors = {skill.casefold() for skill in skills if isinstance(skill, str)}
+    def normalized(value: str) -> str:
+        decomposed = unicodedata.normalize("NFKD", value.casefold())
+        return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+    soft_markers = (
+        "clear communication",
+        "communication skills",
+        "team collaboration",
+        "active listening",
+        "communication with clients",
+        "communication with customers",
+        "customer service",
+        "customer support",
+        "teamwork",
+        "coordination of teams",
+        "organization skills",
+        "attention to detail",
+        "problem solving",
+        "problem-solving",
+        "employee training",
+        "staff training",
+        "onboarding employees",
+        "accountability",
+        "interpersonal skills",
+        "customer communication",
+        "client communication",
+        "atencion al cliente",
+        "trabajo en equipo",
+        "resolucion de problemas",
+        "coordinacion de equipos",
+        "atencion al detalle",
+        "service client",
+        "travail en equipe",
+        "resolution de problemes",
+        "attention aux details",
+        "coordination des equipes",
+        "atendimento ao cliente",
+        "trabalho em equipe",
+        "resolucao de problemas",
+        "atencao aos detalhes",
+        "obsluga klienta",
+        "komunikacja z klientami",
+        "komunikacja z uzytkownikami",
+        "komunikacja interpersonalna",
+        "wspolpraca zespolowa",
+        "wspolpraca z klientami",
+        "koordynacja pracy zespolow",
+        "koordynacja pracy dzialow",
+        "organizacja pracy",
+        "pilnowanie szczegolow",
+        "dbalosc o szczegoly",
+        "rozwiazywanie problemow",
+        "samodzielne poszukiwanie rozwiazan",
+        "szkolenie pracownikow",
+        "wdrazanie pracownikow",
+        "odpowiedzialnosc za realizacje zadan",
+    )
+    exact_soft_skills = {
+        "communication",
+        "collaboration",
+        "leadership",
+        "empathy",
+        "adaptability",
+        "teamwork",
+        "customer service",
+        "problem solving",
+        "time management",
+        "organization",
+        "responsibility",
+        "comunicacion",
+        "colaboracion",
+        "liderazgo",
+        "travail en equipe",
+        "atendimento ao cliente",
+        "comunicacao",
+        "lideranca",
+        "empatia",
+        "obsluga klienta",
+        "komunikacja",
+        "wspolpraca",
+        "przywodztwo",
+    }
+
+    def is_soft_skill(skill: str) -> bool:
+        value = normalized(skill.strip())
+        return value in exact_soft_skills or any(
+            marker in value for marker in soft_markers
+        )
+
+    technical_skills = [skill for skill in skills if isinstance(skill, str)]
+    existing_soft_skills = [skill for skill in soft_skills if isinstance(skill, str)]
+    anchors = {skill.casefold() for skill in [*technical_skills, *existing_soft_skills]}
     known = set(anchors)
-    restored: list[str] = []
+    restored_technical: list[str] = []
+    restored_soft: list[str] = []
     for line in markdown.splitlines():
         items = _skill_line_items(line, anchors)
         if sum(item.casefold() in anchors for item in items) < _MIN_LINE_ANCHORS:
@@ -836,13 +934,26 @@ def restore_skills_from_markdown(
         for item in items:
             if item.casefold() not in known:
                 known.add(item.casefold())
-                restored.append(item)
+                (restored_soft if is_soft_skill(item) else restored_technical).append(
+                    item
+                )
 
-    if not restored:
+    moved_soft = [skill for skill in technical_skills if is_soft_skill(skill)]
+    kept_technical = [skill for skill in technical_skills if not is_soft_skill(skill)]
+    if not restored_technical and not restored_soft and not moved_soft:
         return parsed_data
     result = copy.deepcopy(parsed_data)
-    result["additional"]["technicalSkills"] = [*skills, *restored]
-    logger.info("Restored %d skills dropped while parsing", len(restored))
+    result["additional"]["technicalSkills"] = [*kept_technical, *restored_technical]
+    result["additional"]["softSkills"] = [
+        *existing_soft_skills,
+        *moved_soft,
+        *restored_soft,
+    ]
+    logger.info(
+        "Restored %d technical and %d soft skills dropped while parsing",
+        len(restored_technical),
+        len(restored_soft) + len(moved_soft),
+    )
     return result
 
 

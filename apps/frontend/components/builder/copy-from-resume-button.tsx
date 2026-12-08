@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { fetchResume, fetchResumeList, type ResumeListItem } from '@/lib/api/resume';
 import { useTranslations } from '@/lib/i18n';
+import { isLikelySoftSkill } from '@/lib/utils/skill-classifier';
 
 interface CopyOption {
   id: string;
@@ -120,9 +121,21 @@ const getOptions = (section: SectionMeta, data: ResumeData, t: (key: string) => 
       (entry) => entry.name || t('builder.copyFromResume.untitled')
     );
   } else if (section.key === 'additional') {
+    const technicalSkills = data.additional?.technicalSkills ?? [];
+    const inferredSoftSkills = technicalSkills.filter(isLikelySoftSkill);
+    const hardSkills = technicalSkills.filter((skill) => !isLikelySoftSkill(skill));
+    addEntries(
+      'technicalSkills',
+      hardSkills,
+      (entry) => `${t('resume.additional.technicalSkills')}: ${entry}`
+    );
+    addEntries(
+      'softSkills',
+      [...(data.additional?.softSkills ?? []), ...inferredSoftSkills],
+      (entry) => `${t('resume.additional.softSkills')}: ${entry}`
+    );
+
     const groups = [
-      ['technicalSkills', 'resume.additional.technicalSkills'],
-      ['softSkills', 'resume.additional.softSkills'],
       ['languages', 'resume.sections.languages'],
       ['certificationsTraining', 'resume.sections.certifications'],
       ['awards', 'resume.sections.awards'],
@@ -139,13 +152,18 @@ const getOptions = (section: SectionMeta, data: ResumeData, t: (key: string) => 
     }
   }
 
-  const sourceSection = data.sectionMeta?.find(
-    (candidate) =>
-      candidate.key === section.key ||
-      (candidate.displayName === section.displayName &&
-        candidate.sectionType === section.sectionType)
+  const sourceSection =
+    data.sectionMeta?.find((candidate) => candidate.key === section.key) ??
+    data.sectionMeta?.find((candidate) => candidate.id === section.id) ??
+    data.sectionMeta?.find(
+      (candidate) =>
+        candidate.displayName === section.displayName &&
+        candidate.sectionType === section.sectionType
+    );
+  const customKey = [sourceSection?.key, sourceSection?.id, section.key, section.id].find(
+    (key) => key && data.customSections?.[key]
   );
-  const custom = data.customSections?.[sourceSection?.key ?? section.key];
+  const custom = customKey ? data.customSections?.[customKey] : undefined;
   if (custom) {
     if (custom.text?.trim()) {
       options.push({
@@ -163,7 +181,7 @@ const getOptions = (section: SectionMeta, data: ResumeData, t: (key: string) => 
         id: `custom:item:${index}`,
         group: 'customItems',
         label: value.title || t('builder.copyFromResume.untitled'),
-        detail: value.subtitle,
+        detail: [value.subtitle, value.url].filter(Boolean).join(' · ') || undefined,
         value,
       });
     });

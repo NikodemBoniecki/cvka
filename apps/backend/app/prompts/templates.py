@@ -69,6 +69,7 @@ RESUME_SCHEMA_EXAMPLE = """{
   ],
   "additional": {
     "technicalSkills": ["Python", "JavaScript", "AWS", "Docker"],
+    "softSkills": ["Clear communication", "Team collaboration"],
     "languages": ["English (Native)", "Spanish (Conversational)"],
     "certificationsTraining": ["AWS Solutions Architect"],
     "awards": ["Employee of the Year 2022"]
@@ -186,7 +187,7 @@ Rules:
 - Flag overlapping dates (concurrent roles) by preserving both, don't merge
 - Keep each project as the actual thing described by the candidate; do not infer a different business domain or purpose
 - Keep internships and short practical experience at their stated level; never promote them to full-time corporate roles
-- Copy every skill, tool, framework, programming language and technology the resume lists into additional.technicalSkills, one item each, keeping the original wording. Split comma-separated lists into separate items. Never summarize, merge, shorten or drop skills, however long the list is. Spoken languages (English, Hindi, ...) go in additional.languages, not technicalSkills.
+- Put tools, technologies, programming languages, specialist methods and domain knowledge in additional.technicalSkills. Put people-focused and behavioral skills in additional.softSkills, including customer service, communication with clients or users, teamwork, coordination, training and onboarding, organization, problem-solving, attention to detail and responsibility. A skills section may contain both; split its entries into the matching fields while preserving their original wording. Split comma-separated lists into separate items. Never summarize, merge, shorten or drop skills, however long the list is. Spoken languages (English, Hindi, ...) go in additional.languages, not technicalSkills.
 
 Resume to parse:
 {resume_text}"""

@@ -7,7 +7,24 @@ export interface CertificationEntry {
 
 export function parseCertificationEntry(value: string): CertificationEntry {
   const match = value.match(/^\s*(.*?)\s*\|\s*(\S.*?)\s*$/);
-  return match ? { name: match[1].trim(), url: match[2].trim() } : { name: value, url: '' };
+  if (match) {
+    const rawUrl = match[2].trim().replace(/[.,;:!?]+$/, '');
+    return {
+      name: match[1].trim(),
+      url: rawUrl.startsWith('www.') ? `https://${rawUrl}` : rawUrl,
+    };
+  }
+
+  const urlMatch = /(?:https?:\/\/|www\.)[^\s<>()]+/i.exec(value);
+  if (!urlMatch || urlMatch.index === undefined) return { name: value, url: '' };
+
+  const rawUrl = urlMatch[0].replace(/[.,;:!?]+$/, '');
+  const url = rawUrl.startsWith('www.') ? `https://${rawUrl}` : rawUrl;
+  const name = value
+    .slice(0, urlMatch.index)
+    .replace(/[\s|—–,-]+$/, '')
+    .trim();
+  return { name: name || value.trim(), url };
 }
 
 export function formatCertificationEntry(name: string, url: string): string {

@@ -52,6 +52,7 @@ import {
 import { useTranslations } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { isLikelySoftSkill } from '@/lib/utils/skill-classifier';
 
 interface ResumeFormProps {
   resumeData: ResumeData;
@@ -168,9 +169,36 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
       updated.personalProjects = items;
     } else if (section.key === 'additional') {
       const additional = { ...resumeData.additional };
-      (
-        ['technicalSkills', 'softSkills', 'languages', 'certificationsTraining', 'awards'] as const
-      ).forEach((group) => {
+      const uniqueSkills = (skills: string[]) => {
+        const seen = new Set<string>();
+        return skills.flatMap((skill) => {
+          const value = skill.trim();
+          const key = value.toLocaleLowerCase();
+          if (!value || seen.has(key)) return [];
+          seen.add(key);
+          return [value];
+        });
+      };
+      const existingTechnicalSkills = additional.technicalSkills ?? [];
+      const existingSoftSkills = additional.softSkills ?? [];
+      const copiedTechnicalSkills = selectedFor('technicalSkills').map((item) =>
+        String(item.value)
+      );
+      const copiedSoftSkills = selectedFor('softSkills').map((item) => String(item.value));
+      const softSkills = uniqueSkills([
+        ...existingSoftSkills,
+        ...existingTechnicalSkills.filter(isLikelySoftSkill),
+        ...copiedSoftSkills,
+        ...copiedTechnicalSkills.filter(isLikelySoftSkill),
+      ]);
+      const softSkillKeys = new Set(softSkills.map((skill) => skill.toLocaleLowerCase()));
+      additional.technicalSkills = uniqueSkills([
+        ...existingTechnicalSkills.filter((skill) => !isLikelySoftSkill(skill)),
+        ...copiedTechnicalSkills.filter((skill) => !isLikelySoftSkill(skill)),
+      ]).filter((skill) => !softSkillKeys.has(skill.toLocaleLowerCase()));
+      additional.softSkills = softSkills;
+
+      (['languages', 'certificationsTraining', 'awards'] as const).forEach((group) => {
         const incoming = selectedFor(group).map((item) => String(item.value));
         if (incoming.length) additional[group] = [...(additional[group] ?? []), ...incoming];
       });
