@@ -47,8 +47,8 @@ class TestCoverLetterWritingApproach:
         job = "Backend engineer at Acme: improve API reliability {platform}"
         with (
             patch(
-                "app.services.cover_letter.load_config_file",
-                return_value={"cover_letter_prompt": custom},
+                "app.services.cover_letter._resolve_feature_prompt",
+                return_value=(custom or COVER_LETTER_PROMPT, bool(custom)),
             ),
             patch(
                 "app.services.cover_letter.complete",
@@ -70,8 +70,8 @@ class TestCoverLetterWritingApproach:
         custom = "Custom style: {resume_data}\n{job_description}\n{output_language}"
         with (
             patch(
-                "app.services.cover_letter.load_config_file",
-                return_value={"cover_letter_prompt": custom},
+                "app.services.cover_letter._resolve_feature_prompt",
+                return_value=(custom, True),
             ),
             patch(
                 "app.services.cover_letter.complete",
@@ -126,10 +126,8 @@ class TestCoverLetterWritingApproach:
 
 class TestAntiFabricationClausesPresent:
     def test_diff_prompt_protects_hard_facts_and_allows_heavy_inference(self):
-        assert (
-            "Never change an employer, job title, date, project identity"
-            in DIFF_IMPROVE_PROMPT
-        )
+        assert "Never change an employer, date, project identity" in DIFF_IMPROVE_PROMPT
+        assert "A work title may only be translated faithfully" in DIFF_IMPROVE_PROMPT
         heavy = DIFF_STRATEGY_INSTRUCTIONS["heavy"]
         assert "Do not infer named tools" in heavy
         assert "project domain" in heavy

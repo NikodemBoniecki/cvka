@@ -300,6 +300,10 @@ class Settings(BaseSettings):
 
     # Paths
     data_dir: Path = Path(__file__).parent.parent / "data"
+    # Optional separate location for the encrypted ChatGPT plan session. This
+    # lets owned tooling isolate its database while sharing the same token file
+    # and refresh lock with the main app.
+    chatgpt_auth_data_dir: Path | None = None
 
     # Optional PostgreSQL backend. Unset: SQLite in data_dir.
     database_url: str | None = None
@@ -345,6 +349,11 @@ class Settings(BaseSettings):
     def config_path(self) -> Path:
         """Path to config storage file."""
         return self.data_dir / "config.json"
+
+    @property
+    def chatgpt_auth_dir(self) -> Path:
+        """Directory holding the encrypted ChatGPT session and its lock."""
+        return self.chatgpt_auth_data_dir or self.data_dir
 
 
 settings = Settings()

@@ -15,7 +15,7 @@ from typing import Any
 import httpx
 import pytest
 
-from app.config import save_api_keys_to_config, save_config_file, settings
+from app.config import DEFAULT_LLM_MODEL, save_config_file, settings
 from e2e_monitor.bundle import Bundle
 from e2e_monitor.flow import seed_master_db
 from e2e_monitor.servers import Servers
@@ -51,35 +51,32 @@ def free_port() -> int:
         return sock.getsockname()[1]
 
 
-@pytest.mark.parametrize("source", ["encrypted", "environment", "local"])
+@pytest.mark.parametrize(
+    ("provider", "key"),
+    [("openrouter", "synthetic-monitor-key"), ("chatgpt", "")],
+)
 def test_owned_backend_reads_seed_and_selected_credentials_then_tears_down(
     tmp_path: Path,
     sample_resume: dict[str, Any],
-    source: str,
+    provider: str,
+    key: str,
     monkeypatch: pytest.MonkeyPatch,
     loopback_only: None,
 ) -> None:
     del loopback_only
-    key = "" if source == "local" else "synthetic-monitor-key"
-    provider = "ollama" if source == "local" else "openai"
     save_config_file(
         {
             "provider": provider,
             "model": "synthetic-monitor-model",
-            "api_base": "http://127.0.0.1:1",
             "reasoning_effort": "",
             "unrelated_setting": "do not copy",
         }
     )
-    if source == "encrypted":
-        save_api_keys_to_config(
-            {"openai": key, "anthropic": "synthetic-unselected-key"}
-        )
-    monkeypatch.setattr(
-        settings, "llm_api_key", key if source == "environment" else "unrelated-env-key"
-    )
+    monkeypatch.setattr(settings, "openrouter_api_key", "synthetic-monitor-key")
+    source_auth_dir = tmp_path / "source-auth"
+    monkeypatch.setattr(settings, "chatgpt_auth_data_dir", source_auth_dir)
     monkeypatch.setenv("OPENAI_API_KEY", "unrelated-inherited-key")
-    bundle = Bundle(tmp_path, f"run-{source}")
+    bundle = Bundle(tmp_path, f"run-{provider}")
     bundle.ensure()
     resume_id = asyncio.run(seed_master_db(bundle.data_dir, sample_resume))
     servers = Servers(bundle, backend_port=free_port(), frontend_port=free_port())
@@ -95,6 +92,8 @@ def test_owned_backend_reads_seed_and_selected_credentials_then_tears_down(
             response.json()["data"]["processed_resume"]["personalInfo"]["name"]
             == sample_resume["personalInfo"]["name"]
         )
+        probe_env = servers._prepare_environment()
+        probe_env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2])
         probe = subprocess.run(
             [
                 sys.executable,
@@ -102,12 +101,7 @@ def test_owned_backend_reads_seed_and_selected_credentials_then_tears_down(
                 "import json,hashlib; from app.llm import get_llm_config; c=get_llm_config(); print(json.dumps({'provider':c.provider,'model':c.model,'key_hash':hashlib.sha256(c.api_key.encode()).hexdigest()}))",
             ],
             cwd=Path(__file__).resolve().parents[2],
-            env={
-                "PATH": os.environ.get("PATH", ""),
-                "DATA_DIR": str(bundle.data_dir),
-                "LLM_API_KEY": "",
-                "LITELLM_LOCAL_MODEL_COST_MAP": "True",
-            },
+            env=probe_env,
             text=True,
             capture_output=True,
             check=True,
@@ -116,7 +110,11 @@ def test_owned_backend_reads_seed_and_selected_credentials_then_tears_down(
         selected = json.loads(probe.stdout.strip().splitlines()[-1])
         assert selected == {
             "provider": provider,
-            "model": "synthetic-monitor-model",
+            "model": (
+                DEFAULT_LLM_MODEL
+                if provider == "openrouter"
+                else "synthetic-monitor-model"
+            ),
             "key_hash": hashlib.sha256(key.encode()).hexdigest(),
         }
         config_text = (bundle.data_dir / "config.json").read_text()
@@ -145,12 +143,12 @@ def test_public_sweep_runs_real_http_flow_with_owned_backend(
 
     save_config_file(
         {
-            "provider": "openai",
+            "provider": "openrouter",
             "model": "synthetic-monitor-model",
             "reasoning_effort": "",
         }
     )
-    save_api_keys_to_config({"openai": "synthetic-monitor-key"})
+    monkeypatch.setattr(settings, "openrouter_api_key", "synthetic-monitor-key")
     monkeypatch.setenv("RM_E2E_MONITOR", "1")
     monkeypatch.setattr(cli, "_ARTIFACTS", tmp_path / "bundles")
     monkeypatch.setattr(cli, "_jds", lambda: [("synthetic", "Python backend engineer")])
@@ -199,6 +197,8 @@ uvicorn.run(app, host='127.0.0.1', port=int(sys.argv[1]))
     real_popen = subprocess.Popen
 
     def start(command: list[str], **kwargs: Any) -> subprocess.Popen[bytes]:
+        if "env" not in kwargs:
+            return real_popen(command, **kwargs)
         env = dict(kwargs["env"])
         env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2])
         return real_popen(
@@ -251,7 +251,8 @@ def test_public_sweep_persists_stage_failure_and_teardown_on_abort(
 
     from e2e_monitor import __main__ as cli
 
-    save_config_file({"provider": "ollama", "model": "synthetic-local-model"})
+    save_config_file({"provider": "openrouter", "model": "synthetic-monitor-model"})
+    monkeypatch.setattr(settings, "openrouter_api_key", "synthetic-monitor-key")
     monkeypatch.setenv("RM_E2E_MONITOR", "1")
     monkeypatch.setattr(cli, "_ARTIFACTS", tmp_path / "bundles")
     monkeypatch.setattr(cli, "_BASELINE", tmp_path / "absent.json")
@@ -287,7 +288,8 @@ def test_frontend_proxy_targets_the_owned_backend(
 
     from e2e_monitor import servers as server_module
 
-    save_config_file({"provider": "ollama", "model": "synthetic-local-model"})
+    save_config_file({"provider": "openrouter", "model": "synthetic-monitor-model"})
+    monkeypatch.setattr(settings, "openrouter_api_key", "synthetic-monitor-key")
     bundle = Bundle(tmp_path, "frontend-env")
     bundle.ensure()
     commands: list[dict[str, Any]] = []
@@ -306,10 +308,13 @@ def test_frontend_proxy_targets_the_owned_backend(
     try:
         assert servers.boot()["frontend_up"] is True
         assert commands[0]["start_new_session"] is (os.name != "nt")
-        assert (bundle.logs_dir / "backend.log").stat().st_mode & 0o777 == 0o600
-        assert (bundle.logs_dir / "frontend.log").stat().st_mode & 0o777 == 0o600
+        if os.name != "nt":
+            assert (bundle.logs_dir / "backend.log").stat().st_mode & 0o777 == 0o600
+            assert (bundle.logs_dir / "frontend.log").stat().st_mode & 0o777 == 0o600
         assert commands[1]["env"]["BACKEND_ORIGIN"] == "http://127.0.0.1:18000"
         assert commands[0]["env"]["FRONTEND_BASE_URL"] == "http://127.0.0.1:13000"
+        assert "OPENROUTER_API_KEY" not in commands[1]["env"]
+        assert "CHATGPT_AUTH_DATA_DIR" not in commands[1]["env"]
     finally:
         servers.teardown()
 
@@ -326,7 +331,8 @@ def test_cli_rejects_invalid_ports_before_boot(port: str) -> None:
 def test_server_environment_preserves_connectivity_not_ambient_keys(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    save_config_file({"provider": "ollama", "model": "synthetic-model"})
+    save_config_file({"provider": "openrouter", "model": "synthetic-model"})
+    monkeypatch.setattr(settings, "openrouter_api_key", "synthetic-monitor-key")
     bundle = Bundle(tmp_path, "connectivity")
     bundle.ensure()
     servers = Servers(bundle)
@@ -347,7 +353,8 @@ def test_artifact_write_failure_marks_tailor_stage_failed(
 ) -> None:
     from e2e_monitor import __main__ as cli
 
-    save_config_file({"provider": "ollama", "model": "synthetic-model"})
+    save_config_file({"provider": "openrouter", "model": "synthetic-model"})
+    monkeypatch.setattr(settings, "openrouter_api_key", "synthetic-monitor-key")
     monkeypatch.setenv("RM_E2E_MONITOR", "1")
     monkeypatch.setattr(cli, "_ARTIFACTS", tmp_path / "bundles")
     monkeypatch.setattr(cli, "_BASELINE", tmp_path / "missing.json")
@@ -383,7 +390,8 @@ def test_judge_artifact_write_failure_marks_run_failed(
 
     from e2e_monitor import __main__ as cli
 
-    save_config_file({"provider": "ollama", "model": "synthetic-model"})
+    save_config_file({"provider": "openrouter", "model": "synthetic-model"})
+    monkeypatch.setattr(settings, "openrouter_api_key", "synthetic-monitor-key")
     monkeypatch.setenv("RM_E2E_MONITOR", "1")
     monkeypatch.setattr(cli, "_ARTIFACTS", tmp_path / "bundles")
     monkeypatch.setattr(cli, "_BASELINE", tmp_path / "missing.json")

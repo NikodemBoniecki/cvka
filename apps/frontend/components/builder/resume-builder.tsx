@@ -2141,10 +2141,10 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
         )}
 
         {/* Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 bg-ink gap-px flex-1 min-h-0">
+        <div className="grid min-w-0 grid-cols-1 bg-ink gap-px flex-1 min-h-0 lg:grid-cols-2">
           {/* Left Panel: editor and generate controls */}
-          <div className="bg-canvas p-3 md:p-4 overflow-y-auto no-print">
-            <div className="max-w-3xl space-y-6">
+          <div className="min-w-0 bg-canvas p-3 md:p-4 overflow-y-auto no-print">
+            <div className="w-full min-w-0 max-w-3xl space-y-6">
               <PanelHeader
                 tone="input"
                 title={
@@ -2356,7 +2356,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
           </div>
 
           {/* Right Panel: output only */}
-          <div className="bg-panel overflow-hidden flex flex-col no-print">
+          <div className="min-w-0 bg-panel overflow-hidden flex flex-col no-print">
             {/* Panel caption and tabs */}
             <div className="px-3 pt-3 md:px-4 shrink-0 bg-panel">
               <PanelHeader

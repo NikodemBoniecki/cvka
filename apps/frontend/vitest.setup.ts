@@ -6,6 +6,20 @@ afterEach(() => {
   cleanup();
 });
 
+if (!('ResizeObserver' in globalThis)) {
+  class ResizeObserverStub implements ResizeObserver {
+    constructor(_callback: ResizeObserverCallback) {}
+    observe(_target: Element, _options?: ResizeObserverOptions) {}
+    unobserve(_target: Element) {}
+    disconnect() {}
+  }
+
+  Object.defineProperty(globalThis, 'ResizeObserver', {
+    configurable: true,
+    value: ResizeObserverStub,
+  });
+}
+
 // Motion can't run in jsdom, and `m` without LazyMotion features would leave
 // `initial` styles (opacity 0) applied. Render motion elements as plain DOM
 // and presence as a passthrough, so tests see the final state immediately.

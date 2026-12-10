@@ -1,4 +1,6 @@
-"""Tests for the Fernet API-key encryption helper."""
+"""Tests for the encrypted ChatGPT-session Fernet helper."""
+
+import os
 
 import pytest
 
@@ -22,6 +24,7 @@ class TestCrypto:
         assert ciphertext != "sk-super-secret"  # actually encrypted
         assert crypto.decrypt(ciphertext) == "sk-super-secret"
 
+    @pytest.mark.skipif(os.name == "nt", reason="POSIX private-file mode assertion")
     def test_secret_file_created_with_600_perms(self, isolated_secret):
         crypto.encrypt("x")
         secret = isolated_secret / ".secret_key"

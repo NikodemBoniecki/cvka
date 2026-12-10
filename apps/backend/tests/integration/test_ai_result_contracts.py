@@ -354,7 +354,12 @@ async def test_keyword_service_rejects_wrong_task_schema(
 async def test_keyword_service_accepts_explicit_empty_lists(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    empty = {"required_skills": [], "preferred_skills": [], "keywords": []}
+    empty = {
+        "required_skills": [],
+        "preferred_skills": [],
+        "keywords": [],
+        "target_language": "pl",
+    }
     monkeypatch.setattr(improver, "complete_json", AsyncMock(return_value=empty))
 
     assert await improver.extract_job_keywords("General role") == empty
@@ -533,7 +538,11 @@ async def test_optional_generators_accept_valid_text_within_limit(
         side_effect=["  Cover letter  ", "  Outreach note  ", "'Engineer @ Acme'"]
     )
     monkeypatch.setattr(cover_letter, "complete", completion)
-    monkeypatch.setattr(cover_letter, "load_config_file", lambda: {})
+    monkeypatch.setattr(
+        cover_letter,
+        "_resolve_feature_prompt",
+        lambda _key, default: (default, False),
+    )
 
     assert await cover_letter.generate_cover_letter({}, "Short JD") == "Cover letter"
     assert (
@@ -596,11 +605,7 @@ async def test_auxiliary_blank_and_failed_outputs_become_durable_warnings(
 
     assert response.status_code == 200, response.text
     warnings = response.json()["data"]["warnings"]
-    assert warnings == [
-        "Title generation failed",
-        "Cover Letter generation failed",
-        "Outreach generation failed",
-    ]
+    assert warnings == ["Title generation failed"]
     stored = await isolated_db.get_resume(response.json()["data"]["resume_id"])
     assert stored is not None
     assert stored["processing_status"] == "ready"

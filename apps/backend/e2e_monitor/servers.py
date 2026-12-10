@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import shutil
@@ -17,13 +16,15 @@ from typing import Any
 
 import httpx
 
+from app.config import settings
 from e2e_monitor.bundle import Bundle
 
 _REPO_BACKEND = Path(__file__).resolve().parents[1]
 _REPO_ROOT = _REPO_BACKEND.parents[1]
 
-# Only settings consumed by the flow are copied. Credentials are resolved once,
-# re-encrypted for this run, and removed when the owned processes stop.
+# Only settings consumed by the flow are copied. OpenRouter credentials are
+# passed only to the owned process environment. ChatGPT uses its existing
+# encrypted session and shared refresh lock without copying rotating tokens.
 _RUN_SETTINGS = frozenset(
     {
         "content_language",
@@ -53,7 +54,6 @@ class Servers:
     procs: list[subprocess.Popen[bytes]] = field(default_factory=list)
     log_files: list[Any] = field(default_factory=list)
     frontend_up: bool = False
-    _credentials_prepared: bool = False
 
     @property
     def api_base(self) -> str:
@@ -77,39 +77,28 @@ class Servers:
         return False
 
     def _prepare_environment(self) -> dict[str, str]:
-        from cryptography.fernet import Fernet
+        from app.config_cache import invalidate_config_cache, load_config
+        from app.llm import get_llm_config
 
-        from app.config import load_config_file
-        from app.crypto import _write_secret
-        from app.database import Database
-        from app.llm import _PROVIDER_KEY_MAP, get_llm_config
-
+        invalidate_config_cache()
+        stored = load_config()
         selected = get_llm_config()
-        stored = load_config_file()
         config = {key: stored[key] for key in _RUN_SETTINGS if key in stored}
-        config.update(selected.model_dump(exclude={"api_key"}))
+        config.update(
+            {
+                "provider": selected.provider,
+                "model": selected.model,
+                "reasoning_effort": selected.reasoning_effort,
+            }
+        )
         self.bundle.data_dir.mkdir(parents=True, exist_ok=True)
         (self.bundle.data_dir / "config.json").write_text(
             json.dumps(config), encoding="utf-8"
         )
-        db = Database(db_path=self.bundle.data_dir / "resume_matcher.db")
-        self._credentials_prepared = True
-        try:
-            db.clear_api_keys()
-            if selected.api_key:
-                secret = Fernet.generate_key()
-                _write_secret(self.bundle.data_dir / ".secret_key", secret)
-                key_provider = _PROVIDER_KEY_MAP.get(
-                    selected.provider, selected.provider
-                )
-                db.set_api_key_ciphertext(
-                    key_provider,
-                    Fernet(secret).encrypt(selected.api_key.encode()).decode(),
-                )
-        finally:
-            asyncio.run(db.close())
         # Do not inherit provider credentials or dotenv overrides. The child
-        # reads explicit non-secret config and this run's selected key store.
+        # receives only its selected OpenRouter key. ChatGPT's encrypted token
+        # file and refresh lock stay in the user's auth directory so two
+        # processes cannot race a rotating refresh token.
         env = {
             key: os.environ[key]
             for key in (
@@ -136,11 +125,12 @@ class Servers:
         env.update(
             {
                 "DATA_DIR": str(self.bundle.data_dir),
-                "LLM_API_KEY": "",
                 "LLM_PROVIDER": selected.provider,
                 "LLM_MODEL": selected.model,
-                "LLM_API_BASE": selected.api_base or "",
                 "REASONING_EFFORT": selected.reasoning_effort or "",
+                "OPENROUTER_API_KEY": (
+                    selected.api_key if selected.provider == "openrouter" else ""
+                ),
                 "FRONTEND_BASE_URL": self.frontend_url,
                 "NO_PROXY": ",".join(
                     filter(
@@ -154,6 +144,8 @@ class Servers:
                 ),
             }
         )
+        if selected.provider == "chatgpt":
+            env["CHATGPT_AUTH_DATA_DIR"] = str(settings.chatgpt_auth_dir)
         return env
 
     def _open_process_log(self, name: str) -> Any:
@@ -204,11 +196,20 @@ class Servers:
                     )
                 fe_log = self._open_process_log("frontend.log")
                 self.log_files.append(fe_log)
+                # The frontend does not need backend credentials. In
+                # particular, never put the selected OpenRouter key or path to
+                # the user's encrypted ChatGPT session in the Node process.
                 frontend_env = {
-                    **env,
-                    "NEXT_PUBLIC_API_URL": self.api_base.removesuffix("/api/v1"),
-                    "BACKEND_ORIGIN": self.api_base.removesuffix("/api/v1"),
+                    key: value
+                    for key, value in env.items()
+                    if key not in {"OPENROUTER_API_KEY", "CHATGPT_AUTH_DATA_DIR"}
                 }
+                frontend_env.update(
+                    {
+                        "NEXT_PUBLIC_API_URL": self.api_base.removesuffix("/api/v1"),
+                        "BACKEND_ORIGIN": self.api_base.removesuffix("/api/v1"),
+                    }
+                )
                 self.procs.append(
                     subprocess.Popen(
                         ["npm", "run", "dev", "--", "--port", str(self.frontend_port)],
@@ -261,13 +262,3 @@ class Servers:
             log.close()
         self.log_files.clear()
         self.frontend_up = False
-        if self._credentials_prepared:
-            from app.database import Database
-
-            db = Database(db_path=self.bundle.data_dir / "resume_matcher.db")
-            try:
-                db.clear_api_keys()
-            finally:
-                asyncio.run(db.close())
-                (self.bundle.data_dir / ".secret_key").unlink(missing_ok=True)
-                self._credentials_prepared = False

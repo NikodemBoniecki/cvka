@@ -64,7 +64,7 @@ export function usePagination({
     setIsCalculating(true);
 
     // Wait for fonts to load before measuring
-    void document.fonts.ready
+    void (document.fonts?.ready ?? Promise.resolve())
       .then(() => {
         const contentArea = getContentAreaPx(pageSize, margins);
         const pageHeight = contentArea.height;

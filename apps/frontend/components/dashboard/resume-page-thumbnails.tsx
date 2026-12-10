@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Resume, { type ResumeData } from '@/components/dashboard/resume-component';
-import { useLanguage } from '@/lib/context/language-context';
 import { PAGE_DIMENSIONS, getContentAreaPx, mmToPx } from '@/lib/constants/page-dimensions';
 import { usePagination } from '@/components/preview/use-pagination';
 import { DEFAULT_TEMPLATE_SETTINGS, type TemplateSettings } from '@/lib/types/template-settings';
@@ -15,7 +14,6 @@ type ResumePageThumbnailsProps = {
 
 export function ResumePageThumbnails({ resumeData, settings }: ResumePageThumbnailsProps) {
   const { t } = useTranslations();
-  const { contentLanguage } = useLanguage();
   const measurementRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const [stripSize, setStripSize] = useState({ width: 0, height: 0 });
@@ -93,7 +91,7 @@ export function ResumePageThumbnails({ resumeData, settings }: ResumePageThumbna
         <Resume
           resumeData={resumeData}
           settings={visibleSettings}
-          locale={contentLanguage}
+          locale="pl"
           additionalSectionLabels={additionalSectionLabels}
           sectionHeadings={sectionHeadings}
           fallbackLabels={fallbackLabels}
@@ -136,7 +134,7 @@ export function ResumePageThumbnails({ resumeData, settings }: ResumePageThumbna
                   <Resume
                     resumeData={resumeData}
                     settings={visibleSettings}
-                    locale={contentLanguage}
+                    locale="pl"
                     additionalSectionLabels={additionalSectionLabels}
                     sectionHeadings={sectionHeadings}
                     fallbackLabels={fallbackLabels}

@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 import app.config as config_module
-from app.config import load_config_file, save_config_file, settings
+from app.config import _read_config_json, save_config_file, settings
 from app.config_cache import invalidate_config_cache, load_config
 from app.routers.config import _get_config_path
 
@@ -41,7 +41,7 @@ def test_config_readers_and_writers_follow_runtime_data_dir(
     invalidate_config_cache()
 
     assert json.loads(settings.config_path.read_text()) == {"provider": "anthropic"}
-    assert load_config_file()["provider"] == "anthropic"
+    assert _read_config_json()["provider"] == "anthropic"
     assert load_config() == {"provider": "anthropic"}
 
 
@@ -56,7 +56,7 @@ def test_legacy_config_path_monkeypatch_remains_supported(
     save_config_file({"provider": "gemini"})
 
     assert json.loads(compatibility_path.read_text()) == {"provider": "gemini"}
-    assert load_config_file()["provider"] == "gemini"
+    assert _read_config_json()["provider"] == "gemini"
     assert load_config() == {"provider": "gemini"}
     assert _get_config_path() == compatibility_path
 

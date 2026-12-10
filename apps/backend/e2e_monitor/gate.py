@@ -2,7 +2,7 @@
 
 Two independent locks must both be open:
   1. ``RM_E2E_MONITOR=1`` in the environment (deliberate enable), and
-  2. a usable LLM key/provider is configured (same rule the eval harness uses).
+  2. the selected OpenRouter key or ChatGPT plan session is usable.
 """
 
 from __future__ import annotations
@@ -15,14 +15,19 @@ class MonitorDisabled(RuntimeError):
 
 
 def _key_is_configured() -> bool:
-    """True when a usable key/provider is set (mirrors the eval ``_needs_key``)."""
+    """True when the currently selected supported provider is configured."""
     try:
+        from app.chatgpt_auth import is_connected
         from app.llm import get_llm_config
 
         cfg = get_llm_config()
     except Exception:
         return False
-    return bool(cfg.api_key) or cfg.provider in ("ollama", "openai_compatible")
+    if cfg.provider == "openrouter":
+        return bool(cfg.api_key)
+    if cfg.provider == "chatgpt":
+        return is_connected()
+    return False
 
 
 def ensure_enabled(*, require_key: bool = True) -> None:
@@ -38,6 +43,5 @@ def ensure_enabled(*, require_key: bool = True) -> None:
         )
     if require_key and not _key_is_configured():
         raise MonitorDisabled(
-            "no usable LLM key/provider configured (set one in data/config.json or "
-            "the Settings UI, or point at a local provider)."
+            "no usable OpenRouter key or ChatGPT plan session configured."
         )

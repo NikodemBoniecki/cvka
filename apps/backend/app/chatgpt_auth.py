@@ -139,7 +139,7 @@ class TokenEndpointError(ChatGPTAuthError):
 
 
 def _credentials_path() -> Path:
-    return settings.data_dir / _CREDENTIALS_FILE
+    return settings.chatgpt_auth_dir / _CREDENTIALS_FILE
 
 
 def load_record() -> dict[str, Any]:
@@ -332,7 +332,7 @@ async def credentials_lock() -> AsyncIterator[None]:
     if lock is None:
         lock = _loop_locks[loop] = asyncio.Lock()
     async with lock:
-        path = settings.data_dir / _LOCK_FILE
+        path = settings.chatgpt_auth_dir / _LOCK_FILE
         path.parent.mkdir(parents=True, exist_ok=True)
         fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
         try:

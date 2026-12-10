@@ -1,56 +1,80 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { SwissGrid } from '@/components/home/swiss-grid';
-import { APP_VERSION } from '@/lib/config/version';
+
+vi.mock('@/components/dashboard/resume-page-thumbnails', () => ({
+  ResumePageThumbnails: () => <a href="mailto:jane@example.com">jane@example.com</a>,
+}));
 
 vi.mock('@/lib/i18n', () => ({
   useTranslations: () => ({ t: (key: string) => key }),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn() }),
+}));
+
 describe('SwissGrid', () => {
-  it('shows the app version beside the brand name in the footer, in the label face', () => {
+  it('shows the CVKA brand in the compact dashboard header', () => {
     render(<SwissGrid>{null}</SwissGrid>);
 
-    const version = screen.getByText(`v${APP_VERSION}`);
-    expect(version).toHaveClass('text-steel');
-    const brand = screen.getByRole('img', { name: 'CVKA' });
-    expect(version.parentElement).toBe(brand.parentElement);
-    // The footer row sets the label face for the brand line and the version alike.
-    expect(brand.closest('.font-mono')).toContainElement(version);
+    const mobileBrand = screen
+      .getAllByRole('img', { name: 'CVKA' })
+      .find((brand) => brand.classList.contains('md:hidden'));
+    expect(mobileBrand).toBeDefined();
   });
 
   it('names the tile region with its own heading, not a repeat of the page subtitle', () => {
     render(<SwissGrid>{null}</SwissGrid>);
 
-    const heading = screen.getByRole('heading', { level: 2 });
+    const heading = screen.getByRole('heading', { level: 3, name: 'dashboard.modulesHeading' });
     expect(heading).toHaveClass('sr-only');
-    expect(heading).toHaveTextContent('dashboard.modulesHeading');
-    // The subtitle keeps dashboard.selectModule; a screen reader must not hear it twice.
-    expect(screen.getAllByText(/dashboard\.selectModule/)).toHaveLength(1);
-    expect(heading).not.toHaveTextContent('dashboard.selectModule');
+    expect(screen.getByRole('region', { name: 'dashboard.selectModule' })).toContainElement(
+      screen.getByRole('link', { name: /dashboard\.tailorResume/ })
+    );
   });
 
-  it('links the tailoring queue from the footer as a styled link, not a nested button', () => {
+  it('keeps resume preview links out of the surrounding resume link', () => {
+    const { container } = render(
+      <SwissGrid
+        masterResumeId="resume-1"
+        masterResumeData={{ personalInfo: { name: 'Jane Doe', email: 'jane@example.com' } }}
+      >
+        {null}
+      </SwissGrid>
+    );
+
+    const viewLink = screen.getByRole('link', { name: 'dashboard.viewResume' });
+    expect(viewLink.querySelector('a')).toBeNull();
+    expect(container.querySelector('a a')).toBeNull();
+    expect(viewLink).toHaveClass('static', 'after:absolute', 'after:inset-0');
+  });
+
+  it('shows every dashboard destination in the responsive navigation', () => {
     render(<SwissGrid>{null}</SwissGrid>);
 
-    const link = screen.getByRole('link', { name: 'nav.queue' });
-    expect(link).toHaveAttribute('href', '/queue');
-    expect(link.querySelector('button')).toBeNull();
-    // The footer actions wrap on narrow screens instead of clipping.
-    expect(link.parentElement).toHaveClass('flex-wrap');
+    const navigation = screen.getByRole('navigation', { name: 'nav.dashboard' });
+    expect(navigation).toHaveClass('grid-cols-2');
+    for (const [label, href] of [
+      ['nav.dashboard', '/dashboard'],
+      ['nav.tailor', '/tailor'],
+      ['nav.queue', '/queue'],
+      ['nav.settings', '/settings'],
+    ]) {
+      expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', href);
+    }
   });
 
-  it('closes the page with a slim community strip under the footer row', () => {
+  it('keeps the community links in the desktop sidebar strip', () => {
     render(<SwissGrid>{null}</SwissGrid>);
 
     const strip = screen.getByRole('link', { name: 'community.repository' }).closest('div');
     for (const name of ['community.repository', 'community.studio']) {
       expect(strip).toContainElement(screen.getByRole('link', { name }));
     }
-    // A separate row after the footer, so the footer's own layout is untouched.
-    const footer = screen.getByRole('link', { name: 'nav.queue' }).closest('div.border-t');
-    expect(footer).not.toContainElement(strip);
-    expect(footer!.nextElementSibling).toBe(strip);
-    expect(strip).toHaveClass('border-t', 'border-ink', 'bg-canvas');
+    expect(strip).toHaveClass('border-t', 'border-line', 'p-4');
+    expect(
+      screen.getByRole('navigation', { name: 'nav.dashboard' }).parentElement
+    ).toContainElement(strip);
   });
 });

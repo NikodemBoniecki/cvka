@@ -1,12 +1,11 @@
-"""Unit tests for provider routing & key resolution in app.llm.
+"""Unit tests for provider routing & credential resolution in app.llm.
 
 These are the pure functions where local-LLM (Ollama / openai_compatible) bugs
 live, and they pin behavior we recently shipped:
   - get_model_name        — LiteLLM provider prefixing (Ollama, OpenRouter nesting)
   - _normalize_api_base   — the /v1/v1 duplicate-path fix (issue #751) + Ollama suffixes
-  - resolve_api_key       — the security rule that local providers do NOT inherit
-                            the env LLM_API_KEY (so a paid key can't leak to a
-                            self-hosted server)
+  - resolve_api_key       — only the selected OpenRouter environment key is used;
+                            retired provider-key stores are ignored
   - _effective_api_key    — blank-key sentinel for openai_compatible
   - _strip_thinking_tags  — deepseek-r1 / qwq <think> stripping
 """
@@ -174,25 +173,24 @@ class TestNormalizeApiBase:
 
 
 class TestResolveApiKey:
-    def test_top_level_key_wins(self):
-        assert resolve_api_key({"api_key": "sk-top"}, "openai") == "sk-top"
+    def test_openrouter_uses_only_the_current_environment_setting(self, monkeypatch):
+        monkeypatch.setattr("app.llm.settings.openrouter_api_key", "selected-key")
+        assert (
+            resolve_api_key({"api_key": "retired-key"}, "openrouter") == "selected-key"
+        )
 
-    def test_falls_back_to_provider_keymap(self):
-        # gemini → "google" in the api_keys dict.
-        assert resolve_api_key({"api_keys": {"google": "g-key"}}, "gemini") == "g-key"
+    def test_chatgpt_uses_its_signed_in_session_not_an_api_key(self):
+        assert resolve_api_key({"api_key": "retired-key"}, "chatgpt") == ""
 
-    def test_ollama_does_not_inherit_env_key(self, monkeypatch):
-        # SECURITY: a paid key in LLM_API_KEY must never leak to a local server.
-        monkeypatch.setattr("app.llm.settings.llm_api_key", "sk-paid-secret")
-        assert resolve_api_key({}, "ollama") == ""
-
-    def test_openai_compatible_does_not_inherit_env_key(self, monkeypatch):
-        monkeypatch.setattr("app.llm.settings.llm_api_key", "sk-paid-secret")
-        assert resolve_api_key({}, "openai_compatible") == ""
-
-    def test_cloud_provider_does_inherit_env_key(self, monkeypatch):
-        monkeypatch.setattr("app.llm.settings.llm_api_key", "sk-paid-secret")
-        assert resolve_api_key({}, "openai") == "sk-paid-secret"
+    @pytest.mark.parametrize("provider", ["openai", "ollama", "openai_compatible"])
+    def test_retired_providers_do_not_resolve_old_keys(self, provider):
+        assert (
+            resolve_api_key(
+                {"api_key": "retired-key", "api_keys": {provider: "old-key"}},
+                provider,
+            )
+            == ""
+        )
 
 
 # ---------------------------------------------------------------------------

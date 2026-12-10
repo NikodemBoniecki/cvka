@@ -54,6 +54,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Application lifespan manager."""
     # Startup
     settings.data_dir.mkdir(parents=True, exist_ok=True)
+    # Normalize settings written by older releases before any request can read
+    # them. This also removes retired plaintext API-key fields from config.json.
+    from app.llm import get_llm_config
+
+    get_llm_config()
     if settings.database_url:
         from app.db_url import redact
 

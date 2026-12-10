@@ -80,16 +80,16 @@ This harness is designed so that cloning the repo and running normal workflows i
 | Import safety | Importing the package does not start a sweep; deterministic tests exercise its helpers |
 | Not in the pre-push hook | `.githooks/pre-push` runs `pytest` only — no e2e sweep |
 | Gitignored skill | `.claude/skills/monitor-e2e/` is gitignored; the playbook source is committed but the runnable skill is local-only |
-| Isolated `DATA_DIR` | Resume/job writes use a fresh SQLite database; the opted-in parent reads only configured settings and selected credentials |
+| Isolated `DATA_DIR` | Resume/job writes use a fresh SQLite database; only allowlisted non-secret settings are copied |
 
 Result: approximately zero random cloners' agents will ever run or even see the monitor.
 
 
 ## Isolation and evidence contracts
 
-`seed_master_db` awaits creation and close against `data/resume_matcher.db`. The server reads that exact file. Non-secret run settings are allowlisted; developer JSON, uploads, resumes, database and encryption secret are never copied wholesale. After the opt-in gate, the parent resolves the selected effective key (including encrypted-store-only or environment credentials), re-encrypts only that key with a fresh run secret, and writes it to the isolated key table. Both the run key table and secret are removed at teardown, including handled boot failures and interruption. A hard process kill can bypass cleanup; treat an interrupted run's `data/` directory as private until removed. This harness does not claim secure erasure of filesystem blocks.
+`seed_master_db` awaits creation and close against `data/resume_matcher.db`. The server reads that exact file. Non-secret run settings are allowlisted; developer JSON, uploads, resumes, database and encryption secret are never copied wholesale. For OpenRouter, the selected shared key is passed only as `OPENROUTER_API_KEY` to the owned backend process; it is never written to the run config or artifacts. For ChatGPT, the owned process receives the path to the configured encrypted auth directory and uses its existing credential file and refresh lock. The rotating OAuth token is not copied, and the shared lock prevents concurrent refreshes from the main app and monitor from racing. An opted-in ChatGPT sweep can refresh that session and sends its seeded resume and job descriptions to OpenAI. A hard process kill can bypass process cleanup; treat an interrupted run's logs and data directory as private. This harness does not claim secure erasure of filesystem blocks.
 
-Child processes inherit a small environment allowlist and explicit selected settings, not arbitrary provider-key environment variables. Keyless local providers stay keyless. The monitor owns every server it uses: an occupied port fails explicitly rather than reusing or stopping another process. Defaults remain 8000/3000; isolated runs can use:
+Child processes inherit a small environment allowlist and explicit selected settings, not arbitrary provider-key environment variables. Only the selected OpenRouter key or ChatGPT auth-directory path is added. The monitor owns every server it uses: an occupied port fails explicitly rather than reusing or stopping another process. Defaults remain 8000/3000; isolated runs can use:
 
 ```bash
 RM_E2E_MONITOR=1 uv run python -m e2e_monitor sweep --backend-port 18000 --frontend-port 13000

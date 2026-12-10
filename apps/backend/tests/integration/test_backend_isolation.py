@@ -8,8 +8,7 @@ from typing import Any
 import pytest
 from tinydb import TinyDB
 
-from app import crypto
-from app.config import get_api_keys_from_config, settings
+from app.config import DEFAULT_LLM_MODEL, settings
 from app.main import app
 
 
@@ -43,7 +42,7 @@ async def test_real_startup_migrates_only_temporary_storage(
     legacy_config_path.write_text(
         json.dumps(
             {
-                "provider": "openai",
+                "provider": "openrouter",
                 "model": "synthetic-model",
                 "api_key": "synthetic-legacy-key",
             }
@@ -54,15 +53,11 @@ async def test_real_startup_migrates_only_temporary_storage(
         migrated = await isolated_backend_state.get_resume("legacy-resume")
         assert migrated is not None
         assert migrated["content"] == "# Synthetic resume"
-        assert get_api_keys_from_config() == {"openai": "synthetic-legacy-key"}
-        assert (
-            crypto.decrypt(isolated_backend_state.get_api_key_ciphertexts()["openai"])
-            == "synthetic-legacy-key"
-        )
 
     assert not legacy_db_path.exists()
     assert legacy_db_path.with_suffix(".json.migrated").exists()
     assert json.loads(legacy_config_path.read_text()) == {
-        "provider": "openai",
-        "model": "synthetic-model",
+        "provider": "openrouter",
+        "model": DEFAULT_LLM_MODEL,
+        "reasoning_effort": "medium",
     }

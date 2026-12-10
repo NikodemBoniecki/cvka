@@ -29,7 +29,7 @@ _loaded_from: Path | None = None
 
 
 def _secret_path() -> Path:
-    return settings.data_dir / ".secret_key"
+    return settings.chatgpt_auth_dir / ".secret_key"
 
 
 def _write_secret(path: Path, key: bytes, *, exclusive: bool = False) -> None:
@@ -38,9 +38,9 @@ def _write_secret(path: Path, key: bytes, *, exclusive: bool = False) -> None:
     The key is written **in full** to a temp file in the same directory (mode
     0600 via ``mkstemp``), fsync'd, then moved into place atomically — so a
     concurrent reader can never observe a partial key. With ``exclusive=True``
-    the move is an atomic hard-link that raises ``FileExistsError`` if the
-    target already exists (first-run generation must not clobber a secret that
-    may already have encrypted data); otherwise it is an atomic replace (used to
+    the move raises ``FileExistsError`` if the target already exists (first-run
+    generation must not clobber a secret that may already have encrypted data);
+    otherwise it is an atomic replace (used to
     overwrite a corrupt/unreadable secret).
     """
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -59,9 +59,15 @@ def _write_secret(path: Path, key: bytes, *, exclusive: bool = False) -> None:
         os.close(fd)
     try:
         if exclusive:
-            # Atomic + exclusive: fails if the target exists, and the linked
-            # file is already complete (no partial-read window).
-            os.link(tmp, path)
+            # Windows disallows hard-link creation in some managed/user
+            # directories. Its rename operation is atomic and refuses to
+            # replace an existing target, preserving the first-writer rule.
+            if os.name == "nt":
+                os.rename(tmp, path)
+            else:
+                # Atomic + exclusive: fails if the target exists, and the
+                # linked file is already complete (no partial-read window).
+                os.link(tmp, path)
         else:
             os.replace(tmp, path)
     finally:

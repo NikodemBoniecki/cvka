@@ -10,11 +10,7 @@ from typing import Literal
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app.config import (
-    get_api_keys_from_config,
-    get_config_path,
-    migrate_legacy_keys,
-)
+from app.config import get_config_path
 from app.config_cache import load_config
 from app.main import app
 
@@ -70,8 +66,8 @@ async def test_committed_config_save_refreshes_cache_despite_directory_error(
     """The API and cached readers must agree with the installed snapshot."""
     path = get_config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('{"enable_cover_letter": false}')
-    assert load_config() == {"enable_cover_letter": False}
+    path.write_text('{"ui_language": "pl"}')
+    assert load_config() == {"ui_language": "pl"}
     if failure is not None:
         _fail_directory_operation(monkeypatch, path.parent, failure)
 
@@ -81,13 +77,13 @@ async def test_committed_config_save_refreshes_cache_despite_directory_error(
             base_url="http://test",
         ) as client:
             response = await client.put(
-                "/api/v1/config/features", json={"enable_cover_letter": True}
+                "/api/v1/config/language", json={"ui_language": "en"}
             )
 
-    assert json.loads(path.read_text()) == {"enable_cover_letter": True}
-    assert load_config() == {"enable_cover_letter": True}, response.text
+    assert json.loads(path.read_text()) == {"ui_language": "en"}
+    assert load_config() == {"ui_language": "en"}, response.text
     assert response.status_code == 200
-    assert response.json()["enable_cover_letter"] is True
+    assert response.json()["ui_language"] == "en"
     assert list(path.parent.glob(".config.json.*.tmp")) == []
     if failure is not None:
         assert any(
@@ -104,8 +100,8 @@ async def test_file_fsync_failure_preserves_old_config_and_cache(
     """A pre-replacement durability failure remains a failed save."""
     path = get_config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('{"enable_cover_letter": false}')
-    assert load_config() == {"enable_cover_letter": False}
+    path.write_text('{"ui_language": "pl"}')
+    assert load_config() == {"ui_language": "pl"}
 
     def fail_file_fsync(fd: int) -> None:
         assert stat.S_ISREG(os.fstat(fd).st_mode)
@@ -117,31 +113,11 @@ async def test_file_fsync_failure_preserves_old_config_and_cache(
         base_url="http://test",
     ) as client:
         response = await client.put(
-            "/api/v1/config/features", json={"enable_cover_letter": True}
+            "/api/v1/config/language", json={"ui_language": "en"}
         )
 
     assert response.status_code == 500
     assert "synthetic file fsync failure" not in response.text
-    assert json.loads(path.read_text()) == {"enable_cover_letter": False}
-    assert load_config() == {"enable_cover_letter": False}
+    assert json.loads(path.read_text()) == {"ui_language": "pl"}
+    assert load_config() == {"ui_language": "pl"}
     assert list(path.parent.glob(".config.json.*.tmp")) == []
-
-
-@pytest.mark.skipif(os.name == "nt", reason="Directory fsync is a POSIX contract")
-@pytest.mark.parametrize("failure", ["open", "fsync", "close"])
-def test_legacy_key_migration_completes_after_directory_durability_failure(
-    monkeypatch: pytest.MonkeyPatch,
-    failure: DirectoryOperation,
-) -> None:
-    """Startup migration can finish once the legacy plaintext is replaced."""
-    path = get_config_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('{"provider": "openai", "api_key": "synthetic-test-key"}')
-    _fail_directory_operation(monkeypatch, path.parent, failure)
-
-    migrate_legacy_keys()
-
-    assert json.loads(path.read_text()) == {"provider": "openai"}
-    assert get_api_keys_from_config() == {"openai": "synthetic-test-key"}
-    migrate_legacy_keys()
-    assert get_api_keys_from_config() == {"openai": "synthetic-test-key"}

@@ -51,7 +51,11 @@ export const RetroTabs: React.FC<RetroTabsProps> = ({
   };
 
   return (
-    <div role="tablist" {...aria} className={cn('flex gap-0 border-b border-line', className)}>
+    <div
+      role="tablist"
+      {...aria}
+      className={cn('flex min-w-0 gap-0 overflow-x-auto border-b border-line', className)}
+    >
       {tabs.map((tab, i) => {
         const isActive = activeTab === tab.id;
         return (
@@ -79,7 +83,7 @@ export const RetroTabs: React.FC<RetroTabsProps> = ({
               }
             }}
             className={cn(
-              'rounded-t-lg border border-b-0 border-line px-4 py-2 font-mono text-xs tracking-normal transition-colors',
+              'shrink-0 rounded-t-lg border border-b-0 border-line px-4 py-2 font-mono text-xs tracking-normal transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-canvas',
               isActive && 'border-b-brand-white bg-white font-bold text-ink',
               !isActive &&

@@ -127,14 +127,12 @@ async def test_copy_sqlite_into_postgres(
         content="x", processed_data={"summary": "s"}, processing_status="ready"
     )
     await source.create_job("Engineer", resume["resume_id"])
-    source.set_api_key_ciphertext("openai", "ciphertext")
     target = make_db(None)
-    counts = copy_rows(source, target)
-    assert counts["resumes"] == counts["jobs"] == counts["api_keys"] == 1
+    counts = await copy_rows(source, target)
+    assert counts["resumes"] == counts["jobs"] == 1
     assert await target.get_resume(resume["resume_id"]) == await source.get_resume(
         resume["resume_id"]
     )
-    assert target.get_api_key_ciphertexts() == {"openai": "ciphertext"}
     await source.close()
 
 

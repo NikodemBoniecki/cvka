@@ -98,12 +98,13 @@ def _say(msg: str) -> None:
 
 def cmd_sweep(args: argparse.Namespace) -> int:
     ensure_enabled()
-    from app.config import load_config_file
+    from app.config_cache import invalidate_config_cache, load_config
     from app.schemas import ResumeData
 
     bundle = Bundle(root=_ARTIFACTS, run_id=_run_id())
     bundle.ensure()
-    config = load_config_file()
+    invalidate_config_cache()
+    config = load_config()
     bundle.write_json(
         bundle.dir / "manifest.json",
         build_manifest(

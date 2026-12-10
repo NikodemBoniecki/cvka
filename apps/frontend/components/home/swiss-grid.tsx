@@ -259,7 +259,7 @@ export const SwissGrid = ({
 
         <nav
           aria-label={t('nav.dashboard')}
-          className="flex gap-1 overflow-x-auto p-3 md:flex-1 md:flex-col"
+          className="grid grid-cols-2 gap-1 p-3 md:flex md:flex-1 md:flex-col"
         >
           {navItems.map(({ href, label, Icon, current }) => (
             <Link
@@ -267,7 +267,7 @@ export const SwissGrid = ({
               href={href}
               aria-current={current ? 'page' : undefined}
               className={cn(
-                'flex shrink-0 items-center gap-3 rounded-none border border-transparent px-3 py-3 font-mono text-xs transition-colors hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                'flex min-w-0 items-center gap-3 rounded-none border border-transparent px-3 py-3 font-mono text-xs transition-colors hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:shrink-0',
                 current && 'bg-panel text-primary'
               )}
             >
@@ -370,11 +370,7 @@ export const SwissGrid = ({
                 <h2 className="font-serif text-xl font-bold">{t('dashboard.myResumes')}</h2>
                 <div className="grid flex-1 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4 py-4">
                   {masterResumeId ? (
-                    <Link
-                      href={`/resumes/${masterResumeId}`}
-                      className="group flex h-full w-full min-w-0 flex-col items-center justify-center gap-4 rounded-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                      aria-label={t('dashboard.viewResume')}
-                    >
+                    <div className="group relative flex h-full w-full min-w-0 flex-col items-center justify-center gap-4 rounded-none">
                       {masterResumeData ? (
                         <ResumePageThumbnails
                           resumeData={masterResumeData}
@@ -387,11 +383,19 @@ export const SwissGrid = ({
                           </p>
                         </div>
                       )}
-                      <span className={buttonClass({ variant: 'default', size: 'sm' })}>
+                      <Link
+                        href={`/resumes/${masterResumeId}`}
+                        className={buttonClass({
+                          variant: 'default',
+                          size: 'sm',
+                          className: 'static after:absolute after:inset-0',
+                        })}
+                        aria-label={t('dashboard.viewResume')}
+                      >
                         {t('dashboard.viewResume')}
                         <ArrowRight aria-hidden="true" />
-                      </span>
-                    </Link>
+                      </Link>
+                    </div>
                   ) : (
                     <div className="flex min-w-0 flex-col items-center justify-center gap-4">
                       <div className="flex min-h-[188px] flex-col items-center justify-center text-center">

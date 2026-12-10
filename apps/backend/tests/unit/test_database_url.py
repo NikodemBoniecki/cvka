@@ -158,7 +158,7 @@ def test_sqlite_engine_factories_require_a_path() -> None:
         make_sync_engine()
 
 
-def test_copy_rows_rejects_uninitialized_databases(
+async def test_copy_rows_rejects_uninitialized_databases(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     source = Database(db_path=tmp_path / "source.db")
@@ -166,18 +166,19 @@ def test_copy_rows_rejects_uninitialized_databases(
     monkeypatch.setattr(source, "_ensure_initialized", lambda: None)
     monkeypatch.setattr(target, "_ensure_initialized", lambda: None)
     with pytest.raises(ValueError):
-        copy_rows(source, target)
+        await copy_rows(source, target)
 
 
-def _dump(database: Database) -> dict[str, list[dict[str, Any]]]:
+async def _dump(database: Database) -> dict[str, list[dict[str, Any]]]:
     database._ensure_initialized()
-    assert database._sync_engine is not None
-    with database._sync_engine.connect() as conn:
+    async with database._session() as session:
         return {
             table.name: [
                 dict(row)
-                for row in conn.execute(
-                    select(table).order_by(*table.primary_key.columns)
+                for row in (
+                    await session.execute(
+                        select(table).order_by(*table.primary_key.columns)
+                    )
                 ).mappings()
             ]
             for table in Base.metadata.sorted_tables
@@ -210,18 +211,17 @@ async def test_copy_rows_copies_every_table_once(tmp_path: Path) -> None:
             ttl_seconds=60,
             improvements=[{"suggestion": "s"}],
         )
-        source.set_api_key_ciphertext("openai", "ciphertext")
         await source.create_queue_item("q1", resume["resume_id"], "Engineer")
 
-        counts = copy_rows(source, target)
-        assert counts == {table.name: 1 for table in Base.metadata.sorted_tables}
-        assert _dump(target) == _dump(source)
+        counts = await copy_rows(source, target)
+        copied = await _dump(target)
+        assert counts == {name: len(rows) for name, rows in copied.items()}
+        assert copied == await _dump(source)
         assert await target.get_resume(resume["resume_id"]) == await source.get_resume(
             resume["resume_id"]
         )
-        assert target.get_api_key_ciphertexts() == {"openai": "ciphertext"}
         with pytest.raises(TargetNotEmptyError):
-            copy_rows(source, target)
+            await copy_rows(source, target)
         assert (await target.get_stats())["total_resumes"] == 1
     finally:
         await source.close()
@@ -233,16 +233,16 @@ async def test_copy_rows_reads_one_source_snapshot(tmp_path: Path) -> None:
     target = Database(db_path=tmp_path / "target.db")
     try:
         await source.create_job("Engineer")
-        assert source._sync_engine is not None
+        assert source._async_engine is not None
         wrote_late = False
 
-        @event.listens_for(source._sync_engine, "after_cursor_execute")
+        @event.listens_for(source._async_engine.sync_engine, "after_cursor_execute")
         def write_after_first_table(
             _conn: Any, _cursor: Any, statement: str, *_args: Any
         ) -> None:
             # Commit to a table that is read later, once the first table was read.
             nonlocal wrote_late
-            if wrote_late or "FROM api_keys" not in statement:
+            if wrote_late or not statement.lstrip().upper().startswith("SELECT"):
                 return
             wrote_late = True
             with sqlite3.connect(source.db_path) as other:
@@ -251,7 +251,7 @@ async def test_copy_rows_reads_one_source_snapshot(tmp_path: Path) -> None:
                     " VALUES ('late', 'late', 'now', '{}')"
                 )
 
-        counts = copy_rows(source, target)
+        counts = await copy_rows(source, target)
         assert wrote_late
         assert counts["jobs"] == 1
         assert (await source.get_stats())["total_jobs"] == 2

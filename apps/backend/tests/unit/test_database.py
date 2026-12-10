@@ -434,20 +434,6 @@ class TestApplications:
         assert remaining[0]["position"] == 0  # renumbered after delete
 
 
-class TestApiKeyStore:
-    async def test_set_get_delete_ciphertext(self, db):
-        db.set_api_key_ciphertext("openai", "ct-openai")
-        db.set_api_key_ciphertext("anthropic", "ct-anthropic")
-        assert db.get_api_key_ciphertexts() == {
-            "openai": "ct-openai",
-            "anthropic": "ct-anthropic",
-        }
-        db.delete_api_key("openai")
-        assert db.get_api_key_ciphertexts() == {"anthropic": "ct-anthropic"}
-        db.clear_api_keys()
-        assert db.get_api_key_ciphertexts() == {}
-
-
 class TestStatsAndReset:
     async def test_get_stats(self, db):
         await db.create_resume_atomic_master(content="a", processing_status="ready")

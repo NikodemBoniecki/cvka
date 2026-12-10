@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import stat
 from pathlib import Path
 
@@ -47,6 +48,7 @@ def test_build_summary_rolls_up_scores_and_flow() -> None:
     assert s["min_judge_score"] == 4
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX private-file mode assertion")
 def test_failure_traceback_is_private_while_public_artifacts_stay_generic(
     tmp_path: Path,
 ) -> None:
