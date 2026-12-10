@@ -34,8 +34,11 @@ FACT_BASE (the complete, verified truth about the candidate; source_sections is 
 ATS_PLAN (target role, vocabulary, and verified semantic bridges):
 {ats_plan}
 
+HEAVY_PLUS_ANALYSIS (job/company relevance guidance; the FACT_BASE and ATS_PLAN remain authoritative for candidate facts):
+{heavy_plus_analysis}
+
 RULES:
-1. STRUCTURE & IDENTITY: Keep existing sections, entries, companies, project names, dates, education, and real seniority. Translate work titles faithfully into TARGET_LANGUAGE while preserving their actual level and function; never replace one with the target job title. Never invent a missing section, company, credential, metric, or tool absent from FACT_BASE.
+1. STRUCTURE & IDENTITY: Keep existing sections, entries, companies, project names, dates, education, and real seniority. Translate standard sectionMeta.displayName labels into TARGET_LANGUAGE (including "Languages" and "Certificates and licenses"), while leaving genuinely custom section names unchanged. Translate work titles faithfully into TARGET_LANGUAGE while preserving their actual level and function; never replace one with the target job title. Never invent a missing section, company, credential, metric, or tool absent from FACT_BASE.
 2. HEADLINE: Include clean_role_title (at most two short segments separated by "|"). Never present the target role as a past job.
 3. SUMMARY: Write a sharp, tailored 3-4 line professional summary integrating confirmed credentials and supported ATS_PLAN phrases.
 4. EXPERIENCE & PROJECTS — MAXIMUM RELEVANT ELABORATION (CRITICAL):
@@ -43,9 +46,11 @@ RULES:
    - CROSS-CV GROUNDING: You MAY weave tools, technologies, methods, and skills confirmed anywhere in FACT_BASE (including verified_skills, certifications, other entries, and confirmed_answers) into relevant bullets only when that entry's described activity genuinely supports their use. Do not imply that a tool was used in a specific job merely because it appears elsewhere in the CV.
    - Compress low-relevance roles to one or two factual bullets. Keep high-relevance entries within their assigned budget. Never add filler to reach a target.
    - Embed exact or grammatically inflected ATS_PLAN.semantic_bridges phrases inside the relevant workExperience and personalProjects bullets, not solely in summary or skills. Use each supported bridge at least once in a factual entry. A bridge to an equivalent tool is not proof of the exact offer tool. Use supported conceptual_and_transferable phrasing where its cited action belongs.
-   - Never use em dashes (—) or en dashes (–) inside bullet prose; use commas, colons or two sentences.
+   - Do not use em/en dashes (—/–) as clause punctuation inside bullet prose; use commas, colons or two sentences. Preserve numeric ranges with a hyphen between the numbers (e.g. 4-16 children, 150-250 people); never rewrite a numeric range as comma-separated values.
 5. SKILLS CURATION: Keep additional.technicalSkills for tools, systems, technologies, domain knowledge and specialist methods. Keep additional.softSkills for supported people-focused and behavioral capabilities such as communication, customer service, training, onboarding, teamwork and coordination. Use ATS_PLAN.technical_skill_terms and ATS_PLAN.soft_skill_terms in their matching fields; never put soft skills in technicalSkills. Deduplicate semantically and limit each field to 20 concise items. Preserve distinct specific tools such as PostgreSQL and SQLite; remove redundant umbrella labels such as SQL when specific tools already express them. Follow ATS_PLAN.skills_to_drop. Do not list unverified hard requirements.
 6. Return the complete CV JSON in the exact source schema.
+
+7. HEAVY+ CONTEXT: Use HEAVY_PLUS_ANALYSIS to prioritize the candidate's strongest overlap, address clarified gaps, and reflect the company's sourced business context where relevant. It is guidance for relevance and wording only. Never copy company facts into the candidate's experience, infer candidate skills from the company profile, or make claims unsupported by FACT_BASE, ATS_PLAN, and confirmed answers.
 
 JOB_OFFER (target vocabulary, not evidence):
 {job_description}
@@ -66,4 +71,41 @@ ATS_PLAN:
 
 DRAFT_CV:
 {candidate}
+"""
+
+HEAVY_PLUS_COMPANY_RESEARCH_PROMPT = """Research the hiring company for a job application. Return JSON only.
+Use the available web search tool. Prefer the company's official site and recent credible sources. Do not guess if the company identity is ambiguous or reliable evidence is unavailable.
+Return string arrays "company_profile", "company_culture_and_tone", and "company_relevant_challenges", plus "company_sources" as an array of objects with "title" and "url". Include a source URL for every factual claim and keep interpretations separate from sourced facts. Write in TARGET_LANGUAGE.
+
+TARGET_LANGUAGE: {target_language}
+COMPANY_METADATA: {company_metadata}
+JOB_OFFER:
+{job_description}
+"""
+
+HEAVY_PLUS_INTERVIEW_PROMPT = """Prepare the first, interview-only stage of Heavy+. Return JSON only.
+Analyze the job offer and the complete structured candidate resume. Do not write or rewrite the CV.
+
+Return keys:
+- "analysis": an object with concise string arrays "hard_must_have", "hard_nice_to_have", "soft_skills", "responsibilities_and_business_goal", "ats_keywords", "company_profile", "company_culture_and_tone", "company_relevant_challenges", "resume_strengths", "generic_or_weak_copy", "irrelevant_or_outdated_content", "overlap_points", and "gaps", plus "company_sources" as an array of objects with "title" and "url" copied from COMPANY_RESEARCH.
+- "questions": 5 to 8 concise, role-specific questions. Each has "keyword", "question", "a", "b", and "c". Each answer option must be one complete first-person sentence that the candidate can select as an honest attestation. A means substantial practical use and may ask for concrete scale/context; B means basic, indirect, study, or project exposure; C clearly says the candidate has no experience. Do not assert an answer on the candidate's behalf.
+
+Analysis instructions:
+1. Categorize named tools, technologies, languages, certifications, permissions and experience requirements into must-have or nice-to-have based on the offer's wording.
+2. Identify behavioral skills, daily responsibilities, and the business problem this role is intended to solve.
+3. Extract exact ATS terms and role terminology.
+4. Use COMPANY_RESEARCH to describe the company's business model, industry, stated values/culture, products and relevant challenges. Keep claims within that research and the job offer, and preserve its source URLs in company_sources. If it says reliable evidence is unavailable, state that rather than guessing.
+5. Audit every resume section. Compare offer requirements and company context with explicit resume evidence; highlight strengths, vague wording, irrelevant material, overlap and gaps. Do not invent candidate experience, metrics, company facts or conclusions.
+6. Ask 5–8 questions about high-priority gaps, missing experience that may exist outside the CV, or vague claims whose scale/context matters. Avoid asking about facts already clear in the resume. Make questions short and each about one subject. Tailor them to this offer and candidate.
+7. Write all analysis, questions and answer options in TARGET_LANGUAGE. Keep each analysis item short and useful to the candidate.
+
+TARGET_LANGUAGE: {target_language}
+COMPANY_METADATA: {company_metadata}
+COMPANY_RESEARCH:
+{company_research}
+JOB_OFFER:
+{job_description}
+
+STRUCTURED_RESUME:
+{resume_data}
 """

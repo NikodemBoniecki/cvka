@@ -982,6 +982,10 @@
       "heavy": {
         "label": "Heavy rewrite",
         "description": "Grounded rewriting of real work, with factual review before saving."
+      },
+      "heavy_plus": {
+        "label": "Heavy+ interview",
+        "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
       }
     },
     "length": {
@@ -1211,7 +1215,26 @@
       "limitReached": "You can add up to {max} keywords to one resume."
     },
     "offerUrlHint": "Paste a public link from a supported job site, then click Import offer. We’ll fetch the description and place it below for review.",
-    "offerImported": "Offer text loaded below. Review it before generating your tailored resume."
+    "offerImported": "Offer text loaded below. Review it before generating your tailored resume.",
+    "heavyPlus": {
+      "analysisTitle": "Offer and resume analysis",
+      "analysis": {
+        "hardMustHave": "Must-have skills",
+        "hardNiceToHave": "Nice-to-have skills",
+        "softSkills": "Soft skills",
+        "responsibilities": "Responsibilities and business goal",
+        "atsKeywords": "ATS keywords",
+        "companyProfile": "Company profile",
+        "companyCulture": "Culture and communication",
+        "companyChallenges": "Relevant company challenges",
+        "resumeStrengths": "Strong matches in your resume",
+        "weakCopy": "Generic or vague wording",
+        "irrelevantContent": "Irrelevant or outdated content",
+        "overlapPoints": "Strong overlap with the role",
+        "gaps": "Gaps to clarify"
+      },
+      "sources": "Company sources"
+    }
   },
   "settings": {
     "title": "Settings",

@@ -233,6 +233,7 @@ class QueueItem(Base, TenantOwned):
         String, default="safe", server_default="safe", nullable=False
     )
     heavy_answers: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    heavy_plus_analysis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
     updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
 

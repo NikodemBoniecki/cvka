@@ -269,11 +269,18 @@ export interface ResumePhotoSettings {
   size: ResumePhotoSize;
   /** Preserve an image's source shape instead of applying the template's photo mask. */
   shape?: 'original' | 'template';
-  /** Legacy marker used on photos extracted during CV upload. */
-  position?: string;
   zoom: number;
   cropX: number;
   cropY: number;
+}
+
+/** Use one consistent photo box for rendering and header space reservation. */
+export function getResumePhotoDimensions(
+  photo: Pick<ResumePhotoSettings, 'size' | 'shape'> | null | undefined
+): { width: number; height: number } | undefined {
+  if (!photo) return undefined;
+  const size = photo.shape === 'original' ? 'portrait' : photo.size;
+  return RESUME_PHOTO_DIMENSIONS[size];
 }
 
 export interface MarginSettings {

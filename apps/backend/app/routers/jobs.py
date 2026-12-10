@@ -19,7 +19,11 @@ from app.schemas import (
     JobUrlImportRequest,
     JobUrlImportResponse,
 )
-from app.services.heavy_grounding import get_original_resume_data, source_fingerprint
+from app.services.heavy_grounding import (
+    get_original_resume_data,
+    is_heavy_prompt,
+    source_fingerprint,
+)
 from app.services.job_import import (
     JobImportError,
     import_job_offer,
@@ -183,15 +187,20 @@ async def _create_tailoring_item(
     await db.ensure_resume_creation_available()
 
     heavy_answers: list[dict[str, str]] = []
-    if request.prompt_id == "heavy" and not request.heavy_answers:
+    if is_heavy_prompt(request.prompt_id) and not request.heavy_answers:
         raise HTTPException(
             status_code=409,
             detail="Heavy queue items require answers to the prepared questions",
         )
-    if request.prompt_id == "heavy" or request.heavy_answers:
+    if request.prompt_id == "heavy_plus" and request.heavy_plus_analysis is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Heavy+ requires the prepared offer and resume analysis",
+        )
+    if is_heavy_prompt(request.prompt_id) or request.heavy_answers:
         source = get_original_resume_data(resume)
         if (
-            request.prompt_id not in {"keywords", "heavy"}
+            request.prompt_id not in {"keywords", "heavy", "heavy_plus"}
             or not source
             or request.heavy_source_fingerprint
             != source_fingerprint(source, job_description)
@@ -199,6 +208,14 @@ async def _create_tailoring_item(
             raise HTTPException(
                 status_code=409,
                 detail="Resume or offer changed after questions were prepared",
+            )
+        if (
+            request.prompt_id == "heavy_plus"
+            and not 5 <= len(request.heavy_answers) <= 8
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Heavy+ requires answers to all prepared interview questions",
             )
         for answer in request.heavy_answers:
             keyword = answer.get("keyword", "").strip()
@@ -210,10 +227,10 @@ async def _create_tailoring_item(
                 or level
                 not in (
                     {"used", "basic", "none"}
-                    if request.prompt_id == "heavy"
+                    if is_heavy_prompt(request.prompt_id)
                     else {"used", "basic"}
                 )
-                or len(context) > 240
+                or len(context) > (500 if request.prompt_id == "heavy_plus" else 240)
             ):
                 raise HTTPException(
                     status_code=409, detail="Unknown clarification answer"
@@ -226,6 +243,17 @@ async def _create_tailoring_item(
                         "level": level,
                         "context": context,
                         "answer": f"I do not have experience with {keyword}.",
+                    }
+                )
+                continue
+            if request.prompt_id == "heavy_plus":
+                heavy_answers.append(
+                    {
+                        "id": answer["id"],
+                        "keyword": keyword,
+                        "level": level,
+                        "context": context,
+                        "answer": context,
                     }
                 )
                 continue
@@ -284,9 +312,14 @@ async def _create_tailoring_item(
         rate_limit_seconds=request.rate_limit_seconds,
         prompt_id=request.prompt_id,
         heavy_strength=(
-            request.heavy_strength if request.prompt_id == "heavy" else "safe"
+            request.heavy_strength if is_heavy_prompt(request.prompt_id) else "safe"
         ),
         heavy_answers=heavy_answers,
+        heavy_plus_analysis=(
+            request.heavy_plus_analysis.model_dump(mode="json")
+            if request.prompt_id == "heavy_plus" and request.heavy_plus_analysis
+            else None
+        ),
         max_pages=request.max_pages,
         visible_in_queue=visible_in_queue,
     )

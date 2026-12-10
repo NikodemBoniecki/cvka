@@ -38,6 +38,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { LlmSetupAlert } from '@/components/common/llm-setup-alert';
 import { AgentPromptDialog } from '@/components/agent/agent-prompt-dialog';
 import { FadePresence } from '@/components/common/presence';
+import { HeavyPlusAnalysisView } from '@/components/tailor/heavy-plus-analysis';
 
 const MIN_JOB_DESCRIPTION_LENGTH = 50;
 const POLL_INTERVAL_MS = 2500;
@@ -58,9 +59,10 @@ const trimPracujApplicationTail = (content: string) => {
 const MAX_COOLDOWN_SECONDS = 60;
 const clampCooldown = (value: number) =>
   Number.isFinite(value) ? Math.min(MAX_COOLDOWN_SECONDS, Math.max(0, value)) : 0;
-const VISIBLE_PROMPT_IDS = ['keywords', 'heavy'] as const;
+const VISIBLE_PROMPT_IDS = ['keywords', 'heavy', 'heavy_plus'] as const;
 const isVisiblePromptId = (id: string) =>
   VISIBLE_PROMPT_IDS.includes(id as (typeof VISIBLE_PROMPT_IDS)[number]);
+const isHeavyPromptId = (id: string) => id === 'heavy' || id === 'heavy_plus';
 
 const STATUS_TONE: Record<QueueItemStatus, StatusTone> = {
   pending: 'neutral',
@@ -322,7 +324,7 @@ export default function QueuePage() {
         ? preparation.questions
             .filter((question) => {
               const level = heavyAnswers[question.id]?.level;
-              return selectedPromptId === 'heavy'
+              return isHeavyPromptId(selectedPromptId)
                 ? Boolean(level)
                 : ['used', 'basic'].includes(level ?? '');
             })
@@ -343,7 +345,9 @@ export default function QueuePage() {
       selectedPromptId,
       jobSourceUrl || undefined,
       preparation ? answers : undefined,
-      preparation?.fingerprint
+      preparation?.fingerprint,
+      undefined,
+      preparation?.analysis ?? undefined
     );
     queueRequest.current++;
     setQueueItems((prev) => [newItem, ...prev.filter((i) => i.item_id !== newItem.item_id)]);
@@ -361,7 +365,7 @@ export default function QueuePage() {
   };
 
   const handleAddToQueue = async (skipQuestions = false) => {
-    if (selectedPromptId === 'heavy' && skipQuestions) return;
+    if (isHeavyPromptId(selectedPromptId) && skipQuestions) return;
     if (!selectedResumeId) {
       setQueueError(t('queue.form.noMaster'));
       return;
@@ -379,13 +383,20 @@ export default function QueuePage() {
 
     try {
       if (!skipQuestions) {
-        const prepared = await prepareQueueHeavy(selectedResumeId, trimmed, selectedPromptId);
+        const prepared = await prepareQueueHeavy(
+          selectedResumeId,
+          trimmed,
+          selectedPromptId,
+          undefined,
+          companyInput.trim(),
+          roleInput.trim()
+        );
         const preparationWithSource = {
           ...prepared,
           resumeId: selectedResumeId,
           jobDescription: trimmed,
         };
-        if (selectedPromptId === 'heavy' && !prepared.questions.length) {
+        if (isHeavyPromptId(selectedPromptId) && !prepared.questions.length) {
           setQueueError(t('tailor.heavyNoQuestions'));
           return;
         }
@@ -414,7 +425,7 @@ export default function QueuePage() {
     const preparation = queueHeavyPreparation;
     if (!preparation) return;
     if (
-      selectedPromptId === 'heavy' &&
+      isHeavyPromptId(selectedPromptId) &&
       (skipAnswers ||
         !preparation.questions.every((question) => Boolean(heavyAnswers[question.id]?.level)))
     ) {
@@ -727,37 +738,83 @@ export default function QueuePage() {
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
               <p className="text-sm text-ink-soft">
                 {t(
-                  selectedPromptId === 'heavy'
+                  isHeavyPromptId(selectedPromptId)
                     ? 'tailor.heavyQuestionsRequiredHelp'
                     : 'tailor.heavyQuestionsHelp'
                 )}
               </p>
+              {selectedPromptId === 'heavy_plus' && activeQueueHeavyPreparation.analysis && (
+                <HeavyPlusAnalysisView analysis={activeQueueHeavyPreparation.analysis} />
+              )}
               {activeQueueHeavyPreparation.questions.map((question) => (
                 <div key={question.id} className="space-y-2 border border-line p-3">
                   <p className="text-sm font-medium">{question.question}</p>
-                  <div className="flex flex-wrap gap-3" role="group" aria-label={question.question}>
-                    {(['used', 'basic', 'none'] as const).map((level) => (
-                      <Button
-                        key={level}
-                        type="button"
-                        size="sm"
-                        variant={heavyAnswers[question.id]?.level === level ? 'default' : 'outline'}
-                        aria-pressed={heavyAnswers[question.id]?.level === level}
-                        onClick={() =>
-                          setHeavyAnswers((current) => ({
-                            ...current,
-                            [question.id]: { level, context: current[question.id]?.context ?? '' },
-                          }))
-                        }
-                        disabled={isAddingToQueue}
-                      >
-                        {t(
-                          `tailor.heavyChoice${level === 'used' ? 'Used' : level === 'basic' ? 'Basic' : 'None'}`
-                        )}
-                      </Button>
-                    ))}
-                  </div>
-                  {heavyAnswers[question.id]?.level &&
+                  {selectedPromptId === 'heavy_plus' && question.options ? (
+                    <div className="grid gap-2" role="group" aria-label={question.question}>
+                      {(['a', 'b', 'c'] as const).map((choice) => {
+                        const level = choice === 'a' ? 'used' : choice === 'b' ? 'basic' : 'none';
+                        return (
+                          <Button
+                            key={choice}
+                            type="button"
+                            variant={
+                              heavyAnswers[question.id]?.context === question.options?.[choice]
+                                ? 'default'
+                                : 'outline'
+                            }
+                            className="h-auto justify-start whitespace-normal py-3 text-left"
+                            aria-pressed={
+                              heavyAnswers[question.id]?.context === question.options![choice]
+                            }
+                            onClick={() =>
+                              setHeavyAnswers((current) => ({
+                                ...current,
+                                [question.id]: { level, context: question.options![choice] },
+                              }))
+                            }
+                            disabled={isAddingToQueue}
+                          >
+                            <span className="mr-2 font-mono font-bold uppercase">{choice}</span>
+                            {question.options![choice]}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div
+                      className="flex flex-wrap gap-3"
+                      role="group"
+                      aria-label={question.question}
+                    >
+                      {(['used', 'basic', 'none'] as const).map((level) => (
+                        <Button
+                          key={level}
+                          type="button"
+                          size="sm"
+                          variant={
+                            heavyAnswers[question.id]?.level === level ? 'default' : 'outline'
+                          }
+                          aria-pressed={heavyAnswers[question.id]?.level === level}
+                          onClick={() =>
+                            setHeavyAnswers((current) => ({
+                              ...current,
+                              [question.id]: {
+                                level,
+                                context: current[question.id]?.context ?? '',
+                              },
+                            }))
+                          }
+                          disabled={isAddingToQueue}
+                        >
+                          {t(
+                            `tailor.heavyChoice${level === 'used' ? 'Used' : level === 'basic' ? 'Basic' : 'None'}`
+                          )}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                  {selectedPromptId !== 'heavy_plus' &&
+                    heavyAnswers[question.id]?.level &&
                     heavyAnswers[question.id].level !== 'none' && (
                       <Textarea
                         aria-label={t('tailor.heavyContext')}
@@ -781,12 +838,13 @@ export default function QueuePage() {
                 <Button
                   onClick={() => handleHeavyContinue(false)}
                   disabled={
-                    isAddingToQueue || (selectedPromptId === 'heavy' && !allHeavyQuestionsAnswered)
+                    isAddingToQueue ||
+                    (isHeavyPromptId(selectedPromptId) && !allHeavyQuestionsAnswered)
                   }
                 >
                   {t('tailor.heavyContinue')}
                 </Button>
-                {selectedPromptId !== 'heavy' && (
+                {!isHeavyPromptId(selectedPromptId) && (
                   <Button
                     variant="outline"
                     onClick={() => handleHeavyContinue(true)}
@@ -823,7 +881,7 @@ export default function QueuePage() {
               t('queue.form.submit')
             )}
           </Button>
-          {!activeQueueHeavyPreparation && !agentMode && selectedPromptId !== 'heavy' && (
+          {!activeQueueHeavyPreparation && !agentMode && !isHeavyPromptId(selectedPromptId) && (
             <Button
               variant="outline"
               className="w-full"
@@ -962,8 +1020,10 @@ function QueueRow({
       </div>
 
       <p className="truncate text-sm text-ink-soft">{item.job_description_snippet}</p>
-      {item.prompt_id === 'heavy' && (
-        <p className="font-mono text-xs text-steel">{t('tailor.promptOptions.heavy.label')}</p>
+      {isHeavyPromptId(item.prompt_id || '') && (
+        <p className="font-mono text-xs text-steel">
+          {t(`tailor.promptOptions.${item.prompt_id}.label`)}
+        </p>
       )}
 
       {item.status === 'failed' && (

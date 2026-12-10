@@ -982,6 +982,10 @@
       "heavy": {
         "label": "Gruntowne przepisanie",
         "description": "Przeformułowanie prawdziwych doświadczeń z kontrolą faktów przed zapisem."
+      },
+      "heavy_plus": {
+        "label": "Wywiad Heavy+",
+        "description": "Analiza oferty i CV, pytania A/B/C, a następnie pełne dopasowanie CV."
       }
     },
     "length": {
@@ -1211,7 +1215,26 @@
       "limitReached": "Do jednego CV możesz dodać maksymalnie {max} słów kluczowych."
     },
     "offerUrlHint": "Wklej publiczny link z obsługiwanego portalu, a następnie kliknij Pobierz ofertę. Pobierzemy treść oferty i wstawimy ją niżej do sprawdzenia.",
-    "offerImported": "Treść oferty została wczytana poniżej. Sprawdź ją przed wygenerowaniem dopasowanego CV."
+    "offerImported": "Treść oferty została wczytana poniżej. Sprawdź ją przed wygenerowaniem dopasowanego CV.",
+    "heavyPlus": {
+      "analysisTitle": "Analiza oferty i CV",
+      "analysis": {
+        "hardMustHave": "Wymagania twarde: must-have",
+        "hardNiceToHave": "Wymagania twarde: nice-to-have",
+        "softSkills": "Kompetencje miękkie",
+        "responsibilities": "Obowiązki i cel biznesowy roli",
+        "atsKeywords": "Słowa kluczowe ATS",
+        "companyProfile": "Profil firmy",
+        "companyCulture": "Kultura i ton komunikacji",
+        "companyChallenges": "Wyzwania firmy istotne dla roli",
+        "resumeStrengths": "Mocne strony CV",
+        "weakCopy": "Ogólne lub zbyt słabe sformułowania",
+        "irrelevantContent": "Nieistotne lub nieaktualne treści",
+        "overlapPoints": "Punkty styczne z rolą",
+        "gaps": "Luki do wyjaśnienia"
+      },
+      "sources": "Źródła o firmie"
+    }
   },
   "settings": {
     "title": "Ustawienia",

@@ -2,7 +2,6 @@
 
 import array
 import asyncio
-import base64
 import copy
 import io
 import logging
@@ -49,7 +48,6 @@ from pdfminer.pdftypes import (
     int_value,
 )
 from pdfminer.psparser import PSKeyword, literal_name
-from PIL import Image, ImageOps
 
 from app.llm import complete_json, get_llm_config, get_model_name, get_safe_max_tokens
 from app.prompts import PARSE_RESUME_PROMPT
@@ -73,10 +71,6 @@ MAX_PDF_SCANLINE_BYTES = 256 * 1024
 MAX_PDF_PREFLIGHT_PAGES = 100
 DOCUMENT_CONVERSION_WORKERS = 2
 DOCUMENT_CONVERSION_TIMEOUT_SECONDS = 120.0
-MAX_RESUME_PHOTO_DIMENSION = 12_000
-MAX_RESUME_PHOTO_PIXELS = 8_000_000
-MAX_RESUME_PHOTO_OUTPUT_BYTES = 350_000
-MAX_RESUME_PHOTO_OUTPUT_DIMENSION = 900
 _DOCUMENT_BACKGROUND_WORKERS: set[asyncio.Task[Any]] = set()
 _DOCUMENT_CONVERSION_LIMITER = anyio.CapacityLimiter(DOCUMENT_CONVERSION_WORKERS)
 
@@ -1095,130 +1089,6 @@ async def parse_document(content: bytes, filename: str) -> str:
         Markdown text content
     """
     return await run_bounded_document_job(_parse_document_sync, content, filename)
-
-
-def _is_plausible_resume_photo(width: int, height: int) -> bool:
-    """Reject tiny marks and large page images before decoding or storing them."""
-    if (
-        min(width, height) < 80
-        or max(width, height) > MAX_RESUME_PHOTO_DIMENSION
-        or width * height > MAX_RESUME_PHOTO_PIXELS
-    ):
-        return False
-    ratio = width / height
-    return 0.52 <= ratio <= 1.4
-
-
-def _photo_data_url(image: Image.Image) -> str | None:
-    """Normalize a plausible portrait to the compact format used by the builder."""
-    try:
-        image = ImageOps.exif_transpose(image)
-        if not _is_plausible_resume_photo(*image.size):
-            return None
-        image.thumbnail(
-            (MAX_RESUME_PHOTO_OUTPUT_DIMENSION, MAX_RESUME_PHOTO_OUTPUT_DIMENSION),
-            Image.Resampling.LANCZOS,
-        )
-        output = io.BytesIO()
-        quality = 90
-        for _ in range(14):
-            output.seek(0)
-            output.truncate()
-            image.convert("RGB").save(output, format="WEBP", quality=quality, method=5)
-            if output.tell() <= MAX_RESUME_PHOTO_OUTPUT_BYTES:
-                encoded = base64.b64encode(output.getvalue()).decode("ascii")
-                return f"data:image/webp;base64,{encoded}"
-            if quality > 78:
-                quality -= 4
-            else:
-                image.thumbnail(
-                    (max(1, int(image.width * 0.88)), max(1, int(image.height * 0.88))),
-                    Image.Resampling.LANCZOS,
-                )
-                quality = 86
-        return None
-    except (OSError, ValueError, Image.DecompressionBombError):
-        return None
-
-
-def _extract_docx_resume_photo(content: bytes) -> str | None:
-    """Choose the largest portrait-like embedded image from a DOCX package."""
-    with zipfile.ZipFile(io.BytesIO(content)) as archive:
-        candidates: list[tuple[int, str]] = []
-        for member in archive.infolist():
-            if not member.filename.startswith("word/media/") or member.is_dir():
-                continue
-            if member.file_size <= 0 or member.file_size > MAX_UNPACKED_DOCUMENT_BYTES:
-                continue
-            with archive.open(member) as image_stream:
-                image_bytes = image_stream.read(MAX_UNPACKED_DOCUMENT_BYTES + 1)
-            if len(image_bytes) > MAX_UNPACKED_DOCUMENT_BYTES:
-                continue
-            try:
-                with Image.open(io.BytesIO(image_bytes)) as image:
-                    if not _is_plausible_resume_photo(*image.size):
-                        continue
-                    area = image.width * image.height
-                    data_url = _photo_data_url(image)
-            except (OSError, ValueError, Image.DecompressionBombError):
-                continue
-            if data_url:
-                candidates.append((area, data_url))
-        return max(candidates, key=lambda item: item[0])[1] if candidates else None
-
-
-def _extract_pdf_resume_photo(content: bytes) -> str | None:
-    """Extract a portrait-like image XObject from the first PDF page."""
-    import pypdfium2 as pdfium
-
-    document = pdfium.PdfDocument(io.BytesIO(content))
-    try:
-        if len(document) == 0:
-            return None
-        page = document[0]
-        try:
-            candidates: list[tuple[int, str]] = []
-            for image_object in page.get_objects(
-                filter=[pdfium.raw.FPDF_PAGEOBJ_IMAGE]
-            ):
-                width, height = image_object.get_px_size()
-                if not _is_plausible_resume_photo(width, height):
-                    continue
-                bitmap = image_object.get_bitmap(render=True)
-                try:
-                    image = bitmap.to_pil().copy()
-                finally:
-                    bitmap.close()
-                data_url = _photo_data_url(image)
-                if data_url:
-                    candidates.append((width * height, data_url))
-                image.close()
-            return max(candidates, key=lambda item: item[0])[1] if candidates else None
-        finally:
-            page.close()
-    finally:
-        document.close()
-
-
-def _extract_resume_photo_sync(content: bytes, filename: str) -> str | None:
-    """Extract a photo only from supported formats that preserve embedded media."""
-    suffix = Path(filename).suffix.lower()
-    if suffix == ".docx":
-        return _extract_docx_resume_photo(content)
-    if suffix == ".pdf":
-        return _extract_pdf_resume_photo(content)
-    return None
-
-
-async def extract_resume_photo(content: bytes, filename: str) -> str | None:
-    """Best-effort extraction; a malformed optional image never rejects the CV."""
-    try:
-        return await run_bounded_document_job(
-            _extract_resume_photo_sync, content, filename
-        )
-    except Exception:
-        logger.exception("Could not extract an embedded resume photo")
-        return None
 
 
 async def run_bounded_document_job(

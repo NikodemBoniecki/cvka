@@ -60,7 +60,11 @@ def _flatten_content(content: Any) -> str:
     return content if isinstance(content, str) else ""
 
 
-def build_request_body(model: str, messages: list[dict[str, Any]]) -> dict[str, Any]:
+def build_request_body(
+    model: str,
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     """Translate chat messages into the documented Responses request body.
 
     System and developer messages become ``instructions``; explicit
@@ -85,6 +89,8 @@ def build_request_body(model: str, messages: list[dict[str, Any]]) -> dict[str, 
     }
     if instructions:
         body["instructions"] = "\n\n".join(instructions)
+    if tools:
+        body["tools"] = tools
     return body
 
 
@@ -195,14 +201,18 @@ async def chatgpt_acompletion(model_slug: str, **kwargs: Any) -> SimpleNamespace
     """Drop-in for ``router.acompletion`` when the provider is ``chatgpt``.
 
     ``model_slug`` is the account's model; ``kwargs["model"]`` is LiteLLM's
-    Router alias and is ignored. Only ``messages`` and ``timeout`` are read from
-    ``kwargs``. ``temperature``, ``max_tokens``,
+    Router alias and is ignored. ``messages``, optional ``tools`` and ``timeout``
+    are read from ``kwargs``. ``temperature``, ``max_tokens``,
     ``reasoning_effort``, ``response_format``, ``api_key`` and ``api_base`` are
     deliberately ignored: the plan route rejects the sampling and output-length
     fields, and the bearer token comes from the sign-in store. ``timeout``
     bounds the whole call, including a token refresh.
     """
-    body = build_request_body(model_slug, kwargs.get("messages") or [])
+    body = build_request_body(
+        model_slug,
+        kwargs.get("messages") or [],
+        tools=kwargs.get("tools"),
+    )
     timeout = float(kwargs.get("timeout") or DEFAULT_TIMEOUT_SECONDS)
     async with asyncio.timeout(timeout):
         token = await get_access_token()

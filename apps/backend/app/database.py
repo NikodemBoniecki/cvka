@@ -317,6 +317,7 @@ class Database:
             "prompt_id": row.prompt_id,
             "heavy_strength": row.heavy_strength,
             "heavy_answers": row.heavy_answers or [],
+            "heavy_plus_analysis": row.heavy_plus_analysis,
             "created_at": row.created_at,
             "updated_at": row.updated_at,
         }
@@ -1617,6 +1618,7 @@ class Database:
         source_url: str = "",
         heavy_strength: str = "safe",
         heavy_answers: list[dict[str, str]] | None = None,
+        heavy_plus_analysis: dict[str, Any] | None = None,
         max_pages: int | None = 3,
         visible_in_queue: bool = True,
     ) -> dict[str, Any]:
@@ -1637,6 +1639,7 @@ class Database:
             prompt_id=prompt_id,
             heavy_strength=heavy_strength,
             heavy_answers=heavy_answers or [],
+            heavy_plus_analysis=heavy_plus_analysis,
             created_at=now,
             updated_at=now,
         )

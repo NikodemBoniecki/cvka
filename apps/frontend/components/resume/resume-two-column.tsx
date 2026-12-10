@@ -2,7 +2,7 @@ import React from 'react';
 import Image from 'next/image';
 import { Mail, Phone, MapPin, Globe, Linkedin, Github, ExternalLink } from 'lucide-react';
 import type { ResumePhotoSettings } from '@/lib/types/template-settings';
-import { RESUME_PHOTO_DIMENSIONS } from '@/lib/types/template-settings';
+import { getResumePhotoDimensions, RESUME_PHOTO_DIMENSIONS } from '@/lib/types/template-settings';
 import type {
   Experience,
   ExperienceMetadataLabels,
@@ -15,6 +15,7 @@ import { formatDateRange } from '@/lib/utils';
 import { groupSkills, isPlainSkillList } from '@/lib/utils/skill-groups';
 import { DynamicResumeSection } from './dynamic-resume-section';
 import { DescriptionList } from './description-list';
+import { TagList } from './tag-list';
 import { EarlierExperience, splitCondensed } from './earlier-experience';
 import { RESUME_SECTION, RESUME_SECTION_TITLE, resumeItem } from './page-break-attrs';
 import baseStyles from './styles/_base.module.css';
@@ -51,8 +52,7 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
   photo,
 }) => {
   const { personalInfo, summary, workExperience, education, personalProjects, additional } = data;
-  const photoSize = photo?.shape === 'original' || photo?.position ? 'portrait' : photo?.size;
-  const photoDimensions = photoSize ? RESUME_PHOTO_DIMENSIONS[photoSize] : null;
+  const photoDimensions = getResumePhotoDimensions(photo);
 
   // Drop blank/whitespace-only entries so empty lines (e.g. from editing in the
   // builder) never render in the resume or PDF (issue #763).
@@ -300,7 +300,7 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
           {photo?.dataUrl && (
             <div
               data-resume-photo
-              data-photo-shape={photo.shape ?? (photo.position ? 'original' : 'template')}
+              data-photo-shape={photo.shape ?? 'template'}
               className="overflow-hidden"
               style={{
                 width: '100%',
@@ -356,18 +356,12 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
 
           {/* Skills Section */}
           {isSectionVisible('additional') && (skillRows.length > 0 || softSkills.length > 0) && (
-            <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
+            <div {...RESUME_SECTION} data-resume-skills className={baseStyles['resume-section']}>
               <h3 {...RESUME_SECTION_TITLE} className={baseStyles['resume-section-title-sm']}>
                 {headingFallbacks.skills}
               </h3>
               {isPlainSkillList(skillRows) ? (
-                <div className="flex flex-wrap gap-1">
-                  {skillRows[0].items.map((skill, index) => (
-                    <span key={index} className={baseStyles['resume-skill-pill']}>
-                      {skill}
-                    </span>
-                  ))}
-                </div>
+                <TagList items={skillRows[0].items} />
               ) : (
                 <div className="flex flex-col gap-1.5">
                   {skillRows.map((row, rowIndex) => (
@@ -377,13 +371,7 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
                           {row.label}:
                         </p>
                       )}
-                      <div className="flex flex-wrap gap-1">
-                        {row.items.map((skill, index) => (
-                          <span key={index} className={baseStyles['resume-skill-pill']}>
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
+                      <TagList items={row.items} />
                     </div>
                   ))}
                 </div>
@@ -393,13 +381,7 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
                   <p className={`${baseStyles['resume-text-xs']} mb-0.5 font-bold`}>
                     {additionalSectionLabels?.softSkills ?? 'Soft skills'}
                   </p>
-                  <div className="flex flex-wrap gap-1">
-                    {softSkills.map((skill, index) => (
-                      <span key={index} className={baseStyles['resume-skill-pill']}>
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
+                  <TagList items={softSkills} />
                 </div>
               )}
             </div>

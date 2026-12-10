@@ -982,6 +982,10 @@
       "heavy": {
         "label": "Réécriture complète",
         "description": "Grounded rewriting of real work, with factual review before saving."
+      },
+      "heavy_plus": {
+        "label": "Heavy+ interview",
+        "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
       }
     },
     "length": {
@@ -1211,7 +1215,26 @@
       "limitReached": "Vous pouvez ajouter jusqu'à {max} mots-clés à un CV."
     },
     "offerUrlHint": "Collez un lien public d’un site pris en charge, puis cliquez sur Importer l’offre. Nous la récupérerons et l’insérerons ci-dessous pour vérification.",
-    "offerImported": "L’offre a été chargée ci-dessous. Vérifiez-la avant de générer le CV adapté."
+    "offerImported": "L’offre a été chargée ci-dessous. Vérifiez-la avant de générer le CV adapté.",
+    "heavyPlus": {
+      "analysisTitle": "Offer and resume analysis",
+      "analysis": {
+        "hardMustHave": "Must-have skills",
+        "hardNiceToHave": "Nice-to-have skills",
+        "softSkills": "Soft skills",
+        "responsibilities": "Responsibilities and business goal",
+        "atsKeywords": "ATS keywords",
+        "companyProfile": "Company profile",
+        "companyCulture": "Culture and communication",
+        "companyChallenges": "Relevant company challenges",
+        "resumeStrengths": "Strong matches in your resume",
+        "weakCopy": "Generic or vague wording",
+        "irrelevantContent": "Irrelevant or outdated content",
+        "overlapPoints": "Strong overlap with the role",
+        "gaps": "Gaps to clarify"
+      },
+      "sources": "Company sources"
+    }
   },
   "settings": {
     "title": "Paramètres",

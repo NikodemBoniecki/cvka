@@ -15,9 +15,8 @@ vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t: (k: string) => k }) 
 
 /**
  * #875: Swiss Single Column and Modern render skills, languages, certifications
- * and awards as tags. The tags must stay separate items on the page while the
- * text (copy/paste, screen readers, the PDF text layer an ATS reads) keeps
- * "Python, Machine Learning, Go" rather than running the items together.
+ * and awards as compact text lists. The PDF text layer must retain punctuation
+ * so copy/paste, screen readers and ATS parsers read distinct list items.
  */
 
 const ADDITIONAL = {
@@ -34,14 +33,14 @@ const TEMPLATES: [string, React.ComponentType<{ data: ResumeData }>][] = [
   ['ResumeModern', ResumeModern],
 ];
 
-describe.each(TEMPLATES)('%s additional info tags', (_name, Template) => {
-  it('renders every item of all four fields as its own tag', () => {
+describe.each(TEMPLATES)('%s additional info lists', (_name, Template) => {
+  it('renders every item of all four fields as plain text', () => {
     render(<Template data={data} />);
 
     for (const item of Object.values(ADDITIONAL).flat()) {
-      const tag = screen.getByText(item);
-      expect(tag).toHaveClass(baseStyles['resume-skill-pill']);
-      expect(tag.textContent).toBe(item);
+      const itemElement = screen.getByText(item);
+      expect(itemElement).toHaveClass(baseStyles['resume-tag-item']);
+      expect(itemElement.textContent).toBe(item);
     }
   });
 
@@ -66,10 +65,8 @@ describe('tag separator style', () => {
   );
   const rule = css.match(/\.resume-tag-separator\s*\{([^}]*)\}/)?.[1] ?? '';
 
-  it('hides the comma with a transparent colour, which Chromium keeps in the PDF', () => {
-    expect(rule).toMatch(/color:\s*transparent/);
-    // Each of these drops the glyph from Chromium's PDF output, so an ATS
-    // would read "Python Machine Learning Go" with no item boundaries.
+  it('keeps the comma visible in the PDF and extracted text', () => {
+    expect(rule).toMatch(/color:\s*inherit/);
     expect(rule).not.toMatch(/display:\s*none|visibility:\s*hidden|opacity:\s*0|font-size:\s*0/);
     expect(rule).not.toMatch(/position:\s*absolute|clip|overflow:\s*hidden|width:\s*0/);
   });

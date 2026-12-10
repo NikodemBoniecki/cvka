@@ -10,10 +10,18 @@ import unicodedata
 from typing import Any
 
 from app.llm import complete_json, get_llm_config, get_model_name, get_safe_max_tokens
-from app.prompts.heavy import HEAVY_ATS_PLAN_PROMPT, HEAVY_CRITIC_PROMPT
+from app.prompts.heavy import (
+    HEAVY_ATS_PLAN_PROMPT,
+    HEAVY_CRITIC_PROMPT,
+    HEAVY_PLUS_COMPANY_RESEARCH_PROMPT,
+    HEAVY_PLUS_INTERVIEW_PROMPT,
+)
 from app.services.ats_matching import ats_term_matches, skill_phrase_matches
 from app.services.improver import _validate_resume_result
-from app.services.resume_preservation import finalize_ai_resume
+from app.services.resume_preservation import (
+    finalize_ai_resume,
+    localize_heavy_section_labels,
+)
 from app.services.text_match import keyword_in_text
 from app.services.writing_quality import scrub_em_dashes
 
@@ -36,6 +44,12 @@ _NON_SKILL_OFFER_TEXT = re.compile(
     r"pełn\w+\s+etat|full[- ]time|salary|wynagrodzeni\w*|premi\w*)\b",
     re.IGNORECASE,
 )
+HEAVY_PROMPT_IDS = frozenset({"heavy", "heavy_plus"})
+
+
+def is_heavy_prompt(prompt_id: str | None) -> bool:
+    """Whether a tailoring strategy uses the full-document Heavy pipeline."""
+    return prompt_id in HEAVY_PROMPT_IDS
 
 
 def source_with_confirmed_skills(
@@ -306,6 +320,122 @@ def source_fingerprint(source: dict[str, Any], job: str) -> str:
     """Bind answers to a particular resume and offer version."""
     payload = json.dumps([source, job], sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(payload.encode()).hexdigest()
+
+
+async def prepare_heavy_plus_interview(
+    source: dict[str, Any],
+    job_description: str,
+    target_language: str,
+    company_metadata: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Prepare Heavy+ analysis and candidate-attested A/B/C questions."""
+    config = get_llm_config()
+
+    def validate_company_research(value: dict[str, Any]) -> dict[str, Any]:
+        for key in (
+            "company_profile",
+            "company_culture_and_tone",
+            "company_relevant_challenges",
+        ):
+            items = value.get(key)
+            if not isinstance(items, list) or not all(
+                isinstance(item, str) and item.strip() for item in items
+            ):
+                raise ValueError(f"Heavy+ research field {key} must be a string list")
+        sources = value.get("company_sources")
+        if not isinstance(sources, list) or any(
+            not isinstance(source, dict)
+            or not isinstance(source.get("title"), str)
+            or not source["title"].strip()
+            or not isinstance(source.get("url"), str)
+            or not source["url"].startswith(("https://", "http://"))
+            for source in sources
+        ):
+            raise ValueError("Heavy+ company_sources must contain titled URLs")
+        return value
+
+    def validate_interview(value: dict[str, Any]) -> dict[str, Any]:
+        analysis = value.get("analysis")
+        questions = value.get("questions")
+        analysis_keys = {
+            "hard_must_have",
+            "hard_nice_to_have",
+            "soft_skills",
+            "responsibilities_and_business_goal",
+            "ats_keywords",
+            "company_profile",
+            "company_culture_and_tone",
+            "company_relevant_challenges",
+            "resume_strengths",
+            "generic_or_weak_copy",
+            "irrelevant_or_outdated_content",
+            "overlap_points",
+            "gaps",
+        }
+        if not isinstance(analysis, dict) or not isinstance(questions, list):
+            raise ValueError("Heavy+ interview must contain analysis and questions")
+        if not 5 <= len(questions) <= 8:
+            raise ValueError("Heavy+ interview must contain 5 to 8 questions")
+        for key in analysis_keys:
+            items = analysis.get(key)
+            if not isinstance(items, list) or not all(
+                isinstance(item, str) and item.strip() for item in items
+            ):
+                raise ValueError(f"Heavy+ analysis field {key} must be a string list")
+        sources = analysis.get("company_sources")
+        if not isinstance(sources, list) or any(
+            not isinstance(source, dict)
+            or not isinstance(source.get("title"), str)
+            or not source["title"].strip()
+            or not isinstance(source.get("url"), str)
+            or not source["url"].startswith(("https://", "http://"))
+            for source in sources
+        ):
+            raise ValueError("Heavy+ company_sources must contain titled URLs")
+        for question in questions:
+            if not isinstance(question, dict) or not all(
+                isinstance(question.get(key), str) and question[key].strip()
+                for key in ("keyword", "question", "a", "b", "c")
+            ):
+                raise ValueError("Heavy+ question requires keyword, question and A/B/C")
+        return value
+
+    company_research = await complete_json(
+        prompt=HEAVY_PLUS_COMPANY_RESEARCH_PROMPT.format(
+            target_language=target_language,
+            company_metadata=json.dumps(company_metadata or {}, ensure_ascii=False),
+            job_description=job_description,
+        ),
+        system_prompt=(
+            "Research the hiring company using web search. Do not receive or search "
+            "candidate resume data. Return sourced JSON only."
+        ),
+        max_tokens=get_safe_max_tokens(get_model_name(config), config=config),
+        response_validator=validate_company_research,
+        schema_type="keywords",
+        operation_name="heavy_plus_company_research",
+        web_search=True,
+    )
+    company_research = validate_company_research(company_research)
+
+    raw = await complete_json(
+        prompt=HEAVY_PLUS_INTERVIEW_PROMPT.format(
+            target_language=target_language,
+            company_metadata=json.dumps(company_metadata or {}, ensure_ascii=False),
+            company_research=json.dumps(company_research, ensure_ascii=False),
+            job_description=job_description,
+            resume_data=json.dumps(source, ensure_ascii=False),
+        ),
+        system_prompt=(
+            "You are a senior recruiter and ATS resume advisor. Prepare the analysis "
+            "and interview only; never invent facts. Return JSON only."
+        ),
+        max_tokens=get_safe_max_tokens(get_model_name(config), config=config),
+        response_validator=validate_interview,
+        schema_type="keywords",
+        operation_name="heavy_plus_interview",
+    )
+    return validate_interview(raw)
 
 
 def get_original_resume_data(resume: dict[str, Any]) -> dict[str, Any] | None:
@@ -1145,7 +1275,7 @@ def deterministic_audit(
 def scrub_heavy_description_dashes(
     resume: dict[str, Any],
 ) -> tuple[dict[str, Any], list[str]]:
-    """Remove em/en dashes from Heavy experience and project descriptions."""
+    """Normalize dash punctuation without changing numeric ranges."""
     checked = copy.deepcopy(resume)
     issues: list[str] = []
     for section, entries in _entry_sections(checked):
@@ -1156,8 +1286,11 @@ def scrub_heavy_description_dashes(
             for index, row in enumerate(rows):
                 if not isinstance(row, str):
                     continue
+                # The shared writing helper turns both dash glyphs into commas.
+                # Protect number-to-number ranges first so e.g. 4—16 stays a range.
+                range_safe = re.sub(r"(?<=\d)\s*[—–]\s*(?=\d)", "-", row)
                 cleaned = re.sub(
-                    r"(?<!\d)–|–(?!\d)", ", ", scrub_em_dashes(row)
+                    r"(?<!\d)–|–(?!\d)", ", ", scrub_em_dashes(range_safe)
                 ).replace("–", "-")
                 if cleaned != row:
                     rows[index] = cleaned
@@ -1207,6 +1340,12 @@ async def audit_heavy(
             },
         )
         code_checked, dash_issues = scrub_heavy_description_dashes(code_checked)
+        localized = localize_heavy_section_labels(
+            code_checked, str(plan.get("target_language") or "pl")
+        )
+        if localized != code_checked:
+            code_issues.append("sectionMeta: localized standard section labels")
+        code_checked = localized
         issues = [*code_issues, *dash_issues]
         return (code_checked, issues) if issues else (candidate, [])
     if not isinstance(raw, dict) or not isinstance(raw.get("resume"), dict):
@@ -1241,4 +1380,7 @@ async def audit_heavy(
         },
     )
     checked, dash_issues = scrub_heavy_description_dashes(checked)
+    checked = localize_heavy_section_labels(
+        checked, str(plan.get("target_language") or "pl")
+    )
     return checked, [*violations, *code_issues, *dash_issues]

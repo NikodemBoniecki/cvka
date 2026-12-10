@@ -41,13 +41,15 @@ import { useStatusCache } from '@/lib/context/status-cache';
 import { ListNumbers, SpinnerGap, X } from '@phosphor-icons/react';
 import { useTranslations } from '@/lib/i18n';
 import { TailorProgress } from '@/components/tailor/tailor-progress';
+import { HeavyPlusAnalysisView } from '@/components/tailor/heavy-plus-analysis';
 import { useOperationOwner } from '@/hooks/use-operation-owner';
 import { cn } from '@/lib/utils';
 
-const VISIBLE_PROMPT_IDS = ['keywords', 'heavy'] as const;
+const VISIBLE_PROMPT_IDS = ['keywords', 'heavy', 'heavy_plus'] as const;
 
 const isVisiblePromptId = (id: string): id is (typeof VISIBLE_PROMPT_IDS)[number] =>
   VISIBLE_PROMPT_IDS.includes(id as (typeof VISIBLE_PROMPT_IDS)[number]);
+const isHeavyPromptId = (id: string) => id === 'heavy' || id === 'heavy_plus';
 
 const masterLabel = (m: ResumeListItem) => m.title || m.filename || m.resume_id;
 
@@ -113,7 +115,7 @@ export default function TailorPage() {
         localStorage.setItem('master_resume_id', operation.resume_id);
         setSelectedPromptId(operation.prompt_id || 'keywords');
         hasUserSelectedPrompt.current = true;
-        setWithHeavyPreparation(operation.prompt_id === 'heavy');
+        setWithHeavyPreparation(isHeavyPromptId(operation.prompt_id || ''));
         setIsGenerating(operation.status === 'pending' || operation.status === 'processing');
         const startedAt = Date.parse(operation.created_at);
         if (Number.isFinite(startedAt)) {
@@ -313,7 +315,7 @@ export default function TailorPage() {
             const level = heavyAnswers[question.id]?.level;
             return (
               !skipAnswers &&
-              (selectedPromptId === 'heavy'
+              (isHeavyPromptId(selectedPromptId)
                 ? Boolean(level)
                 : ['used', 'basic'].includes(level ?? ''))
             );
@@ -338,7 +340,8 @@ export default function TailorPage() {
       answers ?? [],
       preparation?.fingerprint ?? '',
       tailorLength.maxPages,
-      offerImported ? jobOfferUrl.trim() : undefined
+      offerImported ? jobOfferUrl.trim() : undefined,
+      preparation?.analysis ?? undefined
     );
     setTailoringOperation(operation);
     setIsGenerating(operation.status === 'pending' || operation.status === 'processing');
@@ -350,14 +353,14 @@ export default function TailorPage() {
 
   const handleAddQuestionsToQueue = async () => {
     if (!heavyPreparation || isQueueing || !masterResumeId) return;
-    if (selectedPromptId === 'heavy' && !allHeavyQuestionsAnswered) return;
+    if (isHeavyPromptId(selectedPromptId) && !allHeavyQuestionsAnswered) return;
     setIsQueueing(true);
     setError(null);
     try {
       const answers = heavyPreparation.questions
         .filter((question) => {
           const level = heavyAnswers[question.id]?.level;
-          return selectedPromptId === 'heavy'
+          return isHeavyPromptId(selectedPromptId)
             ? Boolean(level)
             : ['used', 'basic'].includes(level ?? '');
         })
@@ -378,7 +381,8 @@ export default function TailorPage() {
         offerImported ? jobOfferUrl.trim() : undefined,
         answers,
         heavyPreparation.fingerprint,
-        tailorLength.maxPages
+        tailorLength.maxPages,
+        heavyPreparation.analysis ?? undefined
       );
       incrementJobs();
       router.push('/queue');
@@ -392,7 +396,7 @@ export default function TailorPage() {
 
   const handleQueueCurrentOffer = async () => {
     if (!masterResumeId || isQueueing || operationRunning) return;
-    if (selectedPromptId === 'heavy' && !heavyPreparation) {
+    if (isHeavyPromptId(selectedPromptId) && !heavyPreparation) {
       await handleGenerate();
       return;
     }
@@ -436,7 +440,7 @@ export default function TailorPage() {
     setError(null);
     setProgressStage(null);
     setProgressStageComplete(false);
-    setWithHeavyPreparation(selectedPromptId === 'heavy');
+    setWithHeavyPreparation(isHeavyPromptId(selectedPromptId));
     setIsGenerating(true);
     let stopProgress: (() => void) | null = null;
     try {
@@ -461,7 +465,7 @@ export default function TailorPage() {
         setHeavyAnswers({});
         return true;
       }
-      if (selectedPromptId === 'heavy') {
+      if (isHeavyPromptId(selectedPromptId)) {
         setError(t('tailor.heavyNoQuestions'));
         return false;
       }
@@ -479,7 +483,7 @@ export default function TailorPage() {
   const handleHeavyContinue = async (skipAnswers = false) => {
     if (!heavyPreparation || isLoading) return;
     if (
-      selectedPromptId === 'heavy' &&
+      isHeavyPromptId(selectedPromptId) &&
       (skipAnswers ||
         !heavyPreparation.questions.every((question) => Boolean(heavyAnswers[question.id]?.level)))
     ) {
@@ -583,6 +587,11 @@ export default function TailorPage() {
       id: 'heavy',
       label: t('tailor.promptOptions.heavy.label'),
       description: t('tailor.promptOptions.heavy.description'),
+    },
+    {
+      id: 'heavy_plus',
+      label: t('tailor.promptOptions.heavy_plus.label'),
+      description: t('tailor.promptOptions.heavy_plus.description'),
     },
   ];
   const visiblePromptOptions = (promptOptions.length > 0 ? promptOptions : fallbackPromptOptions)
@@ -794,40 +803,83 @@ export default function TailorPage() {
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
               <p className="text-sm text-ink-soft">
                 {t(
-                  selectedPromptId === 'heavy'
+                  isHeavyPromptId(selectedPromptId)
                     ? 'tailor.heavyQuestionsRequiredHelp'
                     : 'tailor.heavyQuestionsHelp'
                 )}
               </p>
+              {selectedPromptId === 'heavy_plus' && heavyPreparation.analysis && (
+                <HeavyPlusAnalysisView analysis={heavyPreparation.analysis} />
+              )}
               {heavyPreparation.questions.map((question) => (
                 <div key={question.id} className="space-y-2 border border-line p-3">
                   <p className="text-sm font-medium">{question.question}</p>
-                  <div className="flex flex-wrap gap-3" role="group" aria-label={question.question}>
-                    {(['used', 'basic', 'none'] as const).map((level) => (
-                      <Button
-                        key={level}
-                        type="button"
-                        size="sm"
-                        variant={heavyAnswers[question.id]?.level === level ? 'default' : 'outline'}
-                        aria-pressed={heavyAnswers[question.id]?.level === level}
-                        onClick={() =>
-                          setHeavyAnswers((current) => ({
-                            ...current,
-                            [question.id]: {
-                              level,
-                              context: current[question.id]?.context ?? '',
-                            },
-                          }))
-                        }
-                        disabled={isLoading}
-                      >
-                        {t(
-                          `tailor.heavyChoice${level === 'used' ? 'Used' : level === 'basic' ? 'Basic' : 'None'}`
-                        )}
-                      </Button>
-                    ))}
-                  </div>
-                  {heavyAnswers[question.id]?.level &&
+                  {selectedPromptId === 'heavy_plus' && question.options ? (
+                    <div className="grid gap-2" role="group" aria-label={question.question}>
+                      {(['a', 'b', 'c'] as const).map((choice) => {
+                        const level = choice === 'a' ? 'used' : choice === 'b' ? 'basic' : 'none';
+                        return (
+                          <Button
+                            key={choice}
+                            type="button"
+                            variant={
+                              heavyAnswers[question.id]?.context === question.options?.[choice]
+                                ? 'default'
+                                : 'outline'
+                            }
+                            className="h-auto justify-start whitespace-normal py-3 text-left"
+                            aria-pressed={
+                              heavyAnswers[question.id]?.context === question.options![choice]
+                            }
+                            onClick={() =>
+                              setHeavyAnswers((current) => ({
+                                ...current,
+                                [question.id]: { level, context: question.options![choice] },
+                              }))
+                            }
+                            disabled={isLoading}
+                          >
+                            <span className="mr-2 font-mono font-bold uppercase">{choice}</span>
+                            {question.options![choice]}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div
+                      className="flex flex-wrap gap-3"
+                      role="group"
+                      aria-label={question.question}
+                    >
+                      {(['used', 'basic', 'none'] as const).map((level) => (
+                        <Button
+                          key={level}
+                          type="button"
+                          size="sm"
+                          variant={
+                            heavyAnswers[question.id]?.level === level ? 'default' : 'outline'
+                          }
+                          aria-pressed={heavyAnswers[question.id]?.level === level}
+                          onClick={() =>
+                            setHeavyAnswers((current) => ({
+                              ...current,
+                              [question.id]: {
+                                level,
+                                context: current[question.id]?.context ?? '',
+                              },
+                            }))
+                          }
+                          disabled={isLoading}
+                        >
+                          {t(
+                            `tailor.heavyChoice${level === 'used' ? 'Used' : level === 'basic' ? 'Basic' : 'None'}`
+                          )}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+                  {selectedPromptId !== 'heavy_plus' &&
+                    heavyAnswers[question.id]?.level &&
                     heavyAnswers[question.id].level !== 'none' && (
                       <Textarea
                         aria-label={t('tailor.heavyContext')}
@@ -854,12 +906,12 @@ export default function TailorPage() {
                 <Button
                   onClick={() => handleHeavyContinue(false)}
                   disabled={
-                    isLoading || (selectedPromptId === 'heavy' && !allHeavyQuestionsAnswered)
+                    isLoading || (isHeavyPromptId(selectedPromptId) && !allHeavyQuestionsAnswered)
                   }
                 >
                   {t('tailor.heavyContinue')}
                 </Button>
-                {selectedPromptId !== 'heavy' && (
+                {!isHeavyPromptId(selectedPromptId) && (
                   <Button
                     variant="outline"
                     onClick={() => handleHeavyContinue(true)}
@@ -872,7 +924,7 @@ export default function TailorPage() {
                   variant="outline"
                   onClick={handleAddQuestionsToQueue}
                   disabled={
-                    isQueueing || (selectedPromptId === 'heavy' && !allHeavyQuestionsAnswered)
+                    isQueueing || (isHeavyPromptId(selectedPromptId) && !allHeavyQuestionsAnswered)
                   }
                 >
                   {isQueueing ? t('common.processing') : t('queue.form.submit')}
@@ -946,16 +998,16 @@ export default function TailorPage() {
 
           {(isGenerating ||
             operationRunning ||
-            (heavyPreparation && selectedPromptId === 'heavy')) && (
+            (heavyPreparation && isHeavyPromptId(selectedPromptId))) && (
             <TailorProgress
               stage={progressStage}
               elapsed={elapsed}
               stageComplete={progressStageComplete}
-              isHeavy={selectedPromptId === 'heavy'}
+              isHeavy={isHeavyPromptId(selectedPromptId)}
               withHeavyPreparation={withHeavyPreparation}
               withSelection={tailorLength.maxPages != null}
               withPageCheck={tailorLength.maxPages != null}
-              withRewrite={selectedPromptId !== 'nudge' && selectedPromptId !== 'heavy'}
+              withRewrite={selectedPromptId !== 'nudge' && !isHeavyPromptId(selectedPromptId)}
             />
           )}
         </div>

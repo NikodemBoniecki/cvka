@@ -26,7 +26,9 @@ from app.services.ats_matching import (
 from app.services.heavy_grounding import (
     analyze_heavy_offer,
     audit_heavy,
+    confirmed_answers,
     fact_base,
+    scrub_heavy_description_dashes,
     validate_heavy_resume,
 )
 from app.services.improver import _sanitize_user_input
@@ -35,7 +37,10 @@ from app.services.refiner import (
     calculate_keyword_match,
     job_keyword_terms,
 )
-from app.services.resume_preservation import finalize_ai_resume
+from app.services.resume_preservation import (
+    finalize_ai_resume,
+    localize_heavy_section_labels,
+)
 from app.services.writing_quality import check_writing
 
 logger = logging.getLogger(__name__)
@@ -175,6 +180,7 @@ def preserve_heavy(
     candidate: dict[str, Any],
     fixed_row_sections: tuple[str, ...] = (),
     *,
+    allow_novel_claims: bool = False,
     allow_removed_rows: bool = False,
     allow_removed_entries: bool = False,
     allow_condensed_changes: bool = False,
@@ -190,7 +196,7 @@ def preserve_heavy(
         allow_removed_entries=allow_removed_entries,
         allow_condensed_changes=allow_condensed_changes,
         allow_restructured_rows=True,
-        allow_novel_claims=False,
+        allow_novel_claims=allow_novel_claims,
         allow_skill_rewrite=True,
         allow_headline_rewrite=True,
         allow_cross_section_summary_facts=True,
@@ -307,10 +313,11 @@ async def rewrite_heavy(
     strength: str = "safe",  # Legacy API/queue value; writing now uses one mode.
     target_pages: int = 1,
     fixed_row_sections: tuple[str, ...] = (),
+    heavy_plus_analysis: dict[str, Any] | None = None,
     progress: dict[str, str] | None = None,
     warnings: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Write once from source evidence, then independently audit before release."""
+    """Write from source evidence; Heavy+ keeps the writer's grounded draft."""
     if progress is not None:
         progress["stage"] = "heavy_plan"
     plan = await analyze_heavy_offer(
@@ -321,12 +328,23 @@ async def rewrite_heavy(
         scored_terms=job_keyword_terms(job_keywords),
         target_pages=target_pages,
     )
-    approved_ids = set(plan.get("confirmed_answer_ids", []))
-    approved_answers = [
-        {**answer, "_plan_verified": "true"}
-        for answer in answers or []
-        if answer.get("id") in approved_ids
-    ]
+    if heavy_plus_analysis is not None:
+        # A/B selections are explicit candidate attestations in Heavy+; do not
+        # ask a second model to approve or discard those selected statements.
+        approved_answers = confirmed_answers(
+            [
+                {**answer, "_plan_verified": "true"}
+                for answer in answers or []
+                if answer.get("level") in {"used", "basic"}
+            ]
+        )
+    else:
+        approved_ids = set(plan.get("confirmed_answer_ids", []))
+        approved_answers = [
+            {**answer, "_plan_verified": "true"}
+            for answer in answers or []
+            if answer.get("id") in approved_ids
+        ]
     facts = fact_base(source, approved_answers)
     if plan["clean_role_title"]:
         job_keywords["clean_role_title"] = plan["clean_role_title"]
@@ -342,6 +360,7 @@ async def rewrite_heavy(
         target_language=plan["target_language"],
         fact_base=json.dumps(facts, ensure_ascii=False),
         ats_plan=json.dumps(plan, ensure_ascii=False),
+        heavy_plus_analysis=json.dumps(heavy_plus_analysis or {}, ensure_ascii=False),
         job_description=_sanitize_user_input(job_description),
     )
     raw = await complete_json(
@@ -353,21 +372,32 @@ async def rewrite_heavy(
     )
     candidate = validate_heavy_resume(raw, source)
     candidate = include_supported_ats_skills(candidate, plan)
-    if progress is not None:
+    if progress is not None and heavy_plus_analysis is None:
         progress["stage"] = "heavy_fact_check"
-    checked, violations = await audit_heavy(
-        source,
-        candidate,
-        approved_answers,
-        plan,
-        fixed_row_sections=fixed_row_sections,
-    )
+    if heavy_plus_analysis is None:
+        checked, violations = await audit_heavy(
+            source,
+            candidate,
+            approved_answers,
+            plan,
+            fixed_row_sections=fixed_row_sections,
+        )
+        fact_audit = "completed"
+    else:
+        # Heavy+'s writer already receives the complete CV, approved answers and
+        # offer plan. Avoid the second model and entry-local number rejections,
+        # which can undo supported cross-section rewrites.
+        checked, _formatting_issues = scrub_heavy_description_dashes(candidate)
+        checked = localize_heavy_section_labels(checked, plan["target_language"])
+        violations = []
+        fact_audit = "skipped_for_heavy_plus"
     if warnings is not None and violations:
-        warnings.append(f"Fact check corrected {len(violations)} unsupported claim(s).")
+        warnings.append(f"Fact check applied {len(violations)} correction(s).")
     trace_heavy_decision(
         "heavy_selected",
         corrections=len(violations),
         violations=violations,
+        fact_audit=fact_audit,
         **assess_heavy(checked, job_keywords),
     )
     return checked

@@ -982,6 +982,10 @@
       "heavy": {
         "label": "大幅な書き直し",
         "description": "Grounded rewriting of real work, with factual review before saving."
+      },
+      "heavy_plus": {
+        "label": "Heavy+ interview",
+        "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
       }
     },
     "length": {
@@ -1211,7 +1215,26 @@
       "limitReached": "1つの履歴書に追加できるキーワードは最大{max}個です。"
     },
     "offerUrlHint": "対応する求人サイトの公開リンクを貼り付けてから、「求人を取り込む」をクリックしてください。募集内容を取得し、確認できるよう下に入力します。",
-    "offerImported": "求人内容を下に読み込みました。履歴書を作成する前に確認してください。"
+    "offerImported": "求人内容を下に読み込みました。履歴書を作成する前に確認してください。",
+    "heavyPlus": {
+      "analysisTitle": "Offer and resume analysis",
+      "analysis": {
+        "hardMustHave": "Must-have skills",
+        "hardNiceToHave": "Nice-to-have skills",
+        "softSkills": "Soft skills",
+        "responsibilities": "Responsibilities and business goal",
+        "atsKeywords": "ATS keywords",
+        "companyProfile": "Company profile",
+        "companyCulture": "Culture and communication",
+        "companyChallenges": "Relevant company challenges",
+        "resumeStrengths": "Strong matches in your resume",
+        "weakCopy": "Generic or vague wording",
+        "irrelevantContent": "Irrelevant or outdated content",
+        "overlapPoints": "Strong overlap with the role",
+        "gaps": "Gaps to clarify"
+      },
+      "sources": "Company sources"
+    }
   },
   "settings": {
     "title": "設定",

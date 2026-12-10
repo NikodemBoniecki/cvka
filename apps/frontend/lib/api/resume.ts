@@ -305,11 +305,30 @@ export interface HeavyQuestion {
   id: string;
   keyword: string;
   question: string;
+  options?: { a: string; b: string; c: string };
+}
+
+export interface HeavyPlusAnalysis {
+  hard_must_have: string[];
+  hard_nice_to_have: string[];
+  soft_skills: string[];
+  responsibilities_and_business_goal: string[];
+  ats_keywords: string[];
+  company_profile: string[];
+  company_culture_and_tone: string[];
+  company_relevant_challenges: string[];
+  resume_strengths: string[];
+  generic_or_weak_copy: string[];
+  irrelevant_or_outdated_content: string[];
+  overlap_points: string[];
+  gaps: string[];
+  company_sources: Array<{ title: string; url: string }>;
 }
 
 export interface HeavyPreparation {
   fingerprint: string;
   questions: HeavyQuestion[];
+  analysis?: HeavyPlusAnalysis | null;
 }
 
 export async function prepareHeavy(
@@ -332,12 +351,16 @@ export async function prepareQueueHeavy(
   resumeId: string,
   jobDescription: string,
   promptId: string = 'heavy',
-  progressId?: string
+  progressId?: string,
+  company?: string,
+  role?: string
 ): Promise<HeavyPreparation> {
   const response = await apiPost('/resumes/improve/heavy/prepare-text', {
     resume_id: resumeId,
     job_description: jobDescription,
     prompt_id: promptId,
+    ...(company ? { company } : {}),
+    ...(role ? { role } : {}),
     ...(progressId ? { progress_id: progressId } : {}),
   });
   if (!response.ok) {
@@ -846,7 +869,8 @@ export async function addJobToQueue(
     context: string;
   }>,
   heavySourceFingerprint?: string,
-  maxPages?: number | null
+  maxPages?: number | null,
+  heavyPlusAnalysis?: HeavyPlusAnalysis
 ): Promise<QueueItem> {
   const res = await apiPost('/jobs/queue', {
     resume_id: resumeId,
@@ -859,6 +883,7 @@ export async function addJobToQueue(
     source_url: sourceUrl || undefined,
     prompt_id: promptId || undefined,
     ...(heavyAnswers ? { heavy_answers: heavyAnswers } : {}),
+    ...(heavyPlusAnalysis ? { heavy_plus_analysis: heavyPlusAnalysis } : {}),
     ...(heavySourceFingerprint ? { heavy_source_fingerprint: heavySourceFingerprint } : {}),
   });
   if (!res.ok) {
@@ -878,7 +903,8 @@ export async function startTailoringOperation(
   heavyAnswers: NonNullable<Parameters<typeof addJobToQueue>[8]>,
   heavySourceFingerprint: string,
   maxPages: number | null,
-  sourceUrl?: string
+  sourceUrl?: string,
+  heavyPlusAnalysis?: HeavyPlusAnalysis
 ): Promise<QueueItem> {
   const res = await apiPost('/jobs/tailor', {
     operation_id: operationId,
@@ -889,6 +915,7 @@ export async function startTailoringOperation(
     max_pages: maxPages,
     prompt_id: promptId,
     heavy_answers: heavyAnswers,
+    ...(heavyPlusAnalysis ? { heavy_plus_analysis: heavyPlusAnalysis } : {}),
     heavy_source_fingerprint: heavySourceFingerprint,
   });
   if (!res.ok) {

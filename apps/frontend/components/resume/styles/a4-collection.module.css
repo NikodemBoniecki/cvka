@@ -364,13 +364,47 @@
 .warsaw-corporate-navy :global([class*='sidebarColumn'] h4) {
   color: white;
 }
+.warsaw-corporate-navy :global([class*='sidebarColumn'] [data-resume-section-title]) {
+  border-color: rgb(255 255 255 / 35%) !important;
+}
+.warsaw-corporate-navy :global([class*='sidebarColumn'] [class*='resume-']),
+.ux-ui-dark-accent :global([class*='sidebarColumn'] [class*='resume-']) {
+  color: #f3f4f6 !important;
+}
+.warsaw-corporate-navy
+  :global(
+    [class*='sidebarColumn']
+      :is(
+        [class*='resume-date'],
+        [class*='resume-item-subtitle'],
+        [class*='resume-text-xs'],
+        [class*='resume-meta'],
+        [class*='text-muted']
+      )
+  ),
+.ux-ui-dark-accent
+  :global(
+    [class*='sidebarColumn']
+      :is(
+        [class*='resume-date'],
+        [class*='resume-item-subtitle'],
+        [class*='resume-text-xs'],
+        [class*='resume-meta'],
+        [class*='text-muted']
+      )
+  ) {
+  color: #d1d5db !important;
+}
+.warsaw-corporate-navy :global([class*='sidebarColumn'] a) {
+  color: #fff !important;
+}
 .ux-ui-dark-accent :global([class*='sidebarColumn']) {
   background: var(--design-sidebar);
   color: white;
 }
 .ux-ui-dark-accent :global([class*='sidebarColumn'] [data-resume-section-title]),
 .ux-ui-dark-accent :global([class*='sidebarColumn'] h4) {
-  color: white;
+  color: white !important;
 }
 
 @media print {
@@ -432,13 +466,12 @@
 }
 
 .template[data-photo-bleed='true'] :global([class*='sidebarColumn'] [data-resume-photo]) {
-  width: calc(100% + 1.3rem) !important;
+  width: calc(100% + 1.8rem) !important;
   max-width: none !important;
-  margin: -0.65rem -0.65rem 0;
+  margin: -0.9rem -0.9rem 0;
 }
 
-.tech-data-slate :global([class*='resume-date']),
-.tech-data-slate :global([class*='resume-skill-pill']) {
+.tech-data-slate :global([class*='resume-date']) {
   font-family: var(--resume-font-mono);
 }
 
@@ -460,14 +493,20 @@
 }
 .template :global([class*='sidebarColumn']) {
   float: right;
+  display: block;
   width: var(--design-sidebar-width, 30%);
   box-sizing: border-box;
   margin: 0 0 var(--section-gap) var(--section-gap);
   border-left: 1px solid var(--resume-border-tertiary);
-  padding-left: 0.75rem;
+  padding: 0.9rem;
+  overflow: visible;
 }
 .template :global([class*='mainColumn']) {
   display: contents;
+}
+.template :global([class*='mainColumn'] [data-resume-section-title]) {
+  display: table;
+  max-width: 100%;
 }
 .template
   :global([class*='grid'] > [class*='mainColumn'] > [data-resume-section] [class*='resume-items']) {
@@ -498,7 +537,7 @@
   margin: 0 var(--section-gap) var(--section-gap) 0;
   border-left: 0;
   border-right: 1px solid var(--resume-border-tertiary);
-  padding: 0 0.75rem 0 0;
+  padding: 0.9rem;
 }
 .tech-data-slate {
   --design-sidebar-width: 35%;

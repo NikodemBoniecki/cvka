@@ -6,7 +6,7 @@ import {
   type TemplateType,
   normalizeTemplateType,
   DEFAULT_TEMPLATE_SETTINGS,
-  RESUME_PHOTO_DIMENSIONS,
+  getResumePhotoDimensions,
   TEMPLATE_PHOTO_POSITIONS,
   TEMPLATE_PHOTO_SIDEBAR_DESIGNS,
   settingsToCssVars,
@@ -250,7 +250,7 @@ const Resume: React.FC<ResumeProps> = ({
   const visiblePhoto = mergedSettings.hidePhoto ? null : mergedSettings.photo;
   const photoInsideSidebar = TEMPLATE_PHOTO_SIDEBAR_DESIGNS.has(mergedSettings.template);
   const photoPosition = TEMPLATE_PHOTO_POSITIONS[mergedSettings.template];
-  const photoDimensions = visiblePhoto ? RESUME_PHOTO_DIMENSIONS[visiblePhoto.size] : undefined;
+  const photoDimensions = getResumePhotoDimensions(visiblePhoto);
   const photoHeight = photoDimensions?.height;
   const photoWidth = photoDimensions?.width;
 
@@ -270,12 +270,13 @@ const Resume: React.FC<ResumeProps> = ({
         <div
           className="absolute z-10 overflow-hidden"
           data-resume-photo
-          data-photo-shape={visiblePhoto.shape ?? (visiblePhoto.position ? 'original' : 'template')}
+          data-photo-shape={visiblePhoto.shape ?? 'template'}
           style={{
             top: 'var(--margin-top)',
             [photoPosition]:
               photoPosition === 'left' ? 'var(--margin-left)' : 'var(--margin-right)',
             width: photoWidth,
+            height: photoHeight,
           }}
         >
           <Image
@@ -285,17 +286,7 @@ const Resume: React.FC<ResumeProps> = ({
             height={photoHeight}
             unoptimized
             draggable={false}
-            className="block h-auto w-full object-contain"
-            onLoad={(event) => {
-              const { naturalWidth, naturalHeight } = event.currentTarget;
-              if (!naturalWidth || !naturalHeight) return;
-              event.currentTarget
-                .closest<HTMLElement>('[class*="resume-body"]')
-                ?.style.setProperty(
-                  '--resume-photo-height',
-                  `${Math.round((photoWidth * naturalHeight) / naturalWidth)}px`
-                );
-            }}
+            className="block h-full w-full object-contain"
             style={{
               transform: `scale(${visiblePhoto.zoom ?? 1}) translate(${-(visiblePhoto.cropX ?? 0)}%, ${-(visiblePhoto.cropY ?? 0)}%)`,
               transformOrigin: 'center',
@@ -317,7 +308,7 @@ const Resume: React.FC<ResumeProps> = ({
       {gdprText && (
         <footer
           data-no-break
-          className="mt-5 min-h-[12mm] break-inside-avoid border-t border-[#666] pt-2 text-[9.5px] leading-[1.25] text-[#666]"
+          className="mt-1 break-inside-avoid border-t border-[#666] pt-0 text-[9.5px] leading-none text-[#666]"
         >
           {gdprText}
         </footer>

@@ -444,6 +444,11 @@ IMPROVE_PROMPT_OPTIONS = [
         "label": "Heavy rewrite",
         "description": "Broadly rewrites job-relevant experience and the summary, using evidence-based skill inference to improve match.",
     },
+    {
+        "id": "heavy_plus",
+        "label": "Heavy+ interview",
+        "description": "Reviews the offer and resume, asks a tailored A/B/C interview, then creates a fully tailored resume.",
+    },
 ]
 
 IMPROVE_RESUME_PROMPTS = {
@@ -451,6 +456,7 @@ IMPROVE_RESUME_PROMPTS = {
     "keywords": IMPROVE_RESUME_PROMPT_KEYWORDS,
     "full": IMPROVE_RESUME_PROMPT_FULL,
     "heavy": IMPROVE_RESUME_PROMPT_HEAVY,
+    "heavy_plus": IMPROVE_RESUME_PROMPT_HEAVY,
 }
 
 DEFAULT_IMPROVE_PROMPT_ID = "keywords"
@@ -621,6 +627,7 @@ DIFF_STRATEGY_INSTRUCTIONS = {
     "keywords": "Weave in relevant keywords where evidence already exists. You may rephrase bullets but do not add new ones.",
     "full": "Make targeted adjustments. You may rephrase bullets, add verified JD skills, and add new bullets that elaborate on existing work, but do not invent new responsibilities.",
     "heavy": "Heavy rewrite grounded in the original resume. Rewrite for clarity and job relevance while preserving the original role, project domain, principal tasks, tools and experience level. Do not infer named tools, procedures, outcomes or responsibilities from the job offer. Missing requirements may remain missing. Keep technical skills (tools, systems, technologies and specialist methods) in technicalSkills and people-focused capabilities such as communication, customer service, training, onboarding, teamwork and coordination in softSkills; never mix the categories. Keep skill labels short and the headline natural; never copy the posting title verbatim.",
+    "heavy_plus": "Heavy rewrite grounded in the original resume and the candidate's selected interview answers. Follow the Heavy+ plan, preserve all source facts and never treat an unselected answer as evidence. Keep technical and people-focused skills in their matching fields.",
 }
 
 # Appended to the strategy rule when the harness already chose the bullets (bullet selection).

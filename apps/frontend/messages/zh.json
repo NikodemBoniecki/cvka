@@ -982,6 +982,10 @@
       "heavy": {
         "label": "深度改写",
         "description": "Grounded rewriting of real work, with factual review before saving."
+      },
+      "heavy_plus": {
+        "label": "Heavy+ interview",
+        "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
       }
     },
     "length": {
@@ -1211,7 +1215,26 @@
       "limitReached": "每份简历最多可添加 {max} 个关键词。"
     },
     "offerUrlHint": "粘贴受支持招聘网站的公开链接，然后点击“导入职位”。我们会获取职位描述并填入下方，供你检查。",
-    "offerImported": "职位描述已载入下方。生成定制简历前请先检查。"
+    "offerImported": "职位描述已载入下方。生成定制简历前请先检查。",
+    "heavyPlus": {
+      "analysisTitle": "Offer and resume analysis",
+      "analysis": {
+        "hardMustHave": "Must-have skills",
+        "hardNiceToHave": "Nice-to-have skills",
+        "softSkills": "Soft skills",
+        "responsibilities": "Responsibilities and business goal",
+        "atsKeywords": "ATS keywords",
+        "companyProfile": "Company profile",
+        "companyCulture": "Culture and communication",
+        "companyChallenges": "Relevant company challenges",
+        "resumeStrengths": "Strong matches in your resume",
+        "weakCopy": "Generic or vague wording",
+        "irrelevantContent": "Irrelevant or outdated content",
+        "overlapPoints": "Strong overlap with the role",
+        "gaps": "Gaps to clarify"
+      },
+      "sources": "Company sources"
+    }
   },
   "settings": {
     "title": "设置",

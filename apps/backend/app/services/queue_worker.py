@@ -355,8 +355,14 @@ class QueueManager:
                             if item.get("heavy_answers")
                             else {}
                         ),
+                        **(
+                            {"heavy_plus_analysis": item["heavy_plus_analysis"]}
+                            if item.get("prompt_id") == "heavy_plus"
+                            and item.get("heavy_plus_analysis")
+                            else {}
+                        ),
                     }
-                    if item.get("prompt_id") in {"keywords", "heavy"}
+                    if item.get("prompt_id") in {"keywords", "heavy", "heavy_plus"}
                     else {}
                 ),
             )

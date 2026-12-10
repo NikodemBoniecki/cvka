@@ -67,6 +67,41 @@ _ENGLISH_SECTION_LABELS: dict[str, str] = {
     "nagrody": "Awards",
     "awards": "Awards",
 }
+_HEAVY_SECTION_LABELS: dict[str, dict[str, str]] = {
+    "languages": {
+        "en": "Languages",
+        "es": "Idiomas",
+        "zh": "语言",
+        "ja": "言語",
+        "pt-br": "Idiomas",
+        "fr": "Langues",
+        "de": "Sprachen",
+        "ko": "언어",
+        "pl": "Języki",
+    },
+    "certificates and licenses": {
+        "en": "Certificates and licenses",
+        "es": "Certificados y licencias",
+        "zh": "证书和执照",
+        "ja": "資格・免許",
+        "pt-br": "Certificados e licenças",
+        "fr": "Certificats et licences",
+        "de": "Zertifikate und Lizenzen",
+        "ko": "자격증 및 면허",
+        "pl": "Certyfikaty i licencje",
+    },
+}
+_HEAVY_LANGUAGE_CODES = {
+    "english": "en",
+    "spanish": "es",
+    "chinese (simplified)": "zh",
+    "japanese": "ja",
+    "brazilian portuguese": "pt-br",
+    "french": "fr",
+    "german": "de",
+    "korean": "ko",
+    "polish": "pl",
+}
 _PROTECTED_FIELDS: dict[str, tuple[str, ...]] = {
     "workExperience": ("id", "title", "company", "location", "years", "condensed"),
     "education": ("id", "institution", "degree", "years"),
@@ -209,6 +244,36 @@ _STOP_WORDS = frozenset(
 
 def _normalized(value: Any) -> str:
     return " ".join(str(value or "").split()).casefold()
+
+
+def localize_heavy_section_labels(
+    resume: dict[str, Any], target_language: str
+) -> dict[str, Any]:
+    """Localize standard Heavy CV section labels while preserving custom names."""
+    normalized_language = _normalized(target_language)
+    language_code = _HEAVY_LANGUAGE_CODES.get(normalized_language, normalized_language)
+    checked = copy.deepcopy(resume)
+    sections = checked.get("sectionMeta")
+    if not isinstance(sections, list):
+        return checked
+
+    for section in sections:
+        if not isinstance(section, dict):
+            continue
+        display_name = section.get("displayName")
+        if not isinstance(display_name, str):
+            continue
+        label = _normalized(display_name).replace("&", "and")
+        if label == "languages":
+            canonical_label = "languages"
+        elif label in {"certificates and licenses", "certifications and licenses"}:
+            canonical_label = "certificates and licenses"
+        else:
+            continue
+        localized = _HEAVY_SECTION_LABELS[canonical_label].get(language_code)
+        if localized:
+            section["displayName"] = localized
+    return checked
 
 
 def _identity(

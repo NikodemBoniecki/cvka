@@ -909,6 +909,7 @@ class ImproveResumeRequest(BaseModel):
     prompt_id: str | None = None
     heavy_strength: Literal["safe", "strong"] = "safe"
     heavy_answers: list[dict[str, str]] = Field(default_factory=list)
+    heavy_plus_analysis: dict[str, Any] | None = None
     heavy_source_fingerprint: str | None = Field(None, min_length=64, max_length=64)
     max_bullets_per_entry: int | None = Field(None, ge=1, le=10)
     page_fit: PageFitSettings | None = None
@@ -1341,6 +1342,32 @@ class ImproveDiffResult(BaseModel):
 MAX_QUEUE_COOLDOWN_SECONDS = 60
 
 
+class HeavyPlusSource(BaseModel):
+    """A web source cited in Heavy+ company research."""
+
+    title: str = Field(min_length=1, max_length=500)
+    url: str = Field(min_length=8, max_length=2048, pattern=r"^https?://")
+
+
+class HeavyPlusAnalysis(BaseModel):
+    """The review shown before a Heavy+ candidate interview."""
+
+    hard_must_have: list[str] = Field(max_length=50)
+    hard_nice_to_have: list[str] = Field(max_length=50)
+    soft_skills: list[str] = Field(max_length=50)
+    responsibilities_and_business_goal: list[str] = Field(max_length=50)
+    ats_keywords: list[str] = Field(max_length=80)
+    company_profile: list[str] = Field(max_length=30)
+    company_culture_and_tone: list[str] = Field(max_length=30)
+    company_relevant_challenges: list[str] = Field(max_length=30)
+    resume_strengths: list[str] = Field(max_length=50)
+    generic_or_weak_copy: list[str] = Field(max_length=50)
+    irrelevant_or_outdated_content: list[str] = Field(max_length=50)
+    overlap_points: list[str] = Field(max_length=50)
+    gaps: list[str] = Field(max_length=50)
+    company_sources: list[HeavyPlusSource] = Field(max_length=20)
+
+
 class JobQueueAddRequest(BaseModel):
     """Request to queue a single job description for background tailoring."""
 
@@ -1359,6 +1386,7 @@ class JobQueueAddRequest(BaseModel):
     prompt_id: str | None = None
     heavy_strength: Literal["safe", "strong"] = "safe"
     heavy_answers: list[dict[str, str]] = Field(default_factory=list)
+    heavy_plus_analysis: HeavyPlusAnalysis | None = None
     heavy_source_fingerprint: str | None = Field(None, min_length=64, max_length=64)
 
 
@@ -1367,7 +1395,9 @@ class HeavyPrepareTextRequest(BaseModel):
 
     resume_id: str
     job_description: str
-    prompt_id: Literal["keywords", "heavy"] = "heavy"
+    prompt_id: Literal["keywords", "heavy", "heavy_plus"] = "heavy"
+    company: str | None = Field(default=None, max_length=300)
+    role: str | None = Field(default=None, max_length=300)
     progress_id: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 
 

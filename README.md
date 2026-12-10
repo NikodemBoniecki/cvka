@@ -69,3 +69,5 @@ stage starts and durations, each model request and raw model output, and
 folder is gitignored. Preview records persist their strategy so confirmation
 retains Heavy restructuring; the nullable column is migrated automatically for
 SQLite/PostgreSQL.
+
+**Heavy+** adds an interview before that rewrite. It researches the company through the configured LLM provider's web-search tool, shows an offer/CV analysis with sources and asks 5–8 tailored questions with A/B/C answer statements. It waits for the candidate's selections before generating the CV, then passes that analysis to the writer with the offer, CV and accepted answers. Analysis guides relevance and wording; candidate claims still require source evidence. Heavy+ uses the same Heavy fact check, preview and confirmation flow.

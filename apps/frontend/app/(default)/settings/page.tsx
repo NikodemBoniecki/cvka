@@ -165,6 +165,16 @@ export default function SettingsPage() {
         label: t('tailor.promptOptions.full.label'),
         description: t('tailor.promptOptions.full.description'),
       },
+      {
+        id: 'heavy',
+        label: t('tailor.promptOptions.heavy.label'),
+        description: t('tailor.promptOptions.heavy.description'),
+      },
+      {
+        id: 'heavy_plus',
+        label: t('tailor.promptOptions.heavy_plus.label'),
+        description: t('tailor.promptOptions.heavy_plus.description'),
+      },
     ],
     [t]
   );
@@ -185,6 +195,10 @@ export default function SettingsPage() {
       heavy: {
         label: t('tailor.promptOptions.heavy.label'),
         description: t('tailor.promptOptions.heavy.description'),
+      },
+      heavy_plus: {
+        label: t('tailor.promptOptions.heavy_plus.label'),
+        description: t('tailor.promptOptions.heavy_plus.description'),
       },
     }),
     [t]

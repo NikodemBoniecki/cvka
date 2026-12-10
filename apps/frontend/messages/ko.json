@@ -982,6 +982,10 @@
       "heavy": {
         "label": "전면 재작성",
         "description": "Grounded rewriting of real work, with factual review before saving."
+      },
+      "heavy_plus": {
+        "label": "Heavy+ interview",
+        "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
       }
     },
     "length": {
@@ -1211,7 +1215,26 @@
       "limitReached": "이력서 하나에 키워드를 최대 {max}개까지 추가할 수 있습니다."
     },
     "offerUrlHint": "지원되는 채용 사이트의 공개 링크를 붙여 넣은 다음 공고 가져오기를 클릭하세요. 공고 내용을 가져와 아래에 입력하므로 확인할 수 있습니다.",
-    "offerImported": "공고 내용을 아래에 불러왔습니다. 맞춤 이력서를 만들기 전에 확인하세요."
+    "offerImported": "공고 내용을 아래에 불러왔습니다. 맞춤 이력서를 만들기 전에 확인하세요.",
+    "heavyPlus": {
+      "analysisTitle": "Offer and resume analysis",
+      "analysis": {
+        "hardMustHave": "Must-have skills",
+        "hardNiceToHave": "Nice-to-have skills",
+        "softSkills": "Soft skills",
+        "responsibilities": "Responsibilities and business goal",
+        "atsKeywords": "ATS keywords",
+        "companyProfile": "Company profile",
+        "companyCulture": "Culture and communication",
+        "companyChallenges": "Relevant company challenges",
+        "resumeStrengths": "Strong matches in your resume",
+        "weakCopy": "Generic or vague wording",
+        "irrelevantContent": "Irrelevant or outdated content",
+        "overlapPoints": "Strong overlap with the role",
+        "gaps": "Gaps to clarify"
+      },
+      "sources": "Company sources"
+    }
   },
   "settings": {
     "title": "설정",

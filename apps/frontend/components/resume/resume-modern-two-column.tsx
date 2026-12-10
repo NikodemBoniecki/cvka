@@ -11,6 +11,7 @@ import { groupSkills, isPlainSkillList } from '@/lib/utils/skill-groups';
 import { DynamicResumeSection } from './dynamic-resume-section';
 import { DescriptionList } from './description-list';
 import { CertificationLinkText } from './certification-link';
+import { TagList } from './tag-list';
 import { EarlierExperience, splitCondensed } from './earlier-experience';
 import { RESUME_SECTION, RESUME_SECTION_TITLE, resumeItem } from './page-break-attrs';
 import baseStyles from './styles/_base.module.css';
@@ -394,13 +395,7 @@ export const ResumeModernTwoColumn: React.FC<ResumeModernTwoColumnProps> = ({
                 {headingFallbacks.skills}
               </h3>
               {isPlainSkillList(skillRows) ? (
-                <div className="flex flex-wrap gap-1">
-                  {skillRows[0].items.map((skill, index) => (
-                    <span key={index} className={baseStyles['resume-skill-pill']}>
-                      {skill}
-                    </span>
-                  ))}
-                </div>
+                <TagList items={skillRows[0].items} />
               ) : (
                 <div className="flex flex-col gap-1.5">
                   {skillRows.map((row, rowIndex) => (
@@ -410,13 +405,7 @@ export const ResumeModernTwoColumn: React.FC<ResumeModernTwoColumnProps> = ({
                           {row.label}:
                         </p>
                       )}
-                      <div className="flex flex-wrap gap-1">
-                        {row.items.map((skill, index) => (
-                          <span key={index} className={baseStyles['resume-skill-pill']}>
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
+                      <TagList items={row.items} />
                     </div>
                   ))}
                 </div>

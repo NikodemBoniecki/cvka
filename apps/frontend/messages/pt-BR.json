@@ -982,6 +982,10 @@
       "heavy": {
         "label": "Reescrita completa",
         "description": "Grounded rewriting of real work, with factual review before saving."
+      },
+      "heavy_plus": {
+        "label": "Heavy+ interview",
+        "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
       }
     },
     "length": {
@@ -1211,7 +1215,26 @@
       "limitReached": "Você pode adicionar até {max} palavras-chave a um currículo."
     },
     "offerUrlHint": "Cole um link público de um portal compatível e clique em Importar vaga. Vamos buscar a descrição e inseri-la abaixo para você revisar.",
-    "offerImported": "O texto da vaga foi carregado abaixo. Revise-o antes de gerar o currículo personalizado."
+    "offerImported": "O texto da vaga foi carregado abaixo. Revise-o antes de gerar o currículo personalizado.",
+    "heavyPlus": {
+      "analysisTitle": "Offer and resume analysis",
+      "analysis": {
+        "hardMustHave": "Must-have skills",
+        "hardNiceToHave": "Nice-to-have skills",
+        "softSkills": "Soft skills",
+        "responsibilities": "Responsibilities and business goal",
+        "atsKeywords": "ATS keywords",
+        "companyProfile": "Company profile",
+        "companyCulture": "Culture and communication",
+        "companyChallenges": "Relevant company challenges",
+        "resumeStrengths": "Strong matches in your resume",
+        "weakCopy": "Generic or vague wording",
+        "irrelevantContent": "Irrelevant or outdated content",
+        "overlapPoints": "Strong overlap with the role",
+        "gaps": "Gaps to clarify"
+      },
+      "sources": "Company sources"
+    }
   },
   "settings": {
     "title": "Configurações",

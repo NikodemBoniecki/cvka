@@ -696,24 +696,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
           };
           delete currentTemplateSettings.customAccentColor;
           delete currentTemplateSettings.customTextColor;
-          const savedPhoto = savedTemplateSettings?.photo as
-            | (NonNullable<TemplateSettings['photo']> & { position?: string })
-            | null
-            | undefined;
-          const wasExtractedOnUpload = savedPhoto?.position === 'right';
-          const photo = savedPhoto
-            ? ({
-                ...Object.fromEntries(
-                  Object.entries(savedPhoto).filter(([key]) => key !== 'position')
-                ),
-                ...(wasExtractedOnUpload && !savedPhoto.shape
-                  ? {
-                      shape: 'original',
-                      size: savedPhoto.size === 'medium' ? 'portrait' : savedPhoto.size,
-                    }
-                  : {}),
-              } as TemplateSettings['photo'])
-            : null;
+          const photo = savedTemplateSettings?.photo ?? null;
           setTemplateSettings({
             ...DEFAULT_TEMPLATE_SETTINGS,
             ...currentTemplateSettings,

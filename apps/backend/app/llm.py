@@ -1946,6 +1946,7 @@ async def complete_json(
     schema_type: str = "resume",
     response_validator: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
     operation_name: str = "json_completion",
+    web_search: bool = False,
 ) -> dict[str, Any]:
     """Make a completion request expecting JSON response.
 
@@ -1959,6 +1960,7 @@ async def complete_json(
             context-aware truncation detection and used to tailor retry hints.
         response_validator: Optional synchronous schema/source validator. A
             ``ValueError`` rejects the content inside this retry budget.
+        web_search: Enable the provider's hosted web-search tool for this call.
     """
     validate_prompt_size(prompt + (system_prompt or ""))
     router, config = get_router(config)
@@ -2006,6 +2008,20 @@ async def complete_json(
                     )
                 ),
             }
+            if web_search:
+                if config.provider == "openrouter":
+                    kwargs["tools"] = [
+                        {
+                            "type": "openrouter:web_search",
+                            "parameters": {"max_results": 5},
+                        }
+                    ]
+                elif config.provider == "chatgpt":
+                    kwargs["tools"] = [{"type": "web_search"}]
+                else:
+                    raise ValueError(
+                        f"Web search is not supported for provider {config.provider!r}"
+                    )
             # LLM-002: Increase temperature on retry for variation, except in
             # comparison mode where both providers keep the same sampling inputs.
             retry_temp = (

@@ -33,12 +33,12 @@
 /* All layouts expose the same section-heading marker to the print renderer. */
 .resume-body[data-photo-position='left'] [data-resume-header] {
   padding-left: calc(var(--resume-photo-width, 0px) + var(--item-gap));
-  min-height: calc(var(--resume-photo-height, 0px) + var(--item-gap));
+  min-height: calc(var(--resume-photo-height, 0px) + var(--section-gap));
 }
 
 .resume-body[data-photo-position='right'] [data-resume-header] {
   padding-right: calc(var(--resume-photo-width, 0px) + var(--item-gap));
-  min-height: calc(var(--resume-photo-height, 0px) + var(--item-gap));
+  min-height: calc(var(--resume-photo-height, 0px) + var(--section-gap));
 }
 
 .resume-body[data-photo-position] [data-resume-header] {
@@ -156,26 +156,10 @@
   gap: calc(var(--item-gap) * 0.75);
 }
 
-.resume-skill-pill {
-  font-family: var(--resume-font-mono);
-  font-size: calc(var(--font-size-base) * 0.75);
-  padding: 0.125rem 0.375rem;
-  background-color: var(--resume-accent-bg);
-  color: var(--resume-text-body);
-  border: 1px solid var(--resume-border-secondary);
-  border-radius: 4px;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
-/* TagList uses plain inline text so skill names stay readable and compact. */
-.resume-tag-list .resume-skill-pill {
+/* Skills stay selectable, compact text instead of decorative chips. */
+.resume-tag-item {
   display: inline;
   font: inherit;
-  padding: 0;
-  background: none;
-  border: 0;
-  border-radius: 0;
 }
 
 .resume-tag-separator {
@@ -317,6 +301,12 @@
 }
 
 @media print {
+  /* Keep the skills heading and its full list together when they fit on a page. */
+  .resume-body [data-resume-skills] {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
   /* Prevent section titles from being separated from their content */
   .resume-section-title,
   .resume-section-title-sm {
@@ -364,12 +354,6 @@
 
 .resume-body[data-photo-position='right'] [data-resume-header] {
   padding-right: calc(var(--resume-photo-width, 0px) + var(--item-gap));
-}
-
-.resume-body:not([data-photo-position]) [data-resume-header] {
-  padding-left: 0;
-  padding-right: 0;
-  min-height: 0;
 }
 
 .resume-body [data-resume-photo] {

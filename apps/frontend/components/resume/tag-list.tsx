@@ -12,7 +12,7 @@ export const TagList: React.FC<{ items: string[] }> = ({ items }) => (
     {items.map((item, index) => (
       <React.Fragment key={index}>
         {index > 0 && <span className={baseStyles['resume-tag-separator']}>, </span>}
-        <span className={baseStyles['resume-skill-pill']}>{item}</span>
+        <span className={baseStyles['resume-tag-item']}>{item}</span>
       </React.Fragment>
     ))}
   </span>
