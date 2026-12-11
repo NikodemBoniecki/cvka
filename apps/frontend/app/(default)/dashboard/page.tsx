@@ -691,6 +691,12 @@ export default function DashboardPage() {
                     {title}
                   </Link>
                 </CardTitle>
+                {resume.prompt_id && (
+                  <CardDescription className={cn('pt-2 text-xs', TILE_ON_ACCENT)}>
+                    {t('dashboard.tailoringMode')}:{' '}
+                    {t(`tailor.promptOptions.${resume.prompt_id}.label`)}
+                  </CardDescription>
+                )}
                 <CardDescription
                   className={cn('mt-auto pt-4 pr-12 uppercase tabular-nums', TILE_ON_ACCENT)}
                 >

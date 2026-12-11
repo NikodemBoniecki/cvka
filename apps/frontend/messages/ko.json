@@ -105,6 +105,7 @@
     "retryFailed": "다시 시도에 실패했습니다. 다른 파일을 업로드해 보세요.",
     "createResume": "이력서 만들기",
     "edited": "{date}에 수정됨",
+    "tailoringMode": "모드",
     "statusLine": "상태: {status}",
     "status": {
       "checking": "확인 중...",
@@ -986,11 +987,24 @@
       "heavy_plus": {
         "label": "Heavy+ interview",
         "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
+      },
+      "heavysimple": {
+        "label": "HeavySimple",
+        "description": "앱에서 A/B/C 질문에 답한 뒤 하나의 완전한 프롬프트로 맞춤 이력서를 작성합니다."
+      },
+      "heavysimple2": {
+        "label": "HeavySimple 2",
+        "description": "근거에 기반한 간결한 이력서를 작성하고 경험으로 뒷받침되는 채용 공고 표현을 자연스럽게 반영합니다."
+      },
+      "slop": {
+        "label": "SLOP",
+        "description": "답변을 수집해 전체 이력서를 작성한 다음 출처를 바탕으로 주장을 다시 확인합니다."
       }
     },
     "length": {
       "pageLimitLabel": "페이지 제한",
       "pageLimitDescription": "가능한 경우 관련성이 낮은 항목부터 줄여 페이지 수에 맞춥니다. 제한 없음을 선택하면 페이지 맞춤을 하지 않습니다.",
+      "pageLimitSimpleDescription": "페이지 수 목표로 모델에 전달합니다. 제한 없음이면 페이지 수를 지정하지 않습니다.",
       "pageLimitOptions": {
         "1": "1페이지",
         "2": "2페이지",
@@ -1438,10 +1452,11 @@
     "duplicate": "복제",
     "duplicateError": "이 이력서를 복제하지 못했습니다. 다시 시도해 주세요.",
     "showChanges": "변경 사항 보기",
-    "changesDescription": "원본 이력서와 채용 공고에 맞춘 버전을 비교합니다. 추가되거나 수정된 단어는 주황색 밑줄로 표시됩니다.",
+    "changesDescription": "원본 이력서와 채용 공고에 맞춘 버전을 비교합니다. 추가되거나 수정된 단어는 노란색으로, 삭제된 단어는 원본 이력서에서 강조 표시됩니다.",
     "originalResume": "원본 이력서",
     "tailoredResume": "맞춤 이력서",
-    "changeHighlightLegend": "추가되거나 수정된 단어"
+    "changeHighlightLegend": "추가되거나 수정된 단어",
+    "removedChangeHighlightLegend": "원본 이력서에서 삭제된 단어"
   },
   "preview": {
     "margins": "여백",

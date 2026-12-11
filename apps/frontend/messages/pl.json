@@ -105,6 +105,7 @@
     "retryFailed": "Nie udało się ponowić. Spróbuj przesłać inny plik.",
     "createResume": "Utwórz CV",
     "edited": "Edytowano: {date}",
+    "tailoringMode": "Tryb",
     "statusLine": "STATUS: {status}",
     "status": {
       "checking": "Sprawdzanie…",
@@ -986,11 +987,24 @@
       "heavy_plus": {
         "label": "Wywiad Heavy+",
         "description": "Analiza oferty i CV, pytania A/B/C, a następnie pełne dopasowanie CV."
+      },
+      "heavysimple": {
+        "label": "HeavySimple",
+        "description": "Pytania A/B/C oraz opcja „niepotwierdzone”, a następnie jeden prompt tworzący dopasowane CV."
+      },
+      "heavysimple2": {
+        "label": "HeavySimple 2",
+        "description": "Tworzy zwięzłe CV oparte na faktach i naturalnie wplata potwierdzone słownictwo z oferty."
+      },
+      "slop": {
+        "label": "SLOP",
+        "description": "Zbiera odpowiedzi, tworzy pełne CV, a potem niezależnie sprawdza jego twierdzenia ze źródłami."
       }
     },
     "length": {
       "pageLimitLabel": "Limit stron",
       "pageLimitDescription": "W miarę możliwości usuwa najmniej istotne punkty, aby zmieścić CV. Bez limitu nie dopasowuje liczby stron.",
+      "pageLimitSimpleDescription": "Limit trafia do modelu jako cel. Bez limitu liczba stron nie jest określana.",
       "pageLimitOptions": {
         "1": "1 strona",
         "2": "2 strony",
@@ -1438,10 +1452,11 @@
     "duplicate": "Utwórz kopię",
     "duplicateError": "Nie udało się utworzyć kopii CV. Spróbuj ponownie.",
     "showChanges": "Wyświetl zmiany",
-    "changesDescription": "Porównanie CV źródłowego z wersją dopasowaną do oferty. Dodane i zmienione słowa są podkreślone na pomarańczowo.",
+    "changesDescription": "Porównanie CV źródłowego z wersją dopasowaną do oferty. Dodane lub zmienione słowa są zaznaczone na żółto, a usunięte — w CV źródłowym.",
     "originalResume": "CV źródłowe",
     "tailoredResume": "CV dopasowane",
-    "changeHighlightLegend": "Dodane lub zmienione słowa"
+    "changeHighlightLegend": "Dodane lub zmienione słowa",
+    "removedChangeHighlightLegend": "Usunięte słowa w CV źródłowym"
   },
   "preview": {
     "margins": "Marginesy",

@@ -308,7 +308,7 @@ const Resume: React.FC<ResumeProps> = ({
       {gdprText && (
         <footer
           data-no-break
-          className="mt-1 break-inside-avoid border-t border-[#666] pt-0 text-[9.5px] leading-none text-[#666]"
+          className="mt-2 break-inside-avoid border-t border-[#666] pt-1 text-[9.5px] leading-[1.35] text-[#666]"
         >
           {gdprText}
         </footer>

@@ -60,6 +60,8 @@ RESUME_SCHEMA_EXAMPLE = """{
       "name": "Open Source Tool",
       "role": "Creator & Maintainer",
       "years": "Mar 2021 - Present",
+      "github": "https://github.com/johndoe/open-source-tool",
+      "website": "https://open-source-tool.dev",
       "description": [
         "Built CLI tool with 1000+ GitHub stars",
         "Used by 50+ companies worldwide"
@@ -127,6 +129,8 @@ IMPROVE_SCHEMA_EXAMPLE = """{
       "name": "Open Source Tool",
       "role": "Creator & Maintainer",
       "years": "Mar 2021 - Present",
+      "github": "https://github.com/johndoe/open-source-tool",
+      "website": "https://open-source-tool.dev",
       "description": [
         "Built CLI tool with 1000+ GitHub stars",
         "Used by 50+ companies worldwide"
@@ -179,6 +183,7 @@ Rules:
 - Use "" for missing text fields, [] for missing arrays, null for optional fields
 - Number IDs starting from 1
 - For workExperience, personalProjects, and custom itemList items, include descriptionStyles with one value for each description row. Use "bullet" for normal bullet rows and "plain" for rows that should render without a bullet marker (for example subheadings or standalone labels).
+- Preserve every project link in the project it belongs to. Put GitHub repository/profile URLs in that project's "github" field and its live demo, product, or portfolio URL in "website". Keep the complete URL, including its path, and do not move project URLs into personalInfo, skills, or description. Use null only when that project has no link of that type. A link shown beside a project name or inside its project entry belongs to that project even if the PDF/DOCX renders it as linked text.
 - Format dates preserving the original precision. Keep months when present: "Jan 2020 - Dec 2023", "May 2021 - Present". Use "YYYY - YYYY" only when the source has no months.
 - Use snake_case for custom section keys (e.g., "volunteer_work", "publications")
 - Preserve the original section name as a descriptive key
@@ -222,7 +227,11 @@ Also return "requirement_categories" with four mutually exclusive arrays:
 (traits to demonstrate through actions), and "logistics_and_conditions"
 (shifts, weekends, availability and physical conditions). Classify each
 requirement once. Exclude logistics_and_conditions from the searchable keywords
-and skills lists used for ATS scoring.
+and skills lists used for ATS scoring. In requirement_categories, represent each
+requirement as a concise, atomic phrase that can be searched in a CV, usually
+no more than four words. Split a sentence that contains multiple distinct
+activities or competencies into separate phrases; never copy a full
+responsibility sentence into a category.
 
 Extract numeric years (e.g., "5+ years" → 5) and infer seniority level.
 Set "company" to the hiring company name and "role" to the job title exactly as
@@ -243,9 +252,13 @@ Write each required_skills and preferred_skills item as one concise, atomic
 skill or qualification label (usually one to four words), not a full sentence
 or a phrase beginning "ability to" or "experience with". Split compound
 requirements into distinct skills when they can be assessed separately; keep
-explicit proficiency levels such as a language level. Put actions expected on
-the job in key_responsibilities. Keep keywords as short, searchable terms from
-the posting. Do not invent requirements or weaken their meaning.
+explicit proficiency levels such as a language level. Put full actions expected
+on the job in key_responsibilities. Use keywords as the concise ATS search-term
+list: keep each item to a searchable skill, qualification, method, domain or
+activity phrase from the posting, usually no more than four words. When a
+sentence contains multiple distinct search concepts, list each concept as its
+own phrase instead of copying the sentence. Keep the posting's wording where it
+is meaningful, and do not invent requirements or weaken their meaning.
 
 Job description:
 {job_description}"""
@@ -449,6 +462,21 @@ IMPROVE_PROMPT_OPTIONS = [
         "label": "Heavy+ interview",
         "description": "Reviews the offer and resume, asks a tailored A/B/C interview, then creates a fully tailored resume.",
     },
+    {
+        "id": "heavysimple",
+        "label": "HeavySimple",
+        "description": "Collects answers in the app, then sends one complete prompt to create a tailored resume.",
+    },
+    {
+        "id": "heavysimple2",
+        "label": "HeavySimple 2",
+        "description": "Creates a concise, evidence-led resume and naturally weaves in supported job language.",
+    },
+    {
+        "id": "slop",
+        "label": "SLOP",
+        "description": "Creates a complete tailored resume, then independently audits claims against the source resume and answers.",
+    },
 ]
 
 IMPROVE_RESUME_PROMPTS = {
@@ -457,6 +485,9 @@ IMPROVE_RESUME_PROMPTS = {
     "full": IMPROVE_RESUME_PROMPT_FULL,
     "heavy": IMPROVE_RESUME_PROMPT_HEAVY,
     "heavy_plus": IMPROVE_RESUME_PROMPT_HEAVY,
+    "heavysimple": IMPROVE_RESUME_PROMPT_HEAVY,
+    "heavysimple2": IMPROVE_RESUME_PROMPT_HEAVY,
+    "slop": IMPROVE_RESUME_PROMPT_HEAVY,
 }
 
 DEFAULT_IMPROVE_PROMPT_ID = "keywords"
@@ -628,6 +659,9 @@ DIFF_STRATEGY_INSTRUCTIONS = {
     "full": "Make targeted adjustments. You may rephrase bullets, add verified JD skills, and add new bullets that elaborate on existing work, but do not invent new responsibilities.",
     "heavy": "Heavy rewrite grounded in the original resume. Rewrite for clarity and job relevance while preserving the original role, project domain, principal tasks, tools and experience level. Do not infer named tools, procedures, outcomes or responsibilities from the job offer. Missing requirements may remain missing. Keep technical skills (tools, systems, technologies and specialist methods) in technicalSkills and people-focused capabilities such as communication, customer service, training, onboarding, teamwork and coordination in softSkills; never mix the categories. Keep skill labels short and the headline natural; never copy the posting title verbatim.",
     "heavy_plus": "Heavy rewrite grounded in the original resume and the candidate's selected interview answers. Follow the Heavy+ plan, preserve all source facts and never treat an unselected answer as evidence. Keep technical and people-focused skills in their matching fields.",
+    "heavysimple": "Generate a complete tailored resume from the source resume, job offer, analysis, and selected interview answers. Treat selected A/B answers as candidate attestations, omit C answers, and never invent facts, metrics, skills, or responsibilities.",
+    "heavysimple2": "Generate a concise, evidence-led resume from the source resume, job offer, analysis, and selected interview answers. Naturally weave in supported job language wherever it fits, without copying sentences or keyword stuffing.",
+    "slop": "Generate a complete tailored resume from the source resume, job offer, analysis, and selected interview answers. Treat selected A/B answers as candidate attestations, omit C/D answers, then independently audit the result against the evidence.",
 }
 
 # Appended to the strategy rule when the harness already chose the bullets (bullet selection).

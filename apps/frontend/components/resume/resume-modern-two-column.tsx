@@ -444,32 +444,6 @@ export const ResumeModernTwoColumn: React.FC<ResumeModernTwoColumnProps> = ({
               </ul>
             </div>
           )}
-
-          {/* Links Section */}
-          {personalInfo &&
-            (personalInfo.website || personalInfo.linkedin || personalInfo.github) && (
-              <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
-                <h3
-                  {...RESUME_SECTION_TITLE}
-                  className={`${baseStyles['resume-section-title-sm']} text-[var(--resume-accent-primary)]`}
-                >
-                  {headingFallbacks.links}
-                </h3>
-                <div
-                  className={`${baseStyles['resume-stack-tight']} ${baseStyles['resume-meta-sm']}`}
-                >
-                  {personalInfo.linkedin && (
-                    <div>{renderContactDetail('LinkedIn', personalInfo.linkedin)}</div>
-                  )}
-                  {personalInfo.github && (
-                    <div>{renderContactDetail('GitHub', personalInfo.github)}</div>
-                  )}
-                  {personalInfo.website && (
-                    <div>{renderContactDetail('Website', personalInfo.website)}</div>
-                  )}
-                </div>
-              </div>
-            )}
         </div>
       </div>
     </>

@@ -45,11 +45,27 @@ _NON_SKILL_OFFER_TEXT = re.compile(
     re.IGNORECASE,
 )
 HEAVY_PROMPT_IDS = frozenset({"heavy", "heavy_plus"})
+INTERVIEW_PROMPT_IDS = frozenset(
+    {"heavy", "heavy_plus", "heavysimple", "heavysimple2", "slop"}
+)
+DIRECT_WRITER_PROMPT_IDS = frozenset(
+    {"heavy_plus", "heavysimple", "heavysimple2", "slop"}
+)
 
 
 def is_heavy_prompt(prompt_id: str | None) -> bool:
     """Whether a tailoring strategy uses the full-document Heavy pipeline."""
     return prompt_id in HEAVY_PROMPT_IDS
+
+
+def requires_interview(prompt_id: str | None) -> bool:
+    """Whether the app collects candidate answers before tailoring."""
+    return prompt_id in INTERVIEW_PROMPT_IDS
+
+
+def uses_direct_writer(prompt_id: str | None) -> bool:
+    """Whether the selected mode writes directly without Heavy postprocessing."""
+    return prompt_id in DIRECT_WRITER_PROMPT_IDS
 
 
 def source_with_confirmed_skills(
@@ -328,7 +344,7 @@ async def prepare_heavy_plus_interview(
     target_language: str,
     company_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Prepare Heavy+ analysis and candidate-attested A/B/C questions."""
+    """Prepare interview analysis and candidate-attested A/B/C questions."""
     config = get_llm_config()
 
     def validate_company_research(value: dict[str, Any]) -> dict[str, Any]:
@@ -540,7 +556,7 @@ async def analyze_heavy_offer(
     answers: list[dict[str, str]] | None = None,
     *,
     scored_terms: list[str] | None = None,
-    target_pages: int = 1,
+    target_pages: int | None = None,
 ) -> dict[str, Any]:
     """Plan offer vocabulary with literal source quotations as bridge evidence."""
     config = get_llm_config()
@@ -580,7 +596,9 @@ async def analyze_heavy_offer(
             ats_score_terms=json.dumps(
                 list(canonical_terms.values()), ensure_ascii=False
             ),
-            target_pages=target_pages,
+            target_pages=(
+                str(target_pages) if target_pages is not None else "no page limit"
+            ),
             user_answers=json.dumps(answers or [], ensure_ascii=False),
         ),
         system_prompt="Classify requirements and quote candidate evidence exactly. Return JSON only.",

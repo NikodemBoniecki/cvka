@@ -105,6 +105,7 @@
     "retryFailed": "Retry failed. Try uploading a different file.",
     "createResume": "Create Resume",
     "edited": "Edited {date}",
+    "tailoringMode": "Mode",
     "statusLine": "STATUS: {status}",
     "status": {
       "checking": "Checking...",
@@ -986,11 +987,24 @@
       "heavy_plus": {
         "label": "Heavy+ interview",
         "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
+      },
+      "heavysimple": {
+        "label": "HeavySimple",
+        "description": "App-led A/B/C questions, plus an unconfirmed option, followed by one complete CV-writing prompt."
+      },
+      "heavysimple2": {
+        "label": "HeavySimple 2",
+        "description": "Creates a concise, evidence-led CV and naturally weaves in supported job language."
+      },
+      "slop": {
+        "label": "SLOP",
+        "description": "Answers tailored questions, writes the full CV, then independently checks claims against the source."
       }
     },
     "length": {
       "pageLimitLabel": "Page limit",
       "pageLimitDescription": "Trims the least relevant bullets to fit where possible. No limit turns page fitting off.",
+      "pageLimitSimpleDescription": "Passed to the CV writer as a target. No limit leaves the page count unspecified.",
       "pageLimitOptions": {
         "1": "1 page",
         "2": "2 pages",
@@ -1438,10 +1452,11 @@
     "duplicate": "Duplicate",
     "duplicateError": "Could not duplicate this resume. Please try again.",
     "showChanges": "View changes",
-    "changesDescription": "Compare the source resume with the version tailored to the job. Added and changed words are underlined in orange.",
+    "changesDescription": "Compare the source resume with the version tailored to the job. Added or changed words are highlighted in yellow; removed words are highlighted in the source resume.",
     "originalResume": "Source resume",
     "tailoredResume": "Tailored resume",
-    "changeHighlightLegend": "Added or changed words"
+    "changeHighlightLegend": "Added or changed words",
+    "removedChangeHighlightLegend": "Removed words in source resume"
   },
   "preview": {
     "margins": "Margins",

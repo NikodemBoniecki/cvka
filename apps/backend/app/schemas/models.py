@@ -158,7 +158,7 @@ def _split_description_lines(
     for raw_line in re.split(r"\r?\n+", value):
         raw = raw_line.strip()
 
-        # Preserve the custom line-break marker when processing technical skills.
+        # Preserve the custom line-break marker used to group skill rows.
         if preserve_line_break_marker and raw == SKILL_ROW_BREAK:
             items.append(raw)
             continue
@@ -385,9 +385,9 @@ class AdditionalInfo(BaseModel):
     certificationsTraining: list[str] = Field(default_factory=list)
     awards: list[str] = Field(default_factory=list)
 
-    @field_validator("technicalSkills", mode="before")
+    @field_validator("technicalSkills", "softSkills", mode="before")
     @classmethod
-    def _normalize_technical_skills(cls, value: Any) -> list[str]:
+    def _normalize_skill_rows(cls, value: Any) -> list[str]:
         return _coerce_string_list(
             value,
             preserve_line_break_marker=True,
@@ -639,6 +639,7 @@ class ResumeFetchData(BaseModel):
     outreach_message: str | None = None
     interview_prep: InterviewPrepData | None = None
     parent_id: str | None = None  # For determining if resume is tailored
+    prompt_id: str | None = None
     title: str | None = None
     is_master: bool = False
     is_default_master: bool = False
@@ -661,6 +662,7 @@ class ResumeSummary(BaseModel):
     is_master: bool = False
     is_default_master: bool = False
     parent_id: str | None = None
+    prompt_id: str | None = None
     processing_status: str = "pending"
     created_at: str
     updated_at: str
@@ -913,8 +915,8 @@ class ImproveResumeRequest(BaseModel):
     heavy_source_fingerprint: str | None = Field(None, min_length=64, max_length=64)
     max_bullets_per_entry: int | None = Field(None, ge=1, le=10)
     page_fit: PageFitSettings | None = None
-    # Page budget for page_fit; ignored without page_fit.
-    max_pages: int = Field(1, ge=1, le=5)
+    # Optional page budget supplied by the user; None means no page cap.
+    max_pages: int | None = Field(None, ge=1, le=5)
     # Client-chosen id for GET /resumes/improve/progress/{id} (live stages).
     progress_id: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 
@@ -1382,7 +1384,7 @@ class JobQueueAddRequest(BaseModel):
     rate_limit_seconds: float = Field(
         default=5.0, ge=0, le=MAX_QUEUE_COOLDOWN_SECONDS, allow_inf_nan=False
     )
-    max_pages: int | None = Field(default=3, ge=1, le=5)
+    max_pages: int | None = Field(default=None, ge=1, le=5)
     prompt_id: str | None = None
     heavy_strength: Literal["safe", "strong"] = "safe"
     heavy_answers: list[dict[str, str]] = Field(default_factory=list)
@@ -1395,7 +1397,9 @@ class HeavyPrepareTextRequest(BaseModel):
 
     resume_id: str
     job_description: str
-    prompt_id: Literal["keywords", "heavy", "heavy_plus"] = "heavy"
+    prompt_id: Literal[
+        "keywords", "heavy", "heavy_plus", "heavysimple", "heavysimple2", "slop"
+    ] = "heavy"
     company: str | None = Field(default=None, max_length=300)
     role: str | None = Field(default=None, max_length=300)
     progress_id: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
@@ -1417,7 +1421,7 @@ class JobQueueItemResponse(BaseModel):
     job_id: str | None = None
     error: str | None = None
     rate_limit_seconds: float
-    max_pages: int | None = 3
+    max_pages: int | None = None
     prompt_id: str | None = None
     heavy_strength: Literal["safe", "strong"] = "safe"
     created_at: str

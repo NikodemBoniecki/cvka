@@ -17,6 +17,39 @@ from app.services.page_fit import count_pdf_pages, print_margins, resume_print_u
 logger = logging.getLogger(__name__)
 
 
+def _saved_print_settings(resume: dict[str, Any]) -> PageFitSettings:
+    """Use the builder's saved layout when an export caller gives no override."""
+    saved = resume.get("template_settings")
+    if not isinstance(saved, dict):
+        return PageFitSettings(sectionSpacing=3, itemSpacing=3, accentColor="orange")
+
+    margins = saved.get("margins")
+    margins = margins if isinstance(margins, dict) else {}
+    spacing = saved.get("spacing")
+    spacing = spacing if isinstance(spacing, dict) else {}
+    font_size = saved.get("fontSize")
+    font_size = font_size if isinstance(font_size, dict) else {}
+
+    return PageFitSettings(
+        template=saved.get("template", "harvard-classic"),
+        pageSize=saved.get("pageSize", "A4"),
+        marginTop=margins.get("top", 15),
+        marginBottom=margins.get("bottom", 15),
+        marginLeft=margins.get("left", 15),
+        marginRight=margins.get("right", 15),
+        sectionSpacing=spacing.get("section", 3),
+        itemSpacing=spacing.get("item", 3),
+        lineHeight=spacing.get("lineHeight", 3),
+        fontSize=font_size.get("base", 3),
+        headerScale=font_size.get("headerScale", 3),
+        headerFont=font_size.get("headerFont", "serif"),
+        bodyFont=font_size.get("bodyFont", "sans-serif"),
+        compactMode=saved.get("compactMode", False),
+        showContactIcons=saved.get("showContactIcons", False),
+        accentColor=saved.get("accentColor", "orange"),
+    )
+
+
 async def export_resume_pdf(
     resume_id: str,
     output_path: str | None = None,
@@ -25,7 +58,7 @@ async def export_resume_pdf(
     """Render a saved resume to PDF and report its page count. Needs the web frontend running. Overwrites an existing file at output_path."""
     resume = await require_resume(resume_id)
     require_structured(resume)
-    fit = print_settings or PageFitSettings()
+    fit = print_settings or _saved_print_settings(resume)
     path = (
         Path(output_path).expanduser()
         if output_path

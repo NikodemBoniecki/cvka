@@ -9,7 +9,7 @@ import type {
 } from '@/components/dashboard/resume-component';
 import { getSortedSections } from '@/lib/utils/section-helpers';
 import { formatDateRange } from '@/lib/utils';
-import { groupSkills } from '@/lib/utils/skill-groups';
+import { groupSkills, isPlainSkillList } from '@/lib/utils/skill-groups';
 import { DynamicResumeSection } from './dynamic-resume-section';
 import { DescriptionList } from './description-list';
 import { TagList } from './tag-list';
@@ -506,12 +506,13 @@ const AdditionalSection: React.FC<{
   const softSkills = rawSoftSkills.filter(
     (item): item is string => typeof item === 'string' && item.trim() !== ''
   );
+  const softSkillRows = groupSkills(softSkills);
   const mergedLabels: Partial<AdditionalSectionLabels> = {
     technicalSkills: labels?.technicalSkills ?? 'Technical Skills:',
     softSkills: labels?.softSkills ?? 'Soft Skills:',
   };
 
-  const hasContent = skillRows.length > 0 || softSkills.length > 0;
+  const hasContent = skillRows.length > 0 || softSkillRows.length > 0;
 
   if (!hasContent) return null;
 
@@ -537,10 +538,23 @@ const AdditionalSection: React.FC<{
             )}
           </div>
         ))}
-        {softSkills.length > 0 && (
+        {softSkillRows.length > 0 && (
           <div {...resumeItem()} className="flex items-baseline">
             <span className="w-32 shrink-0 font-bold">{mergedLabels.softSkills}</span>
-            <TagList items={softSkills} />
+            <span className="min-w-0">
+              {isPlainSkillList(softSkillRows) ? (
+                <TagList items={softSkillRows[0].items} />
+              ) : (
+                <span className="flex flex-col gap-1.5">
+                  {softSkillRows.map((row, index) => (
+                    <span key={index} className="block">
+                      {row.label && <span className="font-bold">{row.label}: </span>}
+                      <TagList items={row.items} />
+                    </span>
+                  ))}
+                </span>
+              )}
+            </span>
           </div>
         )}
       </div>

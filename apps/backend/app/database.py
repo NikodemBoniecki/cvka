@@ -235,6 +235,7 @@ class Database:
             "is_master": row.is_master,
             "is_default_master": row.is_default_master,
             "parent_id": row.parent_id,
+            "prompt_id": row.prompt_id,
             "processed_data": row.processed_data,
             "confirmed_skills": row.confirmed_skills or [],
             "processing_status": row.processing_status,
@@ -745,6 +746,16 @@ class Database:
         with every tailored resume. Use ``get_resume`` for a full row.
         """
         async with self._session() as session:
+            queued_prompt_id = (
+                select(QueueItem.prompt_id)
+                .where(
+                    QueueItem.tailored_resume_id == Resume.resume_id,
+                    QueueItem.prompt_id.is_not(None),
+                )
+                .order_by(QueueItem.created_at.desc())
+                .limit(1)
+                .scalar_subquery()
+            )
             result = await session.execute(
                 select(
                     Resume.resume_id,
@@ -752,6 +763,9 @@ class Database:
                     Resume.is_master,
                     Resume.is_default_master,
                     Resume.parent_id,
+                    func.coalesce(Resume.prompt_id, queued_prompt_id).label(
+                        "prompt_id"
+                    ),
                     Resume.processing_status,
                     Resume.title,
                     Resume.template_settings,
@@ -1619,7 +1633,7 @@ class Database:
         heavy_strength: str = "safe",
         heavy_answers: list[dict[str, str]] | None = None,
         heavy_plus_analysis: dict[str, Any] | None = None,
-        max_pages: int | None = 3,
+        max_pages: int | None = None,
         visible_in_queue: bool = True,
     ) -> dict[str, Any]:
         """Persist one pending tailoring request."""

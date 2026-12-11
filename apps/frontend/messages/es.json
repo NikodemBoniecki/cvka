@@ -105,6 +105,7 @@
     "retryFailed": "El reintento falló. Prueba a subir otro archivo.",
     "createResume": "Crear currículum",
     "edited": "Editado {date}",
+    "tailoringMode": "Modo",
     "statusLine": "ESTADO: {status}",
     "status": {
       "checking": "Comprobando...",
@@ -986,11 +987,24 @@
       "heavy_plus": {
         "label": "Heavy+ interview",
         "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
+      },
+      "heavysimple": {
+        "label": "HeavySimple",
+        "description": "Preguntas A/B/C en la aplicación y un único prompt completo para crear el CV adaptado."
+      },
+      "heavysimple2": {
+        "label": "HeavySimple 2",
+        "description": "Crea un CV conciso basado en pruebas e integra de forma natural el lenguaje de la oferta respaldado por la experiencia."
+      },
+      "slop": {
+        "label": "SLOP",
+        "description": "Recopila respuestas, redacta el CV completo y comprueba las afirmaciones con las fuentes."
       }
     },
     "length": {
       "pageLimitLabel": "Límite de páginas",
       "pageLimitDescription": "Recorta los puntos menos relevantes para ajustarse cuando es posible. Sin límite desactiva el ajuste de páginas.",
+      "pageLimitSimpleDescription": "Se pasa al modelo como objetivo. Sin límite, no se especifica el número de páginas.",
       "pageLimitOptions": {
         "1": "1 página",
         "2": "2 páginas",
@@ -1438,10 +1452,11 @@
     "duplicate": "Duplicar",
     "duplicateError": "No se pudo duplicar este currículum. Inténtalo de nuevo.",
     "showChanges": "Ver cambios",
-    "changesDescription": "Compara el currículum original con la versión adaptada al puesto. Las palabras añadidas o modificadas aparecen subrayadas en naranja.",
+    "changesDescription": "Compara el currículum original con la versión adaptada al puesto. Las palabras añadidas o modificadas se resaltan en amarillo; las eliminadas, en el currículum original.",
     "originalResume": "Currículum original",
     "tailoredResume": "Currículum adaptado",
-    "changeHighlightLegend": "Palabras añadidas o modificadas"
+    "changeHighlightLegend": "Palabras añadidas o modificadas",
+    "removedChangeHighlightLegend": "Palabras eliminadas del original"
   },
   "preview": {
     "margins": "Márgenes",

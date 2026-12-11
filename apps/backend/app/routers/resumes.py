@@ -91,10 +91,17 @@ from app.services.heavy_grounding import (
     is_heavy_prompt,
     missing_heavy_questions,
     prepare_heavy_plus_interview,
+    requires_interview,
     source_fingerprint,
     source_with_confirmed_skills,
+    uses_direct_writer,
 )
-from app.services.heavy_plus_rewrite import rewrite_heavy_plus
+from app.services.heavy_plus_rewrite import (
+    rewrite_heavy_plus,
+    rewrite_heavy_simple,
+    rewrite_heavy_simple2,
+    rewrite_slop,
+)
 from app.services.heavy_rewrite import (
     assess_heavy,
     heavy_writing_diagnostics,
@@ -405,6 +412,19 @@ def _heavy_answers_cover_questions(
         and len(answer.get("context", "")) <= 240
         for answer_id, answer in received.items()
     )
+
+
+def _add_unconfirmed_option(questions: list[dict[str, Any]], language: str) -> None:
+    """Let HeavySimple distinguish unknown facts from an asserted lack of skill."""
+    label = (
+        "Niepotwierdzone w przekazanym CV; pomiń tę informację, jeśli nie ma innego potwierdzenia."
+        if language.casefold().startswith("pl")
+        else "Not confirmed by the supplied resume; omit unless separately supported."
+    )
+    for question in questions:
+        options = question.get("options")
+        if isinstance(options, dict):
+            options["d"] = label
 
 
 def _heavy_rewrite_required_paths(
@@ -1650,6 +1670,7 @@ async def get_resume(resume_id: str = Query(...)) -> ResumeFetchResponse:
                 resume_id=resume_id,
             ),
             parent_id=resume.get("parent_id"),
+            prompt_id=resume.get("prompt_id"),
             title=resume.get("title"),
             is_master=resume.get("is_master", False),
             is_default_master=resume.get("is_default_master", False),
@@ -1674,6 +1695,7 @@ async def list_resumes(include_master: bool = Query(False)) -> ResumeListRespons
             is_master=resume.get("is_master", False),
             is_default_master=resume.get("is_default_master", False),
             parent_id=resume.get("parent_id"),
+            prompt_id=resume.get("prompt_id"),
             processing_status=resume.get("processing_status", "pending"),
             created_at=resume.get("created_at", ""),
             updated_at=resume.get("updated_at", ""),
@@ -1709,10 +1731,10 @@ async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
         raise HTTPException(status_code=409, detail="Resume has no structured data")
     fingerprint = source_fingerprint(source, job["content"])
     analysis = None
-    if is_heavy_prompt(request.prompt_id):
+    if requires_interview(request.prompt_id):
         with tracked_progress(request.progress_id, "prepare_questions", timed=True):
             keywords = await extract_job_keywords(job["content"])
-            if request.prompt_id == "heavy_plus":
+            if uses_direct_writer(request.prompt_id):
                 target_language = _offer_content_language(
                     keywords, get_content_language()
                 )
@@ -1735,6 +1757,8 @@ async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
                     }
                     for index, question in enumerate(interview["questions"], start=1)
                 ]
+                if request.prompt_id in {"heavysimple", "heavysimple2", "slop"}:
+                    _add_unconfirmed_option(questions, target_language)
                 analysis = interview["analysis"]
             else:
                 heavy_source = source_with_confirmed_skills(
@@ -1795,7 +1819,7 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
     fingerprint = source_fingerprint(source, description)
     grounded_source = (
         source
-        if request.prompt_id == "heavy_plus"
+        if uses_direct_writer(request.prompt_id)
         else source_with_confirmed_skills(
             source, resume.get("confirmed_skills"), get_content_language()
         )
@@ -1803,14 +1827,14 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
     with tracked_progress(
         request.progress_id,
         "prepare_questions",
-        timed=is_heavy_prompt(request.prompt_id),
+        timed=requires_interview(request.prompt_id),
     ) as progress:
         _set_pipeline_stage(progress, "extract_job_keywords")
         keywords = await extract_job_keywords(description)
         language = _offer_content_language(keywords, get_content_language())
         _set_pipeline_stage(progress, "plan_skill_targets")
         analysis = None
-        if request.prompt_id == "heavy_plus":
+        if uses_direct_writer(request.prompt_id):
             interview = await prepare_heavy_plus_interview(
                 source,
                 description,
@@ -1830,6 +1854,8 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
                 }
                 for index, question in enumerate(interview["questions"], start=1)
             ]
+            if request.prompt_id in {"heavysimple", "heavysimple2", "slop"}:
+                _add_unconfirmed_option(questions, language)
             analysis = interview["analysis"]
         else:
             questions = missing_heavy_questions(
@@ -1869,7 +1895,7 @@ async def improve_resume_preview_endpoint(
 
     detail = "Failed to preview resume. Please try again."
     with tracked_progress(
-        request.progress_id, "load_job_keywords", timed=is_heavy_prompt(prompt_id)
+        request.progress_id, "load_job_keywords", timed=requires_interview(prompt_id)
     ) as progress:
         return await _run_preview_with_progress(
             request, resume, job, language, prompt_id, progress, detail
@@ -1951,7 +1977,7 @@ async def _improve_preview_flow(
     language = _offer_content_language(job_keywords, language)
     progress["stage"] = "load_original_resume"
     original_resume_data = _get_original_resume_data(resume)
-    if is_heavy_prompt(prompt_id):
+    if requires_interview(prompt_id):
         if not original_resume_data:
             raise PreviewConflictError(
                 "Heavy tailoring requires a structured master CV"
@@ -1962,10 +1988,10 @@ async def _improve_preview_flow(
             raise PreviewConflictError(
                 "Please answer every Heavy clarification question"
             )
-        if prompt_id == "heavy_plus":
+        if uses_direct_writer(prompt_id):
             if not request.heavy_plus_analysis:
                 raise PreviewConflictError(
-                    "Heavy+ requires its prepared offer and resume analysis"
+                    "This mode requires its prepared offer and resume analysis"
                 )
             answers = request.heavy_answers
             valid = 5 <= len(answers) <= 8 and len(
@@ -1975,12 +2001,17 @@ async def _improve_preview_flow(
                 not re.fullmatch(r"q[1-8]", str(answer.get("id") or ""))
                 or not isinstance(answer.get("keyword"), str)
                 or not answer["keyword"].strip()
-                or answer.get("level") not in {"used", "basic", "none"}
+                or answer.get("level")
+                not in (
+                    {"used", "basic", "none", "unknown"}
+                    if prompt_id in {"heavysimple", "heavysimple2", "slop"}
+                    else {"used", "basic", "none"}
+                )
                 or len(answer.get("context", "")) > 500
                 for answer in answers
             ):
                 raise PreviewConflictError(
-                    "Heavy+ requires one answer to each interview question"
+                    "This mode requires one answer to each interview question"
                 )
         else:
             expected_questions = missing_heavy_questions(
@@ -2028,7 +2059,7 @@ async def _improve_preview_flow(
         for answer in request.heavy_answers
         if answer.get("level") in {"used", "basic"} and answer.get("keyword")
     ]
-    if original_resume_data and prompt_id != "heavy_plus":
+    if original_resume_data and not uses_direct_writer(prompt_id):
         original_resume_data = source_with_confirmed_skills(
             original_resume_data,
             [*(resume.get("confirmed_skills") or []), *selected_skills],
@@ -2040,13 +2071,46 @@ async def _improve_preview_flow(
 
     bullet_selection = None
     source_content = resume["content"]
-    # Page selection runs after the writer has compressed the content so fitting
-    # follows the user's preferred order: edit wording, trim bullets, condense entries.
+    # Page selection is used by content-fitting modes only; direct writers receive
+    # the user's optional page target inside their generation prompt.
     fixed_row_sections: tuple[str, ...] = ()
 
     # Heavy is a full-document author; other modes retain verified diffs.
     if original_resume_data and prompt_id == "heavy_plus":
         improved_data = await rewrite_heavy_plus(
+            original_resume_data,
+            job["content"],
+            request.heavy_plus_analysis or {},
+            request.heavy_answers,
+            language,
+            request.max_pages,
+            progress,
+        )
+        await _cache_job_keywords(request.job_id, content_hash, job_keywords)
+    elif original_resume_data and prompt_id == "heavysimple":
+        improved_data = await rewrite_heavy_simple(
+            original_resume_data,
+            job["content"],
+            request.heavy_plus_analysis or {},
+            request.heavy_answers,
+            language,
+            request.max_pages,
+            progress,
+        )
+        await _cache_job_keywords(request.job_id, content_hash, job_keywords)
+    elif original_resume_data and prompt_id == "heavysimple2":
+        improved_data = await rewrite_heavy_simple2(
+            original_resume_data,
+            job["content"],
+            request.heavy_plus_analysis or {},
+            request.heavy_answers,
+            language,
+            request.max_pages,
+            progress,
+        )
+        await _cache_job_keywords(request.job_id, content_hash, job_keywords)
+    elif original_resume_data and prompt_id == "slop":
+        improved_data = await rewrite_slop(
             original_resume_data,
             job["content"],
             request.heavy_plus_analysis or {},
@@ -2064,7 +2128,7 @@ async def _improve_preview_flow(
             language,
             answers=verified_answers,
             strength=request.heavy_strength,
-            target_pages=request.max_pages or 1,
+            target_pages=request.max_pages,
             progress=progress,
             warnings=response_warnings,
             fixed_row_sections=fixed_row_sections,
@@ -2192,7 +2256,7 @@ async def _improve_preview_flow(
 
     progress["stage"] = "preserve_source_fields"
     # Safety nets (defense in depth — should rarely activate with diff-based flow)
-    if prompt_id != "heavy_plus":
+    if not uses_direct_writer(prompt_id):
         improved_data, preserve_warnings = _preserve_personal_info(
             original_resume_data,
             improved_data,
@@ -2200,14 +2264,14 @@ async def _improve_preview_flow(
         )
         response_warnings.extend(preserve_warnings)
 
-    if not is_heavy_prompt(prompt_id):
+    if not is_heavy_prompt(prompt_id) and not uses_direct_writer(prompt_id):
         improved_data = _restore_original_dates(original_resume_data, improved_data)
         original_markdown = _get_original_markdown(resume)
         if original_markdown:
             improved_data = restore_dates_from_markdown(
                 improved_data, original_markdown
             )
-    if prompt_id != "heavy_plus":
+    if not uses_direct_writer(prompt_id):
         improved_data = _preserve_original_skills(
             original_resume_data,
             improved_data,
@@ -2223,7 +2287,7 @@ async def _improve_preview_flow(
     master_data = None
     try:
         # Get master resume for alignment validation
-        if prompt_id != "heavy_plus":
+        if not uses_direct_writer(prompt_id):
             master_data = await _grounding_master_data(resume)
         if master_data and not is_heavy_prompt(prompt_id):
             initial_match = calculate_keyword_match(improved_data, job_keywords)
@@ -2255,12 +2319,12 @@ async def _improve_preview_flow(
             response_warnings.append(REFINEMENT_FAILED_WARNING)
 
     writing = None
-    if not is_heavy_prompt(prompt_id):
+    if not is_heavy_prompt(prompt_id) and not uses_direct_writer(prompt_id):
         improved_data, writing = await _run_tailor_writing_loop(
             improved_data, language, prompt_id, progress
         )
 
-    if original_resume_data and prompt_id != "heavy_plus":
+    if original_resume_data and not uses_direct_writer(prompt_id):
         improved_data = finalize_ai_resume(
             original_resume_data,
             improved_data,
@@ -2286,11 +2350,11 @@ async def _improve_preview_flow(
                 job_keywords,
             )
 
-    if prompt_id != "heavy_plus":
+    if not uses_direct_writer(prompt_id):
         improved_data = _set_tailored_headline(improved_data, prompt_id, job_keywords)
 
     if (
-        prompt_id != "heavy_plus"
+        not uses_direct_writer(prompt_id)
         and original_resume_data
         and request.page_fit is not None
     ):
@@ -2320,7 +2384,7 @@ async def _improve_preview_flow(
             **assess_heavy(improved_data, job_keywords),
         )
 
-    if selected_skills and prompt_id != "heavy_plus":
+    if selected_skills and not uses_direct_writer(prompt_id):
         await db.save_confirmed_skills(request.resume_id, selected_skills)
 
     progress["stage"] = "register_preview"
@@ -2343,7 +2407,7 @@ async def _improve_preview_flow(
         source_data=(
             original_resume_data
             if bullet_selection is not None
-            or is_heavy_prompt(prompt_id)
+            or requires_interview(prompt_id)
             or selected_skills
             else None
         ),
@@ -2563,11 +2627,12 @@ async def apply_keywords_endpoint(
         raise HTTPException(
             status_code=504, detail="Applying keywords timed out. Please try again."
         ) from e
-    final = ResumeData.model_validate(
-        (
-            forced
-            if preview["prompt_id"] == "heavy_plus"
-            else preserve_heavy(
+    direct_writer = uses_direct_writer(preview["prompt_id"])
+    if direct_writer:
+        final = ResumeData.model_validate(forced).model_dump()
+    elif is_heavy_prompt(preview["prompt_id"]):
+        final = ResumeData.model_validate(
+            preserve_heavy(
                 source,
                 forced,
                 allow_removed_rows=True,
@@ -2575,20 +2640,21 @@ async def apply_keywords_endpoint(
                 allow_condensed_changes=True,
                 target_language=language,
             )
-        )
-        if is_heavy_prompt(preview["prompt_id"])
-        else finalize_ai_resume(
-            source,
-            forced,
-            allow_appended_rows=True,
-            allow_removed_rows=True,
-            allow_removed_entries=True,
-            allow_condensed_changes=True,
-            allow_translated_titles=True,
-            target_language=language,
-        )
-    ).model_dump()
-    if preview["prompt_id"] != "heavy_plus":
+        ).model_dump()
+    else:
+        final = ResumeData.model_validate(
+            finalize_ai_resume(
+                source,
+                forced,
+                allow_appended_rows=True,
+                allow_removed_rows=True,
+                allow_removed_entries=True,
+                allow_condensed_changes=True,
+                allow_translated_titles=True,
+                target_language=language,
+            )
+        ).model_dump()
+    if not direct_writer:
         final = _set_tailored_headline(final, preview["prompt_id"] or "", job_keywords)
     placements = keyword_placements(current, final, keywords)
 
@@ -2689,12 +2755,13 @@ async def improve_resume_confirm_endpoint(
                     "Original resume data is unavailable; process the source before preview"
                 )
             heavy = is_heavy_prompt(claim.prompt_id)
+            direct_writer = uses_direct_writer(claim.prompt_id)
             validation_source = copy.deepcopy(original)
-            canonical = ResumeData.model_validate(
-                (
-                    improved_data
-                    if claim.prompt_id == "heavy_plus"
-                    else preserve_heavy(
+            if direct_writer:
+                canonical = ResumeData.model_validate(improved_data).model_dump()
+            elif heavy:
+                canonical = ResumeData.model_validate(
+                    preserve_heavy(
                         validation_source,
                         improved_data,
                         allow_removed_rows=True,
@@ -2702,24 +2769,25 @@ async def improve_resume_confirm_endpoint(
                         allow_condensed_changes=True,
                         target_language=language,
                     )
-                )
-                if heavy
-                else finalize_ai_resume(
-                    original,
-                    improved_data,
-                    allow_appended_rows=True,
-                    allow_removed_rows=True,
-                    allow_removed_entries=True,
-                    allow_condensed_changes=True,
-                    allow_translated_titles=True,
-                    target_language=language,
-                )
-            ).model_dump()
-            if claim.prompt_id != "heavy_plus" and canonical != improved_data:
+                ).model_dump()
+            else:
+                canonical = ResumeData.model_validate(
+                    finalize_ai_resume(
+                        original,
+                        improved_data,
+                        allow_appended_rows=True,
+                        allow_removed_rows=True,
+                        allow_removed_entries=True,
+                        allow_condensed_changes=True,
+                        allow_translated_titles=True,
+                        target_language=language,
+                    )
+                ).model_dump()
+            if not direct_writer and canonical != improved_data:
                 raise ValueError(
                     "Registered preview no longer satisfies preservation rules"
                 )
-            if claim.prompt_id != "heavy_plus":
+            if not direct_writer:
                 _validate_confirm_payload(
                     validation_source,
                     improved_data,
@@ -2746,7 +2814,7 @@ async def improve_resume_confirm_endpoint(
         )
         if diff_error:
             response_warnings.append(DIFF_UNAVAILABLE_WARNING)
-        if original and claim.prompt_id != "heavy_plus":
+        if original and not uses_direct_writer(claim.prompt_id):
             response_warnings.extend(grounding_review_warnings(original, improved_data))
 
         # The durable claim lasts longer than the bounded external work. Other
@@ -2809,6 +2877,7 @@ async def improve_resume_confirm_endpoint(
                 "filename": f"tailored_{resume.get('filename', 'resume')}",
                 "is_master": False,
                 "parent_id": request.resume_id,
+                "prompt_id": claim.prompt_id,
                 "processed_data": improved_data,
                 "processing_status": "ready",
                 "cover_letter": cover_letter,
@@ -2876,7 +2945,7 @@ async def execute_tailoring_pipeline(
 ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], str, dict[str, Any]]:
     """Run the tailoring pipeline and time heavy rewrites end to end."""
     effective_prompt_id = prompt_id or _get_default_prompt_id()
-    if not is_heavy_prompt(effective_prompt_id):
+    if not requires_interview(effective_prompt_id):
         return await _execute_tailoring_pipeline_inner(
             resume_id=resume_id,
             job_id=job_id,
@@ -2957,7 +3026,7 @@ async def _execute_tailoring_pipeline_inner(
         if answer.get("level") in {"used", "basic"} and answer.get("keyword")
     ]
 
-    if is_heavy_prompt(effective_prompt_id):
+    if requires_interview(effective_prompt_id):
         if not original_resume_data:
             raise HTTPException(
                 status_code=409,
@@ -2968,15 +3037,15 @@ async def _execute_tailoring_pipeline_inner(
                 status_code=409,
                 detail="Heavy tailoring requires answers to its clarification questions",
             )
-        if effective_prompt_id == "heavy_plus" and not heavy_plus_analysis:
+        if uses_direct_writer(effective_prompt_id) and not heavy_plus_analysis:
             raise HTTPException(
                 status_code=409,
-                detail="Heavy+ requires its prepared offer and resume analysis",
+                detail="This mode requires its prepared offer and resume analysis",
             )
 
     # Heavy+ receives the original profile and selected interview answers as
     # separate evidence. Do not merge the app's saved keyword pool into it.
-    if original_resume_data and effective_prompt_id != "heavy_plus":
+    if original_resume_data and not uses_direct_writer(effective_prompt_id):
         original_resume_data = source_with_confirmed_skills(
             original_resume_data,
             [*(resume.get("confirmed_skills") or []), *(heavy_answers or [])],
@@ -2999,6 +3068,54 @@ async def _execute_tailoring_pipeline_inner(
             )
             or job
         )
+    elif original_resume_data and effective_prompt_id == "heavysimple":
+        improved_data = await rewrite_heavy_simple(
+            original_resume_data,
+            job["content"],
+            heavy_plus_analysis or {},
+            heavy_answers or [],
+            language,
+            max_pages,
+            progress=progress,
+        )
+        job = (
+            await _cache_job_keywords(
+                job_id, _hash_job_content(job["content"]), job_keywords
+            )
+            or job
+        )
+    elif original_resume_data and effective_prompt_id == "heavysimple2":
+        improved_data = await rewrite_heavy_simple2(
+            original_resume_data,
+            job["content"],
+            heavy_plus_analysis or {},
+            heavy_answers or [],
+            language,
+            max_pages,
+            progress=progress,
+        )
+        job = (
+            await _cache_job_keywords(
+                job_id, _hash_job_content(job["content"]), job_keywords
+            )
+            or job
+        )
+    elif original_resume_data and effective_prompt_id == "slop":
+        improved_data = await rewrite_slop(
+            original_resume_data,
+            job["content"],
+            heavy_plus_analysis or {},
+            heavy_answers or [],
+            language,
+            max_pages,
+            progress=progress,
+        )
+        job = (
+            await _cache_job_keywords(
+                job_id, _hash_job_content(job["content"]), job_keywords
+            )
+            or job
+        )
     elif original_resume_data and effective_prompt_id == "heavy":
         improved_data = await rewrite_heavy(
             original_resume_data,
@@ -3006,7 +3123,7 @@ async def _execute_tailoring_pipeline_inner(
             job_keywords,
             language,
             strength=heavy_strength,
-            target_pages=max_pages or 1,
+            target_pages=max_pages,
             answers=verified_queue_answers,
             progress=progress,
             warnings=response_warnings,
@@ -3151,9 +3268,9 @@ async def _execute_tailoring_pipeline_inner(
             original_resume_data=original_resume_data,
         )
 
-    # Heavy+ runs one dedicated writing call and only schema validation after it.
+    # Direct-writer modes only validate the app schema after generation.
     # The other pipelines retain their existing content-preservation helpers.
-    if effective_prompt_id != "heavy_plus":
+    if not uses_direct_writer(effective_prompt_id):
         _set_pipeline_stage(progress, "preserve_source_fields")
         improved_data, preserve_warnings = _preserve_personal_info(
             original_resume_data,
@@ -3162,14 +3279,14 @@ async def _execute_tailoring_pipeline_inner(
         )
         response_warnings.extend(preserve_warnings)
 
-    if not is_heavy_prompt(effective_prompt_id):
+    if not requires_interview(effective_prompt_id):
         improved_data = _restore_original_dates(original_resume_data, improved_data)
         original_markdown = _get_original_markdown(resume)
         if original_markdown:
             improved_data = restore_dates_from_markdown(
                 improved_data, original_markdown
             )
-    if effective_prompt_id != "heavy_plus":
+    if not uses_direct_writer(effective_prompt_id):
         improved_data = _preserve_original_skills(
             original_resume_data,
             improved_data,
@@ -3182,8 +3299,9 @@ async def _execute_tailoring_pipeline_inner(
     refinement_result = None
     refinement_attempted = False
     refinement_successful = False
+    master_data = None
     try:
-        if effective_prompt_id != "heavy_plus":
+        if not uses_direct_writer(effective_prompt_id):
             _set_pipeline_stage(progress, "refine_resume")
             master_data = await _grounding_master_data(resume)
         if master_data and not is_heavy_prompt(effective_prompt_id):
@@ -3220,13 +3338,13 @@ async def _execute_tailoring_pipeline_inner(
         if refinement_attempted:
             response_warnings.append(REFINEMENT_FAILED_WARNING)
 
-    if not is_heavy_prompt(effective_prompt_id):
+    if not requires_interview(effective_prompt_id):
         improved_data, _writing = await _run_tailor_writing_loop(
             improved_data, language, effective_prompt_id, progress=progress
         )
 
     _set_pipeline_stage(progress, "finalize_resume")
-    if original_resume_data and effective_prompt_id != "heavy_plus":
+    if original_resume_data and not uses_direct_writer(effective_prompt_id):
         improved_data = finalize_ai_resume(
             original_resume_data,
             improved_data,
@@ -3251,17 +3369,17 @@ async def _execute_tailoring_pipeline_inner(
                 job_keywords,
             )
 
-    if effective_prompt_id != "heavy_plus":
+    if not uses_direct_writer(effective_prompt_id):
         improved_data = _set_tailored_headline(
             improved_data, effective_prompt_id, job_keywords
         )
 
-    # Queue heavy rewrites have no preview form where the user can choose a
-    # length limit. Keep those generated CVs within the conventional 3-page cap.
+    # Apply page fitting only when the app supplied a page limit and this mode
+    # uses the content-fitting pipeline.
     if (
         max_pages is not None
         and original_resume_data
-        and effective_prompt_id != "heavy_plus"
+        and not uses_direct_writer(effective_prompt_id)
     ):
         _set_pipeline_stage(progress, "fit_resume_pages")
         saved_settings = resume.get("template_settings") or {}
@@ -3372,6 +3490,7 @@ async def _execute_tailoring_pipeline_inner(
             "filename": f"tailored_{resume.get('filename', 'resume')}",
             "is_master": False,
             "parent_id": resume_id,
+            "prompt_id": effective_prompt_id,
             "processed_data": improved_data,
             "processing_status": "ready",
             "cover_letter": cover_letter,
@@ -3534,6 +3653,7 @@ async def update_resume_endpoint(
                 resume_id=resume_id,
             ),
             parent_id=updated.get("parent_id"),
+            prompt_id=updated.get("prompt_id"),
             title=updated.get("title"),
             is_master=updated.get("is_master", False),
             is_default_master=updated.get("is_default_master", False),
@@ -3862,6 +3982,7 @@ async def duplicate_resume(resume_id: str) -> DuplicateResumeResponse:
         "cover_letter": source.get("cover_letter"),
         "outreach_message": source.get("outreach_message"),
         "interview_prep": source.get("interview_prep"),
+        "prompt_id": source.get("prompt_id"),
         "processing_status": "ready",
         "title": _copy_title(source),
         "template_settings": copy.deepcopy(source.get("template_settings")),

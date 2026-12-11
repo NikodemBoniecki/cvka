@@ -105,6 +105,7 @@
     "retryFailed": "重试失败。请尝试上传其他文件。",
     "createResume": "创建简历",
     "edited": "编辑于 {date}",
+    "tailoringMode": "模式",
     "statusLine": "状态：{status}",
     "status": {
       "checking": "检查中...",
@@ -986,11 +987,24 @@
       "heavy_plus": {
         "label": "Heavy+ interview",
         "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
+      },
+      "heavysimple": {
+        "label": "HeavySimple",
+        "description": "在应用中回答 A/B/C 问题，然后用一个完整提示生成定制简历。"
+      },
+      "heavysimple2": {
+        "label": "HeavySimple 2",
+        "description": "生成简洁且有事实依据的简历，并自然融入经历所支持的职位用语。"
+      },
+      "slop": {
+        "label": "SLOP",
+        "description": "收集回答、生成完整简历，然后根据来源独立核查其中的陈述。"
       }
     },
     "length": {
       "pageLimitLabel": "页数上限",
       "pageLimitDescription": "尽可能从相关性最低的要点开始删减以符合页数。选择“不限”则不进行页数调整。",
+      "pageLimitSimpleDescription": "作为目标传递给模型。选择不限时，不指定页数。",
       "pageLimitOptions": {
         "1": "1 页",
         "2": "2 页",
@@ -1438,10 +1452,11 @@
     "duplicate": "复制",
     "duplicateError": "无法复制此简历。请重试。",
     "showChanges": "查看更改",
-    "changesDescription": "对比原始简历与针对职位调整后的版本。新增或修改的词语会以橙色下划线标出。",
+    "changesDescription": "对比原始简历与针对职位调整后的版本。新增或修改的词语以黄色突出显示；删除的词语在原始简历中突出显示。",
     "originalResume": "原始简历",
     "tailoredResume": "定制简历",
-    "changeHighlightLegend": "新增或修改的词语"
+    "changeHighlightLegend": "新增或修改的词语",
+    "removedChangeHighlightLegend": "从原始简历中删除的词语"
   },
   "preview": {
     "margins": "页边距",

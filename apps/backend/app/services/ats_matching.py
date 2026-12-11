@@ -379,6 +379,11 @@ def _inflected_phrase_matches(term: str, text: str) -> bool:
     return True
 
 
+def inflected_phrase_matches(term: str, text: str) -> bool:
+    """Match a phrase by token forms, without adding semantic synonyms."""
+    return _inflected_phrase_matches(term, text)
+
+
 _FOLDED_SKILL_EQUIVALENTS = tuple(
     frozenset(_fold_phrase(alias) for alias in group) for group in _SKILL_EQUIVALENTS
 )

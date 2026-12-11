@@ -173,6 +173,7 @@ interface ResumeResponse {
     outreach_message?: string | null;
     interview_prep?: InterviewPrepData | null;
     parent_id?: string | null; // For determining if resume is tailored
+    prompt_id?: string | null;
     title?: string | null;
     is_master?: boolean;
     is_default_master?: boolean;
@@ -220,6 +221,7 @@ export interface ResumeListItem {
   is_master: boolean;
   is_default_master?: boolean;
   parent_id: string | null;
+  prompt_id?: string | null;
   processing_status: 'pending' | 'processing' | 'ready' | 'failed';
   created_at: string;
   updated_at: string;
@@ -305,7 +307,7 @@ export interface HeavyQuestion {
   id: string;
   keyword: string;
   question: string;
-  options?: { a: string; b: string; c: string };
+  options?: { a: string; b: string; c: string; d?: string };
 }
 
 export interface HeavyPlusAnalysis {
@@ -386,7 +388,7 @@ export async function previewImproveResume(
       id: string;
       keyword: string;
       answer: string;
-      level?: 'used' | 'basic' | 'none';
+      level?: 'used' | 'basic' | 'none' | 'unknown';
       context?: string;
     }>;
     heavySourceFingerprint?: string;
@@ -865,7 +867,7 @@ export async function addJobToQueue(
   heavyAnswers?: Array<{
     id: string;
     keyword: string;
-    level: 'used' | 'basic' | 'none';
+    level: 'used' | 'basic' | 'none' | 'unknown';
     context: string;
   }>,
   heavySourceFingerprint?: string,

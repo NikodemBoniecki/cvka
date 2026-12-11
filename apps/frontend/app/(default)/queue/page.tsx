@@ -39,6 +39,7 @@ import { LlmSetupAlert } from '@/components/common/llm-setup-alert';
 import { AgentPromptDialog } from '@/components/agent/agent-prompt-dialog';
 import { FadePresence } from '@/components/common/presence';
 import { HeavyPlusAnalysisView } from '@/components/tailor/heavy-plus-analysis';
+import { TAILOR_PAGE_LIMITS, type TailorPageLimit } from '@/lib/utils/tailor-length-settings';
 
 const MIN_JOB_DESCRIPTION_LENGTH = 50;
 const POLL_INTERVAL_MS = 2500;
@@ -59,10 +60,11 @@ const trimPracujApplicationTail = (content: string) => {
 const MAX_COOLDOWN_SECONDS = 60;
 const clampCooldown = (value: number) =>
   Number.isFinite(value) ? Math.min(MAX_COOLDOWN_SECONDS, Math.max(0, value)) : 0;
-const VISIBLE_PROMPT_IDS = ['keywords', 'heavy', 'heavy_plus'] as const;
+const VISIBLE_PROMPT_IDS = ['keywords', 'heavy', 'heavy_plus', 'heavysimple', 'slop'] as const;
 const isVisiblePromptId = (id: string) =>
   VISIBLE_PROMPT_IDS.includes(id as (typeof VISIBLE_PROMPT_IDS)[number]);
-const isHeavyPromptId = (id: string) => id === 'heavy' || id === 'heavy_plus';
+const isHeavyPromptId = (id: string) =>
+  id === 'heavy' || id === 'heavy_plus' || id === 'heavysimple' || id === 'slop';
 
 const STATUS_TONE: Record<QueueItemStatus, StatusTone> = {
   pending: 'neutral',
@@ -91,11 +93,12 @@ export default function QueuePage() {
   // Prompt options
   const [promptOptions, setPromptOptions] = useState<PromptOption[]>([]);
   const [selectedPromptId, setSelectedPromptId] = useState('keywords');
+  const [maxPages, setMaxPages] = useState<TailorPageLimit>(null);
   const [queueHeavyPreparation, setQueueHeavyPreparation] = useState<
     (HeavyPreparation & { resumeId: string; jobDescription: string }) | null
   >(null);
   const [heavyAnswers, setHeavyAnswers] = useState<
-    Record<string, { level: 'used' | 'basic' | 'none'; context: string }>
+    Record<string, { level: 'used' | 'basic' | 'none' | 'unknown'; context: string }>
   >({});
   const [promptLoading, setPromptLoading] = useState(true);
   const hasUserSelectedPrompt = useRef(false);
@@ -331,7 +334,7 @@ export default function QueuePage() {
             .map((question) => ({
               id: question.id,
               keyword: question.keyword,
-              level: heavyAnswers[question.id].level as 'used' | 'basic' | 'none',
+              level: heavyAnswers[question.id].level as 'used' | 'basic' | 'none' | 'unknown',
               context: heavyAnswers[question.id].context.trim(),
             }))
         : [];
@@ -346,7 +349,7 @@ export default function QueuePage() {
       jobSourceUrl || undefined,
       preparation ? answers : undefined,
       preparation?.fingerprint,
-      undefined,
+      maxPages,
       preparation?.analysis ?? undefined
     );
     queueRequest.current++;
@@ -586,6 +589,23 @@ export default function QueuePage() {
               description={t('tailor.promptDescription')}
               disabled={isAddingToQueue || isImportingUrl || promptLoading}
             />
+            <Dropdown
+              options={TAILOR_PAGE_LIMITS.map((limit) => ({
+                id: String(limit ?? 'none'),
+                label: t(`tailor.length.pageLimitOptions.${limit ?? 'none'}`),
+              }))}
+              value={String(maxPages ?? 'none')}
+              onChange={(value) =>
+                setMaxPages((value === 'none' ? null : Number(value)) as TailorPageLimit)
+              }
+              label={t('tailor.length.pageLimitLabel')}
+              description={t(
+                ['heavysimple', 'slop'].includes(selectedPromptId)
+                  ? 'tailor.length.pageLimitSimpleDescription'
+                  : 'tailor.length.pageLimitDescription'
+              )}
+              disabled={isAddingToQueue || isImportingUrl}
+            />
           </div>
 
           <div className="space-y-2">
@@ -743,16 +763,28 @@ export default function QueuePage() {
                     : 'tailor.heavyQuestionsHelp'
                 )}
               </p>
-              {selectedPromptId === 'heavy_plus' && activeQueueHeavyPreparation.analysis && (
-                <HeavyPlusAnalysisView analysis={activeQueueHeavyPreparation.analysis} />
-              )}
+              {['heavy_plus', 'heavysimple', 'slop'].includes(selectedPromptId) &&
+                activeQueueHeavyPreparation.analysis && (
+                  <HeavyPlusAnalysisView analysis={activeQueueHeavyPreparation.analysis} />
+                )}
               {activeQueueHeavyPreparation.questions.map((question) => (
                 <div key={question.id} className="space-y-2 border border-line p-3">
                   <p className="text-sm font-medium">{question.question}</p>
-                  {selectedPromptId === 'heavy_plus' && question.options ? (
+                  {['heavy_plus', 'heavysimple', 'slop'].includes(selectedPromptId) &&
+                  question.options ? (
                     <div className="grid gap-2" role="group" aria-label={question.question}>
-                      {(['a', 'b', 'c'] as const).map((choice) => {
-                        const level = choice === 'a' ? 'used' : choice === 'b' ? 'basic' : 'none';
+                      {(['heavysimple', 'slop'].includes(selectedPromptId)
+                        ? (['a', 'b', 'c', 'd'] as const)
+                        : (['a', 'b', 'c'] as const)
+                      ).map((choice) => {
+                        const level =
+                          choice === 'a'
+                            ? 'used'
+                            : choice === 'b'
+                              ? 'basic'
+                              : choice === 'd'
+                                ? 'unknown'
+                                : 'none';
                         return (
                           <Button
                             key={choice}
@@ -769,7 +801,10 @@ export default function QueuePage() {
                             onClick={() =>
                               setHeavyAnswers((current) => ({
                                 ...current,
-                                [question.id]: { level, context: question.options![choice] },
+                                [question.id]: {
+                                  level,
+                                  context: question.options?.[choice] ?? '',
+                                },
                               }))
                             }
                             disabled={isAddingToQueue}
@@ -813,7 +848,7 @@ export default function QueuePage() {
                       ))}
                     </div>
                   )}
-                  {selectedPromptId !== 'heavy_plus' &&
+                  {!['heavy_plus', 'heavysimple', 'slop'].includes(selectedPromptId) &&
                     heavyAnswers[question.id]?.level &&
                     heavyAnswers[question.id].level !== 'none' && (
                       <Textarea

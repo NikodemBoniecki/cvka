@@ -62,6 +62,7 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
     additional?.softSkills?.filter(
       (item): item is string => typeof item === 'string' && item.trim() !== ''
     ) ?? [];
+  const softSkillRows = groupSkills(softSkills);
   const experienceMetadataText = (experience: Experience) =>
     [
       experience.workMode && experienceMetadataLabels?.workModes[experience.workMode],
@@ -376,39 +377,31 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
                   ))}
                 </div>
               )}
-              {softSkills.length > 0 && (
+              {softSkillRows.length > 0 && (
                 <div className="mt-2">
                   <p className={`${baseStyles['resume-text-xs']} mb-0.5 font-bold`}>
                     {additionalSectionLabels?.softSkills ?? 'Soft skills'}
                   </p>
-                  <TagList items={softSkills} />
+                  {isPlainSkillList(softSkillRows) ? (
+                    <TagList items={softSkillRows[0].items} />
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      {softSkillRows.map((row, index) => (
+                        <div key={index} {...resumeItem()}>
+                          {row.label && (
+                            <p className={`${baseStyles['resume-text-xs']} font-bold mb-0.5`}>
+                              {row.label}:
+                            </p>
+                          )}
+                          <TagList items={row.items} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
           )}
-
-          {/* Links Section */}
-          {personalInfo &&
-            (personalInfo.website || personalInfo.linkedin || personalInfo.github) && (
-              <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
-                <h3 {...RESUME_SECTION_TITLE} className={baseStyles['resume-section-title-sm']}>
-                  {headingFallbacks.links}
-                </h3>
-                <div
-                  className={`${baseStyles['resume-stack-tight']} ${baseStyles['resume-meta-sm']}`}
-                >
-                  {personalInfo.linkedin && (
-                    <div>{renderContactDetail('LinkedIn', personalInfo.linkedin)}</div>
-                  )}
-                  {personalInfo.github && (
-                    <div>{renderContactDetail('GitHub', personalInfo.github)}</div>
-                  )}
-                  {personalInfo.website && (
-                    <div>{renderContactDetail('Website', personalInfo.website)}</div>
-                  )}
-                </div>
-              </div>
-            )}
         </div>
 
         {/* Main content follows the floating sidebar. */}

@@ -21,7 +21,6 @@ import {
   cleanItems,
   getVividHeadings,
   renderArrowBullets,
-  renderContactDetail,
 } from './resume-vivid';
 
 interface ResumeVividSingleProps {
@@ -41,7 +40,7 @@ interface ResumeVividSingleProps {
  *
  * What Vivid keeps in its sidebar moves into the flow as compact sections: Skills,
  * Languages, Training & Certifications and Awards at the `additional` position (in the order
- * the ATS round trip expects), Education as an entry, and Links as one line at the end.
+ * the ATS round trip expects), and Education as an entry. Profile links stay in the shared header.
  *
  * Two print-text fixes, see vivid.module.css: small caps become real capitals (`*Caps`) and the
  * lighter surname is a solid tint (`nameRestSolid`), so the PDF text layer reads all of it.
@@ -66,14 +65,6 @@ export const ResumeVividSingle: React.FC<ResumeVividSingleProps> = ({
 
   const titleClass = styles.sectionTitleCaps;
   const roleClass = styles.entryRoleCaps;
-
-  const links = personalInfo
-    ? [
-        renderContactDetail(showContactIcons, 'LinkedIn', personalInfo.linkedin),
-        renderContactDetail(showContactIcons, 'GitHub', personalInfo.github),
-        renderContactDetail(showContactIcons, 'Website', personalInfo.website),
-      ].filter(Boolean)
-    : [];
 
   const renderSection = (section: SectionMeta) => {
     switch (section.key) {
@@ -236,24 +227,6 @@ export const ResumeVividSingle: React.FC<ResumeVividSingleProps> = ({
       />
 
       {sortedSections.map((section) => renderSection(section))}
-
-      {links.length > 0 && (
-        <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
-          <h3 {...RESUME_SECTION_TITLE} className={titleClass}>
-            {headings.links}
-          </h3>
-          <div
-            className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${baseStyles['resume-meta-sm']}`}
-          >
-            {links.map((link, index) => (
-              <React.Fragment key={index}>
-                {index > 0 && <span className={styles.entrySep}>•</span>}
-                {link}
-              </React.Fragment>
-            ))}
-          </div>
-        </div>
-      )}
     </>
   );
 };

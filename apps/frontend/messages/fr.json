@@ -105,6 +105,7 @@
     "retryFailed": "La nouvelle tentative a échoué. Essayez de téléverser un autre fichier.",
     "createResume": "Créer un CV",
     "edited": "Modifié le {date}",
+    "tailoringMode": "Mode",
     "statusLine": "STATUT : {status}",
     "status": {
       "checking": "Vérification...",
@@ -986,11 +987,24 @@
       "heavy_plus": {
         "label": "Heavy+ interview",
         "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
+      },
+      "heavysimple": {
+        "label": "HeavySimple",
+        "description": "Questions A/B/C dans l’application, puis un prompt complet pour créer le CV adapté."
+      },
+      "heavysimple2": {
+        "label": "HeavySimple 2",
+        "description": "Crée un CV concis fondé sur des preuves et intègre naturellement les termes de l’offre étayés par l’expérience."
+      },
+      "slop": {
+        "label": "SLOP",
+        "description": "Recueille les réponses, rédige le CV complet, puis vérifie les affirmations avec les sources."
       }
     },
     "length": {
       "pageLimitLabel": "Limite de pages",
       "pageLimitDescription": "Supprime les puces les moins pertinentes pour tenir dans la limite quand c'est possible. Avec « Sans limite », l'ajustement des pages est désactivé.",
+      "pageLimitSimpleDescription": "Transmis au modèle comme objectif. Sans limite, le nombre de pages reste libre.",
       "pageLimitOptions": {
         "1": "1 page",
         "2": "2 pages",
@@ -1438,10 +1452,11 @@
     "duplicate": "Dupliquer",
     "duplicateError": "Impossible de dupliquer ce CV. Veuillez réessayer.",
     "showChanges": "Voir les modifications",
-    "changesDescription": "Comparez le CV d’origine à la version adaptée à l’offre. Les mots ajoutés ou modifiés sont soulignés en orange.",
+    "changesDescription": "Comparez le CV d’origine à la version adaptée à l’offre. Les mots ajoutés ou modifiés sont surlignés en jaune ; les mots supprimés sont signalés dans le CV d’origine.",
     "originalResume": "CV d’origine",
     "tailoredResume": "CV adapté",
-    "changeHighlightLegend": "Mots ajoutés ou modifiés"
+    "changeHighlightLegend": "Mots ajoutés ou modifiés",
+    "removedChangeHighlightLegend": "Mots supprimés du CV d’origine"
   },
   "preview": {
     "margins": "Marges",

@@ -311,7 +311,7 @@ async def rewrite_heavy(
     *,
     answers: list[dict[str, str]] | None = None,
     strength: str = "safe",  # Legacy API/queue value; writing now uses one mode.
-    target_pages: int = 1,
+    target_pages: int | None = None,
     fixed_row_sections: tuple[str, ...] = (),
     heavy_plus_analysis: dict[str, Any] | None = None,
     progress: dict[str, str] | None = None,

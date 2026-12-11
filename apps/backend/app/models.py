@@ -55,6 +55,9 @@ class Resume(Base, TenantOwned):
         Boolean, default=False, nullable=False
     )
     parent_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Tailoring strategy used to produce this resume; NULL for source resumes
+    # and tailored resumes created before mode tracking was introduced.
+    prompt_id: Mapped[str | None] = mapped_column(String, nullable=True)
     processed_data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     # Candidate attestations are separate from the CV text and survive tailoring.
     confirmed_skills: Mapped[list | None] = mapped_column(JSON, nullable=True)
@@ -225,9 +228,7 @@ class QueueItem(Base, TenantOwned):
     title: Mapped[str | None] = mapped_column(String, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     rate_limit_seconds: Mapped[float] = mapped_column(Float, default=5.0)
-    max_pages: Mapped[int | None] = mapped_column(
-        Integer, default=3, server_default="3", nullable=True
-    )
+    max_pages: Mapped[int | None] = mapped_column(Integer, nullable=True)
     prompt_id: Mapped[str | None] = mapped_column(String, nullable=True)
     heavy_strength: Mapped[str] = mapped_column(
         String, default="safe", server_default="safe", nullable=False

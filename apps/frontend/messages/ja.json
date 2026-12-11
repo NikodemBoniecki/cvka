@@ -105,6 +105,7 @@
     "retryFailed": "再処理に失敗しました。別のファイルをアップロードしてください。",
     "createResume": "履歴書を作成",
     "edited": "編集 {date}",
+    "tailoringMode": "モード",
     "statusLine": "ステータス: {status}",
     "status": {
       "checking": "確認中...",
@@ -986,11 +987,24 @@
       "heavy_plus": {
         "label": "Heavy+ interview",
         "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
+      },
+      "heavysimple": {
+        "label": "HeavySimple",
+        "description": "アプリ内のA/B/C質問に回答し、1つの完全なプロンプトで応募先に合わせた履歴書を作成します。"
+      },
+      "heavysimple2": {
+        "label": "HeavySimple 2",
+        "description": "根拠に基づく簡潔な履歴書を作成し、経験で裏付けられた求人用語を自然に盛り込みます。"
+      },
+      "slop": {
+        "label": "SLOP",
+        "description": "回答を収集して履歴書を作成し、内容の主張を元資料と照合します。"
       }
     },
     "length": {
       "pageLimitLabel": "ページ数の上限",
       "pageLimitDescription": "可能な範囲で、関連性の低い箇条書きから削除してページ数に収めます。「上限なし」ではページ調整を行いません。",
+      "pageLimitSimpleDescription": "ページ数の目標としてモデルに渡します。上限なしの場合、ページ数は指定しません。",
       "pageLimitOptions": {
         "1": "1ページ",
         "2": "2ページ",
@@ -1438,10 +1452,11 @@
     "duplicate": "複製",
     "duplicateError": "この履歴書を複製できませんでした。もう一度お試しください。",
     "showChanges": "変更を表示",
-    "changesDescription": "元の履歴書と求人に合わせた履歴書を比較します。追加・変更された語句はオレンジ色の下線で表示されます。",
+    "changesDescription": "元の履歴書と求人に合わせた履歴書を比較します。追加・変更された語句は黄色、削除された語句は元の履歴書内で強調表示されます。",
     "originalResume": "元の履歴書",
     "tailoredResume": "調整後の履歴書",
-    "changeHighlightLegend": "追加・変更された語句"
+    "changeHighlightLegend": "追加・変更された語句",
+    "removedChangeHighlightLegend": "元の履歴書から削除された語句"
   },
   "preview": {
     "margins": "余白",

@@ -22,6 +22,7 @@ from app.schemas import (
 from app.services.heavy_grounding import (
     get_original_resume_data,
     is_heavy_prompt,
+    requires_interview,
     source_fingerprint,
 )
 from app.services.job_import import (
@@ -118,7 +119,7 @@ def _format_queue_item(item: dict) -> JobQueueItemResponse:
         source_url=item.get("source_url", "") or "",
         error=item.get("error"),
         rate_limit_seconds=float(item.get("rate_limit_seconds", 5.0)),
-        max_pages=item.get("max_pages", 3),
+        max_pages=item.get("max_pages"),
         prompt_id=item.get("prompt_id"),
         heavy_strength=item.get("heavy_strength", "safe"),
         created_at=item.get("created_at", ""),
@@ -187,20 +188,31 @@ async def _create_tailoring_item(
     await db.ensure_resume_creation_available()
 
     heavy_answers: list[dict[str, str]] = []
-    if is_heavy_prompt(request.prompt_id) and not request.heavy_answers:
+    if requires_interview(request.prompt_id) and not request.heavy_answers:
         raise HTTPException(
             status_code=409,
             detail="Heavy queue items require answers to the prepared questions",
         )
-    if request.prompt_id == "heavy_plus" and request.heavy_plus_analysis is None:
+    if (
+        request.prompt_id in {"heavy_plus", "heavysimple", "heavysimple2", "slop"}
+        and request.heavy_plus_analysis is None
+    ):
         raise HTTPException(
             status_code=409,
-            detail="Heavy+ requires the prepared offer and resume analysis",
+            detail="This mode requires the prepared offer and resume analysis",
         )
-    if is_heavy_prompt(request.prompt_id) or request.heavy_answers:
+    if requires_interview(request.prompt_id) or request.heavy_answers:
         source = get_original_resume_data(resume)
         if (
-            request.prompt_id not in {"keywords", "heavy", "heavy_plus"}
+            request.prompt_id
+            not in {
+                "keywords",
+                "heavy",
+                "heavy_plus",
+                "heavysimple",
+                "heavysimple2",
+                "slop",
+            }
             or not source
             or request.heavy_source_fingerprint
             != source_fingerprint(source, job_description)
@@ -210,12 +222,12 @@ async def _create_tailoring_item(
                 detail="Resume or offer changed after questions were prepared",
             )
         if (
-            request.prompt_id == "heavy_plus"
+            request.prompt_id in {"heavy_plus", "heavysimple", "heavysimple2", "slop"}
             and not 5 <= len(request.heavy_answers) <= 8
         ):
             raise HTTPException(
                 status_code=409,
-                detail="Heavy+ requires answers to all prepared interview questions",
+                detail="Interview modes require answers to all prepared questions",
             )
         for answer in request.heavy_answers:
             keyword = answer.get("keyword", "").strip()
@@ -226,15 +238,34 @@ async def _create_tailoring_item(
                 or not keyword
                 or level
                 not in (
-                    {"used", "basic", "none"}
-                    if is_heavy_prompt(request.prompt_id)
+                    {"used", "basic", "none", "unknown"}
+                    if request.prompt_id in {"heavysimple", "heavysimple2", "slop"}
+                    else {"used", "basic", "none"}
+                    if requires_interview(request.prompt_id)
                     else {"used", "basic"}
                 )
-                or len(context) > (500 if request.prompt_id == "heavy_plus" else 240)
+                or len(context)
+                > (
+                    500
+                    if request.prompt_id
+                    in {"heavy_plus", "heavysimple", "heavysimple2", "slop"}
+                    else 240
+                )
             ):
                 raise HTTPException(
                     status_code=409, detail="Unknown clarification answer"
                 )
+            if level == "unknown":
+                heavy_answers.append(
+                    {
+                        "id": answer["id"],
+                        "keyword": keyword,
+                        "level": level,
+                        "context": context,
+                        "answer": context,
+                    }
+                )
+                continue
             if level == "none":
                 heavy_answers.append(
                     {
@@ -246,7 +277,12 @@ async def _create_tailoring_item(
                     }
                 )
                 continue
-            if request.prompt_id == "heavy_plus":
+            if request.prompt_id in {
+                "heavy_plus",
+                "heavysimple",
+                "heavysimple2",
+                "slop",
+            }:
                 heavy_answers.append(
                     {
                         "id": answer["id"],
@@ -317,7 +353,9 @@ async def _create_tailoring_item(
         heavy_answers=heavy_answers,
         heavy_plus_analysis=(
             request.heavy_plus_analysis.model_dump(mode="json")
-            if request.prompt_id == "heavy_plus" and request.heavy_plus_analysis
+            if request.prompt_id
+            in {"heavy_plus", "heavysimple", "heavysimple2", "slop"}
+            and request.heavy_plus_analysis
             else None
         ),
         max_pages=request.max_pages,

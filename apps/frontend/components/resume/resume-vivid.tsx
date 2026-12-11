@@ -440,34 +440,6 @@ export const ResumeVivid: React.FC<ResumeVividProps> = ({
               </ul>
             </div>
           )}
-
-          {personalInfo &&
-            (personalInfo.website || personalInfo.linkedin || personalInfo.github) && (
-              <div {...RESUME_SECTION} className={baseStyles['resume-section']}>
-                <h3 {...RESUME_SECTION_TITLE} className={styles.sectionTitleSm}>
-                  {headingFallbacks.links}
-                </h3>
-                <div
-                  className={`${baseStyles['resume-stack-tight']} ${baseStyles['resume-meta-sm']}`}
-                >
-                  {personalInfo.linkedin && (
-                    <div>
-                      {renderContactDetail(showContactIcons, 'LinkedIn', personalInfo.linkedin)}
-                    </div>
-                  )}
-                  {personalInfo.github && (
-                    <div>
-                      {renderContactDetail(showContactIcons, 'GitHub', personalInfo.github)}
-                    </div>
-                  )}
-                  {personalInfo.website && (
-                    <div>
-                      {renderContactDetail(showContactIcons, 'Website', personalInfo.website)}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
         </div>
       </div>
     </>

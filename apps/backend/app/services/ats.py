@@ -22,7 +22,10 @@ import logging
 import re
 from typing import Any
 
-from app.services.ats_matching import ats_term_matches_with_bridges
+from app.services.ats_matching import (
+    ats_term_matches_with_bridges,
+    inflected_phrase_matches,
+)
 from app.services.ats_parse.roundtrip import CONDENSED_ORDER
 from app.services.text_match import keyword_in_text
 
@@ -243,9 +246,17 @@ def compute_title_match(
     core_role = re.split(r"\s+[-–—|:]\s+", role, maxsplit=1)[0].strip()
     core_role = re.sub(r"\([^)]*\)", "", core_role).strip()
     title_terms = list(dict.fromkeys(term for term in (role, core_role) if term))
-    if any(keyword_in_text(term, headline.lower()) for term in title_terms):
+    if any(
+        keyword_in_text(term, headline.lower())
+        or inflected_phrase_matches(term, headline)
+        for term in title_terms
+    ):
         return _TITLE_IN_HEADLINE
-    if any(keyword_in_text(term, summary.lower()) for term in title_terms):
+    if any(
+        keyword_in_text(term, summary.lower())
+        or inflected_phrase_matches(term, summary)
+        for term in title_terms
+    ):
         return _TITLE_IN_SUMMARY
 
     role_tokens = _title_tokens(core_role or role)

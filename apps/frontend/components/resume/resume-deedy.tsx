@@ -59,16 +59,6 @@ const linkText = (value: string): string =>
 const linkHref = (value: string): string =>
   value.startsWith('http') || value.startsWith('//') ? value : `https://${value}`;
 
-/** "https://www.github.com/sarahchen/" -> "sarahchen"; a bare host stays whole. */
-const linkHandle = (value: string): string => {
-  const bare = value
-    .replace(/^(?:https?:)?\/\//, '')
-    .replace(/^www\./, '')
-    .split(/[?#]/, 1)[0]
-    .replace(/(?<!\/)\/+$/, '');
-  return bare.slice(bare.lastIndexOf('/') + 1) || bare;
-};
-
 const stripScheme = (value: string): string =>
   value
     .replace(/^https?:\/\//, '')
@@ -328,25 +318,6 @@ export const ResumeDeedy: React.FC<ResumeDeedyProps> = ({
       </section>
     ) : null;
 
-  const profileLinks = [
-    { label: 'LinkedIn', value: personalInfo?.linkedin },
-    { label: 'GitHub', value: personalInfo?.github },
-  ].filter((link): link is { label: string; value: string } => Boolean(link.value));
-
-  const linksSection =
-    profileLinks.length > 0 ? (
-      <section {...RESUME_SECTION} key="links" className={styles.section}>
-        {sectionTitle(headings.links)}
-        <div className={styles.lines}>
-          {profileLinks.map(({ label, value }) => (
-            <p key={label} className={styles.text}>
-              {label}:// {renderLink(value, linkHandle(value), `${styles.link} ${styles.handle}`)}
-            </p>
-          ))}
-        </div>
-      </section>
-    ) : null;
-
   const skillGroups = [
     ...labeledSkillRows(technicalSkills, groupLabels.technicalSkills).map((row) => ({
       ...row,
@@ -553,7 +524,6 @@ export const ResumeDeedy: React.FC<ResumeDeedyProps> = ({
 
   const leftColumn: React.ReactNode[] = [];
   const rightColumn: React.ReactNode[] = [];
-  let linksPlaced = false;
 
   for (const section of getSortedSections(data)) {
     if (section.key === 'personalInfo') continue;
@@ -568,8 +538,6 @@ export const ResumeDeedy: React.FC<ResumeDeedyProps> = ({
       target.push(renderCustom(section, column));
     } else if (section.key === 'education') {
       target.push(renderEducation(section));
-      target.push(linksSection);
-      linksPlaced = true;
     } else if (section.key === 'summary') {
       target.push(renderSummary(section));
     } else if (section.key === 'workExperience') {
@@ -578,8 +546,6 @@ export const ResumeDeedy: React.FC<ResumeDeedyProps> = ({
       target.push(renderProjects(section));
     }
   }
-  if (!linksPlaced) leftColumn.unshift(linksSection);
-
   return (
     <div className={styles.deedy}>
       <header data-resume-header className={styles.header}>

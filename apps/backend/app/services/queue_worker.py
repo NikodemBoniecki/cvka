@@ -346,7 +346,7 @@ class QueueManager:
                 resume_id=item["resume_id"],
                 job_id=job_id,
                 prompt_id=item.get("prompt_id"),
-                max_pages=item.get("max_pages", 3),
+                max_pages=item.get("max_pages"),
                 **(
                     {
                         "heavy_strength": item.get("heavy_strength") or "safe",
@@ -357,12 +357,21 @@ class QueueManager:
                         ),
                         **(
                             {"heavy_plus_analysis": item["heavy_plus_analysis"]}
-                            if item.get("prompt_id") == "heavy_plus"
+                            if item.get("prompt_id")
+                            in {"heavy_plus", "heavysimple", "heavysimple2", "slop"}
                             and item.get("heavy_plus_analysis")
                             else {}
                         ),
                     }
-                    if item.get("prompt_id") in {"keywords", "heavy", "heavy_plus"}
+                    if item.get("prompt_id")
+                    in {
+                        "keywords",
+                        "heavy",
+                        "heavy_plus",
+                        "heavysimple",
+                        "heavysimple2",
+                        "slop",
+                    }
                     else {}
                 ),
             )

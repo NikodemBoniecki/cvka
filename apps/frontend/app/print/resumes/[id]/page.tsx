@@ -198,17 +198,8 @@ export default async function PrintResumePage({ params, searchParams }: PageProp
   const locale = resolveLocale(resolvedSearchParams?.lang);
   const t = (key: string, params?: Record<string, string | number>) =>
     translate(locale, key, params);
-  // Printed resumes remove HR gender markers from the headline deterministically.
-  const printResumeData = {
-    ...resumeData,
-    personalInfo: {
-      ...resumeData.personalInfo,
-      title: (resumeData.personalInfo?.title ?? '')
-        .replace(/\s*\((?:m\s*\/\s*w|k\s*\/\s*m|f\s*\/\s*m)[^)]*\)/gi, '')
-        .trim(),
-    },
-  };
-  const localizedResumeData = withLocalizedDefaultSections(printResumeData, t);
+  // Keep the content identical to the resume preview, including its headline.
+  const localizedResumeData = withLocalizedDefaultSections(resumeData, t);
   const additionalSectionLabels = {
     technicalSkills: t('resume.additionalLabels.technicalSkills'),
     softSkills: t('resume.additionalLabels.softSkills'),

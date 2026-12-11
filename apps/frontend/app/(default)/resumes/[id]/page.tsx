@@ -68,8 +68,21 @@ function resumeWords(value: unknown): Map<string, number> {
   return counts;
 }
 
-function highlightAddedWords(root: HTMLElement, addedWords: Set<string>): void {
-  if (addedWords.size === 0) return;
+function highlightWords(
+  root: HTMLElement,
+  wordCounts: Map<string, number>,
+  className: string
+): void {
+  if (wordCounts.size === 0) return;
+  const remaining = new Map(wordCounts);
+  for (const mark of root.querySelectorAll('mark[data-change-highlight]')) {
+    for (const match of (mark.textContent ?? '').matchAll(/[\p{L}\p{N}+#.\/-]{2,}/gu)) {
+      const word = match[0].toLocaleLowerCase();
+      const count = remaining.get(word) ?? 0;
+      if (count > 0) remaining.set(word, count - 1);
+    }
+  }
+
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
   while (walker.nextNode()) {
@@ -87,12 +100,15 @@ function highlightAddedWords(root: HTMLElement, addedWords: Set<string>): void {
     let changed = false;
     while ((match = expression.exec(text))) {
       const word = match[0].toLocaleLowerCase();
-      if (!addedWords.has(word)) continue;
+      const count = remaining.get(word) ?? 0;
+      if (count <= 0) continue;
       if (match.index > lastIndex) fragment.append(text.slice(lastIndex, match.index));
       const mark = document.createElement('mark');
-      mark.className = 'bg-primary/25 underline decoration-primary decoration-2 underline-offset-2';
+      mark.className = className;
+      mark.dataset.changeHighlight = 'true';
       mark.textContent = match[0];
       fragment.append(mark);
+      remaining.set(word, count - 1);
       lastIndex = match.index + match[0].length;
       changed = true;
     }
@@ -151,6 +167,7 @@ export default function ResumeViewerPage() {
   const [showAtsScore, setShowAtsScore] = useState(false);
   const [showChanges, setShowChanges] = useState(false);
   const changesPreviewRef = useRef<HTMLDivElement>(null);
+  const originalChangesPreviewRef = useRef<HTMLDivElement>(null);
   // The resume's own formatting (saved in the builder), so this page and its PDF
   // match the builder. A resume never formatted shows the defaults.
   const [templateSettings, setTemplateSettings] =
@@ -178,30 +195,61 @@ export default function ResumeViewerPage() {
     return withLocalizedDefaultSections(originalResumeData, t);
   }, [originalResumeData, t]);
   const addedWords = useMemo(() => {
-    if (!originalResumeData || !resumeData) return new Set<string>();
+    if (!originalResumeData || !resumeData) return new Map<string, number>();
     const before = resumeWords(originalResumeData);
     const after = resumeWords(resumeData);
-    return new Set(
-      [...after].filter(([word, count]) => count > (before.get(word) ?? 0)).map(([word]) => word)
+    return new Map(
+      [...after]
+        .filter(([word, count]) => count > (before.get(word) ?? 0))
+        .map(([word, count]) => [word, count - (before.get(word) ?? 0)] as const)
+    );
+  }, [originalResumeData, resumeData]);
+  const removedWords = useMemo(() => {
+    if (!originalResumeData || !resumeData) return new Map<string, number>();
+    const before = resumeWords(originalResumeData);
+    const after = resumeWords(resumeData);
+    return new Map(
+      [...before]
+        .filter(([word, count]) => count > (after.get(word) ?? 0))
+        .map(([word, count]) => [word, count - (after.get(word) ?? 0)] as const)
     );
   }, [originalResumeData, resumeData]);
 
   useEffect(() => {
-    if (!showChanges || !changesPreviewRef.current || addedWords.size === 0) return;
-    const root = changesPreviewRef.current;
+    if (
+      !showChanges ||
+      !changesPreviewRef.current ||
+      !originalChangesPreviewRef.current ||
+      (addedWords.size === 0 && removedWords.size === 0)
+    )
+      return;
+    const tailoredRoot = changesPreviewRef.current;
+    const originalRoot = originalChangesPreviewRef.current;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const highlight = () => highlightAddedWords(root, addedWords);
+    const highlight = () => {
+      highlightWords(
+        tailoredRoot,
+        addedWords,
+        'bg-[#ffe45c] px-0.5 text-black underline decoration-black decoration-1 underline-offset-2'
+      );
+      highlightWords(
+        originalRoot,
+        removedWords,
+        'bg-[#ffb4a9] px-0.5 text-black underline decoration-black decoration-1 underline-offset-2'
+      );
+    };
     const observer = new MutationObserver(() => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(highlight, 80);
     });
-    observer.observe(root, { childList: true, subtree: true });
+    observer.observe(tailoredRoot, { childList: true, subtree: true });
+    observer.observe(originalRoot, { childList: true, subtree: true });
     timer = setTimeout(highlight, 250);
     return () => {
       observer.disconnect();
       if (timer) clearTimeout(timer);
     };
-  }, [showChanges, addedWords]);
+  }, [showChanges, addedWords, removedWords]);
 
   useEffect(() => {
     if (!resumeId) return;
@@ -852,6 +900,7 @@ export default function ResumeViewerPage() {
               settings={templateSettings}
               additionalSectionLabels={{
                 technicalSkills: t('resume.additionalLabels.technicalSkills'),
+                softSkills: t('resume.additional.softSkills'),
                 languages: t('resume.additionalLabels.languages'),
                 certifications: t('resume.additionalLabels.certifications'),
                 awards: t('resume.additionalLabels.awards'),
@@ -973,7 +1022,10 @@ export default function ResumeViewerPage() {
                 <h3 className="font-mono text-xs font-bold uppercase tracking-wide text-steel">
                   {t('resumeViewer.originalResume')}
                 </h3>
-                <div className="min-h-0 flex-1 overflow-hidden border border-line">
+                <div
+                  ref={originalChangesPreviewRef}
+                  className="min-h-0 flex-1 overflow-hidden border border-line"
+                >
                   <PaginatedPreview
                     resumeData={localizedOriginalResumeData || originalResumeData!}
                     settings={templateSettings}
@@ -1000,9 +1052,12 @@ export default function ResumeViewerPage() {
                 </div>
               </section>
             </div>
-            <p className="mt-3 font-mono text-xs text-steel">
-              <span className="bg-primary/25 px-1 text-ink underline decoration-primary decoration-2 underline-offset-2">
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-2 font-mono text-xs text-steel">
+              <span className="bg-[#ffe45c] px-1 text-black underline decoration-black decoration-1 underline-offset-2">
                 {t('resumeViewer.changeHighlightLegend')}
+              </span>
+              <span className="bg-[#ffb4a9] px-1 text-black underline decoration-black decoration-1 underline-offset-2">
+                {t('resumeViewer.removedChangeHighlightLegend')}
               </span>
             </p>
           </DialogBody>
