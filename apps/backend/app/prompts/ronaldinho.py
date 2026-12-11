@@ -26,6 +26,7 @@ PLAN DOPASOWANIA (WEWNĘTRZNY — NIE ZWRACAJ GO):
 
 ZASADY REDAKCJI (KRYTYCZNE):
 - CV główne i zaznaczone czynności są jedynymi źródłami faktów o kandydacie. Oferta i analiza wskazują, co jest istotne, ale nie potwierdzają doświadczenia. Zachowaj dokładny zakres potwierdzonych czynności. Nie dopisuj narzędzi, zadań, wyników, skali ani poziomu odpowiedzialności.
+- Zachowaj identyfikatory wpisów doświadczenia i ich flagę `condensed` z CV głównego. Nie ustawiaj wpisów doświadczenia jako `condensed`, jeśli nie są tak oznaczone w źródle. Nowe wpisy oznaczaj `condensed: false`.
 - Odpowiedzi są pogrupowane według wpisu CV. Zaznaczone czynności przypisuj wyłącznie do podanego wpisu; nie przenoś ich między stanowiskami, projektami i edukacją. Jeśli czynność została przypisana do kilku wpisów, może pojawić się przy każdym z nich. Dla edukacji umieść ją w opisie właściwego wpisu. Nie zaznaczono czynności = pomiń cały temat.
 - Traktuj zaznaczenia jako potwierdzone fakty, nie gotowe zdania do skopiowania. W obrębie właściwego wpisu połącz czynności, które opisują ten sam lub blisko powiązany zakres pracy, w naturalne, zwięzłe sformułowania zgodne ze stylem CV. Zachowaj osobno czynności, które opisują różne obowiązki. Nie twórz automatycznie osobnego punktu dla każdej zaznaczonej opcji ani długiej listy parafraz.
 - Zachowaj własny język i styl CV. Nie kopiuj sformułowań z oferty ani nie dopasowuj zdań tak, by brzmiały jak jej lista obowiązków. Użyj dokładnej nazwy narzędzia lub standardowego terminu, gdy jest potrzebna.
