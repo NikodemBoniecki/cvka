@@ -200,7 +200,10 @@
       "saveResume": "履歴書を保存",
       "creating": "履歴書を作成中...",
       "nameRequired": "履歴書を作成するには名前を入力してください。",
-      "createFailed": "履歴書を作成できませんでした。もう一度お試しください。"
+      "createFailed": "履歴書を作成できませんでした。もう一度お試しください。",
+      "leaveTitle": "メニューに戻りますか？",
+      "leaveDescription": "保存していない履歴書は失われます。メニューに戻ってもよろしいですか？",
+      "leave": "終了"
     },
     "unsavedDraft": "未保存の下書き",
     "autoSave": {

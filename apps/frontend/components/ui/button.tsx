@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 export type ButtonVariant =
   | 'default'
   | 'destructive'
+  | 'danger'
   | 'outline-destructive'
   | 'success'
   | 'warning'
@@ -45,6 +46,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
     'border border-transparent bg-destructive text-on-accent hover:bg-destructive-hover',
     PRESS
   ),
+  danger: cn('border border-transparent bg-danger text-brand-white hover:bg-danger-hover', PRESS),
   'outline-destructive': cn(
     'border border-line/15 bg-canvas text-destructive hover:bg-destructive-tint',
     PRESS

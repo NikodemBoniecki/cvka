@@ -200,7 +200,10 @@
       "saveResume": "Zapisz CV",
       "creating": "Tworzenie CV...",
       "nameRequired": "Wpisz imię i nazwisko, aby utworzyć CV.",
-      "createFailed": "Nie udało się utworzyć CV. Spróbuj ponownie."
+      "createFailed": "Nie udało się utworzyć CV. Spróbuj ponownie.",
+      "leaveTitle": "Wyjść do menu?",
+      "leaveDescription": "Niezapisane CV zostanie utracone. Czy na pewno chcesz wrócić do menu?",
+      "leave": "Wyjdź"
     },
     "unsavedDraft": "Niezapisany szkic",
     "autoSave": {

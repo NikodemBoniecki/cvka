@@ -200,7 +200,10 @@
       "saveResume": "이력서 저장",
       "creating": "이력서 만드는 중...",
       "nameRequired": "이력서를 만들려면 이름을 입력하세요.",
-      "createFailed": "이력서를 만들지 못했습니다. 다시 시도하세요."
+      "createFailed": "이력서를 만들지 못했습니다. 다시 시도하세요.",
+      "leaveTitle": "메뉴로 나가시겠습니까?",
+      "leaveDescription": "저장하지 않은 이력서는 사라집니다. 메뉴로 돌아가시겠습니까?",
+      "leave": "나가기"
     },
     "unsavedDraft": "저장되지 않은 초안",
     "personalInfo": "개인 정보",

@@ -200,7 +200,10 @@
       "saveResume": "保存简历",
       "creating": "正在创建简历...",
       "nameRequired": "请输入姓名以创建简历。",
-      "createFailed": "无法创建简历，请重试。"
+      "createFailed": "无法创建简历，请重试。",
+      "leaveTitle": "退出到菜单？",
+      "leaveDescription": "未保存的简历将会丢失。确定要返回菜单吗？",
+      "leave": "退出"
     },
     "unsavedDraft": "未保存草稿",
     "autoSave": {

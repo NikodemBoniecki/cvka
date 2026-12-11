@@ -200,7 +200,10 @@
       "saveResume": "Save CV",
       "creating": "Creating resume...",
       "nameRequired": "Enter your name to create a resume.",
-      "createFailed": "Couldn't create the resume. Please try again."
+      "createFailed": "Couldn't create the resume. Please try again.",
+      "leaveTitle": "Exit to menu?",
+      "leaveDescription": "Your unsaved CV will be lost. Are you sure you want to return to the menu?",
+      "leave": "Exit"
     },
     "unsavedDraft": "Unsaved Draft",
     "autoSave": {

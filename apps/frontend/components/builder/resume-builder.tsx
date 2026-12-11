@@ -395,6 +395,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   const [pendingAttachmentDraftRestore, setPendingAttachmentDraftRestore] =
     useState<AttachmentDraftEnvelope | null>(null);
   const [showLeaveWithLocalDraftDialog, setShowLeaveWithLocalDraftDialog] = useState(false);
+  const [showManualCreateExitDialog, setShowManualCreateExitDialog] = useState(false);
   const [hasCurrentLocalDraft, setHasCurrentLocalDraft] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [loadingState, setLoadingState] = useState<'idle' | 'loading' | 'loaded' | 'error'>(
@@ -2355,38 +2356,14 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
           <div className="hidden min-h-0 flex-1 grid-cols-2 gap-px overflow-hidden bg-ink md:grid">
             <section className="flex min-h-0 flex-col bg-canvas">
               <div className="shrink-0 border-b border-line bg-panel px-6 py-3">
-                <div
-                  className="flex gap-2"
-                  role="group"
-                  aria-label={t('builder.mobileManual.navigation')}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowManualCreateExitDialog(true)}
                 >
-                  <button
-                    type="button"
-                    aria-pressed={manualDesktopView === 'content'}
-                    onClick={() => setManualDesktopView('content')}
-                    className={`inline-flex min-h-11 items-center gap-2 border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                      manualDesktopView === 'content'
-                        ? 'border-line bg-canvas text-ink'
-                        : 'border-transparent text-ink-soft hover:bg-panel-hover'
-                    }`}
-                  >
-                    <PencilSimple aria-hidden="true" size={18} />
-                    {t('builder.mobileManual.content')}
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={manualDesktopView === 'template'}
-                    onClick={() => setManualDesktopView('template')}
-                    className={`inline-flex min-h-11 items-center gap-2 border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                      manualDesktopView === 'template'
-                        ? 'border-line bg-canvas text-ink'
-                        : 'border-transparent text-ink-soft hover:bg-panel-hover'
-                    }`}
-                  >
-                    <PaintBrush aria-hidden="true" size={18} />
-                    {t('builder.mobileManual.template')}
-                  </button>
-                </div>
+                  <ArrowLeft aria-hidden="true" />
+                  {t('nav.backToDashboard')}
+                </Button>
               </div>
               {manualDesktopView === 'content' ? (
                 <>
@@ -2457,9 +2434,38 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
 
             <section className="flex min-h-0 flex-col bg-panel">
               <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-4 py-4">
-                <h2 className="font-serif text-lg font-bold">
-                  {t('builder.mobileManual.preview')}
-                </h2>
+                <div
+                  className="flex gap-2"
+                  role="group"
+                  aria-label={t('builder.mobileManual.navigation')}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={manualDesktopView === 'content'}
+                    onClick={() => setManualDesktopView('content')}
+                    className={`inline-flex min-h-11 items-center gap-2 border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                      manualDesktopView === 'content'
+                        ? 'border-line bg-canvas text-ink'
+                        : 'border-transparent text-ink-soft hover:bg-panel-hover'
+                    }`}
+                  >
+                    <PencilSimple aria-hidden="true" size={18} />
+                    {t('builder.mobileManual.content')}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={manualDesktopView === 'template'}
+                    onClick={() => setManualDesktopView('template')}
+                    className={`inline-flex min-h-11 items-center gap-2 border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                      manualDesktopView === 'template'
+                        ? 'border-line bg-canvas text-ink'
+                        : 'border-transparent text-ink-soft hover:bg-panel-hover'
+                    }`}
+                  >
+                    <PaintBrush aria-hidden="true" size={18} />
+                    {t('builder.mobileManual.template')}
+                  </button>
+                </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <Button
                     variant="outline"
@@ -2990,6 +2996,24 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
         closeOnConfirm={false}
         onConfirm={handleRestorePendingDrafts}
         onCancel={handleKeepServerDraft}
+      />
+
+      <ConfirmDialog
+        open={showManualCreateExitDialog}
+        onOpenChange={setShowManualCreateExitDialog}
+        title={t('builder.manualCreate.leaveTitle')}
+        description={t('builder.manualCreate.leaveDescription')}
+        confirmLabel={t('builder.manualCreate.leave')}
+        cancelLabel={t('common.cancel')}
+        cancelVariant="secondary"
+        confirmVariant="danger"
+        variant="danger"
+        onConfirm={() => {
+          clearStoredResumeDraft(draftResumeId);
+          clearAttachmentDraft(draftResumeId ?? '__manual_create__');
+          setHasCurrentLocalDraft(false);
+          router.replace('/dashboard');
+        }}
       />
 
       {/* Leave With Local Draft Dialog */}

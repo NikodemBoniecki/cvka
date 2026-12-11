@@ -11,7 +11,7 @@ import {
   DialogFooter,
 } from './dialog';
 import { Alert } from './alert';
-import { Button } from './button';
+import { Button, type ButtonVariant } from './button';
 import { useTranslations } from '@/lib/i18n';
 
 /**
@@ -32,6 +32,8 @@ export interface ConfirmDialogProps {
   errorMessage?: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  cancelVariant?: ButtonVariant;
+  confirmVariant?: ButtonVariant;
   confirmDisabled?: boolean;
   cancelDisabled?: boolean;
   /** False makes it a forced choice: no Close button, Escape and backdrop click do nothing. */
@@ -51,6 +53,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   errorMessage,
   confirmLabel,
   cancelLabel,
+  cancelVariant = 'outline',
+  confirmVariant,
   confirmDisabled = false,
   cancelDisabled = false,
   dismissible = true,
@@ -78,9 +82,10 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     onOpenChange(false);
   };
 
-  const buttonVariant = (
+  const defaultButtonVariant = (
     { danger: 'destructive', warning: 'warning', success: 'success', default: 'default' } as const
   )[variant];
+  const buttonVariant = confirmVariant ?? defaultButtonVariant;
 
   return (
     <Dialog
@@ -112,7 +117,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         </DialogBody>
         <DialogFooter>
           {showCancelButton && (
-            <Button variant="outline" onClick={handleCancel} disabled={cancelDisabled}>
+            <Button variant={cancelVariant} onClick={handleCancel} disabled={cancelDisabled}>
               {finalCancelLabel}
             </Button>
           )}

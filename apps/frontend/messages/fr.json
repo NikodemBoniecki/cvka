@@ -200,7 +200,10 @@
       "saveResume": "Enregistrer le CV",
       "creating": "Création du CV...",
       "nameRequired": "Saisissez votre nom pour créer le CV.",
-      "createFailed": "Impossible de créer le CV. Réessayez."
+      "createFailed": "Impossible de créer le CV. Réessayez.",
+      "leaveTitle": "Quitter vers le menu ?",
+      "leaveDescription": "Votre CV non enregistré sera perdu. Voulez-vous vraiment revenir au menu ?",
+      "leave": "Quitter"
     },
     "unsavedDraft": "Brouillon non enregistré",
     "autoSave": {

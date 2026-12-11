@@ -200,7 +200,10 @@
       "saveResume": "Guardar CV",
       "creating": "Creando CV...",
       "nameRequired": "Introduce tu nombre para crear el CV.",
-      "createFailed": "No se pudo crear el CV. Inténtalo de nuevo."
+      "createFailed": "No se pudo crear el CV. Inténtalo de nuevo.",
+      "leaveTitle": "¿Salir al menú?",
+      "leaveDescription": "Se perderá el CV sin guardar. ¿Seguro que quieres volver al menú?",
+      "leave": "Salir"
     },
     "unsavedDraft": "Borrador sin guardar",
     "autoSave": {

@@ -200,7 +200,10 @@
       "saveResume": "Salvar currículo",
       "creating": "Criando currículo...",
       "nameRequired": "Digite seu nome para criar o currículo.",
-      "createFailed": "Não foi possível criar o currículo. Tente novamente."
+      "createFailed": "Não foi possível criar o currículo. Tente novamente.",
+      "leaveTitle": "Sair para o menu?",
+      "leaveDescription": "O currículo não salvo será perdido. Tem certeza de que deseja voltar ao menu?",
+      "leave": "Sair"
     },
     "unsavedDraft": "Rascunho Não Salvo",
     "autoSave": {
