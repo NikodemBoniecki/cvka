@@ -172,6 +172,7 @@
       "content": "内容",
       "template": "テンプレート",
       "fillTitle": "履歴書の内容を入力",
+      "completion": "履歴書の完成度",
       "templateTitle": "テンプレートと書式",
       "templateGallery": "履歴書テンプレート",
       "color": "色",
@@ -190,12 +191,13 @@
         "large": "大"
       },
       "close": "ビルダーを閉じる",
-      "navigation": "履歴書ビルダーのナビゲーション",
+      "navigation": "履歴書のナビゲーション",
       "save": "保存",
       "saveAndFinish": "保存して終了"
     },
     "manualCreate": {
       "button": "履歴書を作成",
+      "saveResume": "履歴書を保存",
       "creating": "履歴書を作成中...",
       "nameRequired": "履歴書を作成するには名前を入力してください。",
       "createFailed": "履歴書を作成できませんでした。もう一度お試しください。"

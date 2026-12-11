@@ -172,6 +172,7 @@
       "content": "Treść",
       "template": "Szablon",
       "fillTitle": "Uzupełnij treść CV",
+      "completion": "Wypełnienie CV",
       "templateTitle": "Szablon i formatowanie",
       "templateGallery": "Szablony CV",
       "color": "Kolor",
@@ -190,12 +191,13 @@
         "large": "Duża"
       },
       "close": "Zamknij kreator",
-      "navigation": "Nawigacja kreatora CV",
+      "navigation": "Nawigacja CV",
       "save": "Zapisz",
       "saveAndFinish": "Zapisz i zakończ"
     },
     "manualCreate": {
       "button": "Utwórz CV",
+      "saveResume": "Zapisz CV",
       "creating": "Tworzenie CV...",
       "nameRequired": "Wpisz imię i nazwisko, aby utworzyć CV.",
       "createFailed": "Nie udało się utworzyć CV. Spróbuj ponownie."

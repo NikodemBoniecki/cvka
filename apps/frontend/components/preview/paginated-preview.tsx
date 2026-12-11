@@ -23,9 +23,12 @@ interface PaginatedPreviewProps {
   showControls?: boolean;
   onPageCountChange?: (pageCount: number, isCalculating: boolean) => void;
   fitToAvailableWidth?: boolean;
+  hideMarginsOnMobile?: boolean;
+  hideMargins?: boolean;
 }
 
 const MIN_ZOOM = 0.4;
+const MOBILE_MIN_ZOOM = 0.25;
 const MAX_ZOOM = 1.5;
 // Opening zoom, and the ceiling for fit-to-width: a panel with room for at least 85% of the page opens here.
 const DEFAULT_ZOOM = 0.85;
@@ -41,6 +44,8 @@ export function PaginatedPreview({
   showControls = true,
   onPageCountChange,
   fitToAvailableWidth = false,
+  hideMarginsOnMobile = false,
+  hideMargins = false,
 }: PaginatedPreviewProps) {
   const { t } = useTranslations();
   // Orders the CJK font fallback so the preview matches the generated PDF.
@@ -52,6 +57,7 @@ export function PaginatedPreview({
   const [showMargins, setShowMargins] = useState(false);
   const [autoZoom, setAutoZoom] = useState(true);
   const shouldFitToAvailableWidth = fitToAvailableWidth && isMobileViewport;
+  const minZoom = shouldFitToAvailableWidth ? MOBILE_MIN_ZOOM : MIN_ZOOM;
   const resumeSettings: TemplateSettings = {
     ...settings,
     margins: { top: 0, bottom: 0, left: 0, right: 0 },
@@ -122,13 +128,13 @@ export function PaginatedPreview({
   const calculateAutoZoom = useCallback(() => {
     if (!containerRef.current || !autoZoom) return;
 
-    const horizontalPadding = shouldFitToAvailableWidth ? 16 : 48;
+    const horizontalPadding = shouldFitToAvailableWidth ? 0 : 48;
     const containerWidth = containerRef.current.clientWidth - horizontalPadding;
     const pageWidthPx = mmToPx(PAGE_DIMENSIONS[settings.pageSize].width);
     const optimalZoom = Math.min(containerWidth / pageWidthPx, MAX_ZOOM);
     // Fit to the panel, but never open larger than the default zoom.
-    setZoom(Math.max(MIN_ZOOM, Math.min(optimalZoom, DEFAULT_ZOOM)));
-  }, [settings.pageSize, autoZoom, shouldFitToAvailableWidth]);
+    setZoom(Math.max(minZoom, Math.min(optimalZoom, DEFAULT_ZOOM)));
+  }, [settings.pageSize, autoZoom, minZoom, shouldFitToAvailableWidth]);
 
   // Auto-zoom on mount and when page size changes
   useEffect(() => {
@@ -151,7 +157,7 @@ export function PaginatedPreview({
 
   const handleZoomOut = () => {
     setAutoZoom(false);
-    setZoom((z) => Math.max(z - ZOOM_STEP, MIN_ZOOM));
+    setZoom((z) => Math.max(z - ZOOM_STEP, minZoom));
   };
 
   const toggleMargins = () => setShowMargins((s) => !s);
@@ -174,7 +180,7 @@ export function PaginatedPreview({
               variant="ghost"
               size="icon-sm"
               onClick={handleZoomOut}
-              disabled={zoom <= MIN_ZOOM}
+              disabled={zoom <= minZoom}
               className="hover:bg-panel-hover"
               aria-label={t('preview.zoomOut')}
               title={t('preview.zoomOut')}
@@ -196,7 +202,12 @@ export function PaginatedPreview({
               <MagnifyingGlassPlus aria-hidden="true" />
             </Button>
 
-            <div aria-hidden="true" className="w-px h-4 bg-steel mx-2" />
+            <div
+              aria-hidden="true"
+              className={`w-px h-4 bg-steel mx-2 ${
+                hideMargins ? 'hidden' : hideMarginsOnMobile ? 'hidden md:block' : ''
+              }`}
+            />
 
             {/* Margin toggle */}
             <Button
@@ -204,7 +215,9 @@ export function PaginatedPreview({
               size="sm"
               onClick={toggleMargins}
               aria-pressed={showMargins}
-              className="hover:bg-panel-hover"
+              className={`hover:bg-panel-hover ${
+                hideMargins ? 'hidden' : hideMarginsOnMobile ? 'hidden md:flex' : ''
+              }`}
             >
               {showMargins ? <Eye aria-hidden="true" /> : <EyeSlash aria-hidden="true" />}
               <span className="font-mono text-xs uppercase">{t('preview.margins')}</span>
@@ -228,7 +241,7 @@ export function PaginatedPreview({
       {/* Scrollable preview area */}
       <div
         ref={containerRef}
-        className={`flex-1 overflow-auto bg-panel-hover ${shouldFitToAvailableWidth ? 'p-2' : 'p-6'}`}
+        className={`flex-1 overflow-auto bg-panel-hover ${shouldFitToAvailableWidth ? 'p-0' : 'p-6'}`}
       >
         {/* Hidden measurement container - renders content at actual size */}
         <div

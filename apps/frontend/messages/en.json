@@ -172,6 +172,7 @@
       "content": "Content",
       "template": "Template",
       "fillTitle": "Fill in your CV",
+      "completion": "CV completion",
       "templateTitle": "Template and formatting",
       "templateGallery": "Resume templates",
       "color": "Color",
@@ -190,12 +191,13 @@
         "large": "Large"
       },
       "close": "Close builder",
-      "navigation": "CV builder navigation",
+      "navigation": "CV navigation",
       "save": "Save",
       "saveAndFinish": "Save and finish"
     },
     "manualCreate": {
       "button": "Create resume",
+      "saveResume": "Save CV",
       "creating": "Creating resume...",
       "nameRequired": "Enter your name to create a resume.",
       "createFailed": "Couldn't create the resume. Please try again."

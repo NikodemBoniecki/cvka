@@ -172,6 +172,7 @@
       "content": "내용",
       "template": "템플릿",
       "fillTitle": "이력서 내용 입력",
+      "completion": "이력서 작성률",
       "templateTitle": "템플릿 및 서식",
       "templateGallery": "이력서 템플릿",
       "color": "색상",
@@ -190,12 +191,13 @@
         "large": "크게"
       },
       "close": "편집기 닫기",
-      "navigation": "이력서 작성기 탐색",
+      "navigation": "이력서 탐색",
       "save": "저장",
       "saveAndFinish": "저장 후 종료"
     },
     "manualCreate": {
       "button": "이력서 만들기",
+      "saveResume": "이력서 저장",
       "creating": "이력서 만드는 중...",
       "nameRequired": "이력서를 만들려면 이름을 입력하세요.",
       "createFailed": "이력서를 만들지 못했습니다. 다시 시도하세요."

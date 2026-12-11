@@ -30,7 +30,6 @@ import {
   retryProcessing,
   renameResume,
   setDefaultMasterResume,
-  duplicateResume,
   fetchJobDescription,
   type ResumeJobDescription,
 } from '@/lib/api/resume';
@@ -41,7 +40,6 @@ import {
   SpinnerGap,
   PencilSimple,
   Chats,
-  Copy,
   ChartBar,
   ArrowsLeftRight,
 } from '@phosphor-icons/react';
@@ -127,12 +125,7 @@ export default function ResumeViewerPage() {
   const { uiLanguage } = useLanguage();
   const params = useParams();
   const router = useRouter();
-  const {
-    status: systemStatus,
-    incrementResumes,
-    decrementResumes,
-    setHasMasterResume,
-  } = useStatusCache();
+  const { status: systemStatus, decrementResumes, setHasMasterResume } = useStatusCache();
   // Agent mode: Enhance shows a prompt for the user's coding agent instead.
   const agentMode = Boolean(systemStatus?.agent_mode);
   const [resumeData, setResumeData] = useState<ResumeData | null>(null);
@@ -143,8 +136,6 @@ export default function ResumeViewerPage() {
   const [isMasterResume, setIsMasterResume] = useState(false);
   const [isDefaultMaster, setIsDefaultMaster] = useState(false);
   const [isSettingDefault, setIsSettingDefault] = useState(false);
-  const [isDuplicating, setIsDuplicating] = useState(false);
-  const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const [showSetDefaultSuccessDialog, setShowSetDefaultSuccessDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showDeleteSuccessDialog, setShowDeleteSuccessDialog] = useState(false);
@@ -184,7 +175,6 @@ export default function ResumeViewerPage() {
   const { begin: beginDownload, isCurrent: isCurrentDownload } = useOperationOwner(resumeId);
   const { begin: beginDelete, isCurrent: isCurrentDelete } = useOperationOwner(resumeId);
   const { begin: beginSetDefault, isCurrent: isCurrentSetDefault } = useOperationOwner(resumeId);
-  const { begin: beginDuplicate, isCurrent: isCurrentDuplicate } = useOperationOwner(resumeId);
 
   const localizedResumeData = useMemo(() => {
     if (!resumeData) return null;
@@ -267,8 +257,6 @@ export default function ResumeViewerPage() {
     setShowSetDefaultSuccessDialog(false);
     setIsSettingDefault(false);
     setSetDefaultError(null);
-    setIsDuplicating(false);
-    setDuplicateError(null);
     setIsMasterResume(false);
     setIsDefaultMaster(false);
     setJobContext(null);
@@ -446,31 +434,6 @@ export default function ResumeViewerPage() {
       setSetDefaultError(t('resumeViewer.setDefaultError'));
     } finally {
       if (isCurrentSetDefault(token)) setIsSettingDefault(false);
-    }
-  };
-
-  const handleDuplicate = async () => {
-    const token = beginDuplicate();
-    if (token === null) return;
-    setIsDuplicating(true);
-    setDuplicateError(null);
-    try {
-      const copy = await duplicateResume(resumeId);
-      // The copy exists on the server even if the user has navigated away, so the
-      // cached counter is bumped regardless of the operation still being current.
-      incrementResumes();
-      if (!isCurrentDuplicate(token)) return;
-      // Stay disabled through the navigation so a second click cannot make another copy.
-      router.push(`/resumes/${copy.resume_id}`);
-    } catch (err) {
-      if (!isCurrentDuplicate(token)) return;
-      console.error('Failed to duplicate resume:', err);
-      // A 409 (master limit, not ready) carries a message written for the user.
-      const isConflict = (err as { status?: number } | null)?.status === 409;
-      setDuplicateError(
-        isConflict && err instanceof Error ? err.message : t('resumeViewer.duplicateError')
-      );
-      setIsDuplicating(false);
     }
   };
 
@@ -828,14 +791,9 @@ export default function ResumeViewerPage() {
             <NotePencil aria-hidden="true" />
             {t('dashboard.editResume')}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleDuplicate}
-            disabled={isDuplicating}
-          >
-            <Copy aria-hidden="true" />
-            {t('resumeViewer.duplicate')}
+          <Button type="button" variant="outline" onClick={handleDownload} disabled={isDownloading}>
+            <DownloadSimple aria-hidden="true" />
+            {isDownloading ? t('common.generating') : t('resumeViewer.downloadResume')}
           </Button>
           {isTailoredResume && (
             <Button type="button" variant="outline" onClick={handleInterviewPrep}>
@@ -855,10 +813,6 @@ export default function ResumeViewerPage() {
               {t('tailor.atsScore.title')}
             </Button>
           )}
-          <Button type="button" variant="outline" onClick={handleDownload} disabled={isDownloading}>
-            <DownloadSimple aria-hidden="true" />
-            {isDownloading ? t('common.generating') : t('resumeViewer.downloadResume')}
-          </Button>
         </PageHeader.Actions>
       </PageHeader>
 
@@ -871,7 +825,7 @@ export default function ResumeViewerPage() {
         </div>
       )}
 
-      <div className="px-8 py-6 md:px-12 md:py-8">
+      <div className="px-0 py-6 md:px-12 md:py-8">
         {showAtsScore && isTailoredResume && (
           <section id="resume-ats-score" aria-label={t('tailor.atsScore.title')} className="mb-6">
             <AtsScorePanel
@@ -889,6 +843,7 @@ export default function ResumeViewerPage() {
             <PaginatedPreview
               resumeData={localizedResumeData || resumeData}
               settings={templateSettings}
+              fitToAvailableWidth
             />
           </div>
           {/* Browser printing shows only .resume-print (globals.css), so print this copy
@@ -967,17 +922,6 @@ export default function ResumeViewerPage() {
         onConfirm={handleSetDefault}
         onCancel={() => setSetDefaultError(null)}
         variant="danger"
-      />
-
-      <ConfirmDialog
-        open={duplicateError !== null}
-        onOpenChange={(open) => !open && setDuplicateError(null)}
-        title={t('common.error')}
-        description={duplicateError ?? ''}
-        confirmLabel={t('common.ok')}
-        onConfirm={() => setDuplicateError(null)}
-        variant="danger"
-        showCancelButton={false}
       />
 
       <ConfirmDialog

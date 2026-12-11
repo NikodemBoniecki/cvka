@@ -172,6 +172,7 @@
       "content": "Contenido",
       "template": "Plantilla",
       "fillTitle": "Completa tu CV",
+      "completion": "Progreso del CV",
       "templateTitle": "Plantilla y formato",
       "templateGallery": "Plantillas de CV",
       "color": "Color",
@@ -190,12 +191,13 @@
         "large": "Grande"
       },
       "close": "Cerrar el editor",
-      "navigation": "Navegación del editor de CV",
+      "navigation": "Navegación de CV",
       "save": "Guardar",
       "saveAndFinish": "Guardar y finalizar"
     },
     "manualCreate": {
       "button": "Crear CV",
+      "saveResume": "Guardar CV",
       "creating": "Creando CV...",
       "nameRequired": "Introduce tu nombre para crear el CV.",
       "createFailed": "No se pudo crear el CV. Inténtalo de nuevo."

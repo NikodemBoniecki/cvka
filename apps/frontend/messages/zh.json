@@ -172,6 +172,7 @@
       "content": "内容",
       "template": "模板",
       "fillTitle": "填写简历内容",
+      "completion": "简历完成度",
       "templateTitle": "模板和格式",
       "templateGallery": "简历模板",
       "color": "颜色",
@@ -190,12 +191,13 @@
         "large": "大"
       },
       "close": "关闭编辑器",
-      "navigation": "简历编辑器导航",
+      "navigation": "简历导航",
       "save": "保存",
       "saveAndFinish": "保存并完成"
     },
     "manualCreate": {
       "button": "创建简历",
+      "saveResume": "保存简历",
       "creating": "正在创建简历...",
       "nameRequired": "请输入姓名以创建简历。",
       "createFailed": "无法创建简历，请重试。"

@@ -4,7 +4,8 @@ import React, { useState, useEffect, Suspense, useCallback, useMemo, useRef } fr
 import { useSearchParams, useRouter } from 'next/navigation';
 import { type ResumeData } from '@/components/dashboard/resume-component';
 import { ResumeForm } from './resume-form';
-import { FormattingControls } from './formatting-controls';
+import { createTemplateSelection, FormattingControls } from './formatting-controls';
+import { MobileTemplateGallery } from './mobile-template-gallery';
 import { CoverLetterEditor } from './cover-letter-editor';
 import { OutreachEditor } from './outreach-editor';
 import { CoverLetterPreview } from './cover-letter-preview';
@@ -344,6 +345,17 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   const router = useRouter();
   const resumeId = searchParams.get('id');
   const isManualCreateMode = searchParams.get('mode') === 'create' && !resumeId;
+  const isMobileEditMode = Boolean(resumeId);
+  const isMobileWorkflowMode = isManualCreateMode || isMobileEditMode;
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 767px)');
+    const updateViewport = () => setIsMobileViewport(mediaQuery.matches);
+    updateViewport();
+    mediaQuery.addEventListener('change', updateViewport);
+    return () => mediaQuery.removeEventListener('change', updateViewport);
+  }, []);
+  const useMobileEditorStyling = isManualCreateMode || (isMobileEditMode && isMobileViewport);
   const draftResumeId = isManualCreateMode ? '__manual_create__' : resumeId;
   const { incrementResumes, setHasMasterResume } = useStatusCache();
   const [notificationDialog, setNotificationDialog] = useState<{
@@ -524,6 +536,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   const [manualMobileView, setManualMobileView] = useState<'preview' | 'content' | 'template'>(
     'preview'
   );
+  const [manualDesktopView, setManualDesktopView] = useState<'content' | 'template'>('content');
 
   useEffect(() => {
     setActiveTab(getTabFromSearchParams(searchParams));
@@ -1336,6 +1349,22 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     await flushResumeChanges(true);
   };
 
+  const handleMobileWorkflowSave = async () => {
+    if (isManualCreateMode) {
+      await handleSave(true);
+      return;
+    }
+    if (!resumeId) return;
+    if (manualMobileView === 'preview') {
+      await handleBackToDashboard();
+      return;
+    }
+
+    const resumeSaved = await flushResumeChanges(true);
+    const attachmentsSaved = await flushAttachmentChanges();
+    if (resumeSaved && attachmentsSaved) setManualMobileView('preview');
+  };
+
   const handleReset = () => {
     const saveInFlight = isSaving || isAutoSaving;
     setResumeData(lastSavedData);
@@ -2060,20 +2089,45 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   })();
 
   const nothingYet = <EmptyState className="px-6" title={t('builder.panels.nothingYet')} />;
+  const manualCompletion = useMemo(() => {
+    const info = resumeData.personalInfo ?? {};
+    const completedSections = [
+      Boolean(info.name?.trim()),
+      Boolean(info.email?.trim() || info.phone?.trim() || info.location?.trim()),
+      Boolean(resumeData.summary?.trim()),
+      Boolean(
+        resumeData.workExperience?.some((item) =>
+          [item.title, item.company, ...(item.description ?? [])].some((value) => value?.trim())
+        )
+      ),
+      Boolean(
+        resumeData.education?.some((item) => item.institution?.trim() || item.degree?.trim())
+      ),
+      Boolean(
+        resumeData.additional?.technicalSkills?.some((value) => value.trim()) ||
+        resumeData.additional?.softSkills?.some((value) => value.trim())
+      ),
+      Boolean(resumeData.additional?.languages?.some((value) => value.trim())),
+      Boolean(
+        resumeData.personalProjects?.some((item) => item.name?.trim() || item.description?.length)
+      ),
+    ];
+    return Math.round((completedSections.filter(Boolean).length / completedSections.length) * 100);
+  }, [resumeData]);
 
   return (
     <div
       className={`w-full bg-canvas flex justify-center items-center ${
-        isManualCreateMode ? 'h-dvh p-0 md:h-screen md:p-4' : 'h-screen p-2 md:p-4'
+        isMobileWorkflowMode ? 'h-dvh p-0 md:h-screen md:p-4' : 'h-screen p-2 md:p-4'
       }`}
     >
       {/* Main Container */}
       <div
         className={`w-full h-full border border-line bg-canvas shadow-sw-lg flex flex-col overflow-hidden ${
-          isManualCreateMode ? 'border-0 md:border' : ''
+          isMobileWorkflowMode ? 'border-0 md:border' : ''
         }`}
       >
-        {isManualCreateMode && (
+        {isMobileWorkflowMode && (
           <div className="flex shrink-0 items-center justify-between border-b border-line bg-panel px-4 py-3 md:hidden">
             {manualMobileView === 'preview' ? (
               <>
@@ -2084,9 +2138,10 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   variant="ghost"
                   size="icon"
                   onClick={handleBackToDashboard}
-                  aria-label={t('builder.mobileManual.close')}
+                  aria-label={t('nav.backToDashboard')}
+                  title={t('nav.backToDashboard')}
                 >
-                  <X aria-hidden="true" />
+                  {isManualCreateMode ? <X aria-hidden="true" /> : <ArrowLeft aria-hidden="true" />}
                 </Button>
               </>
             ) : (
@@ -2096,20 +2151,42 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   {t('builder.mobileManual.preview')}
                 </Button>
                 <h1 className="text-sm font-bold">
-                  {t(
-                    manualMobileView === 'content'
-                      ? 'builder.mobileManual.fillTitle'
-                      : 'builder.mobileManual.templateTitle'
-                  )}
+                  {manualMobileView === 'content'
+                    ? t('builder.mobileManual.fillTitle')
+                    : t('builder.mobileManual.templateTitle')}
                 </h1>
               </>
             )}
           </div>
         )}
+        {isMobileEditMode && activeTab === 'resume' && (
+          <div className="flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-line bg-panel px-3 py-2 md:hidden">
+            <CommunityLinks variant="builder" className="shrink-0 flex-nowrap" />
+            <div className="flex shrink-0 items-center gap-1">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleStartRegenerate}
+                disabled={!resumeId || isSaving}
+              >
+                {t('builder.regenerate.buttonLabel')}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleReset}
+                disabled={!hasUnsavedChanges}
+              >
+                <ArrowCounterClockwise aria-hidden="true" />
+                {t('common.reset')}
+              </Button>
+            </div>
+          </div>
+        )}
         {/* Header: one compact toolbar row (owner F2, builder only) */}
         <PageHeader
           className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-3 md:px-6 md:py-3 no-print ${
-            isManualCreateMode ? 'hidden md:flex' : ''
+            isManualCreateMode ? 'hidden' : isMobileWorkflowMode ? 'hidden md:flex' : ''
           }`}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
@@ -2274,17 +2351,172 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
           </div>
         )}
 
+        {isManualCreateMode && (
+          <div className="hidden min-h-0 flex-1 grid-cols-2 gap-px overflow-hidden bg-ink md:grid">
+            <section className="flex min-h-0 flex-col bg-canvas">
+              <div className="shrink-0 border-b border-line bg-panel px-6 py-3">
+                <div
+                  className="flex gap-2"
+                  role="group"
+                  aria-label={t('builder.mobileManual.navigation')}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={manualDesktopView === 'content'}
+                    onClick={() => setManualDesktopView('content')}
+                    className={`inline-flex min-h-11 items-center gap-2 border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                      manualDesktopView === 'content'
+                        ? 'border-line bg-canvas text-ink'
+                        : 'border-transparent text-ink-soft hover:bg-panel-hover'
+                    }`}
+                  >
+                    <PencilSimple aria-hidden="true" size={18} />
+                    {t('builder.mobileManual.content')}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={manualDesktopView === 'template'}
+                    onClick={() => setManualDesktopView('template')}
+                    className={`inline-flex min-h-11 items-center gap-2 border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                      manualDesktopView === 'template'
+                        ? 'border-line bg-canvas text-ink'
+                        : 'border-transparent text-ink-soft hover:bg-panel-hover'
+                    }`}
+                  >
+                    <PaintBrush aria-hidden="true" size={18} />
+                    {t('builder.mobileManual.template')}
+                  </button>
+                </div>
+              </div>
+              {manualDesktopView === 'content' ? (
+                <>
+                  <div className="shrink-0 space-y-3 border-b border-line bg-panel px-6 py-4">
+                    <div className="flex items-center justify-between gap-4 text-sm">
+                      <span className="font-semibold text-primary">
+                        {t('builder.mobileManual.fillTitle')}
+                      </span>
+                      <span className="font-mono text-xs font-bold uppercase tracking-wide text-ink-soft">
+                        {t('builder.mobileManual.completion')}{' '}
+                        <span className="text-ink">{manualCompletion}%</span>
+                      </span>
+                    </div>
+                    <div
+                      role="progressbar"
+                      aria-label={t('builder.mobileManual.completion')}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={manualCompletion}
+                      className="h-2 w-full bg-panel-hover"
+                    >
+                      <div
+                        className="h-full bg-primary"
+                        style={{ width: `${manualCompletion}%` }}
+                      />
+                    </div>
+                  </div>
+                  <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 xl:px-8">
+                    {loadingState === 'error' ? (
+                      <Alert tone="error">{t('builder.alerts.loadFailed')}</Alert>
+                    ) : (
+                      <ResumeForm
+                        key={resumeFormKey}
+                        resumeData={resumeData}
+                        currentResumeId={resumeId}
+                        onUpdate={handleUpdate}
+                        mobileCreate
+                        gdprConsent={templateSettings.gdprConsent ?? 'current'}
+                        onGdprConsentChange={(gdprConsent) =>
+                          handleSettingsChange({ ...templateSettings, gdprConsent })
+                        }
+                      />
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  <MobileTemplateGallery
+                    desktop
+                    settings={templateSettings}
+                    onTemplateChange={(template) =>
+                      handleSettingsChange(createTemplateSelection(templateSettings, template))
+                    }
+                    onChange={handleSettingsChange}
+                  />
+                  <div className="border-t border-line p-6">
+                    <FormattingControls
+                      settings={templateSettings}
+                      onChange={handleSettingsChange}
+                      pageCount={previewPageCount}
+                      isPageCountCalculating={isPreviewPageCountCalculating}
+                      layoutControlsOnly
+                    />
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <section className="flex min-h-0 flex-col bg-panel">
+              <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-4 py-4">
+                <h2 className="font-serif text-lg font-bold">
+                  {t('builder.mobileManual.preview')}
+                </h2>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label={t('common.download')}
+                    onClick={handleDownload}
+                    disabled={!resumeId || isDownloading}
+                  >
+                    <DownloadSimple aria-hidden="true" />
+                  </Button>
+                  <Button
+                    size="lg"
+                    onClick={() => void handleSave()}
+                    disabled={
+                      !resumeData.personalInfo?.name?.trim() ||
+                      isSaving ||
+                      loadingState !== 'loaded'
+                    }
+                  >
+                    {isSaving ? (
+                      <SpinnerGap aria-hidden="true" className="animate-spin" />
+                    ) : (
+                      <FloppyDisk aria-hidden="true" />
+                    )}
+                    {isSaving
+                      ? t('builder.manualCreate.creating')
+                      : t('builder.manualCreate.saveResume')}
+                  </Button>
+                </div>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <PaginatedPreview
+                  resumeData={localizedResumeDataForPreview}
+                  settings={templateSettings}
+                  onPageCountChange={onPreviewPageCountChange}
+                  hideMargins
+                />
+              </div>
+            </section>
+          </div>
+        )}
+
         {/* Content Grid */}
-        <div className="grid min-w-0 grid-cols-1 bg-ink gap-px flex-1 min-h-0 lg:grid-cols-2">
+        <div
+          className={`grid min-w-0 grid-cols-1 bg-ink gap-px flex-1 min-h-0 lg:grid-cols-2 ${
+            isManualCreateMode ? 'md:hidden' : ''
+          }`}
+        >
           {/* Left Panel: editor and generate controls */}
           <div
             className={`min-w-0 bg-canvas p-3 md:p-4 overflow-y-auto no-print ${
-              isManualCreateMode && manualMobileView === 'preview' ? 'hidden md:block' : ''
+              isMobileWorkflowMode && manualMobileView === 'preview' ? 'hidden md:block' : ''
             }`}
           >
             <div className="w-full min-w-0 max-w-3xl space-y-6">
               <PanelHeader
-                className={isManualCreateMode ? 'hidden md:flex' : undefined}
+                className={isMobileWorkflowMode ? 'hidden md:flex' : undefined}
                 tone="input"
                 title={
                   activeTab === 'resume'
@@ -2311,7 +2543,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   <>
                     <div
                       className={
-                        isManualCreateMode && manualMobileView !== 'template'
+                        isMobileWorkflowMode && manualMobileView !== 'template'
                           ? 'hidden md:block'
                           : ''
                       }
@@ -2322,18 +2554,18 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                         onChange={handleSettingsChange}
                         pageCount={previewPageCount}
                         isPageCountCalculating={isPreviewPageCountCalculating}
-                        hidePhotoOnMobile={isManualCreateMode}
+                        hidePhotoOnMobile={useMobileEditorStyling}
                       />
                     </div>
                     <div
-                      data-manual-create-form={isManualCreateMode ? 'true' : undefined}
+                      data-manual-create-form={useMobileEditorStyling ? 'true' : undefined}
                       className={
-                        isManualCreateMode && manualMobileView !== 'content'
+                        isMobileWorkflowMode && manualMobileView !== 'content'
                           ? 'hidden md:block'
                           : ''
                       }
                     >
-                      {isManualCreateMode && (
+                      {useMobileEditorStyling && (
                         <div className="mb-6 md:hidden">
                           <FormattingControls
                             photoOnly
@@ -2347,7 +2579,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                         resumeData={resumeData}
                         currentResumeId={resumeId}
                         onUpdate={handleUpdate}
-                        mobileCreate={isManualCreateMode}
+                        mobileCreate={useMobileEditorStyling}
                         gdprConsent={templateSettings.gdprConsent ?? 'current'}
                         onGdprConsentChange={(gdprConsent) =>
                           handleSettingsChange({ ...templateSettings, gdprConsent })
@@ -2529,7 +2761,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
           {/* Right Panel: output only */}
           <div
             className={`min-w-0 bg-panel overflow-hidden flex flex-col no-print ${
-              isManualCreateMode && manualMobileView !== 'preview' ? 'hidden md:flex' : ''
+              isMobileWorkflowMode && manualMobileView !== 'preview' ? 'hidden md:flex' : ''
             }`}
           >
             {/* Panel caption and tabs */}
@@ -2593,7 +2825,8 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   resumeData={localizedResumeDataForPreview}
                   settings={templateSettings}
                   onPageCountChange={onPreviewPageCountChange}
-                  fitToAvailableWidth={isManualCreateMode}
+                  fitToAvailableWidth={isMobileWorkflowMode}
+                  hideMarginsOnMobile={isMobileWorkflowMode}
                 />
               )}
 
@@ -2660,7 +2893,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
             </div>
           </div>
         </div>
-        {isManualCreateMode && (
+        {isMobileWorkflowMode && (
           <nav
             className="grid shrink-0 grid-cols-3 gap-1 border-t border-line bg-panel p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
             aria-label={t('builder.mobileManual.navigation')}
@@ -2668,7 +2901,10 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
             <button
               type="button"
               aria-pressed={manualMobileView === 'template'}
-              onClick={() => setManualMobileView('template')}
+              onClick={() => {
+                setActiveTab('resume');
+                setManualMobileView('template');
+              }}
               className={`flex min-h-12 flex-col items-center justify-center gap-1 text-xs font-semibold ${
                 manualMobileView === 'template' ? 'bg-primary text-on-accent' : 'text-ink-soft'
               }`}
@@ -2679,7 +2915,10 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
             <button
               type="button"
               aria-pressed={manualMobileView === 'content'}
-              onClick={() => setManualMobileView('content')}
+              onClick={() => {
+                setActiveTab('resume');
+                setManualMobileView('content');
+              }}
               className={`flex min-h-12 flex-col items-center justify-center gap-1 text-xs font-semibold ${
                 manualMobileView === 'content' ? 'bg-primary text-on-accent' : 'text-ink-soft'
               }`}
@@ -2689,7 +2928,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
             </button>
             <button
               type="button"
-              onClick={() => void handleSave(true)}
+              onClick={() => void handleMobileWorkflowSave()}
               disabled={isSaving || loadingState !== 'loaded'}
               className="flex min-h-12 flex-col items-center justify-center gap-1 bg-primary text-on-accent text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -2699,7 +2938,9 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                 <FloppyDisk aria-hidden="true" size={18} />
               )}
               {isSaving
-                ? t('builder.manualCreate.creating')
+                ? isManualCreateMode
+                  ? t('builder.manualCreate.creating')
+                  : t('common.saving')
                 : t(
                     manualMobileView === 'preview'
                       ? 'builder.mobileManual.saveAndFinish'

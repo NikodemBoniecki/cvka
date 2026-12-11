@@ -172,6 +172,7 @@
       "content": "Contenu",
       "template": "Modèle",
       "fillTitle": "Complétez votre CV",
+      "completion": "Progression du CV",
       "templateTitle": "Modèle et mise en forme",
       "templateGallery": "Modèles de CV",
       "color": "Couleur",
@@ -190,12 +191,13 @@
         "large": "Grande"
       },
       "close": "Fermer l’éditeur",
-      "navigation": "Navigation du créateur de CV",
+      "navigation": "Navigation CV",
       "save": "Enregistrer",
       "saveAndFinish": "Enregistrer et terminer"
     },
     "manualCreate": {
       "button": "Créer le CV",
+      "saveResume": "Enregistrer le CV",
       "creating": "Création du CV...",
       "nameRequired": "Saisissez votre nom pour créer le CV.",
       "createFailed": "Impossible de créer le CV. Réessayez."

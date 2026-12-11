@@ -172,6 +172,7 @@
       "content": "Conteúdo",
       "template": "Modelo",
       "fillTitle": "Preencha seu currículo",
+      "completion": "Preenchimento do currículo",
       "templateTitle": "Modelo e formatação",
       "templateGallery": "Modelos de currículo",
       "color": "Cor",
@@ -190,12 +191,13 @@
         "large": "Grande"
       },
       "close": "Fechar o editor",
-      "navigation": "Navegação do criador de currículo",
+      "navigation": "Navegação do currículo",
       "save": "Salvar",
       "saveAndFinish": "Salvar e finalizar"
     },
     "manualCreate": {
       "button": "Criar currículo",
+      "saveResume": "Salvar currículo",
       "creating": "Criando currículo...",
       "nameRequired": "Digite seu nome para criar o currículo.",
       "createFailed": "Não foi possível criar o currículo. Tente novamente."

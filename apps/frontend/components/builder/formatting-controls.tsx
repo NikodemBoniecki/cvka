@@ -108,6 +108,7 @@ interface FormattingControlsProps {
   isPageCountCalculating?: boolean;
   photoOnly?: boolean;
   hidePhotoOnMobile?: boolean;
+  layoutControlsOnly?: boolean;
 }
 
 type LayoutDensity = 'compact' | 'standard' | 'spacious';
@@ -117,6 +118,20 @@ const DENSITY_PRESETS: Record<LayoutDensity, { margin: number; spacing: SpacingL
   standard: { margin: 15, spacing: 3 },
   spacious: { margin: 17, spacing: 4 },
 };
+
+export function createTemplateSelection(settings: TemplateSettings, template: TemplateType) {
+  return {
+    ...applyTemplatePreset(settings, template),
+    backgroundTheme: 'plain' as const,
+    theme: A4_COLLECTION_TEMPLATES.has(template) ? (settings.theme ?? 'default') : 'default',
+    margins: DEFAULT_TEMPLATE_SETTINGS.margins,
+    photo:
+      settings.photo && TEMPLATE_PHOTO_DEFAULTS[template]
+        ? { ...settings.photo, size: TEMPLATE_PHOTO_DEFAULTS[template] }
+        : settings.photo,
+    hidePhoto: template === 'ats-pure-minimal',
+  };
+}
 
 /**
  * Formatting Controls Panel
@@ -138,6 +153,7 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
   isPageCountCalculating = true,
   photoOnly = false,
   hidePhotoOnMobile = false,
+  layoutControlsOnly = false,
 }) => {
   const { t } = useTranslations();
   const [isExpanded, setIsExpanded] = useState(true);
@@ -169,18 +185,7 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
     `${value.toFixed(2).replace(/\.00$/, '').replace(/0$/, '')}rem`;
 
   const handleTemplateChange = (template: TemplateType) => {
-    // Seed each selected template's signature fonts while keeping the font controls live.
-    onChange({
-      ...applyTemplatePreset(settings, template),
-      backgroundTheme: 'plain',
-      theme: A4_COLLECTION_TEMPLATES.has(template) ? (settings.theme ?? 'default') : 'default',
-      margins: DEFAULT_TEMPLATE_SETTINGS.margins,
-      photo:
-        settings.photo && TEMPLATE_PHOTO_DEFAULTS[template]
-          ? { ...settings.photo, size: TEMPLATE_PHOTO_DEFAULTS[template] }
-          : settings.photo,
-      hidePhoto: template === 'ats-pure-minimal',
-    });
+    onChange(createTemplateSelection(settings, template));
   };
 
   const handlePageSizeChange = (pageSize: PageSize) => {
@@ -331,7 +336,7 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
 
   return (
     <>
-      {hidePhotoOnMobile && !photoOnly && (
+      {hidePhotoOnMobile && !photoOnly && !layoutControlsOnly && (
         <MobileTemplateGallery
           settings={settings}
           onTemplateChange={handleTemplateChange}
@@ -369,61 +374,63 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
           >
             <div data-manual-photo-main="true" className="space-y-5">
               {/* Template Selection */}
-              <div data-manual-photo-template="true">
-                <h4
-                  id={`${contentId}-template`}
-                  className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft"
-                >
-                  {t('builder.formatting.template')}
-                </h4>
-                <SegmentedControl
-                  variant="outline"
-                  size="sm"
-                  aria-labelledby={`${contentId}-template`}
-                  className="gap-3"
-                  value={settings.template}
-                  onChange={handleTemplateChange}
-                  items={TEMPLATE_OPTIONS.map((template) => {
-                    return {
-                      value: template.id,
-                      title: template.description,
-                      label: (
-                        // Fixed-width tile (owner F3): every tile matches the thumbnail and
-                        // the name wraps onto at most two balanced lines.
-                        <span className="flex w-24 flex-col items-center gap-2">
-                          <TemplateThumbnail
-                            type={template.id}
-                            isActive={settings.template === template.id}
-                          />
-                          <span className="flex min-h-8 flex-col items-center justify-center whitespace-normal text-balance text-center font-bold leading-tight">
-                            {template.category && (
-                              <span className="text-[8px] font-normal uppercase tracking-wide text-ink-soft">
-                                {template.category === 'classic'
-                                  ? 'Klasyczne / ATS'
-                                  : template.category === 'business'
-                                    ? 'Biznesowe'
-                                    : template.category === 'creative'
-                                      ? 'Kreatywne'
-                                      : 'Pierwsza praca / usługi'}
-                              </span>
-                            )}
-                            <span>
-                              {template.name}
-                              {template.atsFriendly && (
-                                <span className="ml-1 rounded-sm border border-line px-1 text-[8px] uppercase tracking-wide text-ink-soft">
-                                  ATS
+              {!layoutControlsOnly && (
+                <div data-manual-photo-template="true">
+                  <h4
+                    id={`${contentId}-template`}
+                    className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft"
+                  >
+                    {t('builder.formatting.template')}
+                  </h4>
+                  <SegmentedControl
+                    variant="outline"
+                    size="sm"
+                    aria-labelledby={`${contentId}-template`}
+                    className="gap-3"
+                    value={settings.template}
+                    onChange={handleTemplateChange}
+                    items={TEMPLATE_OPTIONS.map((template) => {
+                      return {
+                        value: template.id,
+                        title: template.description,
+                        label: (
+                          // Fixed-width tile (owner F3): every tile matches the thumbnail and
+                          // the name wraps onto at most two balanced lines.
+                          <span className="flex w-24 flex-col items-center gap-2">
+                            <TemplateThumbnail
+                              type={template.id}
+                              isActive={settings.template === template.id}
+                            />
+                            <span className="flex min-h-8 flex-col items-center justify-center whitespace-normal text-balance text-center font-bold leading-tight">
+                              {template.category && (
+                                <span className="text-[8px] font-normal uppercase tracking-wide text-ink-soft">
+                                  {template.category === 'classic'
+                                    ? 'Klasyczne / ATS'
+                                    : template.category === 'business'
+                                      ? 'Biznesowe'
+                                      : template.category === 'creative'
+                                        ? 'Kreatywne'
+                                        : 'Pierwsza praca / usługi'}
                                 </span>
                               )}
+                              <span>
+                                {template.name}
+                                {template.atsFriendly && (
+                                  <span className="ml-1 rounded-sm border border-line px-1 text-[8px] uppercase tracking-wide text-ink-soft">
+                                    ATS
+                                  </span>
+                                )}
+                              </span>
                             </span>
                           </span>
-                        </span>
-                      ),
-                    };
-                  })}
-                />
-              </div>
+                        ),
+                      };
+                    })}
+                  />
+                </div>
+              )}
 
-              {A4_COLLECTION_TEMPLATES.has(settings.template) && (
+              {!layoutControlsOnly && A4_COLLECTION_TEMPLATES.has(settings.template) && (
                 <div data-manual-photo-theme="true">
                   <h4 className="font-mono text-xs font-bold uppercase tracking-wider mb-3 text-ink-soft">
                     Motyw kolorystyczny

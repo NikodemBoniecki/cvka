@@ -1,12 +1,18 @@
 'use client';
 
 import Image from 'next/image';
-import type { CSSProperties, ReactNode } from 'react';
-import { Check } from '@phosphor-icons/react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Check, EnvelopeSimple, LinkSimple, MapPin, Phone } from '@phosphor-icons/react';
 import { useTranslations } from '@/lib/i18n';
 import {
   A4_COLLECTION_TEMPLATES,
+  BODY_FONT_MAP,
+  FONT_SIZE_MAP,
+  HEADER_FONT_MAP,
+  HEADER_SCALE_MAP,
   isTwoColumnTemplate,
+  LINE_HEIGHT_MAP,
+  SECTION_HEADER_SCALE_MAP,
   TEMPLATE_OPTIONS,
   TEMPLATE_THEMES,
   TEMPLATE_THEME_COLORS,
@@ -21,6 +27,7 @@ interface MobileTemplateGalleryProps {
   settings: TemplateSettings;
   onTemplateChange: (template: TemplateType) => void;
   onChange: (settings: TemplateSettings) => void;
+  desktop?: boolean;
 }
 
 const ACCENT_SWATCHES: Record<AccentColor, string> = {
@@ -62,54 +69,89 @@ function templateAccent(settings: TemplateSettings, template: TemplateType): str
 function ResumePageMock({
   template,
   settings,
-  selected,
 }: {
   template: TemplateType;
   settings: TemplateSettings;
-  selected: boolean;
 }) {
   const { t } = useTranslations();
   const accent = templateAccent(settings, template);
   const twoColumns = isTwoColumnTemplate(template);
   const photo = settings.photo?.dataUrl || '/manual-cv-preview-avatar.png';
-  const showPhoto = selected && !settings.hidePhoto;
+  const showPhoto = !settings.hidePhoto;
+  const pageWidthMm = settings.pageSize === 'LETTER' ? 215.9 : 210;
+  const sectionGap = (settings.spacing.section / 3) * 4 * (settings.compactMode ? 0.6 : 1);
+  const itemGap = (settings.spacing.item / 3) * 3 * (settings.compactMode ? 0.6 : 1);
+  const baseFontScale =
+    Number.parseFloat(FONT_SIZE_MAP[settings.fontSize.base]) / Number.parseFloat(FONT_SIZE_MAP[3]);
+  const headerScale = HEADER_SCALE_MAP[settings.fontSize.headerScale] / HEADER_SCALE_MAP[3];
+  const sectionHeaderScale =
+    SECTION_HEADER_SCALE_MAP[settings.fontSize.headerScale] / SECTION_HEADER_SCALE_MAP[3];
 
   return (
     <div
-      className="relative flex aspect-[210/297] w-full flex-col overflow-hidden bg-white p-[5%] text-[#202020]"
-      style={{ '--mock-accent': accent } as CSSProperties}
+      data-mobile-resume-page="true"
+      className="relative flex aspect-[210/297] w-full flex-col overflow-hidden bg-resume-page text-black"
+      style={
+        {
+          aspectRatio: settings.pageSize === 'LETTER' ? '215.9 / 279.4' : '210 / 297',
+          '--mock-accent': accent,
+          '--mock-base-scale': baseFontScale,
+          '--mock-header-scale': headerScale,
+          '--mock-section-header-scale': sectionHeaderScale,
+          '--mock-line-height': settings.compactMode
+            ? LINE_HEIGHT_MAP[settings.spacing.lineHeight] * 0.92
+            : LINE_HEIGHT_MAP[settings.spacing.lineHeight],
+          '--mock-section-gap': `${sectionGap}%`,
+          '--mock-item-gap': `${itemGap}%`,
+          fontFamily: BODY_FONT_MAP[settings.fontSize.bodyFont],
+          padding: `${(settings.margins.top / pageWidthMm) * 100}% ${(settings.margins.right / pageWidthMm) * 100}% ${(settings.margins.bottom / pageWidthMm) * 100}% ${(settings.margins.left / pageWidthMm) * 100}%`,
+        } as CSSProperties
+      }
       aria-hidden="true"
     >
       <header className="flex min-h-[15%] items-start justify-between gap-[4%] border-b border-[#d8d8d8] pb-[3%]">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[clamp(8px,2.7vw,15px)] font-bold leading-tight">
+          <div
+            className="truncate text-[calc(clamp(8px,2.7vw,15px)*var(--mock-base-scale)*var(--mock-header-scale))] font-bold leading-tight text-black"
+            style={{ fontFamily: HEADER_FONT_MAP[settings.fontSize.headerFont] }}
+          >
             Anna Kowalska
           </div>
-          <div className="mt-1 truncate text-[clamp(4px,1.35vw,7px)] uppercase tracking-[0.12em] text-[#666]">
+          <div className="mt-1 truncate text-[calc(clamp(4px,1.35vw,7px)*var(--mock-base-scale))] uppercase tracking-[0.12em] text-black">
             Specjalistka ds. komunikacji
           </div>
-          <div className="mt-[4%] space-y-0.5 text-[clamp(3px,1.2vw,6px)] text-[#555]">
-            <div>anna.kowalska@example.com · +48 500 600 700</div>
-            <div>Warszawa · portfolio.example</div>
+          <div className="mt-[4%] space-y-0.5 text-[calc(clamp(3px,1.2vw,6px)*var(--mock-base-scale))] text-black">
+            <div className="flex items-center gap-1">
+              {settings.showContactIcons && <EnvelopeSimple aria-hidden="true" size={6} />}
+              <span>anna.kowalska@example.com</span>
+              {settings.showContactIcons && <Phone aria-hidden="true" size={6} />}
+              <span>+48 500 600 700</span>
+            </div>
+            <div className="flex items-center gap-1">
+              {settings.showContactIcons && <MapPin aria-hidden="true" size={6} />}
+              <span>Warszawa</span>
+              {settings.showContactIcons && <LinkSimple aria-hidden="true" size={6} />}
+              <span>portfolio.example</span>
+            </div>
           </div>
         </div>
         {showPhoto ? (
-          <Image
-            src={photo}
-            alt=""
-            width={128}
-            height={128}
-            unoptimized
-            draggable={false}
-            className="size-[19%] shrink-0 rounded-full object-cover"
-          />
-        ) : (
-          <div className="size-[19%] shrink-0 bg-[#e6e2de]" />
-        )}
+          <div className="relative aspect-square w-[23%] shrink-0 overflow-hidden rounded-full bg-[#e6e2de]">
+            <Image
+              src={photo}
+              alt=""
+              fill
+              sizes="(max-width: 767px) 25vw, 100px"
+              unoptimized
+              draggable={false}
+              className="object-cover object-[center_30%]"
+            />
+          </div>
+        ) : null}
       </header>
 
-      <MockSection title={t('resume.sections.summary')} accent={accent}>
-        <p className="text-[clamp(3px,1.25vw,6px)] leading-[1.45] text-[#454545]">
+      <MockSection title={t('resume.sections.summary')} accent={accent} settings={settings}>
+        <p className="text-[calc(clamp(3px,1.25vw,6px)*var(--mock-base-scale))] leading-[var(--mock-line-height)] text-black">
           Specjalistka komunikacji z doświadczeniem w prowadzeniu projektów, tworzeniu treści i
           współpracy z zespołami. Łączę dbałość o szczegóły z praktycznym podejściem do realizacji
           celów.
@@ -118,15 +160,15 @@ function ResumePageMock({
 
       <div className={`mt-[4%] flex min-h-0 flex-1 gap-[5%] ${twoColumns ? '' : 'flex-col'}`}>
         <div className={twoColumns ? 'w-[67%]' : 'w-full'}>
-          <MockSection title={t('resume.sections.experience')} accent={accent}>
+          <MockSection title={t('resume.sections.experience')} accent={accent} settings={settings}>
             <MockEntry title="Specjalistka ds. komunikacji" detail="Studio Wizerunku · 2022–2025" />
             <MockEntry title="Asystentka marketingu" detail="North Media · 2020–2022" />
           </MockSection>
-          <MockSection title={t('resume.sections.education')} accent={accent}>
+          <MockSection title={t('resume.sections.education')} accent={accent} settings={settings}>
             <MockEntry title="Komunikacja społeczna" detail="Uniwersytet Warszawski · 2017–2020" />
           </MockSection>
           {!twoColumns && (
-            <MockSection title={t('resume.sections.projects')} accent={accent}>
+            <MockSection title={t('resume.sections.projects')} accent={accent} settings={settings}>
               <MockEntry title="Kampania edukacyjna" detail="Planowanie treści i analiza wyników" />
             </MockSection>
           )}
@@ -135,14 +177,14 @@ function ResumePageMock({
         <aside
           className={twoColumns ? 'min-w-0 flex-1 border-l border-[#dddddd] pl-[4%]' : 'w-full'}
         >
-          <MockSection title={t('resume.sections.skillsOnly')} accent={accent}>
+          <MockSection title={t('resume.sections.skillsOnly')} accent={accent} settings={settings}>
             <MockBullets items={['Planowanie komunikacji', 'Social media', 'Analiza danych']} />
           </MockSection>
-          <MockSection title={t('resume.sections.languages')} accent={accent}>
+          <MockSection title={t('resume.sections.languages')} accent={accent} settings={settings}>
             <MockBullets items={['Polski · ojczysty', 'Angielski · B2']} />
           </MockSection>
           {twoColumns && (
-            <MockSection title={t('resume.sections.projects')} accent={accent}>
+            <MockSection title={t('resume.sections.projects')} accent={accent} settings={settings}>
               <MockBullets items={['Kampania edukacyjna', 'Newsletter marki']} />
             </MockSection>
           )}
@@ -155,17 +197,22 @@ function ResumePageMock({
 function MockSection({
   title,
   accent,
+  settings,
   children,
 }: {
   title: string;
   accent: string;
+  settings: TemplateSettings;
   children: ReactNode;
 }) {
   return (
-    <section className="mb-[4%] min-w-0">
+    <section className="mb-[var(--mock-section-gap)] min-w-0">
       <h3
-        className="mb-[2%] border-b border-[#dedede] pb-[1%] text-[clamp(4px,1.5vw,7px)] font-bold uppercase tracking-[0.04em]"
-        style={{ color: accent }}
+        className="mb-[2%] border-b pb-[1%] text-[calc(clamp(4px,1.5vw,7px)*var(--mock-base-scale)*var(--mock-section-header-scale))] font-bold uppercase tracking-[0.04em] text-black"
+        style={{
+          borderBottomColor: accent,
+          fontFamily: HEADER_FONT_MAP[settings.fontSize.headerFont],
+        }}
       >
         {title}
       </h3>
@@ -176,9 +223,9 @@ function MockSection({
 
 function MockEntry({ title, detail }: { title: string; detail: string }) {
   return (
-    <div className="mb-[3%] text-[clamp(3px,1.2vw,6px)] leading-[1.35]">
+    <div className="mb-[var(--mock-item-gap)] text-[calc(clamp(3px,1.2vw,6px)*var(--mock-base-scale))] leading-[var(--mock-line-height)]">
       <div className="font-bold">{title}</div>
-      <div className="mt-[1%] text-[#666]">{detail}</div>
+      <div className="mt-[1%] text-black">{detail}</div>
       <div className="mt-[2%] h-[2px] w-full bg-[#dddddd]" />
       <div className="mt-[1%] h-[2px] w-[82%] bg-[#e7e7e7]" />
     </div>
@@ -187,7 +234,7 @@ function MockEntry({ title, detail }: { title: string; detail: string }) {
 
 function MockBullets({ items }: { items: string[] }) {
   return (
-    <ul className="space-y-[3%] text-[clamp(3px,1.1vw,5px)] leading-[1.3] text-[#444]">
+    <ul className="space-y-[var(--mock-item-gap)] text-[calc(clamp(3px,1.1vw,5px)*var(--mock-base-scale))] leading-[var(--mock-line-height)] text-black">
       {items.map((item) => (
         <li key={item} className="flex gap-[3%]">
           <span className="text-[var(--mock-accent)]">•</span>
@@ -202,8 +249,16 @@ export function MobileTemplateGallery({
   settings,
   onTemplateChange,
   onChange,
+  desktop = false,
 }: MobileTemplateGalleryProps) {
   const { t } = useTranslations();
+  const carouselDrag = useRef<{
+    pointerId: number;
+    startX: number;
+    startScrollLeft: number;
+  } | null>(null);
+  const draggedCarousel = useRef(false);
+  const [isDraggingCarousel, setIsDraggingCarousel] = useState(false);
   const supportsThemes = A4_COLLECTION_TEMPLATES.has(settings.template);
   const selectedTemplate = settings.template;
   const selectedTheme = settings.theme ?? 'default';
@@ -211,13 +266,111 @@ export function MobileTemplateGallery({
   return (
     <section
       data-mobile-template-gallery="true"
-      className="space-y-7 bg-canvas px-4 py-5 text-ink md:hidden"
+      className={
+        desktop
+          ? 'space-y-6 bg-canvas px-6 py-6 text-ink'
+          : 'space-y-7 bg-canvas px-4 py-5 text-ink md:hidden'
+      }
     >
       <div>
         <h2 className="mb-4 font-serif text-xl font-bold">{t('builder.mobileManual.template')}</h2>
         <div
-          className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className={`flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+            desktop
+              ? `cursor-grab px-1 active:cursor-grabbing ${isDraggingCarousel ? 'select-none snap-none' : ''}`
+              : '-mx-4 px-4'
+          }`}
           aria-label={t('builder.mobileManual.templateGallery')}
+          onPointerDown={(event) => {
+            if (event.pointerType !== 'mouse' || event.button !== 0) return;
+            carouselDrag.current = {
+              pointerId: event.pointerId,
+              startX: event.clientX,
+              startScrollLeft: event.currentTarget.scrollLeft,
+            };
+            draggedCarousel.current = false;
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            const drag = carouselDrag.current;
+            if (!drag || drag.pointerId !== event.pointerId) return;
+            const distance = event.clientX - drag.startX;
+            if (Math.abs(distance) > 4) {
+              draggedCarousel.current = true;
+              setIsDraggingCarousel(true);
+            }
+            if (draggedCarousel.current) {
+              event.currentTarget.scrollLeft = drag.startScrollLeft - distance;
+              event.preventDefault();
+            }
+          }}
+          onPointerUp={(event) => {
+            if (carouselDrag.current?.pointerId !== event.pointerId) return;
+            const carousel = event.currentTarget;
+            carouselDrag.current = null;
+            setIsDraggingCarousel(false);
+            if (draggedCarousel.current) {
+              const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+              const carouselBounds = carousel.getBoundingClientRect();
+              const nearestTarget = [
+                ...carousel.querySelectorAll<HTMLButtonElement>(':scope > button'),
+              ]
+                .map((card) => {
+                  const cardBounds = card.getBoundingClientRect();
+                  return (
+                    carousel.scrollLeft +
+                    cardBounds.left -
+                    carouselBounds.left -
+                    (carousel.clientWidth - card.clientWidth) / 2
+                  );
+                })
+                .reduce<number | null>(
+                  (nearest, target) =>
+                    nearest === null ||
+                    Math.abs(target - carousel.scrollLeft) < Math.abs(nearest - carousel.scrollLeft)
+                      ? target
+                      : nearest,
+                  null
+                );
+              if (nearestTarget !== null) {
+                carousel.scrollTo({
+                  left: Math.max(
+                    0,
+                    Math.min(nearestTarget, carousel.scrollWidth - carousel.clientWidth)
+                  ),
+                  behavior: reducedMotion ? 'auto' : 'smooth',
+                });
+              }
+              window.setTimeout(() => {
+                draggedCarousel.current = false;
+              }, 0);
+            }
+          }}
+          onPointerCancel={() => {
+            carouselDrag.current = null;
+            setIsDraggingCarousel(false);
+            draggedCarousel.current = false;
+          }}
+          onClickCapture={(event) => {
+            if (!draggedCarousel.current) return;
+            event.preventDefault();
+            event.stopPropagation();
+            draggedCarousel.current = false;
+          }}
+          onWheel={(event) => {
+            if (
+              Math.abs(event.deltaY) <= Math.abs(event.deltaX) ||
+              event.currentTarget.scrollWidth <= event.currentTarget.clientWidth
+            ) {
+              return;
+            }
+            const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            event.currentTarget.scrollBy({
+              left: event.deltaY,
+              behavior: reducedMotion ? 'auto' : 'smooth',
+            });
+            event.preventDefault();
+          }}
         >
           {TEMPLATE_OPTIONS.map((template) => {
             const selected = template.id === selectedTemplate;
@@ -228,19 +381,19 @@ export function MobileTemplateGallery({
                 aria-pressed={selected}
                 aria-label={template.name}
                 onClick={() => onTemplateChange(template.id)}
-                className={`relative w-[calc(100vw-2rem)] max-w-[430px] shrink-0 snap-center overflow-hidden border-2 bg-paper text-left shadow-sw-nested transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                className={`relative ${
+                  desktop
+                    ? 'w-[min(430px,62%)] min-w-[260px]'
+                    : 'w-[calc(100vw-2rem)] max-w-[430px]'
+                } shrink-0 snap-center overflow-hidden border-2 bg-paper text-left shadow-sw-nested transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                   selected ? 'border-primary' : 'border-line'
                 }`}
               >
-                <ResumePageMock template={template.id} settings={settings} selected={selected} />
-                <span className="block border-t border-line bg-panel px-3 py-2 text-center text-xs font-semibold text-ink">
+                <ResumePageMock template={template.id} settings={settings} />
+                <span className="inline-flex w-full items-center justify-center gap-2 border-t border-line bg-panel px-3 py-2 text-center text-xs font-semibold text-ink">
+                  {selected && <Check aria-hidden="true" size={14} weight="bold" />}
                   {template.name}
                 </span>
-                {selected && (
-                  <span className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full bg-primary text-on-accent shadow-sw-sm">
-                    <Check aria-hidden="true" size={18} weight="bold" />
-                  </span>
-                )}
               </button>
             );
           })}
