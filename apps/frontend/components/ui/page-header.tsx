@@ -16,11 +16,11 @@ function PageHeaderRoot({ className, children }: Children & { className?: string
   );
 }
 
-function Back({ href, children }: Children & { href: string }) {
+function Back({ href, children, className }: Children & { href: string; className?: string }) {
   return (
     <Link
       href={href}
-      className={buttonClass({ variant: 'outline', size: 'sm', className: 'mb-8' })}
+      className={buttonClass({ variant: 'outline', size: 'sm', className: cn('mb-8', className) })}
     >
       <ArrowLeft aria-hidden="true" />
       {children}

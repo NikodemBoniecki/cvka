@@ -106,11 +106,15 @@ async def test_add_persists_detected_metadata_and_wakes_worker(
 
 
 async def test_heavy_strength_is_validated_and_persisted(
-    isolated_db: Database, enqueue: MagicMock, client: AsyncClient
+    isolated_db: Database,
+    enqueue: MagicMock,
+    client: AsyncClient,
+    sample_resume: dict,
 ) -> None:
     from app.services.heavy_grounding import source_fingerprint
+    from tests.integration.test_ai_preservation_api import _seed
 
-    resume_id = await _master(isolated_db)
+    resume_id, _ = await _seed(isolated_db, sample_resume)
     resume = await isolated_db.get_resume(resume_id)
     assert resume is not None
     fingerprint = source_fingerprint(resume["processed_data"], JOB_DESCRIPTION)
@@ -232,6 +236,140 @@ async def test_queue_accepts_more_than_four_confirmed_answers(
     stored = await isolated_db.get_queue_item(response.json()["item_id"])
     assert len(stored["heavy_answers"]) == 6
     assert len((await isolated_db.get_resume(resume_id))["confirmed_skills"]) == 6
+    enqueue.assert_called_once_with()
+
+
+async def test_heavy_plus_queue_accepts_interview_answers_and_analysis(
+    isolated_db: Database,
+    enqueue: MagicMock,
+    client: AsyncClient,
+    sample_resume: dict,
+) -> None:
+    from app.services.heavy_grounding import source_fingerprint
+    from tests.integration.test_ai_preservation_api import _seed
+
+    resume_id, _ = await _seed(isolated_db, sample_resume)
+    description = "Senior Engineer: Python, APIs, distributed systems"
+    source = (await isolated_db.get_resume(resume_id))["processed_data"]
+    analysis = {
+        key: []
+        for key in (
+            "hard_must_have",
+            "hard_nice_to_have",
+            "soft_skills",
+            "responsibilities_and_business_goal",
+            "ats_keywords",
+            "company_profile",
+            "company_culture_and_tone",
+            "company_relevant_challenges",
+            "resume_strengths",
+            "generic_or_weak_copy",
+            "irrelevant_or_outdated_content",
+            "overlap_points",
+            "gaps",
+            "company_sources",
+        )
+    }
+    async with client:
+        response = await client.post(
+            "/api/v1/jobs/queue",
+            json={
+                "resume_id": resume_id,
+                "job_description": description,
+                "prompt_id": "heavy_plus",
+                "heavy_source_fingerprint": source_fingerprint(source, description),
+                "heavy_plus_analysis": analysis,
+                "heavy_answers": [
+                    {
+                        "id": f"q{index}",
+                        "keyword": f"Skill {index}",
+                        "level": "used",
+                        "context": f"Used skill {index} in production",
+                    }
+                    for index in range(1, 6)
+                ],
+            },
+        )
+
+    assert response.status_code == 200, response.text
+    stored = await isolated_db.get_queue_item(response.json()["item_id"])
+    assert stored is not None
+    assert len(stored["heavy_answers"]) == 5
+    assert stored["heavy_plus_analysis"] == analysis
+    enqueue.assert_called_once_with()
+
+
+async def test_ronaldinho_queue_requires_and_accepts_activity_context_answers(
+    isolated_db: Database,
+    enqueue: MagicMock,
+    client: AsyncClient,
+    sample_resume: dict,
+) -> None:
+    from app.services.heavy_grounding import source_fingerprint
+    from tests.integration.test_ai_preservation_api import _seed
+
+    resume_id, _ = await _seed(isolated_db, sample_resume)
+    description = "Senior Engineer: Python, APIs, distributed systems"
+    source = (await isolated_db.get_resume(resume_id))["processed_data"]
+    analysis = {
+        key: []
+        for key in (
+            "hard_must_have",
+            "hard_nice_to_have",
+            "soft_skills",
+            "responsibilities_and_business_goal",
+            "ats_keywords",
+            "company_profile",
+            "company_culture_and_tone",
+            "company_relevant_challenges",
+            "resume_strengths",
+            "generic_or_weak_copy",
+            "irrelevant_or_outdated_content",
+            "overlap_points",
+            "gaps",
+            "company_sources",
+        )
+    }
+    payload = {
+        "resume_id": resume_id,
+        "job_description": description,
+        "prompt_id": "ronaldinho",
+        "heavy_source_fingerprint": source_fingerprint(source, description),
+        "heavy_plus_analysis": analysis,
+        "heavy_answers": [
+            {
+                "id": "q1",
+                "keyword": "Kubernetes",
+                "activities": ["Built REST APIs serving 50K requests/day"],
+                "context_ids": ["workExperience:0"],
+                "none": False,
+            }
+        ],
+    }
+    async with client:
+        malformed = await client.post(
+            "/api/v1/jobs/queue",
+            json={
+                **payload,
+                "heavy_answers": [
+                    {
+                        "id": "q1",
+                        "keyword": "Kubernetes",
+                        "level": "used",
+                        "context": "",
+                    }
+                ],
+            },
+        )
+        accepted = await client.post("/api/v1/jobs/queue", json=payload)
+
+    assert malformed.status_code == 409
+    assert malformed.json()["detail"] == "Unknown RONALDINHO activity selection"
+    assert accepted.status_code == 200, accepted.text
+    stored = await isolated_db.get_queue_item(accepted.json()["item_id"])
+    assert stored is not None
+    assert stored["heavy_answers"] == payload["heavy_answers"]
+    assert stored["heavy_plus_analysis"] == analysis
     enqueue.assert_called_once_with()
 
 

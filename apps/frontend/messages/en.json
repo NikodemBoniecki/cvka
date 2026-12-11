@@ -1833,10 +1833,10 @@
       "adding": "Adding...",
       "added": "Added to the queue. Paste the next job description.",
       "jobUrlLabel": "Job offer link",
-      "jobUrlPlaceholder": "Paste a public job offer URL from a supported portal",
+      "jobUrlPlaceholder": "Paste a job offer link from pracuj.pl or olx.pl",
       "importUrl": "Import offer",
       "importingUrl": "Importing…",
-      "jobUrlHint": "Paste a public link from a supported job site, then click Import offer. We’ll fetch the description and place it below for review.",
+      "jobUrlHint": "Click “Import offer” to add it to the queue.",
       "imported": "Offer details imported. Choose the tailoring intensity and add it to the queue."
     },
     "monitor": {
@@ -1873,6 +1873,27 @@
       "deleteInProgress": "This job is being tailored. Remove it once it finishes.",
       "clearFailed": "Couldn't clear the queue. Please try again.",
       "importFailed": "Could not read this offer. Check that the offer link is public and current, or paste the job description below."
+    },
+    "wizard": {
+      "label": "Matching queue steps",
+      "steps": {
+        "resume": "Choose master resume",
+        "offers": "Add job offers",
+        "settings": "Set tailoring options",
+        "review": "Review queue",
+        "processing": "Matching"
+      },
+      "listLabel": "Offers in queue",
+      "removeOffer": "Remove offer: {title}",
+      "companyUnknown": "Company unknown",
+      "start": "Start queue",
+      "finished": "Queue finished.",
+      "status": {
+        "pending": "Pending",
+        "processing": "Matching",
+        "completed": "Completed",
+        "failed": "Failed"
+      }
     }
   },
   "agentPrompt": {

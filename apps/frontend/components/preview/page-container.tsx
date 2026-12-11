@@ -15,6 +15,7 @@ interface PageContainerProps {
   children: React.ReactNode;
   contentOffset?: number; // Where this page's content starts (in px)
   contentEnd?: number; // Where this page's content ends (in px)
+  layout?: 'vertical' | 'horizontal';
 }
 
 /**
@@ -33,6 +34,7 @@ export function PageContainer({
   children,
   contentOffset = 0,
   contentEnd,
+  layout = 'vertical',
 }: PageContainerProps) {
   const { t } = useTranslations();
   const pageDims = PAGE_DIMENSIONS[pageSize];
@@ -54,7 +56,14 @@ export function PageContainer({
     : maxContentHeight;
 
   return (
-    <div className="relative flex flex-col items-center">
+    <div
+      className={`relative flex flex-col ${layout === 'horizontal' ? 'shrink-0 items-start' : 'items-center'}`}
+      style={
+        layout === 'horizontal'
+          ? { width: pageWidthPx * scale, height: pageHeightPx * scale + 16 }
+          : undefined
+      }
+    >
       {/* Page wrapper with scale transform */}
       <div
         className="relative bg-resume-page border-2 border-primary shadow-sw-card origin-top"
@@ -62,6 +71,7 @@ export function PageContainer({
           width: pageWidthPx,
           height: pageHeightPx,
           transform: `scale(${scale})`,
+          transformOrigin: layout === 'horizontal' ? 'top left' : 'top center',
           marginBottom: `${pageHeightPx * scale - pageHeightPx + 16}px`,
         }}
       >

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowsClockwise, SpinnerGap, Trash, X } from '@phosphor-icons/react';
 import {
@@ -11,13 +11,15 @@ import {
   deleteQueueItem,
   clearQueueItems,
   importJobOfferUrl,
-  parseJobMetadata,
+  fetchResume,
   QueueItemInProgressError,
   ResumeCreationQuotaError,
   type QueueItem,
   type HeavyPreparation,
+  type HeavyQuestionContext,
   type QueueItemStatus,
   type ResumeListItem,
+  type ImportedJobOffer,
 } from '@/lib/api/resume';
 import { fetchPromptConfig, type PromptOption } from '@/lib/api/config';
 import { useStatusCache } from '@/lib/context/status-cache';
@@ -29,21 +31,23 @@ import { Button, buttonClass } from '@/components/ui/button';
 import { Dropdown } from '@/components/ui/dropdown';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
-import { Label, labelClass } from '@/components/ui/label';
+import { Label } from '@/components/ui/label';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { PanelHeader } from '@/components/ui/panel-header';
 import { StatusIndicator, type StatusTone } from '@/components/ui/status-indicator';
 import { Textarea } from '@/components/ui/textarea';
 import { LlmSetupAlert } from '@/components/common/llm-setup-alert';
-import { AgentPromptDialog } from '@/components/agent/agent-prompt-dialog';
 import { FadePresence } from '@/components/common/presence';
 import { HeavyPlusAnalysisView } from '@/components/tailor/heavy-plus-analysis';
 import { TAILOR_PAGE_LIMITS, type TailorPageLimit } from '@/lib/utils/tailor-length-settings';
+import { PaginatedPreview } from '@/components/preview';
+import { type ResumeData } from '@/components/dashboard/resume-component';
+import { DEFAULT_TEMPLATE_SETTINGS, type TemplateSettings } from '@/lib/types/template-settings';
+import { withLocalizedDefaultSections } from '@/lib/utils/section-helpers';
 
 const MIN_JOB_DESCRIPTION_LENGTH = 50;
 const POLL_INTERVAL_MS = 2500;
-const DETECT_DELAY_MS = 300;
 const trimPracujApplicationTail = (content: string) => {
   const markers = [
     /^\s*(?:#{1,6}\s*)?(?:[-*]\s*)?\*{0,2}\s*\[?(?:Aplikuj na ofertę|Aplikuj szybko|Apply quickly|Apply for (?:the )?(?:job|offer))(?=\s|$|\]|\*)/im,
@@ -56,10 +60,7 @@ const trimPracujApplicationTail = (content: string) => {
     .reduce((earliest, index) => Math.min(earliest, index), content.length);
   return content.slice(0, cutAt).trimEnd();
 };
-// The backend accepts 0-60 seconds; typing past either end snaps to it.
-const MAX_COOLDOWN_SECONDS = 60;
-const clampCooldown = (value: number) =>
-  Number.isFinite(value) ? Math.min(MAX_COOLDOWN_SECONDS, Math.max(0, value)) : 0;
+const QUEUE_COOLDOWN_SECONDS = 5;
 const VISIBLE_PROMPT_IDS = ['heavy', 'heavy_plus', 'ronaldinho'] as const;
 const isVisiblePromptId = (id: string) =>
   VISIBLE_PROMPT_IDS.includes(id as (typeof VISIBLE_PROMPT_IDS)[number]);
@@ -77,18 +78,42 @@ const FAILURE_CODES = new Set(['not_found', 'too_large', 'timeout', 'failed']);
 
 const masterLabel = (m: ResumeListItem) => m.title || m.filename || m.resume_id;
 
+type PlannedOffer = ImportedJobOffer & {
+  queueId: string;
+  status: QueueItemStatus;
+  queueItemId?: string;
+};
+
+type RonaldinhoAnswer = {
+  activities: string[];
+  contextIds: string[];
+  none: boolean;
+};
+
 export default function QueuePage() {
   const { t, locale } = useTranslations();
   const { status: systemStatus, isLoading: statusLoading, incrementJobs } = useStatusCache();
   const isLlmConfigured = !statusLoading && systemStatus?.llm_configured;
   // Agent mode: the user's coding agent tailors; the button shows a prompt for it.
   const agentMode = !statusLoading && Boolean(systemStatus?.agent_mode);
-  const [showAgentPrompt, setShowAgentPrompt] = useState(false);
+  const [wizardStep, setWizardStep] = useState(1);
+  const [plannedOffers, setPlannedOffers] = useState<PlannedOffer[]>([]);
+  const [activeOfferIndex, setActiveOfferIndex] = useState(0);
+  const [batchActive, setBatchActive] = useState(false);
+  const [batchQueueItemId, setBatchQueueItemId] = useState<string | null>(null);
+  const startBatchOfferRef = useRef<(index: number) => Promise<void>>(async () => {});
+  const handledBatchItemRef = useRef<string | null>(null);
 
   // Master resumes
   const [masters, setMasters] = useState<ResumeListItem[]>([]);
   const [selectedResumeId, setSelectedResumeId] = useState('');
   const [resumesLoading, setResumesLoading] = useState(true);
+  const [masterPreview, setMasterPreview] = useState<{
+    resumeData: ResumeData;
+    settings: TemplateSettings;
+  } | null>(null);
+  const [masterPreviewLoading, setMasterPreviewLoading] = useState(false);
+  const [masterPreviewError, setMasterPreviewError] = useState(false);
 
   // Prompt options
   const [promptOptions, setPromptOptions] = useState<PromptOption[]>([]);
@@ -100,6 +125,7 @@ export default function QueuePage() {
   const [heavyAnswers, setHeavyAnswers] = useState<
     Record<string, { level: 'used' | 'basic' | 'none'; context: string }>
   >({});
+  const [ronaldinhoAnswers, setRonaldinhoAnswers] = useState<Record<string, RonaldinhoAnswer>>({});
   const [promptLoading, setPromptLoading] = useState(true);
   const hasUserSelectedPrompt = useRef(false);
 
@@ -109,20 +135,12 @@ export default function QueuePage() {
   const [isRefreshingQueue, setIsRefreshingQueue] = useState(false);
   const [isAddingToQueue, setIsAddingToQueue] = useState(false);
   const [queueError, setQueueError] = useState<string | null>(null);
-  const [queueSuccessMessage, setQueueSuccessMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   // Form inputs
   const [jobDescriptionInput, setJobDescriptionInput] = useState('');
   const [jobUrlInput, setJobUrlInput] = useState('');
-  const [jobSourceUrl, setJobSourceUrl] = useState('');
   const [isImportingUrl, setIsImportingUrl] = useState(false);
-  const [roleInput, setRoleInput] = useState('');
-  const [companyInput, setCompanyInput] = useState('');
-  const [jobReqIdInput, setJobReqIdInput] = useState('');
-  // Fields the user typed into; detection only fills the others.
-  const userEdited = useRef(new Set<'role' | 'company' | 'jobReqId'>());
-  const [rateLimitSeconds, setRateLimitSeconds] = useState<number>(5);
 
   useEffect(() => {
     let cancelled = false;
@@ -151,6 +169,55 @@ export default function QueuePage() {
   }, []);
 
   useEffect(() => {
+    if (!selectedResumeId) return;
+    let cancelled = false;
+    setMasterPreview(null);
+    setMasterPreviewError(false);
+    setMasterPreviewLoading(true);
+    void fetchResume(selectedResumeId)
+      .then((data) => {
+        if (cancelled) return;
+        let resumeData = data.processed_resume as ResumeData | null;
+        if (!resumeData && data.raw_resume?.content) {
+          try {
+            resumeData = JSON.parse(data.raw_resume.content) as ResumeData;
+          } catch {
+            resumeData = null;
+          }
+        }
+        if (!resumeData) {
+          setMasterPreviewError(true);
+          return;
+        }
+        const saved = data.template_settings;
+        setMasterPreview({
+          resumeData,
+          settings: {
+            ...DEFAULT_TEMPLATE_SETTINGS,
+            ...saved,
+            backgroundTheme: 'plain',
+            margins: { ...DEFAULT_TEMPLATE_SETTINGS.margins, ...saved?.margins },
+            spacing: { ...DEFAULT_TEMPLATE_SETTINGS.spacing, ...saved?.spacing },
+            fontSize: { ...DEFAULT_TEMPLATE_SETTINGS.fontSize, ...saved?.fontSize },
+            photo: saved?.photo ?? null,
+            gdprConsent: saved?.gdprConsent ?? 'current',
+          },
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error('Failed to load master resume preview', err);
+        setMasterPreviewError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setMasterPreviewLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedResumeId]);
+
+  useEffect(() => {
     let cancelled = false;
     void (async () => {
       setPromptLoading(true);
@@ -175,80 +242,24 @@ export default function QueuePage() {
     };
   }, []);
 
-  // Detect role, company and job ID on the server's heuristics (no AI call).
-  // Detected values replace earlier detections, including with "nothing found",
-  // so a previous job's company never sticks to the next description.
-  useEffect(() => {
-    const applyDetected = (role: string, company: string, jobReqId: string) => {
-      const edited = userEdited.current;
-      if (!edited.has('role')) setRoleInput(role);
-      if (!edited.has('company')) setCompanyInput(company);
-      if (!edited.has('jobReqId')) setJobReqIdInput(jobReqId);
-    };
-    const text = jobDescriptionInput.trim();
-    if (!text) {
-      applyDetected('', '', '');
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const parsed = await parseJobMetadata(text);
-        if (cancelled) return;
-        applyDetected(parsed.role, parsed.company, parsed.job_req_id);
-      } catch (err) {
-        console.error('Failed to detect job details', err);
-      }
-    }, DETECT_DELAY_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [jobDescriptionInput]);
-
-  const editField = (
-    field: 'role' | 'company' | 'jobReqId',
-    value: string,
-    setValue: (value: string) => void
-  ) => {
-    setValue(value);
-    if (value.trim()) userEdited.current.add(field);
-    else userEdited.current.delete(field);
-  };
-
   const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter') e.stopPropagation();
-  };
-
-  const handleJobDescriptionPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const pastedText = e.clipboardData.getData('text/plain');
-    const cleanedText = trimPracujApplicationTail(pastedText);
-    if (cleanedText === pastedText) return;
-
-    e.preventDefault();
-    const { selectionStart, selectionEnd, value } = e.currentTarget;
-    setJobDescriptionInput(
-      value.slice(0, selectionStart) + cleanedText + value.slice(selectionEnd)
-    );
   };
 
   const handleImportJobUrl = async () => {
     if (!jobUrlInput.trim()) return;
     setIsImportingUrl(true);
     setQueueError(null);
-    setQueueSuccessMessage(null);
     try {
       const imported = await importJobOfferUrl(jobUrlInput.trim());
-      userEdited.current.clear();
-      if (imported.role) userEdited.current.add('role');
-      if (imported.company) userEdited.current.add('company');
-      if (imported.job_req_id) userEdited.current.add('jobReqId');
-      setJobDescriptionInput(imported.job_description);
-      setJobSourceUrl(imported.source_url);
-      setRoleInput(imported.role);
-      setCompanyInput(imported.company);
-      setJobReqIdInput(imported.job_req_id);
-      setQueueSuccessMessage(t('queue.form.imported'));
+      if (imported.job_description.trim().length < MIN_JOB_DESCRIPTION_LENGTH) {
+        throw new Error(t('tailor.errors.jobDescriptionTooShort'));
+      }
+      setPlannedOffers((current) => [
+        ...current,
+        { ...imported, queueId: crypto.randomUUID(), status: 'pending' },
+      ]);
+      setJobUrlInput('');
     } catch (err) {
       console.error('Failed to import job offer URL', err);
       setQueueError(
@@ -308,6 +319,26 @@ export default function QueuePage() {
     return () => clearInterval(interval);
   }, [hasActiveItems, pollingPaused, loadQueue]);
 
+  useEffect(() => {
+    if (!batchActive || !batchQueueItemId) return;
+    const finishedItem = queueItems.find((item) => item.item_id === batchQueueItemId);
+    if (!finishedItem || !['completed', 'failed'].includes(finishedItem.status)) return;
+    if (handledBatchItemRef.current === finishedItem.item_id) return;
+    handledBatchItemRef.current = finishedItem.item_id;
+    setPlannedOffers((current) =>
+      current.map((offer, index) =>
+        index === activeOfferIndex ? { ...offer, status: finishedItem.status } : offer
+      )
+    );
+    setBatchQueueItemId(null);
+    const nextIndex = activeOfferIndex + 1;
+    if (nextIndex >= plannedOffers.length) {
+      setBatchActive(false);
+      return;
+    }
+    setTimeout(() => void startBatchOfferRef.current(nextIndex), 0);
+  }, [activeOfferIndex, batchActive, batchQueueItemId, plannedOffers.length, queueItems]);
+
   const handleRefresh = async () => {
     setIsRefreshingQueue(true);
     try {
@@ -317,122 +348,161 @@ export default function QueuePage() {
     }
   };
 
-  const submitQueue = async (
-    trimmed: string,
-    preparation: typeof queueHeavyPreparation,
-    skipAnswers: boolean
+  const submitBatchOffer = async (
+    index: number,
+    preparation: HeavyPreparation | null,
+    skipAnswers = false
   ) => {
-    const answers =
-      preparation && !skipAnswers
-        ? preparation.questions
-            .filter((question) => {
-              const level = heavyAnswers[question.id]?.level;
-              return isHeavyPromptId(selectedPromptId)
-                ? Boolean(level)
-                : ['used', 'basic'].includes(level ?? '');
-            })
-            .map((question) => ({
+    const offer = plannedOffers[index];
+    if (!offer) return;
+    const answers = preparation
+      ? selectedPromptId === 'ronaldinho'
+        ? preparation.questions.map((question) => {
+            const answer = ronaldinhoAnswers[question.id];
+            return {
               id: question.id,
               keyword: question.keyword,
-              level: heavyAnswers[question.id].level,
-              context: heavyAnswers[question.id].context.trim(),
-            }))
-        : [];
+              activities: answer?.none ? [] : (answer?.activities ?? []),
+              context_ids: answer?.none ? [] : (answer?.contextIds ?? []),
+              none: answer?.none ?? false,
+            };
+          })
+        : skipAnswers
+          ? []
+          : preparation.questions
+              .filter((question) => Boolean(heavyAnswers[question.id]?.level))
+              .map((question) => ({
+                id: question.id,
+                keyword: question.keyword,
+                level: heavyAnswers[question.id].level,
+                context: heavyAnswers[question.id].context.trim(),
+              }))
+      : [];
     const newItem = await addJobToQueue(
       selectedResumeId,
-      trimmed,
-      rateLimitSeconds,
-      roleInput.trim() || undefined,
-      companyInput.trim() || undefined,
-      jobReqIdInput.trim() || undefined,
+      trimPracujApplicationTail(offer.job_description.trim()),
+      QUEUE_COOLDOWN_SECONDS,
+      offer.role || undefined,
+      offer.company || undefined,
+      offer.job_req_id || undefined,
       selectedPromptId,
-      jobSourceUrl || undefined,
+      offer.source_url,
       preparation ? answers : undefined,
       preparation?.fingerprint,
       maxPages,
       preparation?.analysis ?? undefined
     );
     queueRequest.current++;
-    setQueueItems((prev) => [newItem, ...prev.filter((i) => i.item_id !== newItem.item_id)]);
+    setQueueItems((current) => [
+      newItem,
+      ...current.filter((item) => item.item_id !== newItem.item_id),
+    ]);
+    setBatchQueueItemId(newItem.item_id);
+    setPlannedOffers((current) =>
+      current.map((item, offerIndex) =>
+        offerIndex === index
+          ? { ...item, status: newItem.status, queueItemId: newItem.item_id }
+          : item
+      )
+    );
     setQueueHeavyPreparation(null);
     setHeavyAnswers({});
-    setJobDescriptionInput('');
-    setJobUrlInput('');
-    setJobSourceUrl('');
-    userEdited.current.clear();
-    setRoleInput('');
-    setCompanyInput('');
-    setJobReqIdInput('');
-    setQueueSuccessMessage(t('queue.form.added'));
+    setRonaldinhoAnswers({});
     incrementJobs();
   };
 
-  const handleAddToQueue = async (skipQuestions = false) => {
-    if (isHeavyPromptId(selectedPromptId) && skipQuestions) return;
-    if (!selectedResumeId) {
-      setQueueError(t('queue.form.noMaster'));
-      return;
-    }
-    const trimmed = trimPracujApplicationTail(jobDescriptionInput.trim());
-    if (trimmed !== jobDescriptionInput.trim()) setJobDescriptionInput(trimmed);
-    if (trimmed.length < MIN_JOB_DESCRIPTION_LENGTH) {
-      setQueueError(t('tailor.errors.jobDescriptionTooShort'));
-      return;
-    }
-
+  const startBatchOffer = async (index: number) => {
+    const offer = plannedOffers[index];
+    if (!offer) return;
+    const description = trimPracujApplicationTail(offer.job_description.trim());
+    setActiveOfferIndex(index);
+    setBatchQueueItemId(null);
+    setQueueHeavyPreparation(null);
+    setHeavyAnswers({});
+    setRonaldinhoAnswers({});
+    setJobDescriptionInput(description);
+    setPlannedOffers((current) =>
+      current.map((item, offerIndex) =>
+        offerIndex === index ? { ...item, status: 'processing', queueItemId: undefined } : item
+      )
+    );
     setIsAddingToQueue(true);
     setQueueError(null);
-    setQueueSuccessMessage(null);
-
     try {
-      if (!skipQuestions) {
-        const prepared = await prepareQueueHeavy(
-          selectedResumeId,
-          trimmed,
-          selectedPromptId,
-          undefined,
-          companyInput.trim(),
-          roleInput.trim()
-        );
-        const preparationWithSource = {
+      const prepared = await prepareQueueHeavy(
+        selectedResumeId,
+        description,
+        selectedPromptId,
+        undefined,
+        offer.company,
+        offer.role
+      );
+      if (isHeavyPromptId(selectedPromptId) && !prepared.questions.length) {
+        throw new Error(t('tailor.interviewNoQuestions'));
+      }
+      if (prepared.questions.length) {
+        setQueueHeavyPreparation({
           ...prepared,
           resumeId: selectedResumeId,
-          jobDescription: trimmed,
-        };
-        if (isHeavyPromptId(selectedPromptId) && !prepared.questions.length) {
-          setQueueError(t('tailor.interviewNoQuestions'));
-          return;
-        }
-        if (prepared.questions.length) {
-          setQueueHeavyPreparation(preparationWithSource);
-          setHeavyAnswers({});
-          return;
-        }
-        await submitQueue(trimmed, preparationWithSource, false);
+          jobDescription: description,
+        });
         return;
       }
-      await submitQueue(trimmed, null, false);
+      await submitBatchOffer(index, prepared);
     } catch (err) {
-      console.error('Failed to add job to queue', err);
+      console.error('Failed to prepare queued offer', err);
       setQueueError(
-        err instanceof ResumeCreationQuotaError
-          ? t('queue.errors.resumeQuotaReached')
-          : t('queue.errors.addFailed')
+        err instanceof Error && err.message ? err.message : t('queue.errors.addFailed')
       );
+      setPlannedOffers((current) =>
+        current.map((item, offerIndex) =>
+          offerIndex === index ? { ...item, status: 'failed' } : item
+        )
+      );
+      const nextIndex = index + 1;
+      if (nextIndex < plannedOffers.length) {
+        setTimeout(() => void startBatchOfferRef.current(nextIndex), 0);
+      } else {
+        setBatchActive(false);
+      }
     } finally {
       setIsAddingToQueue(false);
     }
+  };
+  const handleStartBatch = () => {
+    if (!plannedOffers.length || !selectedResumeId) return;
+    startBatchOfferRef.current = startBatchOffer;
+    handledBatchItemRef.current = null;
+    setPlannedOffers((current) =>
+      current.map((offer) => ({
+        ...offer,
+        status: 'pending',
+        queueItemId: undefined,
+      }))
+    );
+    setWizardStep(5);
+    setBatchActive(true);
+    void startBatchOffer(0);
   };
 
   const handleHeavyContinue = async (skipAnswers: boolean) => {
     const preparation = queueHeavyPreparation;
     if (!preparation) return;
-    if (
-      isHeavyPromptId(selectedPromptId) &&
-      (skipAnswers ||
-        !preparation.questions.every((question) => Boolean(heavyAnswers[question.id]?.level)))
-    ) {
-      return;
+    if (isHeavyPromptId(selectedPromptId)) {
+      if (skipAnswers) return;
+      const answersComplete =
+        selectedPromptId === 'ronaldinho'
+          ? preparation.questions.every((question) => {
+              const answer = ronaldinhoAnswers[question.id];
+              return Boolean(
+                answer &&
+                (answer.none ||
+                  (answer.activities.length > 0 &&
+                    (!preparation.contexts?.length || answer.contextIds.length > 0)))
+              );
+            })
+          : preparation.questions.every((question) => Boolean(heavyAnswers[question.id]?.level));
+      if (!answersComplete) return;
     }
     const trimmed = trimPracujApplicationTail(jobDescriptionInput.trim());
     if (preparation.resumeId !== selectedResumeId || preparation.jobDescription !== trimmed) {
@@ -443,10 +513,10 @@ export default function QueuePage() {
     setIsAddingToQueue(true);
     setQueueError(null);
     try {
-      await submitQueue(trimmed, preparation, skipAnswers);
+      await submitBatchOffer(activeOfferIndex, preparation, skipAnswers);
     } catch (err) {
       console.error('Failed to add Heavy job to queue', err);
-      setQueueHeavyPreparation(null);
+      if (!batchActive) setQueueHeavyPreparation(null);
       setQueueError(
         err instanceof ResumeCreationQuotaError
           ? t('queue.errors.resumeQuotaReached')
@@ -462,10 +532,21 @@ export default function QueuePage() {
     queueHeavyPreparation?.jobDescription === trimPracujApplicationTail(jobDescriptionInput.trim())
       ? queueHeavyPreparation
       : null;
-  const allHeavyQuestionsAnswered =
-    activeQueueHeavyPreparation?.questions.every((question) =>
-      Boolean(heavyAnswers[question.id]?.level)
-    ) ?? true;
+  const allHeavyQuestionsAnswered = activeQueueHeavyPreparation
+    ? selectedPromptId === 'ronaldinho'
+      ? activeQueueHeavyPreparation.questions.every((question) => {
+          const answer = ronaldinhoAnswers[question.id];
+          return Boolean(
+            answer &&
+            (answer.none ||
+              (answer.activities.length > 0 &&
+                (!activeQueueHeavyPreparation.contexts?.length || answer.contextIds.length > 0)))
+          );
+        })
+      : activeQueueHeavyPreparation.questions.every((question) =>
+          Boolean(heavyAnswers[question.id]?.level)
+        )
+    : true;
 
   const handleDeleteItem = async (itemId: string) => {
     const resumeId = selectedResumeId;
@@ -516,22 +597,75 @@ export default function QueuePage() {
     }
   };
 
-  const formDisabled =
-    isAddingToQueue || isImportingUrl || !(isLlmConfigured || agentMode) || !selectedResumeId;
+  const selectedMaster = masters.find((master) => master.resume_id === selectedResumeId);
+  const localizedMasterPreview = useMemo(
+    () => (masterPreview ? withLocalizedDefaultSections(masterPreview.resumeData, t) : null),
+    [masterPreview, t]
+  );
 
   return (
-    <PageFrame>
-      <PageHeader>
-        <PageHeader.Back href="/dashboard">{t('common.back')}</PageHeader.Back>
-        <PageHeader.Title>{t('queue.title')}</PageHeader.Title>
-        <PageHeader.Subtitle>{t('queue.subtitle')}</PageHeader.Subtitle>
+    <PageFrame
+      width="narrow"
+      className={cn(
+        'min-w-0 max-w-full overflow-x-clip',
+        wizardStep === 1 && 'max-md:h-dvh max-md:min-h-0 max-md:overflow-y-hidden'
+      )}
+    >
+      <PageHeader className="flex flex-row items-center gap-2 p-4 sm:gap-3 sm:p-6 md:p-12">
+        <PageHeader.Back
+          href="/dashboard"
+          className="mb-0 min-h-11 shrink-0 gap-1 border-line bg-panel px-2 text-xs text-ink hover:bg-panel-hover sm:px-4 sm:text-sm"
+        >
+          {t('common.back')}
+        </PageHeader.Back>
+        <PageHeader.Title className="min-w-0 flex-1 whitespace-nowrap text-center text-sm sm:text-2xl md:absolute md:left-1/2 md:w-max md:-translate-x-1/2 md:text-4xl lg:text-5xl">
+          {t('queue.title')}
+        </PageHeader.Title>
       </PageHeader>
 
-      <div className="grid gap-8 p-6 md:p-8 lg:grid-cols-2">
-        {/* Add a job */}
-        <section className="space-y-4">
-          <PanelHeader tone="input" title={t('queue.form.title')} />
+      <nav
+        aria-label={t('queue.wizard.label')}
+        className="min-w-0 w-full px-4 pt-6 sm:px-6 md:px-8"
+      >
+        <ol className="grid min-w-0 w-full grid-cols-2 gap-2 sm:grid-cols-5">
+          {(['resume', 'offers', 'settings', 'review', 'processing'] as const).map(
+            (stepKey, index) => {
+              const stepNumber = index + 1;
+              const current = stepNumber === wizardStep;
+              return (
+                <li key={stepKey} className="min-w-0">
+                  <button
+                    type="button"
+                    aria-current={current ? 'step' : undefined}
+                    disabled={stepNumber > wizardStep || batchActive}
+                    onClick={() => setWizardStep(stepNumber)}
+                    className={cn(
+                      'flex min-h-14 min-w-0 w-full items-center gap-2 border border-line px-2 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 sm:gap-3 sm:px-3',
+                      current
+                        ? 'bg-primary text-on-accent'
+                        : 'bg-panel text-ink hover:bg-panel-hover'
+                    )}
+                  >
+                    <span className="font-mono text-sm font-bold">0{stepNumber}</span>
+                    <span className="min-w-0 truncate text-sm font-bold">
+                      {t(`queue.wizard.steps.${stepKey}`)}
+                    </span>
+                  </button>
+                </li>
+              );
+            }
+          )}
+        </ol>
+      </nav>
 
+      <div
+        className={cn(
+          'grid min-w-0 w-full gap-8 p-4 sm:p-6 md:p-8',
+          wizardStep === 5 && 'lg:grid-cols-2'
+        )}
+      >
+        {/* Add a job */}
+        <section className="mx-auto min-w-0 w-full max-w-4xl space-y-4">
           {agentMode && (
             <Alert tone="info" title={t('agentPrompt.modeTitle')}>
               {t('agentPrompt.queuePageMessage')}
@@ -546,232 +680,409 @@ export default function QueuePage() {
             />
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            {masters.length > 1 ? (
-              <Dropdown
-                label={t('tailor.selectResume')}
-                description={t('queue.form.masterDescription')}
-                options={masters.map((m) => ({ id: m.resume_id, label: masterLabel(m) }))}
-                value={selectedResumeId}
-                onChange={setSelectedResumeId}
-                disabled={isAddingToQueue}
-              />
-            ) : (
-              <div className="space-y-1">
-                <span className={cn('block', labelClass)}>{t('tailor.selectResume')}</span>
-                <p className="text-sm text-ink-soft">{t('queue.form.masterDescription')}</p>
-                <p className="flex min-h-10 items-center font-mono text-sm font-bold break-words text-ink">
-                  {resumesLoading
-                    ? t('common.loading')
-                    : masters.length === 1
-                      ? masterLabel(masters[0])
-                      : t('queue.form.noMaster')}
-                </p>
-              </div>
-            )}
-
-            <Dropdown
-              options={promptOptions
-                .filter((opt) => isVisiblePromptId(opt.id))
-                .map((opt) => ({
-                  id: opt.id,
-                  label: t(`tailor.promptOptions.${opt.id}.label`),
-                  description: t(`tailor.promptOptions.${opt.id}.description`),
-                }))}
-              value={selectedPromptId}
-              onChange={(value) => {
-                hasUserSelectedPrompt.current = true;
-                setSelectedPromptId(value);
-                setQueueHeavyPreparation(null);
-                setHeavyAnswers({});
-              }}
-              label={t('tailor.promptLabel')}
-              description={t('tailor.promptDescription')}
-              disabled={isAddingToQueue || isImportingUrl || promptLoading}
-            />
-            <Dropdown
-              options={TAILOR_PAGE_LIMITS.map((limit) => ({
-                id: String(limit ?? 'none'),
-                label: t(`tailor.length.pageLimitOptions.${limit ?? 'none'}`),
-              }))}
-              value={String(maxPages ?? 'none')}
-              onChange={(value) =>
-                setMaxPages((value === 'none' ? null : Number(value)) as TailorPageLimit)
-              }
-              label={t('tailor.length.pageLimitLabel')}
-              description={t(
-                ['ronaldinho'].includes(selectedPromptId)
-                  ? 'tailor.length.pageLimitSimpleDescription'
-                  : 'tailor.length.pageLimitDescription'
-              )}
-              disabled={isAddingToQueue || isImportingUrl}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="queue-job-url">{t('queue.form.jobUrlLabel')}</Label>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="relative min-w-0 flex-1">
-                <Input
-                  id="queue-job-url"
-                  type="url"
-                  placeholder={t('queue.form.jobUrlPlaceholder')}
-                  value={jobUrlInput}
-                  onChange={(e) => {
-                    setJobUrlInput(e.target.value);
-                    setJobSourceUrl('');
-                  }}
-                  disabled={isImportingUrl || isAddingToQueue || !selectedResumeId}
-                  className="pr-10"
-                />
-                {jobUrlInput && (
-                  <button
-                    type="button"
-                    aria-label={t('common.clearInput')}
-                    title={t('common.clearInput')}
-                    disabled={isImportingUrl || isAddingToQueue || !selectedResumeId}
-                    onClick={() => {
-                      setJobUrlInput('');
-                      setJobSourceUrl('');
-                      setQueueError(null);
-                      setQueueSuccessMessage(null);
-                    }}
-                    className="group absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center text-ink/40 opacity-60 transition-colors duration-200 hover:text-black hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30"
+          {wizardStep === 5 && (
+            <section className="space-y-3" aria-label={t('queue.wizard.listLabel')}>
+              <p className="text-sm font-bold">
+                {t('tailor.selectResume')}:{' '}
+                {selectedMaster ? masterLabel(selectedMaster) : selectedResumeId}
+              </p>
+              <p className="font-mono text-xs uppercase text-ink-soft">
+                {t('queue.monitor.count', { count: plannedOffers.length })}
+              </p>
+              <ol className="space-y-2">
+                {plannedOffers.map((offer, index) => (
+                  <li
+                    key={offer.queueId}
+                    className={cn(
+                      'flex min-w-0 flex-wrap items-center gap-3 border border-line p-3',
+                      index === activeOfferIndex && 'border-primary'
+                    )}
                   >
-                    <X
-                      aria-hidden="true"
-                      size={18}
-                      className="transition-transform duration-200 group-hover:scale-110 group-hover:[stroke-width:2.5]"
-                    />
-                  </button>
-                )}
-              </div>
-              <Button
-                type="button"
-                variant={selectedResumeId && jobUrlInput.trim() ? 'default' : 'outline'}
-                onClick={handleImportJobUrl}
-                disabled={
-                  isImportingUrl || isAddingToQueue || !selectedResumeId || !jobUrlInput.trim()
-                }
-                className={cn(selectedResumeId && jobUrlInput.trim() && 'button-ready')}
-              >
-                {isImportingUrl ? (
-                  <>
-                    <SpinnerGap className="animate-spin" aria-hidden="true" />
-                    {t('queue.form.importingUrl')}
-                  </>
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words font-bold">
+                        {offer.role || t('queue.monitor.untitled')}
+                      </span>
+                      <span className="block break-all text-sm text-ink-soft">
+                        {offer.company || t('queue.wizard.companyUnknown')}
+                      </span>
+                    </span>
+                    <span className="font-mono text-xs uppercase">
+                      {t(`queue.wizard.status.${offer.status}`)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+          {wizardStep === 5 && batchActive && isAddingToQueue && !activeQueueHeavyPreparation && (
+            <p
+              role="status"
+              className="flex items-center gap-2 font-mono text-xs uppercase text-steel"
+            >
+              <SpinnerGap className="animate-spin" aria-hidden="true" />
+              {t('common.processing')}
+            </p>
+          )}
+
+          {wizardStep === 1 && (
+            <div className="space-y-6">
+              <div className="flex min-w-0 items-center justify-center gap-2 sm:gap-3">
+                {masters.length > 1 ? (
+                  <Dropdown
+                    className="min-w-0 w-full max-w-3xl"
+                    options={masters.map((m) => ({ id: m.resume_id, label: masterLabel(m) }))}
+                    value={selectedResumeId}
+                    onChange={setSelectedResumeId}
+                    disabled={isAddingToQueue}
+                  />
                 ) : (
-                  t('queue.form.importUrl')
+                  <div className="flex min-h-11 min-w-0 w-full max-w-3xl items-center overflow-hidden border border-line bg-panel px-3 font-mono text-sm font-bold break-words text-ink sm:px-4">
+                    {resumesLoading
+                      ? t('common.loading')
+                      : masters.length === 1
+                        ? masterLabel(masters[0])
+                        : t('queue.form.noMaster')}
+                  </div>
                 )}
-              </Button>
+                <Button
+                  type="button"
+                  size="lg"
+                  className="shrink-0"
+                  onClick={() => setWizardStep(2)}
+                  disabled={!selectedResumeId || resumesLoading}
+                >
+                  {t('common.next')}
+                </Button>
+              </div>
+
+              {masterPreviewLoading && (
+                <p
+                  role="status"
+                  className="flex items-center justify-center gap-2 py-4 font-mono text-xs uppercase text-ink-soft"
+                >
+                  <SpinnerGap className="animate-spin" aria-hidden="true" />
+                  {t('common.loading')}
+                </p>
+              )}
+              {masterPreviewError && <Alert tone="error">{t('queue.errors.loadFailed')}</Alert>}
+              {localizedMasterPreview && masterPreview && (
+                <section
+                  aria-label={t('tailor.selectResume')}
+                  className="mx-auto h-[75vh] max-h-[65rem] min-h-[28rem] min-w-0 w-full max-w-[250mm] overflow-hidden"
+                >
+                  <PaginatedPreview
+                    resumeData={localizedMasterPreview}
+                    settings={masterPreview.settings}
+                    showControls={false}
+                    fitToAvailableWidth
+                    mobilePageLimit={1}
+                    pageLayout="grid"
+                    fitPagesToWidth
+                    pagesPerRow={2}
+                    transparentCanvas
+                  />
+                </section>
+              )}
             </div>
-            <p className="text-sm text-ink-soft">{t('queue.form.jobUrlHint')}</p>
-          </div>
+          )}
 
-          <div className="space-y-2">
-            <Label htmlFor="queue-job-description">{t('queue.form.jobDescriptionLabel')}</Label>
-            <Textarea
-              id="queue-job-description"
-              aria-describedby="queue-job-description-hint"
-              placeholder={t('tailor.jobDescriptionPlaceholder')}
-              className="min-h-48 resize-none p-4"
-              value={jobDescriptionInput}
-              onChange={(e) => setJobDescriptionInput(e.target.value)}
-              onPaste={handleJobDescriptionPaste}
-              onKeyDown={handleTextareaKeyDown}
-              disabled={isAddingToQueue || isImportingUrl}
-            />
-            <p id="queue-job-description-hint" className="text-sm text-ink-soft">
-              {t('queue.form.jobDescriptionHint')}
-            </p>
-          </div>
-
-          <fieldset className="space-y-3 border border-line bg-white p-4 shadow-sw-nested">
-            <legend className={cn('px-1', labelClass)}>{t('queue.form.detectedTitle')}</legend>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="space-y-1">
-                <Label htmlFor="queue-role">{t('queue.form.roleLabel')}</Label>
-                <Input
-                  id="queue-role"
-                  placeholder={t('queue.form.rolePlaceholder')}
-                  value={roleInput}
-                  onChange={(e) => editField('role', e.target.value, setRoleInput)}
-                  disabled={isAddingToQueue || isImportingUrl}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="queue-company">{t('queue.form.companyLabel')}</Label>
-                <Input
-                  id="queue-company"
-                  placeholder={t('queue.form.companyPlaceholder')}
-                  value={companyInput}
-                  onChange={(e) => editField('company', e.target.value, setCompanyInput)}
-                  disabled={isAddingToQueue || isImportingUrl}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="queue-job-id">{t('queue.form.jobReqIdLabel')}</Label>
-                <Input
-                  id="queue-job-id"
-                  placeholder={t('common.optional')}
-                  value={jobReqIdInput}
-                  onChange={(e) => editField('jobReqId', e.target.value, setJobReqIdInput)}
-                  disabled={isAddingToQueue || isImportingUrl}
-                />
-              </div>
+          {wizardStep === 3 && (
+            <div className="mx-auto grid min-w-0 w-full max-w-4xl gap-4 sm:grid-cols-2">
+              <Dropdown
+                options={promptOptions
+                  .filter((opt) => isVisiblePromptId(opt.id))
+                  .map((opt) => ({
+                    id: opt.id,
+                    label: t(`tailor.promptOptions.${opt.id}.label`),
+                    description: t(`tailor.promptOptions.${opt.id}.description`),
+                  }))}
+                value={selectedPromptId}
+                onChange={(value) => {
+                  hasUserSelectedPrompt.current = true;
+                  setSelectedPromptId(value);
+                  setQueueHeavyPreparation(null);
+                  setHeavyAnswers({});
+                  setRonaldinhoAnswers({});
+                }}
+                label={t('tailor.promptLabel')}
+                disabled={isAddingToQueue || isImportingUrl || promptLoading}
+              />
+              <Dropdown
+                options={TAILOR_PAGE_LIMITS.map((limit) => ({
+                  id: String(limit ?? 'none'),
+                  label: t(`tailor.length.pageLimitOptions.${limit ?? 'none'}`),
+                }))}
+                value={String(maxPages ?? 'none')}
+                onChange={(value) =>
+                  setMaxPages((value === 'none' ? null : Number(value)) as TailorPageLimit)
+                }
+                label={t('tailor.length.pageLimitLabel')}
+                disabled={isAddingToQueue || isImportingUrl}
+              />
             </div>
-          </fieldset>
+          )}
 
-          <div className="space-y-2">
-            <Label htmlFor="queue-cooldown">{t('queue.form.cooldownLabel')}</Label>
-            <Input
-              id="queue-cooldown"
-              type="number"
-              min={0}
-              max={MAX_COOLDOWN_SECONDS}
-              step={0.5}
-              aria-describedby="queue-cooldown-hint"
-              className="max-w-32 font-mono tabular-nums"
-              value={rateLimitSeconds}
-              onChange={(e) =>
-                setRateLimitSeconds(clampCooldown(Number.parseFloat(e.target.value)))
-              }
-              disabled={isAddingToQueue || isImportingUrl}
-            />
-            <p id="queue-cooldown-hint" className="text-sm text-ink-soft">
-              {t('queue.form.cooldownHint')}
-            </p>
-          </div>
+          {wizardStep === 2 && (
+            <div className="mx-auto min-w-0 w-full max-w-4xl space-y-2">
+              <Label htmlFor="queue-job-url">{t('queue.form.jobUrlLabel')}</Label>
+              <div className="flex min-w-0 flex-col gap-3 sm:flex-row">
+                <div className="relative min-w-0 flex-1">
+                  <Input
+                    id="queue-job-url"
+                    type="url"
+                    placeholder={t('queue.form.jobUrlPlaceholder')}
+                    value={jobUrlInput}
+                    onChange={(e) => {
+                      setJobUrlInput(e.target.value);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        void handleImportJobUrl();
+                      }
+                    }}
+                    disabled={isImportingUrl || isAddingToQueue || !selectedResumeId}
+                    className="pr-12"
+                  />
+                  {jobUrlInput && (
+                    <button
+                      type="button"
+                      aria-label={t('common.clearInput')}
+                      title={t('common.clearInput')}
+                      disabled={isImportingUrl || isAddingToQueue || !selectedResumeId}
+                      onClick={() => {
+                        setJobUrlInput('');
+                        setQueueError(null);
+                      }}
+                      className="group absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center text-ink/40 opacity-60 transition-colors duration-200 hover:text-black hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      <X
+                        aria-hidden="true"
+                        size={18}
+                        className="transition-transform duration-200 group-hover:scale-110 group-hover:[stroke-width:2.5]"
+                      />
+                    </button>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  size="lg"
+                  variant={selectedResumeId && jobUrlInput.trim() ? 'default' : 'outline'}
+                  onClick={handleImportJobUrl}
+                  disabled={
+                    isImportingUrl || isAddingToQueue || !selectedResumeId || !jobUrlInput.trim()
+                  }
+                  className={cn(selectedResumeId && jobUrlInput.trim() && 'button-ready')}
+                >
+                  {isImportingUrl ? (
+                    <>
+                      <SpinnerGap className="animate-spin" aria-hidden="true" />
+                      {t('queue.form.importingUrl')}
+                    </>
+                  ) : (
+                    t('queue.form.importUrl')
+                  )}
+                </Button>
+              </div>
+              <p className="text-sm text-ink-soft">{t('queue.form.jobUrlHint')}</p>
+              <ol className="space-y-2" aria-label={t('queue.wizard.listLabel')}>
+                {plannedOffers.map((offer) => (
+                  <li
+                    key={offer.queueId}
+                    className="flex min-w-0 items-center gap-3 border border-line p-3"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words font-bold">
+                        {offer.role || t('queue.monitor.untitled')}
+                      </span>
+                      <span className="block break-all text-sm text-ink-soft">
+                        {offer.company || offer.source_url}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={t('queue.wizard.removeOffer', {
+                        title: offer.role || offer.source_url,
+                      })}
+                      title={t('queue.wizard.removeOffer', {
+                        title: offer.role || offer.source_url,
+                      })}
+                      onClick={() =>
+                        setPlannedOffers((current) =>
+                          current.filter((item) => item.queueId !== offer.queueId)
+                        )
+                      }
+                      disabled={isImportingUrl || batchActive}
+                      className="grid size-10 shrink-0 place-items-center text-ink-soft hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
+                    >
+                      <Trash aria-hidden="true" size={20} />
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
 
           <FadePresence show={!!queueError}>
             <Alert tone="error">{queueError}</Alert>
           </FadePresence>
-          <FadePresence show={!!queueSuccessMessage}>
-            <Alert tone="success">{queueSuccessMessage}</Alert>
-          </FadePresence>
-
-          {activeQueueHeavyPreparation && (
+          {wizardStep === 5 && activeQueueHeavyPreparation && (
             <section
               className="space-y-4 border-2 border-line p-4"
               aria-label={t('tailor.heavyQuestionsTitle')}
             >
+              <p className="font-mono text-sm font-bold uppercase">
+                {plannedOffers[activeOfferIndex]?.role || t('queue.monitor.untitled')}
+                {plannedOffers[activeOfferIndex]?.company
+                  ? ` · ${plannedOffers[activeOfferIndex].company}`
+                  : ''}
+              </p>
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
               <p className="text-sm text-ink-soft">
                 {t(
-                  isHeavyPromptId(selectedPromptId)
-                    ? 'tailor.heavyQuestionsRequiredHelp'
-                    : 'tailor.heavyQuestionsHelp'
+                  selectedPromptId === 'ronaldinho'
+                    ? 'tailor.ronaldinho.help'
+                    : isHeavyPromptId(selectedPromptId)
+                      ? 'tailor.heavyQuestionsRequiredHelp'
+                      : 'tailor.heavyQuestionsHelp'
                 )}
               </p>
               {['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
                 activeQueueHeavyPreparation.analysis && (
-                  <HeavyPlusAnalysisView analysis={activeQueueHeavyPreparation.analysis} />
+                  <HeavyPlusAnalysisView
+                    analysis={activeQueueHeavyPreparation.analysis}
+                    collapsible
+                  />
                 )}
               {activeQueueHeavyPreparation.questions.map((question) => (
                 <div key={question.id} className="space-y-2 border border-line p-3">
                   <p className="text-sm font-medium">{question.question}</p>
-                  {['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
-                  question.options ? (
+                  {selectedPromptId === 'ronaldinho' ? (
+                    question.activities ? (
+                      <div className="space-y-3">
+                        <p className="text-sm text-ink-soft">
+                          {t('tailor.ronaldinho.selectActivities')}
+                        </p>
+                        <div className="grid gap-2" role="group" aria-label={question.question}>
+                          {question.activities.map((activity) => {
+                            const answer = ronaldinhoAnswers[question.id];
+                            const selected = answer?.activities.includes(activity) ?? false;
+                            return (
+                              <Button
+                                key={activity}
+                                type="button"
+                                variant={selected ? 'default' : 'outline'}
+                                className="h-auto justify-start whitespace-normal py-3 text-left"
+                                aria-pressed={selected}
+                                onClick={() =>
+                                  setRonaldinhoAnswers((current) => {
+                                    const previous = current[question.id] ?? {
+                                      activities: [],
+                                      contextIds: [],
+                                      none: false,
+                                    };
+                                    const activities = selected
+                                      ? previous.activities.filter((item) => item !== activity)
+                                      : [...previous.activities, activity];
+                                    return {
+                                      ...current,
+                                      [question.id]: {
+                                        ...previous,
+                                        activities,
+                                        contextIds: activities.length ? previous.contextIds : [],
+                                        none: false,
+                                      },
+                                    };
+                                  })
+                                }
+                                disabled={isAddingToQueue}
+                              >
+                                {activity}
+                              </Button>
+                            );
+                          })}
+                          <Button
+                            type="button"
+                            variant={ronaldinhoAnswers[question.id]?.none ? 'default' : 'outline'}
+                            className="h-auto justify-start whitespace-normal py-3 text-left"
+                            aria-pressed={ronaldinhoAnswers[question.id]?.none ?? false}
+                            onClick={() =>
+                              setRonaldinhoAnswers((current) => ({
+                                ...current,
+                                [question.id]: {
+                                  activities: [],
+                                  contextIds: [],
+                                  none: !(current[question.id]?.none ?? false),
+                                },
+                              }))
+                            }
+                            disabled={isAddingToQueue}
+                          >
+                            {t('tailor.ronaldinho.noneOfThese')}
+                          </Button>
+                        </div>
+                        {(ronaldinhoAnswers[question.id]?.activities.length ?? 0) > 0 &&
+                          (activeQueueHeavyPreparation.contexts?.length ?? 0) > 0 && (
+                            <div className="space-y-2">
+                              <p className="text-sm font-medium">
+                                {t('tailor.ronaldinho.contextQuestion')}
+                              </p>
+                              <p className="text-sm text-ink-soft">
+                                {t('tailor.ronaldinho.selectContexts')}
+                              </p>
+                              <div className="flex flex-wrap gap-2" role="group">
+                                {activeQueueHeavyPreparation.contexts?.map(
+                                  (context: HeavyQuestionContext) => (
+                                    <Button
+                                      key={context.id}
+                                      type="button"
+                                      size="sm"
+                                      variant={
+                                        ronaldinhoAnswers[question.id]?.contextIds.includes(
+                                          context.id
+                                        )
+                                          ? 'default'
+                                          : 'outline'
+                                      }
+                                      aria-pressed={ronaldinhoAnswers[
+                                        question.id
+                                      ]?.contextIds.includes(context.id)}
+                                      onClick={() =>
+                                        setRonaldinhoAnswers((current) => {
+                                          const previous = current[question.id] ?? {
+                                            activities: [],
+                                            contextIds: [],
+                                            none: false,
+                                          };
+                                          const contextIds = previous.contextIds.includes(
+                                            context.id
+                                          )
+                                            ? previous.contextIds.filter((id) => id !== context.id)
+                                            : [...previous.contextIds, context.id];
+                                          return {
+                                            ...current,
+                                            [question.id]: {
+                                              ...previous,
+                                              contextIds,
+                                              none: false,
+                                            },
+                                          };
+                                        })
+                                      }
+                                      disabled={isAddingToQueue}
+                                    >
+                                      {context.label}
+                                    </Button>
+                                  )
+                                )}
+                              </div>
+                            </div>
+                          )}
+                      </div>
+                    ) : (
+                      <Alert tone="error">{t('tailor.ronaldinho.invalidQuestions')}</Alert>
+                    )
+                  ) : selectedPromptId === 'heavy_plus' && question.options ? (
                     <div className="grid gap-2" role="group" aria-label={question.question}>
                       {(['a', 'b', 'c'] as const).map((choice) => {
                         const level = choice === 'a' ? 'used' : choice === 'b' ? 'basic' : 'none';
@@ -861,6 +1172,7 @@ export default function QueuePage() {
               ))}
               <div className="flex flex-wrap gap-3">
                 <Button
+                  size="lg"
                   onClick={() => handleHeavyContinue(false)}
                   disabled={
                     isAddingToQueue ||
@@ -871,6 +1183,7 @@ export default function QueuePage() {
                 </Button>
                 {!isHeavyPromptId(selectedPromptId) && (
                   <Button
+                    size="lg"
                     variant="outline"
                     onClick={() => handleHeavyContinue(true)}
                     disabled={isAddingToQueue}
@@ -882,129 +1195,166 @@ export default function QueuePage() {
             </section>
           )}
 
-          <Button
-            size="lg"
-            className="w-full"
-            onClick={agentMode ? () => setShowAgentPrompt(true) : () => handleAddToQueue()}
-            disabled={formDisabled || !jobDescriptionInput.trim() || !!activeQueueHeavyPreparation}
-          >
-            {isAddingToQueue ? (
-              <>
-                <SpinnerGap className="animate-spin" aria-hidden="true" />
-                {t('queue.form.adding')}
-              </>
-            ) : statusLoading ? (
-              <>
-                <SpinnerGap className="animate-spin" aria-hidden="true" />
-                {t('common.checking')}
-              </>
-            ) : agentMode ? (
-              t('agentPrompt.getPrompt')
-            ) : !isLlmConfigured ? (
-              t('tailor.configureApiKeyFirst')
-            ) : (
-              t('queue.form.submit')
-            )}
-          </Button>
-          {!activeQueueHeavyPreparation && !agentMode && !isHeavyPromptId(selectedPromptId) && (
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => handleAddToQueue(true)}
-              disabled={formDisabled || !jobDescriptionInput.trim()}
-            >
-              {t('tailor.heavySkip')}
-            </Button>
+          {wizardStep === 4 && (
+            <div className="mx-auto min-w-0 w-full max-w-4xl space-y-4">
+              <ol className="space-y-2">
+                {plannedOffers.map((offer) => (
+                  <li key={offer.queueId} className="border border-line p-4">
+                    <p className="font-bold">{offer.role || t('queue.monitor.untitled')}</p>
+                    <p className="text-sm text-ink-soft">
+                      {offer.company || t('queue.wizard.companyUnknown')}
+                    </p>
+                    <details className="mt-3 border-t border-line pt-3">
+                      <summary className="flex cursor-pointer items-center justify-between gap-3 text-sm font-bold">
+                        <span>{t('queue.form.jobDescriptionLabel')}</span>
+                        <span className="font-mono text-xs text-steel">
+                          {t('tailor.charactersCount', { count: offer.job_description.length })}
+                        </span>
+                      </summary>
+                      <p className="mt-3 max-h-64 overflow-y-auto whitespace-pre-wrap text-sm">
+                        {offer.job_description}
+                      </p>
+                    </details>
+                  </li>
+                ))}
+              </ol>
+              <div className="flex justify-center gap-3">
+                <Button type="button" size="lg" variant="outline" onClick={() => setWizardStep(3)}>
+                  {t('common.back')}
+                </Button>
+                <Button
+                  size="lg"
+                  onClick={handleStartBatch}
+                  disabled={
+                    !plannedOffers.length ||
+                    !selectedResumeId ||
+                    isAddingToQueue ||
+                    !(isLlmConfigured || agentMode)
+                  }
+                >
+                  {t('queue.wizard.start')}
+                </Button>
+              </div>
+            </div>
           )}
-          <AgentPromptDialog
-            task={showAgentPrompt ? 'tailor' : null}
-            resumeId={selectedResumeId}
-            jobDescription={jobDescriptionInput}
-            onClose={() => setShowAgentPrompt(false)}
-          />
+
+          {wizardStep > 1 && wizardStep < 4 && (
+            <div className="mx-auto flex w-full max-w-4xl justify-center gap-3">
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                onClick={() => setWizardStep((step) => step - 1)}
+                disabled={isAddingToQueue || batchActive}
+              >
+                {t('common.back')}
+              </Button>
+              <Button
+                type="button"
+                size="lg"
+                onClick={() => setWizardStep((step) => step + 1)}
+                disabled={
+                  wizardStep === 1
+                    ? !selectedResumeId || resumesLoading
+                    : wizardStep === 2
+                      ? plannedOffers.length === 0 || isImportingUrl
+                      : promptLoading || isAddingToQueue
+                }
+              >
+                {t('common.next')}
+              </Button>
+            </div>
+          )}
+
+          {wizardStep === 5 && !batchActive && plannedOffers.length > 0 && (
+            <Alert tone="info">{t('queue.wizard.finished')}</Alert>
+          )}
         </section>
 
         {/* Queue monitor */}
-        <section className="min-w-0 space-y-4">
-          <PanelHeader tone="output" title={t('queue.monitor.title')}>
-            <span className="font-mono text-xs tabular-nums text-steel">
-              {t('queue.monitor.count', { count: queueItems.length })}
-            </span>
-          </PanelHeader>
+        {wizardStep === 5 && (
+          <section className="mx-auto min-w-0 w-full max-w-4xl space-y-4">
+            <PanelHeader tone="output" title={t('queue.monitor.title')}>
+              <span className="font-mono text-xs tabular-nums text-steel">
+                {t('queue.monitor.count', { count: queueItems.length })}
+              </span>
+            </PanelHeader>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={isRefreshingQueue}
-            >
-              <ArrowsClockwise
-                className={isRefreshingQueue ? 'animate-spin' : undefined}
-                aria-hidden="true"
-              />
-              {t('queue.monitor.refresh')}
-            </Button>
-            {queueItems.some((i) => i.status === 'completed') && (
-              <Button variant="outline" size="sm" onClick={handleClearCompleted}>
-                {t('queue.monitor.clearCompleted')}
-              </Button>
-            )}
-            {queueItems.some((i) => i.status !== 'processing') && (
-              <Button variant="outline-destructive" size="sm" onClick={handleClearAll}>
-                {t('queue.monitor.clearAll')}
-              </Button>
-            )}
-          </div>
-
-          <FadePresence show={!!actionError}>
-            <Alert tone="error">{actionError}</Alert>
-          </FadePresence>
-
-          {queueLoad === 'error' && (
-            <Alert tone="error" title={t('queue.errors.loadFailed')}>
+            <div className="flex flex-wrap items-center gap-3">
               <Button
                 variant="outline"
                 size="sm"
-                className="mt-3"
                 onClick={handleRefresh}
                 disabled={isRefreshingQueue}
               >
-                <ArrowsClockwise aria-hidden="true" />
-                {t('common.retry')}
+                <ArrowsClockwise
+                  className={isRefreshingQueue ? 'animate-spin' : undefined}
+                  aria-hidden="true"
+                />
+                {t('queue.monitor.refresh')}
               </Button>
-            </Alert>
-          )}
+              {!batchActive && queueItems.some((i) => i.status === 'completed') && (
+                <Button variant="outline" size="sm" onClick={handleClearCompleted}>
+                  {t('queue.monitor.clearCompleted')}
+                </Button>
+              )}
+              {!batchActive && queueItems.some((i) => i.status !== 'processing') && (
+                <Button variant="outline-destructive" size="sm" onClick={handleClearAll}>
+                  {t('queue.monitor.clearAll')}
+                </Button>
+              )}
+            </div>
 
-          {queueItems.length === 0 ? (
-            queueLoad === 'loading' ? (
-              <p className="flex items-center gap-2 py-6 font-mono text-xs uppercase text-steel">
-                <SpinnerGap className="animate-spin" aria-hidden="true" />
-                {t('common.loading')}
-              </p>
-            ) : (
-              queueLoad === 'ready' && (
-                <EmptyState
-                  variant="framed"
-                  title={t('queue.monitor.emptyTitle')}
-                  description={t('queue.monitor.emptyDescription')}
-                />
+            <FadePresence show={!!actionError}>
+              <Alert tone="error">{actionError}</Alert>
+            </FadePresence>
+
+            {queueLoad === 'error' && (
+              <Alert tone="error" title={t('queue.errors.loadFailed')}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3"
+                  onClick={handleRefresh}
+                  disabled={isRefreshingQueue}
+                >
+                  <ArrowsClockwise aria-hidden="true" />
+                  {t('common.retry')}
+                </Button>
+              </Alert>
+            )}
+
+            {queueItems.length === 0 ? (
+              queueLoad === 'loading' ? (
+                <p className="flex items-center gap-2 py-6 font-mono text-xs uppercase text-steel">
+                  <SpinnerGap className="animate-spin" aria-hidden="true" />
+                  {t('common.loading')}
+                </p>
+              ) : (
+                queueLoad === 'ready' && (
+                  <EmptyState
+                    variant="framed"
+                    title={t('queue.monitor.emptyTitle')}
+                    description={t('queue.monitor.emptyDescription')}
+                  />
+                )
               )
-            )
-          ) : (
-            <ul className="space-y-3">
-              {queueItems.map((item) => (
-                <QueueRow
-                  key={item.item_id}
-                  item={item}
-                  locale={locale}
-                  t={t}
-                  onDelete={() => handleDeleteItem(item.item_id)}
-                />
-              ))}
-            </ul>
-          )}
-        </section>
+            ) : (
+              <ul className="space-y-3">
+                {queueItems.map((item) => (
+                  <QueueRow
+                    key={item.item_id}
+                    item={item}
+                    locale={locale}
+                    t={t}
+                    onDelete={() => handleDeleteItem(item.item_id)}
+                    disableDelete={batchActive}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
       </div>
     </PageFrame>
   );
@@ -1015,11 +1365,13 @@ function QueueRow({
   locale,
   t,
   onDelete,
+  disableDelete,
 }: {
   item: QueueItem;
   locale: string;
   t: (key: string, params?: Record<string, string | number>) => string;
   onDelete: () => void;
+  disableDelete: boolean;
 }) {
   const title = item.title || item.role || t('queue.monitor.untitled');
   const failure = item.error && FAILURE_CODES.has(item.error) ? item.error : 'failed';
@@ -1071,6 +1423,7 @@ function QueueRow({
               variant="ghost"
               size="icon-sm"
               onClick={onDelete}
+              disabled={disableDelete}
               aria-label={t('queue.monitor.remove')}
               title={t('queue.monitor.remove')}
             >

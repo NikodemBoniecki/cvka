@@ -1833,10 +1833,10 @@
       "adding": "Añadiendo...",
       "added": "Añadida a la cola. Pega la siguiente descripción del puesto.",
       "jobUrlLabel": "Enlace de oferta de empleo",
-      "jobUrlPlaceholder": "Pega un enlace público de una oferta de empleo",
+      "jobUrlPlaceholder": "Pega un enlace de oferta de pracuj.pl u olx.pl",
       "importUrl": "Importar oferta",
       "importingUrl": "Importando…",
-      "jobUrlHint": "Pega un enlace público de un portal compatible y pulsa Importar oferta. Obtendremos la descripción y la insertaremos abajo para que la revises.",
+      "jobUrlHint": "Haz clic en «Importar oferta» para añadirla a la cola.",
       "imported": "Oferta importada. Elige la intensidad y añádela a la cola."
     },
     "monitor": {
@@ -1873,6 +1873,27 @@
       "deleteInProgress": "Esta oferta se está adaptando. Quítala cuando termine.",
       "clearFailed": "No se pudo vaciar la cola. Inténtalo de nuevo.",
       "importFailed": "No se pudo leer la oferta. Comprueba que el enlace sea público y válido, o pega la descripción abajo."
+    },
+    "wizard": {
+      "label": "Pasos de la cola de adaptación",
+      "steps": {
+        "resume": "Elegir CV principal",
+        "offers": "Añadir ofertas",
+        "settings": "Configurar adaptación",
+        "review": "Revisar cola",
+        "processing": "Adaptando"
+      },
+      "listLabel": "Ofertas en cola",
+      "removeOffer": "Eliminar oferta: {title}",
+      "companyUnknown": "Empresa desconocida",
+      "start": "Iniciar cola",
+      "finished": "Cola finalizada.",
+      "status": {
+        "pending": "Pendiente",
+        "processing": "Adaptando",
+        "completed": "Completada",
+        "failed": "Error"
+      }
     }
   },
   "agentPrompt": {

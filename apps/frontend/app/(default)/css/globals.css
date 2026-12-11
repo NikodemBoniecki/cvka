@@ -92,6 +92,25 @@
   * {
     @apply border-line outline-primary/50;
   }
+  * {
+    scrollbar-color: var(--sw-steel) var(--sw-panel);
+    scrollbar-width: thin;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-track {
+    background: var(--sw-panel);
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--sw-steel);
+    border: 2px solid var(--sw-panel);
+    border-radius: 9999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--sw-ink-soft);
+  }
   body {
     @apply bg-canvas text-ink;
     font-family: var(--font-manrope);

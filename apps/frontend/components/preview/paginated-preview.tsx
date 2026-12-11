@@ -25,6 +25,11 @@ interface PaginatedPreviewProps {
   fitToAvailableWidth?: boolean;
   hideMarginsOnMobile?: boolean;
   hideMargins?: boolean;
+  mobilePageLimit?: number;
+  pageLayout?: 'vertical' | 'horizontal' | 'grid';
+  fitPagesToWidth?: boolean;
+  pagesPerRow?: number;
+  transparentCanvas?: boolean;
 }
 
 const MIN_ZOOM = 0.4;
@@ -46,6 +51,11 @@ export function PaginatedPreview({
   fitToAvailableWidth = false,
   hideMarginsOnMobile = false,
   hideMargins = false,
+  mobilePageLimit,
+  pageLayout = 'vertical',
+  fitPagesToWidth = false,
+  pagesPerRow,
+  transparentCanvas = false,
 }: PaginatedPreviewProps) {
   const { t } = useTranslations();
   // Orders the CJK font fallback so the preview matches the generated PDF.
@@ -115,6 +125,9 @@ export function PaginatedPreview({
     margins: settings.margins,
     measurementRef,
   });
+  const visiblePages =
+    isMobileViewport && mobilePageLimit != null ? pages.slice(0, mobilePageLimit) : pages;
+  const horizontalFit = pageLayout !== 'vertical' && fitPagesToWidth;
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(max-width: 767px)');
@@ -131,10 +144,23 @@ export function PaginatedPreview({
     const horizontalPadding = shouldFitToAvailableWidth ? 0 : 48;
     const containerWidth = containerRef.current.clientWidth - horizontalPadding;
     const pageWidthPx = mmToPx(PAGE_DIMENSIONS[settings.pageSize].width);
-    const optimalZoom = Math.min(containerWidth / pageWidthPx, MAX_ZOOM);
+    const pageCount = horizontalFit
+      ? Math.max(1, Math.min(visiblePages.length, pagesPerRow ?? visiblePages.length))
+      : 1;
+    const gaps = pageLayout !== 'vertical' ? 16 * Math.max(pageCount - 1, 0) : 0;
+    const optimalZoom = Math.min((containerWidth - gaps) / (pageWidthPx * pageCount), MAX_ZOOM);
     // Fit to the panel, but never open larger than the default zoom.
-    setZoom(Math.max(minZoom, Math.min(optimalZoom, DEFAULT_ZOOM)));
-  }, [settings.pageSize, autoZoom, minZoom, shouldFitToAvailableWidth]);
+    setZoom(Math.max(horizontalFit ? 0.18 : minZoom, Math.min(optimalZoom, DEFAULT_ZOOM)));
+  }, [
+    settings.pageSize,
+    autoZoom,
+    minZoom,
+    shouldFitToAvailableWidth,
+    horizontalFit,
+    pageLayout,
+    pagesPerRow,
+    visiblePages.length,
+  ]);
 
   // Auto-zoom on mount and when page size changes
   useEffect(() => {
@@ -170,7 +196,7 @@ export function PaginatedPreview({
   }, [isCalculating, onPageCountChange, pages.length]);
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
+    <div className="flex h-full w-full min-w-0 flex-col overflow-hidden">
       {/* Controls bar */}
       {showControls && (
         <div className="flex items-center justify-between px-4 py-2 border-b border-steel bg-panel shrink-0">
@@ -241,7 +267,7 @@ export function PaginatedPreview({
       {/* Scrollable preview area */}
       <div
         ref={containerRef}
-        className={`flex-1 overflow-auto bg-panel-hover ${shouldFitToAvailableWidth ? 'p-0' : 'p-6'}`}
+        className={`min-h-0 min-w-0 w-full flex-1 overflow-auto ${transparentCanvas ? 'bg-transparent' : 'bg-panel-hover'} ${shouldFitToAvailableWidth ? 'p-0' : 'p-6'}`}
       >
         {/* Hidden measurement container - renders content at actual size */}
         <div
@@ -269,10 +295,23 @@ export function PaginatedPreview({
         </div>
 
         {/* Visible pages */}
-        <div className="flex flex-col items-center gap-4">
-          {pages.map((page, index) => (
+        <div
+          className={
+            pageLayout === 'grid'
+              ? 'grid w-full min-w-0 items-start justify-center gap-4'
+              : `flex ${pageLayout === 'horizontal' ? `${shouldFitToAvailableWidth ? 'w-full min-w-0 justify-start' : 'w-max min-w-full justify-center'} flex-row items-start gap-4` : 'flex-col items-center gap-4'}`
+          }
+          style={
+            pageLayout === 'grid'
+              ? {
+                  gridTemplateColumns: `repeat(${Math.max(1, Math.min(visiblePages.length, pagesPerRow ?? visiblePages.length))}, max-content)`,
+                }
+              : undefined
+          }
+        >
+          {visiblePages.map((page, index) => (
             <React.Fragment key={page.pageNumber}>
-              {index > 0 && (
+              {pageLayout === 'vertical' && index > 0 && (
                 <div className="flex items-center gap-2 py-2">
                   <div aria-hidden="true" className="h-px w-8 bg-steel" />
                   <span className="font-mono text-xs text-ink-soft uppercase tracking-wider">
@@ -288,6 +327,7 @@ export function PaginatedPreview({
                 totalPages={pages.length}
                 scale={zoom}
                 showMarginGuides={showMargins}
+                layout={pageLayout === 'vertical' ? 'vertical' : 'horizontal'}
                 contentOffset={page.contentOffset}
                 contentEnd={page.contentEnd}
               >

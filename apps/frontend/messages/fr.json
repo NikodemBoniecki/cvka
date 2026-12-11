@@ -1833,10 +1833,10 @@
       "adding": "Ajout...",
       "added": "Ajoutée à la file. Collez la description de poste suivante.",
       "jobUrlLabel": "Lien de l’offre d’emploi",
-      "jobUrlPlaceholder": "Collez un lien public vers une offre d’emploi",
+      "jobUrlPlaceholder": "Collez un lien d’offre de pracuj.pl ou olx.pl",
       "importUrl": "Importer l’offre",
       "importingUrl": "Importation…",
-      "jobUrlHint": "Collez un lien public d’un site pris en charge, puis cliquez sur Importer l’offre. Nous récupérerons la description et l’insérerons ci-dessous pour vérification.",
+      "jobUrlHint": "Cliquez sur « Importer l’offre » pour l’ajouter à la file.",
       "imported": "Offre importée. Choisissez l’intensité et ajoutez-la à la file."
     },
     "monitor": {
@@ -1873,6 +1873,27 @@
       "deleteInProgress": "Cette offre est en cours d'adaptation. Retirez-la une fois terminée.",
       "clearFailed": "Impossible de vider la file. Veuillez réessayer.",
       "importFailed": "Impossible de lire cette offre. Vérifiez que le lien est public et valide, ou collez la description ci-dessous."
+    },
+    "wizard": {
+      "label": "Étapes de la file d’adaptation",
+      "steps": {
+        "resume": "Choisir le CV principal",
+        "offers": "Ajouter des offres",
+        "settings": "Régler l’adaptation",
+        "review": "Vérifier la file",
+        "processing": "Adaptation"
+      },
+      "listLabel": "Offres dans la file",
+      "removeOffer": "Supprimer l’offre : {title}",
+      "companyUnknown": "Entreprise inconnue",
+      "start": "Démarrer la file",
+      "finished": "File terminée.",
+      "status": {
+        "pending": "En attente",
+        "processing": "Adaptation",
+        "completed": "Terminé",
+        "failed": "Échec"
+      }
     }
   },
   "agentPrompt": {

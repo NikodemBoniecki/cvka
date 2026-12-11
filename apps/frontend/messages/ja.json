@@ -1833,10 +1833,10 @@
       "adding": "追加中...",
       "added": "キューに追加しました。次の求人内容を貼り付けてください。",
       "jobUrlLabel": "求人リンク",
-      "jobUrlPlaceholder": "公開中の求人URLを貼り付け",
+      "jobUrlPlaceholder": "pracuj.pl または olx.pl の求人リンクを貼り付け",
       "importUrl": "求人を取り込む",
       "importingUrl": "取り込み中…",
-      "jobUrlHint": "対応する求人サイトの公開リンクを貼り付けてから、「求人を取り込む」をクリックしてください。募集内容を取得し、確認できるよう下に入力します。",
+      "jobUrlHint": "「求人を取得」をクリックしてキューに追加します。",
       "imported": "求人情報を取り込みました。調整の強さを選んでキューに追加してください。"
     },
     "monitor": {
@@ -1873,6 +1873,27 @@
       "deleteInProgress": "この求人はカスタマイズ中です。完了してから削除してください。",
       "clearFailed": "キューを削除できませんでした。もう一度お試しください。",
       "importFailed": "求人を読み取れませんでした。公開中の有効な求人リンクを確認するか、下に求人内容を貼り付けてください。"
+    },
+    "wizard": {
+      "label": "履歴書調整キューの手順",
+      "steps": {
+        "resume": "メイン履歴書を選択",
+        "offers": "求人を追加",
+        "settings": "調整方法を設定",
+        "review": "キューを確認",
+        "processing": "調整中"
+      },
+      "listLabel": "キュー内の求人",
+      "removeOffer": "求人を削除：{title}",
+      "companyUnknown": "会社名不明",
+      "start": "キューを開始",
+      "finished": "キューが完了しました。",
+      "status": {
+        "pending": "待機中",
+        "processing": "調整中",
+        "completed": "完了",
+        "failed": "失敗"
+      }
     }
   },
   "agentPrompt": {

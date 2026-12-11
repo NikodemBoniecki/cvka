@@ -1833,10 +1833,10 @@
       "adding": "正在添加...",
       "added": "已加入队列。请粘贴下一个职位描述。",
       "jobUrlLabel": "职位链接",
-      "jobUrlPlaceholder": "粘贴公开的职位链接",
+      "jobUrlPlaceholder": "粘贴来自 pracuj.pl 或 olx.pl 的职位链接",
       "importUrl": "导入职位",
       "importingUrl": "正在导入…",
-      "jobUrlHint": "粘贴受支持招聘网站的公开链接，然后点击“导入职位”。我们会获取职位描述并填入下方，供你检查。",
+      "jobUrlHint": "点击“导入职位”将其添加到队列。",
       "imported": "职位信息已导入。选择匹配强度并加入队列。"
     },
     "monitor": {
@@ -1873,6 +1873,27 @@
       "deleteInProgress": "该职位正在定制中，请在完成后再移除。",
       "clearFailed": "无法清空队列，请重试。",
       "importFailed": "无法读取此职位。请确认链接公开且有效，或在下方粘贴职位描述。"
+    },
+    "wizard": {
+      "label": "简历匹配队列步骤",
+      "steps": {
+        "resume": "选择主简历",
+        "offers": "添加职位",
+        "settings": "设置匹配选项",
+        "review": "检查队列",
+        "processing": "正在匹配"
+      },
+      "listLabel": "队列中的职位",
+      "removeOffer": "移除职位：{title}",
+      "companyUnknown": "未知公司",
+      "start": "开始队列",
+      "finished": "队列已完成。",
+      "status": {
+        "pending": "等待中",
+        "processing": "正在匹配",
+        "completed": "已完成",
+        "failed": "失败"
+      }
     }
   },
   "agentPrompt": {

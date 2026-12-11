@@ -12,6 +12,8 @@ const clearItems = vi.fn();
 const parseMetadata = vi.fn();
 const prepareQueueHeavy = vi.fn();
 const promptConfig = vi.fn();
+const importOffer = vi.fn();
+const fetchResume = vi.fn();
 
 const translate = (key: string, params?: Record<string, string | number>) =>
   params ? `${key}:${Object.values(params).join(',')}` : key;
@@ -30,11 +32,13 @@ vi.mock('@/lib/api/config', () => ({
 }));
 vi.mock('@/lib/api/resume', () => ({
   fetchResumeList: (...args: unknown[]) => listResumes(...args),
+  fetchResume: (...args: unknown[]) => fetchResume(...args),
   fetchJobQueue: (...args: unknown[]) => fetchQueue(...args),
   addJobToQueue: (...args: unknown[]) => addJob(...args),
   deleteQueueItem: (...args: unknown[]) => removeItem(...args),
   clearQueueItems: (...args: unknown[]) => clearItems(...args),
   parseJobMetadata: (...args: unknown[]) => parseMetadata(...args),
+  importJobOfferUrl: (...args: unknown[]) => importOffer(...args),
   prepareQueueHeavy: (...args: unknown[]) => prepareQueueHeavy(...args),
   QueueItemInProgressError: class QueueItemInProgressError extends Error {},
 }));
@@ -61,6 +65,41 @@ const item = (id: string, status: QueueItem['status'], extra: Partial<QueueItem>
     ...extra,
   }) satisfies QueueItem;
 
+const beginBatchWithImportedOffer = async () => {
+  render(<QueuePage />);
+  await screen.findByText('Backend track');
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+  fireEvent.change(screen.getByLabelText('queue.form.jobUrlLabel'), {
+    target: { value: 'https://pracuj.pl/oferta/platform-engineer' },
+  });
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'queue.form.importUrl' }))
+  );
+  await screen.findByText('Platform Engineer');
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'queue.wizard.start' }))
+  );
+};
+
+const HEAVY_PLUS_ANALYSIS = {
+  hard_must_have: ['Critical requirement'],
+  hard_nice_to_have: [],
+  soft_skills: [],
+  responsibilities_and_business_goal: [],
+  ats_keywords: [],
+  company_profile: [],
+  company_culture_and_tone: [],
+  company_relevant_challenges: [],
+  resume_strengths: [],
+  generic_or_weak_copy: [],
+  irrelevant_or_outdated_content: [],
+  overlap_points: [],
+  gaps: [],
+  company_sources: [],
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   // Drop queued one-off results a failed test may leave behind.
@@ -72,6 +111,8 @@ beforeEach(() => {
     clearItems,
     parseMetadata,
     prepareQueueHeavy,
+    importOffer,
+    fetchResume,
   ]) {
     fn.mockReset();
   }
@@ -96,11 +137,236 @@ beforeEach(() => {
     },
   ]);
   fetchQueue.mockResolvedValue([]);
+  fetchResume.mockResolvedValue({ processed_resume: null, raw_resume: null });
+  importOffer.mockResolvedValue({
+    role: 'Platform Engineer',
+    company: 'Acme',
+    job_req_id: '',
+    source_url: 'https://pracuj.pl/oferta/platform-engineer',
+    job_description: JOB_DESCRIPTION,
+  });
   parseMetadata.mockResolvedValue({ role: '', company: '', job_req_id: '' });
   prepareQueueHeavy.mockResolvedValue({ fingerprint: 'f'.repeat(64), questions: [] });
 });
 
 describe('queue page', () => {
+  it('prepares and submits each imported offer in order through completion', async () => {
+    const firstOffer = {
+      role: 'Backend Engineer',
+      company: 'First Co',
+      job_req_id: '',
+      source_url: 'https://pracuj.pl/oferta/backend-engineer',
+      job_description: `${JOB_DESCRIPTION}\nBackend Engineer`,
+    };
+    const secondOffer = {
+      role: 'Platform Engineer',
+      company: 'Second Co',
+      job_req_id: '',
+      source_url: 'https://pracuj.pl/oferta/platform-engineer',
+      job_description: `${JOB_DESCRIPTION}\nPlatform Engineer`,
+    };
+    importOffer.mockResolvedValueOnce(firstOffer).mockResolvedValueOnce(secondOffer);
+    promptConfig.mockResolvedValue({
+      default_prompt_id: 'heavy',
+      prompt_options: [{ id: 'heavy' }],
+    });
+    prepareQueueHeavy
+      .mockResolvedValueOnce({
+        fingerprint: '1'.repeat(64),
+        questions: [{ id: 'q1', keyword: 'Python', question: 'Question for offer one?' }],
+      })
+      .mockResolvedValueOnce({
+        fingerprint: '2'.repeat(64),
+        questions: [{ id: 'q1', keyword: 'Docker', question: 'Question for offer two?' }],
+      });
+    addJob
+      .mockResolvedValueOnce(item('first', 'pending', { role: firstOffer.role }))
+      .mockResolvedValueOnce(item('second', 'pending', { role: secondOffer.role }));
+    fetchQueue
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([item('first', 'completed', { role: firstOffer.role })])
+      .mockResolvedValueOnce([item('second', 'completed', { role: secondOffer.role })]);
+
+    render(<QueuePage />);
+    await screen.findByText('Backend track');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+    const urlInput = screen.getByLabelText('queue.form.jobUrlLabel');
+    for (let index = 0; index < 2; index++) {
+      fireEvent.change(urlInput, {
+        target: { value: `https://pracuj.pl/oferta/${index + 1}` },
+      });
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'queue.form.importUrl' }))
+      );
+    }
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'queue.wizard.start' }))
+    );
+
+    await screen.findByText('Question for offer one?');
+    fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceUsed' }));
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
+    );
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'queue.monitor.refresh' }))
+    );
+    await screen.findByText('Question for offer two?');
+    expect(prepareQueueHeavy).toHaveBeenNthCalledWith(
+      2,
+      'm1',
+      secondOffer.job_description,
+      'heavy',
+      undefined,
+      secondOffer.company,
+      secondOffer.role
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceUsed' }));
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
+    );
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'queue.monitor.refresh' }))
+    );
+    expect(await screen.findByText('queue.wizard.finished')).toBeTruthy();
+    expect(addJob).toHaveBeenCalledTimes(2);
+  });
+
+  it('submits completed Heavy answers with the preparation fingerprint', async () => {
+    promptConfig.mockResolvedValue({
+      default_prompt_id: 'heavy',
+      prompt_options: [{ id: 'heavy' }],
+    });
+    prepareQueueHeavy.mockResolvedValue({
+      fingerprint: 'f'.repeat(64),
+      questions: [{ id: 'q1', keyword: 'Python', question: 'How have you used Python?' }],
+    });
+    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'heavy' }));
+
+    await beginBatchWithImportedOffer();
+    await screen.findByText('How have you used Python?');
+    fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceUsed' }));
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
+    );
+
+    expect(addJob.mock.calls[0]?.[6]).toBe('heavy');
+    expect(addJob.mock.calls[0]?.[8]).toEqual([
+      { id: 'q1', keyword: 'Python', level: 'used', context: '' },
+    ]);
+    expect(addJob.mock.calls[0]?.[9]).toBe('f'.repeat(64));
+  });
+
+  it('submits every Heavy+ option and the prepared analysis', async () => {
+    promptConfig.mockResolvedValue({
+      default_prompt_id: 'heavy_plus',
+      prompt_options: [{ id: 'heavy_plus' }],
+    });
+    prepareQueueHeavy.mockResolvedValue({
+      fingerprint: 'f'.repeat(64),
+      questions: Array.from({ length: 5 }, (_, index) => ({
+        id: `q${index + 1}`,
+        keyword: `Skill ${index + 1}`,
+        question: `Question ${index + 1}`,
+        options: {
+          a: `Used answer ${index + 1}`,
+          b: `Basic answer ${index + 1}`,
+          c: `None answer ${index + 1}`,
+        },
+      })),
+      analysis: HEAVY_PLUS_ANALYSIS,
+    });
+    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'heavy_plus' }));
+
+    await beginBatchWithImportedOffer();
+    await screen.findByText('Question 1');
+    const analysisSummary = screen.getByText('tailor.heavyPlus.analysisTitle').closest('summary')!;
+    expect(analysisSummary.closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(analysisSummary);
+    expect(analysisSummary.closest('details')).toHaveAttribute('open');
+    fireEvent.click(analysisSummary);
+    expect(analysisSummary.closest('details')).not.toHaveAttribute('open');
+
+    for (let index = 1; index <= 5; index++) {
+      fireEvent.click(screen.getByRole('button', { name: `aUsed answer ${index}` }));
+    }
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
+    );
+
+    expect(addJob.mock.calls[0]?.[6]).toBe('heavy_plus');
+    expect(addJob.mock.calls[0]?.[8]).toHaveLength(5);
+    expect(addJob.mock.calls[0]?.[9]).toBe('f'.repeat(64));
+    expect(addJob.mock.calls[0]?.[11]).toEqual(HEAVY_PLUS_ANALYSIS);
+  });
+
+  it('submits Ronaldinho interview answers in the format required by the queue API', async () => {
+    promptConfig.mockResolvedValue({
+      default_prompt_id: 'ronaldinho',
+      prompt_options: [{ id: 'ronaldinho' }],
+    });
+    prepareQueueHeavy.mockResolvedValue({
+      fingerprint: 'f'.repeat(64),
+      questions: [
+        {
+          id: 'q1',
+          keyword: 'Kubernetes',
+          question: 'Which Kubernetes work have you done?',
+          activities: ['Configured clusters'],
+        },
+      ],
+      contexts: [
+        {
+          id: 'workExperience:0',
+          label: 'Platform Engineer · Acme',
+          section: 'workExperience',
+          entry_index: 0,
+        },
+      ],
+      analysis: HEAVY_PLUS_ANALYSIS,
+    });
+    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'ronaldinho' }));
+    render(<QueuePage />);
+
+    await screen.findByText('Backend track');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+    fireEvent.change(screen.getByLabelText('queue.form.jobUrlLabel'), {
+      target: { value: 'https://pracuj.pl/oferta/platform-engineer' },
+    });
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'queue.form.importUrl' }))
+    );
+    await screen.findByText('Platform Engineer');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'queue.wizard.start' }))
+    );
+    await screen.findByText('Which Kubernetes work have you done?');
+
+    const continueButton = screen.getByRole('button', { name: 'tailor.heavyContinue' });
+    expect(continueButton).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Configured clusters' }));
+    expect(continueButton).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Platform Engineer · Acme' }));
+    expect(continueButton).not.toBeDisabled();
+    await act(async () => fireEvent.click(continueButton));
+
+    expect(addJob.mock.calls[0]?.[8]).toEqual([
+      {
+        id: 'q1',
+        keyword: 'Kubernetes',
+        activities: ['Configured clusters'],
+        context_ids: ['workExperience:0'],
+        none: false,
+      },
+    ]);
+    expect(addJob.mock.calls[0]?.[11]).toEqual(HEAVY_PLUS_ANALYSIS);
+  });
+
   it('shows each item with a translated status, its failure and a link to the result', async () => {
     fetchQueue.mockResolvedValue([
       item('done', 'completed', { tailored_resume_id: 't1', title: 'Staff @ Acme' }),

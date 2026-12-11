@@ -20,6 +20,22 @@ if (!('ResizeObserver' in globalThis)) {
   });
 }
 
+if (typeof window.matchMedia !== 'function') {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: vi.fn((media: string) => ({
+      matches: false,
+      media,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(() => false),
+    })),
+  });
+}
+
 // Motion can't run in jsdom, and `m` without LazyMotion features would leave
 // `initial` styles (opacity 0) applied. Render motion elements as plain DOM
 // and presence as a passthrough, so tests see the final state immediately.

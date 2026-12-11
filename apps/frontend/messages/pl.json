@@ -1833,10 +1833,10 @@
       "adding": "Dodawanie…",
       "added": "Dodano do kolejki. Wklej opis kolejnej oferty.",
       "jobUrlLabel": "Link do oferty pracy",
-      "jobUrlPlaceholder": "Wklej publiczny link do oferty z obsługiwanego portalu",
+      "jobUrlPlaceholder": "Wklej link do oferty z pracuj.pl lub olx.pl",
       "importUrl": "Pobierz ofertę",
       "importingUrl": "Pobieranie…",
-      "jobUrlHint": "Wklej publiczny link z obsługiwanego portalu, a następnie kliknij Pobierz ofertę. Pobierzemy treść oferty i wstawimy ją niżej do sprawdzenia.",
+      "jobUrlHint": "Kliknij „Pobierz ofertę”, aby dodać ją do kolejki.",
       "imported": "Pobrano dane oferty. Wybierz intensywność dopasowania i dodaj ją do kolejki."
     },
     "monitor": {
@@ -1873,6 +1873,27 @@
       "deleteInProgress": "Oferta jest właśnie przetwarzana. Usuń ją po zakończeniu.",
       "clearFailed": "Nie udało się wyczyścić kolejki. Spróbuj ponownie.",
       "importFailed": "Nie udało się odczytać oferty. Sprawdź, czy link do ogłoszenia jest publiczny i aktualny, albo wklej opis poniżej."
+    },
+    "wizard": {
+      "label": "Kroki kolejki dopasowania",
+      "steps": {
+        "resume": "Wybierz główne CV",
+        "offers": "Dodaj oferty",
+        "settings": "Ustaw dopasowanie",
+        "review": "Sprawdź kolejkę",
+        "processing": "Dopasowywanie"
+      },
+      "listLabel": "Oferty w kolejce",
+      "removeOffer": "Usuń ofertę: {title}",
+      "companyUnknown": "Firma nieznana",
+      "start": "Włącz kolejkę",
+      "finished": "Kolejka zakończona.",
+      "status": {
+        "pending": "Oczekuje",
+        "processing": "Dopasowywanie",
+        "completed": "Gotowe",
+        "failed": "Niepowodzenie"
+      }
     }
   },
   "agentPrompt": {

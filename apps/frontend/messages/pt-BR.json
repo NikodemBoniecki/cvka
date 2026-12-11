@@ -1833,10 +1833,10 @@
       "adding": "Adicionando...",
       "added": "Adicionada à fila. Cole a próxima descrição de vaga.",
       "jobUrlLabel": "Link da vaga",
-      "jobUrlPlaceholder": "Cole o link público de uma vaga",
+      "jobUrlPlaceholder": "Cole o link da vaga no pracuj.pl ou olx.pl",
       "importUrl": "Importar vaga",
       "importingUrl": "Importando…",
-      "jobUrlHint": "Cole um link público de um portal compatível e clique em Importar vaga. Vamos buscar a descrição e inseri-la abaixo para você revisar.",
+      "jobUrlHint": "Clique em “Importar vaga” para adicioná-la à fila.",
       "imported": "Vaga importada. Escolha a intensidade e adicione à fila."
     },
     "monitor": {
@@ -1873,6 +1873,27 @@
       "deleteInProgress": "Esta vaga está sendo personalizada. Remova-a quando terminar.",
       "clearFailed": "Não foi possível limpar a fila. Tente novamente.",
       "importFailed": "Não foi possível ler esta vaga. Confira se o link é público e válido ou cole a descrição abaixo."
+    },
+    "wizard": {
+      "label": "Etapas da fila de adaptação",
+      "steps": {
+        "resume": "Escolher currículo principal",
+        "offers": "Adicionar vagas",
+        "settings": "Configurar adaptação",
+        "review": "Revisar fila",
+        "processing": "Adaptando"
+      },
+      "listLabel": "Vagas na fila",
+      "removeOffer": "Remover vaga: {title}",
+      "companyUnknown": "Empresa desconhecida",
+      "start": "Iniciar fila",
+      "finished": "Fila concluída.",
+      "status": {
+        "pending": "Pendente",
+        "processing": "Adaptando",
+        "completed": "Concluída",
+        "failed": "Falhou"
+      }
     }
   },
   "agentPrompt": {

@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Button, buttonClass } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label, labelClass } from '@/components/ui/label';
@@ -39,14 +38,7 @@ import {
 import { fetchPromptConfig, type PromptOption } from '@/lib/api/config';
 import { Dropdown } from '@/components/ui/dropdown';
 import { useStatusCache } from '@/lib/context/status-cache';
-import {
-  ArrowLeft,
-  ArrowRight,
-  CaretDown,
-  ListNumbers,
-  SpinnerGap,
-  X,
-} from '@phosphor-icons/react';
+import { ArrowLeft, ArrowRight, CaretDown, SpinnerGap, X } from '@phosphor-icons/react';
 import { useTranslations } from '@/lib/i18n';
 import { TailorProgress } from '@/components/tailor/tailor-progress';
 import { HeavyPlusAnalysisView } from '@/components/tailor/heavy-plus-analysis';
@@ -691,24 +683,27 @@ export default function TailorPage() {
   };
 
   return (
-    <PageFrame width="narrow" className="my-auto">
-      <PageHeader className="p-6 md:p-6">
-        <PageHeader.Back href="/dashboard">{t('common.back')}</PageHeader.Back>
-        <PageHeader.Title>{t('tailor.heroTitle')}</PageHeader.Title>
-        <PageHeader.Actions>
-          {resumeQuota && (
+    <PageFrame width="narrow" className="min-w-0 max-w-full overflow-x-clip">
+      <PageHeader className="flex flex-row items-center gap-2 p-4 sm:gap-3 sm:p-6 md:p-12">
+        <PageHeader.Back
+          href="/dashboard"
+          className="mb-0 min-h-11 shrink-0 gap-1 border-line bg-panel px-2 text-xs text-ink hover:bg-panel-hover sm:px-4 sm:text-sm"
+        >
+          {t('common.back')}
+        </PageHeader.Back>
+        <PageHeader.Title className="min-w-0 flex-1 whitespace-nowrap text-center text-sm sm:text-2xl md:absolute md:left-1/2 md:w-max md:-translate-x-1/2 md:text-4xl lg:text-5xl">
+          {t('tailor.heroTitle')}
+        </PageHeader.Title>
+        {resumeQuota && (
+          <PageHeader.Actions>
             <span className="border border-line px-3 py-2 font-mono text-xs font-bold uppercase text-ink">
               {t('tailor.freeUsesRemaining', {
                 remaining: resumeQuota.remaining,
                 limit: resumeQuota.limit,
               })}
             </span>
-          )}
-          <Link href="/queue" className={buttonClass({ variant: 'outline', size: 'sm' })}>
-            <ListNumbers aria-hidden="true" />
-            {t('nav.queue')}
-          </Link>
-        </PageHeader.Actions>
+          </PageHeader.Actions>
+        )}
       </PageHeader>
 
       <div className="p-6">
