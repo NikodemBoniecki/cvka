@@ -51,6 +51,62 @@ def _validate_ronaldinho_resume(value: dict[str, Any]) -> dict[str, Any]:
     return copy.deepcopy(value)
 
 
+def _preserve_condensed_experience(
+    source: dict[str, Any], generated: dict[str, Any]
+) -> dict[str, Any]:
+    """Keep experience display flags from the matching source entry."""
+    source_entries = [
+        entry
+        for entry in source.get("workExperience", []) or []
+        if isinstance(entry, dict)
+    ]
+    generated_entries = generated.get("workExperience")
+    if not isinstance(generated_entries, list):
+        return generated
+
+    matched_source_ids: set[int] = set()
+    for generated_entry in generated_entries:
+        if not isinstance(generated_entry, dict):
+            continue
+
+        source_entry = next(
+            (
+                entry
+                for entry in source_entries
+                if id(entry) not in matched_source_ids
+                and entry.get("id") is not None
+                and str(entry.get("id")) == str(generated_entry.get("id"))
+            ),
+            None,
+        )
+        if source_entry is None:
+            identity = tuple(
+                str(generated_entry.get(key) or "").strip().casefold()
+                for key in ("title", "company", "years")
+            )
+            if any(identity):
+                source_entry = next(
+                    (
+                        entry
+                        for entry in source_entries
+                        if id(entry) not in matched_source_ids
+                        and tuple(
+                            str(entry.get(key) or "").strip().casefold()
+                            for key in ("title", "company", "years")
+                        )
+                        == identity
+                    ),
+                    None,
+                )
+
+        if source_entry is None:
+            generated_entry["condensed"] = False
+        else:
+            matched_source_ids.add(id(source_entry))
+            generated_entry["condensed"] = bool(source_entry.get("condensed", False))
+    return generated
+
+
 def _link_key(value: Any) -> str:
     """Normalize a visible URL for exact duplicate detection across CV sections."""
     if not isinstance(value, str):
@@ -177,6 +233,7 @@ async def _rewrite_interview_resume(
     )
     if prompt_template is RONALDINHO_REWRITE_PROMPT:
         generated = localize_ronaldinho_section_labels(generated, language)
+        generated = _preserve_condensed_experience(source, generated)
     return generated
 
 
