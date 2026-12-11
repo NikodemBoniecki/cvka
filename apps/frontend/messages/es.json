@@ -167,6 +167,33 @@
     "editMode": "Modo Edición",
     "previewMode": "Modo Vista Previa",
     "createAndPreview": "Crear y previsualizar",
+    "mobileManual": {
+      "preview": "Vista previa del CV",
+      "content": "Contenido",
+      "template": "Plantilla",
+      "fillTitle": "Completa tu CV",
+      "templateTitle": "Plantilla y formato",
+      "templateGallery": "Plantillas de CV",
+      "color": "Color",
+      "colorNames": {
+        "default": "Blanco cálido",
+        "navy": "Azul marino",
+        "sage": "Salvia",
+        "charcoal": "Carbón",
+        "blue": "Azul",
+        "ochre": "Ocre"
+      },
+      "font": "Fuente",
+      "fontSizes": {
+        "small": "Pequeña",
+        "medium": "Mediana",
+        "large": "Grande"
+      },
+      "close": "Cerrar el editor",
+      "navigation": "Navegación del editor de CV",
+      "save": "Guardar",
+      "saveAndFinish": "Guardar y finalizar"
+    },
     "manualCreate": {
       "button": "Crear CV",
       "creating": "Creando CV...",
@@ -230,7 +257,6 @@
       "addCertification": "Añadir certificado",
       "removeCertification": "Eliminar",
       "certificationLinkHint": "Escribe el nombre del certificado y su URL en los campos separados. El nombre será clicable en el CV y el PDF.",
-      "technicalSkillsHint": "Agrupa habilidades en una línea, como «Laboratorio: PCR, qPCR». Una línea con solo --- empieza una nueva fila.",
       "placeholders": {
         "technicalSkills": "p. ej., Python, Excel, manejo de carretillas",
         "languages": "Español\nInglés",
@@ -680,8 +706,12 @@
       "alreadyOnePage": "Ya cabe en una página"
     },
     "personalInfoForm": {
+      "basicSectionTitle": "Datos básicos",
+      "basicFieldsProgress": "{completed} de 4 campos obligatorios completados",
       "placeholders": {
         "name": "Juan Pérez",
+        "firstName": "Nombre",
+        "lastName": "Apellidos",
         "title": "Ingeniero de software",
         "email": "juan@example.com",
         "phone": "+34 600 000 000",
@@ -692,6 +722,8 @@
         "dateOfBirth": "p. ej. 01.01.1990"
       },
       "fields": {
+        "firstName": "Nombre",
+        "lastName": "Apellidos",
         "linkedin": "LinkedIn",
         "website": "Portfolio / Sitio web",
         "dateOfBirth": "Fecha de nacimiento",
@@ -1103,10 +1135,13 @@
     "selectResumeDescription": "Las viñetas se toman de este currículum maestro.",
     "tailoringLabel": "Personalizando:",
     "steps": {
-      "label": "Cómo funciona la personalización",
-      "paste": "Pega la descripción del trabajo",
-      "generate": "Genera una vista previa",
-      "review": "Revisa los cambios y guarda"
+      "label": "Pasos de personalización",
+      "progress": "Paso {current} de 4",
+      "resume": "Elige un CV principal",
+      "offer": "Pega un enlace e importa la oferta",
+      "settings": "Define el nivel y el límite de páginas",
+      "review": "Revisa las opciones y la oferta",
+      "descriptionReview": "Descripción del puesto para revisar"
     },
     "selectionSummary": "Viñetas conservadas: {kept} de {total} (hasta {max} por puesto o proyecto)",
     "selectionSummaryAll": "Se conservaron {kept} de {total} puntos",
@@ -1228,8 +1263,8 @@
       "scoreChange": "Puntuación ATS {before} → {after}",
       "limitReached": "Puedes añadir hasta {max} palabras clave a un currículum."
     },
-    "offerUrlHint": "Pega un enlace público de un portal compatible y pulsa Importar oferta. Obtendremos la descripción y la insertaremos abajo para que la revises.",
-    "offerImported": "La oferta se ha cargado abajo. Revísala antes de generar el CV adaptado.",
+    "offerUrlHint": "Pega un enlace público de un portal compatible y pulsa Importar oferta. Revisa la descripción obtenida en el paso 4.",
+    "offerImported": "La oferta se ha cargado. Revísala en el paso 4 antes de generar el CV adaptado.",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",
       "analysis": {

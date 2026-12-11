@@ -1,7 +1,15 @@
 'use client';
 
 import React from 'react';
-import { CalendarBlank, CaretDown, Globe, LinkSimple, Plus, Trash } from '@phosphor-icons/react';
+import {
+  CalendarBlank,
+  CaretDown,
+  Check,
+  Globe,
+  LinkSimple,
+  Plus,
+  Trash,
+} from '@phosphor-icons/react';
 import { Github, Instagram, Linkedin, Twitter, Youtube } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -35,15 +43,40 @@ const FIELD_ICONS: Partial<Record<OptionalField, React.ReactNode>> = {
 interface PersonalInfoFormProps {
   data: PersonalInfo;
   onChange: (data: PersonalInfo) => void;
+  mobileCreate?: boolean;
 }
 
-export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({ data, onChange }) => {
+export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
+  data,
+  onChange,
+  mobileCreate = false,
+}) => {
   const { t } = useTranslations();
   const [isCollapsed, setIsCollapsed] = React.useState(false);
+  const [manualNameParts, setManualNameParts] = React.useState(() => {
+    const [firstName = '', ...lastName] = (data.name ?? '').trim().split(/\s+/).filter(Boolean);
+    return { firstName, lastName: lastName.join(' ') };
+  });
   const customFields = data.customFields ?? [];
+  const completedBasicFields = [
+    manualNameParts.firstName,
+    manualNameParts.lastName,
+    data.phone,
+    data.location,
+  ].filter((value) => Boolean(value?.trim())).length;
+  const isBasicInfoComplete = completedBasicFields === 4;
 
   const handleChange = (field: keyof PersonalInfo, value: string) => {
     onChange({ ...data, [field]: value });
+  };
+
+  const handleManualNameChange = (part: 'firstName' | 'lastName', value: string) => {
+    const nextParts = { ...manualNameParts, [part]: value };
+    setManualNameParts(nextParts);
+    onChange({
+      ...data,
+      name: `${nextParts.firstName.trim()} ${nextParts.lastName.trim()}`.trim(),
+    });
   };
 
   const addField = (field: OptionalField) => {
@@ -83,6 +116,7 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({ data, onChan
     <button
       key={field}
       type="button"
+      data-manual-add-field={mobileCreate ? 'true' : undefined}
       onClick={(event) => {
         addField(field);
         const details = event.currentTarget.closest('details');
@@ -117,6 +151,7 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({ data, onChan
         </div>
         <Input
           id={inputId}
+          data-manual-filled={mobileCreate && Boolean(data[field]?.trim()) ? 'true' : undefined}
           type="text"
           inputMode={field === 'dateOfBirth' ? 'text' : 'url'}
           value={data[field] ?? ''}
@@ -132,9 +167,46 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({ data, onChan
   };
 
   return (
-    <div className="ml-4 space-y-4 border border-line bg-white p-6 shadow-sw-nested">
-      <div className="mb-4 flex items-center justify-between border-b border-line pb-2">
-        <h3 className="font-serif text-xl font-bold">{t('builder.personalInfo')}</h3>
+    <div
+      data-manual-section={mobileCreate ? 'true' : undefined}
+      data-manual-basic-section={mobileCreate ? 'true' : undefined}
+      data-completed={mobileCreate && isBasicInfoComplete ? 'true' : 'false'}
+      className="ml-4 space-y-4 border border-line bg-white p-6 shadow-sw-nested max-sm:ml-0 max-sm:p-4"
+    >
+      <div
+        data-manual-basic-heading={mobileCreate ? 'true' : undefined}
+        data-completed={mobileCreate && isBasicInfoComplete ? 'true' : 'false'}
+        className="mb-4 flex items-center justify-between border-b border-line pb-2"
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          {mobileCreate &&
+            (isBasicInfoComplete ? (
+              <span
+                data-manual-basic-check="true"
+                className="inline-flex size-5 shrink-0 items-center justify-center"
+              >
+                <Check aria-hidden="true" size={14} weight="bold" />
+              </span>
+            ) : (
+              <span
+                data-manual-basic-progress="true"
+                aria-label={t('builder.personalInfoForm.basicFieldsProgress', {
+                  completed: completedBasicFields,
+                })}
+                className="inline-flex min-w-10 shrink-0 items-center justify-center border border-line px-1.5 py-0.5 font-mono text-xs"
+              >
+                {completedBasicFields}/4
+              </span>
+            ))}
+          <h3
+            data-manual-section-title={mobileCreate ? 'true' : undefined}
+            className="font-serif text-xl font-bold"
+          >
+            {t(
+              mobileCreate ? 'builder.personalInfoForm.basicSectionTitle' : 'builder.personalInfo'
+            )}
+          </h3>
+        </div>
         <SectionCollapseToggle
           isCollapsed={isCollapsed}
           onToggle={() => setIsCollapsed((collapsed) => !collapsed)}
@@ -151,24 +223,47 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({ data, onChan
               ['phone', 'phone', 'tel'],
               ['location', 'location', undefined],
             ] as const
-          ).map(([field, labelKey, autoComplete]) => (
-            <div key={field} className="space-y-2">
-              <Label htmlFor={field}>
-                {t(`resume.personalInfo.${labelKey}`)}
-                {field === 'title' && (
-                  <span className="ml-1 font-normal text-steel">({t('common.optional')})</span>
-                )}
-              </Label>
-              <Input
-                id={field}
-                autoComplete={autoComplete}
-                type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text'}
-                value={data[field] ?? ''}
-                onChange={(event) => handleChange(field, event.target.value)}
-                placeholder={t(`builder.personalInfoForm.placeholders.${field}`)}
-              />
-            </div>
-          ))}
+          ).map(([field, labelKey, autoComplete]) =>
+            field === 'name' && mobileCreate ? (
+              <div key={field} className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {(['firstName', 'lastName'] as const).map((part) => (
+                  <div key={part} className="space-y-2">
+                    <Label htmlFor={`personal-${part}`}>
+                      {t(`builder.personalInfoForm.fields.${part}`)}
+                    </Label>
+                    <Input
+                      id={`personal-${part}`}
+                      data-manual-filled={manualNameParts[part].trim() ? 'true' : undefined}
+                      autoComplete={part === 'firstName' ? 'given-name' : 'family-name'}
+                      value={manualNameParts[part]}
+                      onChange={(event) => handleManualNameChange(part, event.target.value)}
+                      placeholder={t(`builder.personalInfoForm.placeholders.${part}`)}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div key={field} className="space-y-2">
+                <Label htmlFor={field}>
+                  {t(`resume.personalInfo.${labelKey}`)}
+                  {(field === 'title' || (mobileCreate && field === 'email')) && (
+                    <span className="ml-1 font-normal text-steel">({t('common.optional')})</span>
+                  )}
+                </Label>
+                <Input
+                  id={field}
+                  data-manual-filled={
+                    mobileCreate && Boolean(data[field]?.trim()) ? 'true' : undefined
+                  }
+                  autoComplete={autoComplete}
+                  type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text'}
+                  value={data[field] ?? ''}
+                  onChange={(event) => handleChange(field, event.target.value)}
+                  placeholder={t(`builder.personalInfoForm.placeholders.${field}`)}
+                />
+              </div>
+            )
+          )}
           {([...QUICK_FIELDS, ...FIELD_GROUPS.flatMap((group) => group.fields)] as OptionalField[])
             .filter(isAdded)
             .map(renderOptionalField)}
@@ -192,6 +287,9 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({ data, onChan
               <div className="grid grid-cols-2 gap-2">
                 <Input
                   aria-label={t('builder.personalInfoForm.customLabel')}
+                  data-manual-filled={
+                    mobileCreate && Boolean(field.label.trim()) ? 'true' : undefined
+                  }
                   value={field.label}
                   onChange={(event) => updateCustomField(field.id, 'label', event.target.value)}
                   placeholder={t('builder.personalInfoForm.customLabel')}
@@ -199,6 +297,9 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({ data, onChan
                 <Input
                   id={`custom-field-value-${field.id}`}
                   aria-label={t('builder.personalInfoForm.customValue')}
+                  data-manual-filled={
+                    mobileCreate && Boolean(field.value.trim()) ? 'true' : undefined
+                  }
                   value={field.value}
                   onChange={(event) => updateCustomField(field.id, 'value', event.target.value)}
                   placeholder={t('builder.personalInfoForm.customValue')}
@@ -217,13 +318,20 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({ data, onChan
           <button
             type="button"
             onClick={addCustomField}
+            data-manual-add-field={mobileCreate ? 'true' : undefined}
             className="inline-flex min-h-9 items-center gap-2 border border-line bg-white px-3 text-sm text-ink hover:bg-paper-muted"
           >
             <Plus aria-hidden="true" className="size-3.5" />
             {t('builder.personalInfoForm.customField')}
           </button>
-          <details className="group relative">
-            <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-2 border border-line bg-white px-3 text-sm text-ink hover:bg-paper-muted [&::-webkit-details-marker]:hidden">
+          <details
+            data-manual-more-fields-popover={mobileCreate ? 'true' : undefined}
+            className="group relative"
+          >
+            <summary
+              data-manual-add-field={mobileCreate ? 'true' : undefined}
+              className="inline-flex min-h-9 cursor-pointer list-none items-center gap-2 border border-line bg-white px-3 text-sm text-ink hover:bg-paper-muted [&::-webkit-details-marker]:hidden"
+            >
               <Plus aria-hidden="true" className="size-3.5" />
               {t('builder.personalInfoForm.moreFields')}
               <CaretDown

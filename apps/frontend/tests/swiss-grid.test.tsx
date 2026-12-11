@@ -44,10 +44,19 @@ describe('SwissGrid', () => {
       </SwissGrid>
     );
 
-    const viewLink = screen.getByRole('link', { name: 'dashboard.viewResume' });
-    expect(viewLink.querySelector('a')).toBeNull();
+    const viewLinks = screen.getAllByRole('link', { name: 'dashboard.viewResume' });
+    expect(viewLinks).toHaveLength(2);
+    for (const viewLink of viewLinks) {
+      expect(viewLink).toHaveAttribute('href', '/resumes/resume-1');
+      expect(viewLink.querySelector('a')).toBeNull();
+    }
     expect(container.querySelector('a a')).toBeNull();
-    expect(viewLink).toHaveClass('static', 'after:absolute', 'after:inset-0');
+    expect(viewLinks.find((link) => link.classList.contains('md:hidden'))).toBeDefined();
+    expect(viewLinks.find((link) => link.classList.contains('hidden'))!).toHaveClass(
+      'static',
+      'after:absolute',
+      'after:inset-0'
+    );
   });
 
   it('shows every dashboard destination in the responsive navigation', () => {
@@ -63,6 +72,22 @@ describe('SwissGrid', () => {
     ]) {
       expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', href);
     }
+  });
+
+  it('keeps the previous resume preview visible while the next master is loading', () => {
+    const { container } = render(
+      <SwissGrid
+        masterResumeId="resume-2"
+        masterResumeData={{ personalInfo: { name: 'Jane Doe', email: 'jane@example.com' } }}
+        masterResumeProcessingStatus="loading"
+      >
+        {null}
+      </SwissGrid>
+    );
+
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'jane@example.com' })).toBeVisible();
+    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
   });
 
   it('keeps the community links in the desktop sidebar strip', () => {

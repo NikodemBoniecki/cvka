@@ -272,18 +272,25 @@ function sectionKey(preset: SectionPreset): string {
 interface AddSectionButtonProps {
   onAdd: AddSectionDialogProps['onAdd'];
   existingSectionKeys: string[];
+  mobileCreate?: boolean;
 }
 
 export const AddSectionButton: React.FC<AddSectionButtonProps> = ({
   onAdd,
   existingSectionKeys,
+  mobileCreate = false,
 }) => {
   const { t } = useTranslations();
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)} className="w-full border-2 py-6">
+      <Button
+        data-manual-add-section={mobileCreate ? 'true' : undefined}
+        variant="outline"
+        onClick={() => setOpen(true)}
+        className="w-full border-2 py-6"
+      >
         <Plus aria-hidden="true" className="size-5" />
         {t('builder.customSections.addCustomSectionButton')}
       </Button>

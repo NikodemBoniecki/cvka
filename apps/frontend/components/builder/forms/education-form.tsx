@@ -4,7 +4,6 @@ import React, { useId } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
 import { Textarea } from '@/components/ui/textarea';
 import { Education } from '@/components/dashboard/resume-component';
 import { Copy, Plus, Trash } from '@phosphor-icons/react';
@@ -53,24 +52,13 @@ export const EducationForm: React.FC<EducationFormProps> = ({ data, onChange }) 
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <Button variant="outline" size="sm" onClick={handleAdd}>
+        <Button data-manual-add-button="true" variant="outline" size="sm" onClick={handleAdd}>
           <Plus aria-hidden="true" />
           {t('builder.forms.education.addSchool')}
         </Button>
       </div>
 
-      {data.length === 0 ? (
-        <EmptyState
-          variant="framed"
-          title={t('builder.genericItemForm.noEntries', { label: t('resume.sections.education') })}
-          action={
-            <Button variant="outline" size="sm" onClick={handleAdd}>
-              <Plus aria-hidden="true" />
-              {t('builder.forms.education.addFirstSchool')}
-            </Button>
-          }
-        />
-      ) : (
+      {data.length > 0 && (
         <SortableItemList id="education-items" items={data} onReorder={onChange} animateItems>
           {(item) => (
             <div className="p-6 border border-line bg-paper relative group">

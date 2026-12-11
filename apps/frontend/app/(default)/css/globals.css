@@ -274,3 +274,147 @@
   outline-offset: 2px;
   box-shadow: var(--shadow-sw-default);
 }
+
+/* Larger section targets in the phone-only manual CV creator. */
+@media (max-width: 767px) {
+  [data-manual-create-form] [data-manual-section] {
+    padding: 1rem;
+  }
+
+  [data-manual-create-form] [data-manual-section-title] {
+    font-size: 1.25rem;
+    line-height: 1.4;
+  }
+
+  [data-manual-create-form] [data-manual-basic-section] {
+    margin-bottom: 2rem;
+  }
+
+  [data-manual-create-form] [data-manual-basic-section][data-completed='true'] {
+    border-color: color-mix(in srgb, #198754 45%, var(--sw-line));
+    background-color: color-mix(in srgb, #198754 12%, var(--sw-paper));
+  }
+
+  [data-manual-create-form] [data-manual-basic-heading][data-completed='true'] {
+    margin-bottom: 1rem;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, #198754 45%, var(--sw-line));
+    border-radius: 0;
+    background-color: transparent;
+    padding: 0.75rem;
+    color: #14532d;
+  }
+
+  [data-manual-create-form] [data-manual-basic-heading][data-completed='true'] h3,
+  [data-manual-create-form] [data-manual-basic-heading][data-completed='true'] button {
+    color: #14532d;
+  }
+
+  [data-manual-create-form] [data-manual-basic-heading][data-completed='true'] button,
+  [data-manual-create-form] [data-manual-basic-heading][data-completed='true'] button:hover,
+  [data-manual-create-form]
+    [data-manual-basic-heading][data-completed='true']
+    button:focus-visible {
+    color: #ffffff;
+  }
+
+  [data-manual-create-form] [data-manual-basic-progress] {
+    color: var(--color-steel);
+  }
+
+  [data-manual-create-form] [data-manual-basic-check] {
+    border-radius: 9999px;
+    background-color: #198754;
+    color: #ffffff;
+  }
+
+  [data-manual-create-form] [data-manual-filled='true'] {
+    border-color: color-mix(in srgb, #198754 45%, var(--sw-line));
+    background-color: color-mix(in srgb, #198754 12%, var(--sw-paper));
+  }
+
+  [data-manual-create-form] [data-manual-add-button] {
+    width: 100%;
+    min-height: 3.5rem;
+    font-size: 1rem;
+  }
+
+  [data-manual-create-form] [data-manual-add-section] {
+    min-height: 4rem;
+    font-size: 1rem;
+  }
+
+  [data-manual-create-form]
+    :is([data-manual-add-button], [data-manual-add-section], [data-manual-photo-upload]) {
+    border-color: transparent;
+    background-color: var(--color-primary);
+    color: var(--color-on-accent);
+  }
+
+  [data-manual-create-form]
+    :is([data-manual-add-button], [data-manual-add-section], [data-manual-photo-upload]):hover:not(
+      :disabled
+    ) {
+    background-color: var(--color-primary-hover);
+    color: var(--color-on-accent);
+  }
+
+  [data-manual-create-form] [data-manual-add-field] {
+    min-height: 2.75rem;
+  }
+
+  [data-manual-create-form] [data-manual-photo-upload] {
+    min-height: 3.75rem;
+    padding-inline: 1.5rem;
+    font-size: 1rem;
+  }
+
+  [data-manual-create-form] [data-manual-photo-upload] svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  [data-manual-create-form] details[data-manual-more-fields-popover][open] > div {
+    position: fixed;
+    z-index: 50;
+    top: 50%;
+    right: auto;
+    left: 50%;
+    width: min(18rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform: translate(-50%, -50%);
+  }
+
+  [data-hide-photo-mobile] [data-manual-photo] {
+    display: none;
+  }
+
+  [data-hide-photo-mobile] [data-manual-photo-template],
+  [data-hide-photo-mobile] [data-manual-photo-theme],
+  [data-hide-photo-mobile] [data-manual-photo-base-size] {
+    display: none;
+  }
+
+  [data-manual-photo-only] > button,
+  [data-manual-photo-only] [data-manual-photo-template],
+  [data-manual-photo-only] [data-manual-photo-theme],
+  [data-manual-photo-only] [data-manual-photo-contact],
+  [data-manual-photo-only] [data-manual-photo-density],
+  [data-manual-photo-only] [data-manual-photo-advanced] {
+    display: none;
+  }
+
+  [data-manual-photo-only] [data-manual-photo-body] {
+    border-top: 0;
+    padding: 0;
+  }
+
+  [data-manual-create-form] [data-manual-photo-only] [data-manual-photo] {
+    display: block;
+    border: 1px dashed var(--color-steel);
+    padding: 1rem;
+  }
+}

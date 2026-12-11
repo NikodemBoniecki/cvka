@@ -40,10 +40,6 @@ export const AdditionalForm: React.FC<AdditionalFormProps> = ({ data, onChange }
 
   return (
     <div className="space-y-6">
-      <p className="font-mono text-xs uppercase tracking-wider text-ink">
-        {t('builder.additionalForm.instructions')}
-      </p>
-
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="technicalSkills">{t('resume.additional.technicalSkills')}</Label>
@@ -54,11 +50,7 @@ export const AdditionalForm: React.FC<AdditionalFormProps> = ({ data, onChange }
             onKeyDown={handleKeyDown}
             placeholder={t('builder.additionalForm.placeholders.technicalSkills')}
             className="min-h-[120px]"
-            aria-describedby="technicalSkillsHint"
           />
-          <p id="technicalSkillsHint" className="text-xs text-steel">
-            {t('builder.additionalForm.technicalSkillsHint')}
-          </p>
         </div>
         <div className="space-y-2">
           <Label htmlFor="softSkills">{t('resume.additional.softSkills')}</Label>

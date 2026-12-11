@@ -105,8 +105,15 @@ describe('dashboard with several master resumes', () => {
 
   it('renders every master and switches the default', async () => {
     const masters = (defaultId: string) => [
-      { ...row('m1', true), is_default_master: defaultId === 'm1', title: 'DevRel' },
-      { ...row('m2', true), is_default_master: defaultId === 'm2', title: 'Solutions Eng' },
+      ...(defaultId === 'm1'
+        ? [
+            { ...row('m1', true), is_default_master: true, title: 'DevRel' },
+            { ...row('m2', true), is_default_master: false, title: 'Solutions Eng' },
+          ]
+        : [
+            { ...row('m2', true), is_default_master: true, title: 'Solutions Eng' },
+            { ...row('m1', true), is_default_master: false, title: 'DevRel' },
+          ]),
       { ...row('child'), parent_id: 'm1' },
     ];
     api.list.mockResolvedValue(masters('m1'));
@@ -116,8 +123,8 @@ describe('dashboard with several master resumes', () => {
       return { resume_id: id, is_default_master: true };
     });
     render(<DashboardPage />);
-    expect(await screen.findByText('DevRel')).toBeInTheDocument();
-    expect(screen.getByText('Solutions Eng')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '1. DevRel' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '2. Solutions Eng' })).toBeInTheDocument();
     expect(screen.getByText('dashboard.defaultBadge').parentElement).toHaveTextContent('DevRel');
     expect(localStorage.getItem('master_resume_id')).toBe('m1');
 
@@ -137,6 +144,49 @@ describe('dashboard with several master resumes', () => {
     );
     // The button lives on a clickable card; it must not also navigate.
     expect(api.push).not.toHaveBeenCalled();
+  });
+
+  it('keeps the selected CV highlighted in its original 1–5 slot when switching back and forth', async () => {
+    const masters = (defaultId: string) =>
+      defaultId === 'm1'
+        ? [
+            { ...row('m1', true), is_default_master: true, title: 'DevRel' },
+            { ...row('m2', true), is_default_master: false, title: 'Solutions Eng' },
+          ]
+        : [
+            { ...row('m2', true), is_default_master: true, title: 'Solutions Eng' },
+            { ...row('m1', true), is_default_master: false, title: 'DevRel' },
+          ];
+    api.list.mockResolvedValue(masters('m1'));
+    api.setDefault.mockImplementation(async (id: string) => {
+      api.list.mockResolvedValue(masters(id));
+      return { resume_id: id, is_default_master: true };
+    });
+    render(<DashboardPage />);
+
+    const first = await screen.findByRole('button', { name: '1. DevRel' });
+    const second = screen.getByRole('button', { name: '2. Solutions Eng' });
+    expect(first).toHaveAttribute('aria-pressed', 'true');
+    expect(second).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(second);
+    expect(second).toHaveAttribute('aria-pressed', 'true');
+    expect(first).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(api.setDefault).toHaveBeenCalledWith('m2'));
+    expect(screen.getByRole('button', { name: '2. Solutions Eng' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '1. DevRel' }));
+    expect(screen.getByRole('button', { name: '1. DevRel' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: '2. Solutions Eng' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
   });
 
   it('shows a localized error when switching the default fails', async () => {
@@ -190,7 +240,7 @@ describe('dashboard with several master resumes', () => {
       { ...row('m3', true), title: null, filename: null },
     ]);
     render(<DashboardPage />);
-    expect(await screen.findByText('m2.pdf')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '2. m2.pdf' })).toBeInTheDocument();
     expect(screen.getByText('dashboard.masterTrack')).toBeInTheDocument();
   });
 
@@ -449,7 +499,7 @@ describe('dashboard with several master resumes', () => {
       expect(
         await screen.findByText('dashboard.statusLine:dashboard.status.failed')
       ).toBeInTheDocument();
-      expect(screen.getByText('Solutions Eng')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '2. Solutions Eng' })).toBeInTheDocument();
       expect(tailorButton()).toBeDisabled();
     });
 

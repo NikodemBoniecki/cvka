@@ -167,6 +167,33 @@
     "editMode": "Mode édition",
     "previewMode": "Mode aperçu",
     "createAndPreview": "Créer et prévisualiser",
+    "mobileManual": {
+      "preview": "Aperçu du CV",
+      "content": "Contenu",
+      "template": "Modèle",
+      "fillTitle": "Complétez votre CV",
+      "templateTitle": "Modèle et mise en forme",
+      "templateGallery": "Modèles de CV",
+      "color": "Couleur",
+      "colorNames": {
+        "default": "Blanc chaud",
+        "navy": "Bleu marine",
+        "sage": "Sauge",
+        "charcoal": "Charbon",
+        "blue": "Bleu",
+        "ochre": "Ocre"
+      },
+      "font": "Police",
+      "fontSizes": {
+        "small": "Petite",
+        "medium": "Moyenne",
+        "large": "Grande"
+      },
+      "close": "Fermer l’éditeur",
+      "navigation": "Navigation du créateur de CV",
+      "save": "Enregistrer",
+      "saveAndFinish": "Enregistrer et terminer"
+    },
     "manualCreate": {
       "button": "Créer le CV",
       "creating": "Création du CV...",
@@ -230,7 +257,6 @@
       "addCertification": "Ajouter un certificat",
       "removeCertification": "Supprimer",
       "certificationLinkHint": "Saisissez le nom du certificat et son URL dans les champs séparés. Le nom sera cliquable dans le CV et le PDF.",
-      "technicalSkillsHint": "Regroupez des compétences sur une ligne, comme « Laboratoire : PCR, qPCR ». Une ligne avec seulement --- commence une nouvelle rangée.",
       "placeholders": {
         "technicalSkills": "ex. Python, Excel, conduite de chariot élévateur",
         "languages": "Français\nAnglais",
@@ -680,8 +706,12 @@
       "alreadyOnePage": "Le CV tient déjà sur une page"
     },
     "personalInfoForm": {
+      "basicSectionTitle": "Informations de base",
+      "basicFieldsProgress": "{completed} champs obligatoires sur 4 renseignés",
       "placeholders": {
         "name": "Jean Dupont",
+        "firstName": "Prénom",
+        "lastName": "Nom",
         "title": "Ingénieur logiciel",
         "email": "jean@example.com",
         "phone": "+33 6 00 00 00 00",
@@ -692,6 +722,8 @@
         "dateOfBirth": "ex. 01.01.1990"
       },
       "fields": {
+        "firstName": "Prénom",
+        "lastName": "Nom",
         "linkedin": "LinkedIn",
         "website": "Portfolio / Site web",
         "dateOfBirth": "Date de naissance",
@@ -1103,10 +1135,13 @@
     "selectResumeDescription": "Les puces sont tirées de ce CV principal.",
     "tailoringLabel": "CV à personnaliser :",
     "steps": {
-      "label": "Étapes de la personnalisation",
-      "paste": "Collez la fiche de poste",
-      "generate": "Générez un aperçu",
-      "review": "Vérifiez et enregistrez"
+      "label": "Étapes de personnalisation",
+      "progress": "Étape {current} sur 4",
+      "resume": "Choisissez un CV principal",
+      "offer": "Collez un lien et importez l’offre",
+      "settings": "Définissez l’intensité et la limite de pages",
+      "review": "Vérifiez vos choix et l’offre",
+      "descriptionReview": "Description du poste à vérifier"
     },
     "selectionSummary": "Puces conservées : {kept} sur {total} (jusqu'à {max} par poste ou projet)",
     "selectionSummaryAll": "{kept} puces conservées sur {total}",
@@ -1228,8 +1263,8 @@
       "scoreChange": "Score ATS {before} → {after}",
       "limitReached": "Vous pouvez ajouter jusqu'à {max} mots-clés à un CV."
     },
-    "offerUrlHint": "Collez un lien public d’un site pris en charge, puis cliquez sur Importer l’offre. Nous la récupérerons et l’insérerons ci-dessous pour vérification.",
-    "offerImported": "L’offre a été chargée ci-dessous. Vérifiez-la avant de générer le CV adapté.",
+    "offerUrlHint": "Collez un lien public d’un site pris en charge, puis cliquez sur Importer l’offre. Vérifiez la description récupérée à l’étape 4.",
+    "offerImported": "L’offre a été chargée. Vérifiez-la à l’étape 4 avant de générer le CV adapté.",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",
       "analysis": {

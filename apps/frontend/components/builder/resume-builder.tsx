@@ -34,6 +34,9 @@ import {
   ArrowLeft,
   ArrowCounterClockwise,
   SpinnerGap,
+  X,
+  PaintBrush,
+  PencilSimple,
 } from '@phosphor-icons/react';
 import {
   useResumePreview,
@@ -171,9 +174,6 @@ const buildBlankResumeData = (): ResumeData => ({
     email: '',
     phone: '',
     location: '',
-    website: '',
-    linkedin: '',
-    github: '',
     customFields: [],
   },
   summary: '',
@@ -188,7 +188,71 @@ const buildBlankResumeData = (): ResumeData => ({
     awards: [],
   },
   customSections: {},
-  sectionMeta: [],
+  sectionMeta: [
+    {
+      id: 'personalInfo',
+      key: 'personalInfo',
+      displayName: 'Personal Info',
+      sectionType: 'personalInfo',
+      isDefault: true,
+      isVisible: true,
+      order: 0,
+    },
+    {
+      id: 'workExperience',
+      key: 'workExperience',
+      displayName: 'Experience',
+      sectionType: 'itemList',
+      isDefault: true,
+      isVisible: true,
+      order: 1,
+    },
+    {
+      id: 'education',
+      key: 'education',
+      displayName: 'Education',
+      sectionType: 'itemList',
+      isDefault: true,
+      isVisible: true,
+      order: 2,
+    },
+    {
+      id: 'additional',
+      key: 'additional',
+      displayName: 'Skills',
+      sectionType: 'stringList',
+      isDefault: true,
+      isVisible: true,
+      order: 3,
+    },
+    {
+      id: 'preset_languages',
+      key: 'preset:languages',
+      displayName: 'Languages',
+      sectionType: 'stringList',
+      isDefault: false,
+      isVisible: true,
+      order: 4,
+    },
+    {
+      id: 'summary',
+      key: 'summary',
+      displayName: 'Summary',
+      sectionType: 'text',
+      isDefault: true,
+      isVisible: true,
+      order: 5,
+    },
+    {
+      id: 'personalProjects',
+      key: 'personalProjects',
+      displayName: 'Projects',
+      sectionType: 'itemList',
+      isDefault: true,
+      isVisible: true,
+      order: 6,
+    },
+  ],
 });
 
 type StoredResumeDraft = ResumeDraftEnvelope & { storageKey: string };
@@ -457,6 +521,9 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
 
   // Tab state
   const [activeTab, setActiveTab] = useState<TabId>(() => getTabFromSearchParams(searchParams));
+  const [manualMobileView, setManualMobileView] = useState<'preview' | 'content' | 'template'>(
+    'preview'
+  );
 
   useEffect(() => {
     setActiveTab(getTabFromSearchParams(searchParams));
@@ -1206,8 +1273,19 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     ]
   );
 
-  const handleSave = async () => {
+  const handleSave = async (finishMobileCreate = false) => {
     if (isManualCreateMode) {
+      if (finishMobileCreate && manualMobileView !== 'preview') {
+        const draftSaved = writeStoredResumeDraft(draftResumeId, resumeData);
+        setHasCurrentLocalDraft(draftSaved);
+        if (!draftSaved) {
+          showNotification(t('builder.alerts.saveFailed'), 'danger');
+          return;
+        }
+        setManualMobileView('preview');
+        return;
+      }
+
       const name = resumeData.personalInfo?.name?.trim();
       if (!name) {
         showNotification(t('builder.manualCreate.nameRequired'), 'warning');
@@ -1226,8 +1304,19 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
         if (created.is_default_master) {
           safeStorage.set('master_resume_id', created.resume_id);
         }
+        try {
+          await updateResumeTemplateSettings(created.resume_id, templateSettings, {
+            session: `manual-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,
+            revision: 1,
+          });
+        } catch (error) {
+          console.error('Failed to save formatting for the manually created resume:', error);
+          toast.warning(t('builder.alerts.formattingSaveFailed'));
+        }
         clearStoredResumeDraft(draftResumeId);
-        router.replace(`/builder?id=${encodeURIComponent(created.resume_id)}`);
+        router.replace(
+          finishMobileCreate ? '/dashboard' : `/builder?id=${encodeURIComponent(created.resume_id)}`
+        );
       } catch (error) {
         console.error('Failed to create resume from the manual builder:', error);
         const message =
@@ -1973,11 +2062,56 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
   const nothingYet = <EmptyState className="px-6" title={t('builder.panels.nothingYet')} />;
 
   return (
-    <div className="h-screen w-full bg-canvas flex justify-center items-center p-2 md:p-4">
+    <div
+      className={`w-full bg-canvas flex justify-center items-center ${
+        isManualCreateMode ? 'h-dvh p-0 md:h-screen md:p-4' : 'h-screen p-2 md:p-4'
+      }`}
+    >
       {/* Main Container */}
-      <div className="w-full h-full border border-line bg-canvas shadow-sw-lg flex flex-col">
+      <div
+        className={`w-full h-full border border-line bg-canvas shadow-sw-lg flex flex-col overflow-hidden ${
+          isManualCreateMode ? 'border-0 md:border' : ''
+        }`}
+      >
+        {isManualCreateMode && (
+          <div className="flex shrink-0 items-center justify-between border-b border-line bg-panel px-4 py-3 md:hidden">
+            {manualMobileView === 'preview' ? (
+              <>
+                <h1 className="font-serif text-lg font-bold">
+                  {t('builder.mobileManual.preview')}
+                </h1>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleBackToDashboard}
+                  aria-label={t('builder.mobileManual.close')}
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="ghost" size="sm" onClick={() => setManualMobileView('preview')}>
+                  <ArrowLeft aria-hidden="true" />
+                  {t('builder.mobileManual.preview')}
+                </Button>
+                <h1 className="text-sm font-bold">
+                  {t(
+                    manualMobileView === 'content'
+                      ? 'builder.mobileManual.fillTitle'
+                      : 'builder.mobileManual.templateTitle'
+                  )}
+                </h1>
+              </>
+            )}
+          </div>
+        )}
         {/* Header: one compact toolbar row (owner F2, builder only) */}
-        <PageHeader className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-3 md:px-6 md:py-3 no-print">
+        <PageHeader
+          className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-3 md:px-6 md:py-3 no-print ${
+            isManualCreateMode ? 'hidden md:flex' : ''
+          }`}
+        >
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
             <Button variant="outline" size="sm" onClick={handleBackToDashboard}>
               <ArrowLeft aria-hidden="true" />
@@ -2030,7 +2164,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                 </Button>
                 <Button
                   size="sm"
-                  onClick={handleSave}
+                  onClick={() => void handleSave()}
                   disabled={
                     (!resumeId && !isManualCreateMode) ||
                     (isManualCreateMode && !resumeData.personalInfo?.name?.trim()) ||
@@ -2143,9 +2277,14 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
         {/* Content Grid */}
         <div className="grid min-w-0 grid-cols-1 bg-ink gap-px flex-1 min-h-0 lg:grid-cols-2">
           {/* Left Panel: editor and generate controls */}
-          <div className="min-w-0 bg-canvas p-3 md:p-4 overflow-y-auto no-print">
+          <div
+            className={`min-w-0 bg-canvas p-3 md:p-4 overflow-y-auto no-print ${
+              isManualCreateMode && manualMobileView === 'preview' ? 'hidden md:block' : ''
+            }`}
+          >
             <div className="w-full min-w-0 max-w-3xl space-y-6">
               <PanelHeader
+                className={isManualCreateMode ? 'hidden md:flex' : undefined}
                 tone="input"
                 title={
                   activeTab === 'resume'
@@ -2170,19 +2309,51 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   <Alert tone="error">{t('builder.alerts.loadFailed')}</Alert>
                 ) : (
                   <>
-                    <FormattingControls
-                      key={resumeId}
-                      settings={templateSettings}
-                      onChange={handleSettingsChange}
-                      pageCount={previewPageCount}
-                      isPageCountCalculating={isPreviewPageCountCalculating}
-                    />
-                    <ResumeForm
-                      key={resumeFormKey}
-                      resumeData={resumeData}
-                      currentResumeId={resumeId}
-                      onUpdate={handleUpdate}
-                    />
+                    <div
+                      className={
+                        isManualCreateMode && manualMobileView !== 'template'
+                          ? 'hidden md:block'
+                          : ''
+                      }
+                    >
+                      <FormattingControls
+                        key={resumeId}
+                        settings={templateSettings}
+                        onChange={handleSettingsChange}
+                        pageCount={previewPageCount}
+                        isPageCountCalculating={isPreviewPageCountCalculating}
+                        hidePhotoOnMobile={isManualCreateMode}
+                      />
+                    </div>
+                    <div
+                      data-manual-create-form={isManualCreateMode ? 'true' : undefined}
+                      className={
+                        isManualCreateMode && manualMobileView !== 'content'
+                          ? 'hidden md:block'
+                          : ''
+                      }
+                    >
+                      {isManualCreateMode && (
+                        <div className="mb-6 md:hidden">
+                          <FormattingControls
+                            photoOnly
+                            settings={templateSettings}
+                            onChange={handleSettingsChange}
+                          />
+                        </div>
+                      )}
+                      <ResumeForm
+                        key={resumeFormKey}
+                        resumeData={resumeData}
+                        currentResumeId={resumeId}
+                        onUpdate={handleUpdate}
+                        mobileCreate={isManualCreateMode}
+                        gdprConsent={templateSettings.gdprConsent ?? 'current'}
+                        onGdprConsentChange={(gdprConsent) =>
+                          handleSettingsChange({ ...templateSettings, gdprConsent })
+                        }
+                      />
+                    </div>
                   </>
                 ))}
 
@@ -2356,9 +2527,17 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
           </div>
 
           {/* Right Panel: output only */}
-          <div className="min-w-0 bg-panel overflow-hidden flex flex-col no-print">
+          <div
+            className={`min-w-0 bg-panel overflow-hidden flex flex-col no-print ${
+              isManualCreateMode && manualMobileView !== 'preview' ? 'hidden md:flex' : ''
+            }`}
+          >
             {/* Panel caption and tabs */}
-            <div className="px-3 pt-3 md:px-4 shrink-0 bg-panel">
+            <div
+              className={`px-3 pt-3 md:px-4 shrink-0 bg-panel ${
+                isManualCreateMode ? 'hidden md:block' : ''
+              }`}
+            >
               <PanelHeader
                 tone="output"
                 title={t('builder.panels.preview')}
@@ -2414,6 +2593,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   resumeData={localizedResumeDataForPreview}
                   settings={templateSettings}
                   onPageCountChange={onPreviewPageCountChange}
+                  fitToAvailableWidth={isManualCreateMode}
                 />
               )}
 
@@ -2480,6 +2660,54 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
             </div>
           </div>
         </div>
+        {isManualCreateMode && (
+          <nav
+            className="grid shrink-0 grid-cols-3 gap-1 border-t border-line bg-panel p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
+            aria-label={t('builder.mobileManual.navigation')}
+          >
+            <button
+              type="button"
+              aria-pressed={manualMobileView === 'template'}
+              onClick={() => setManualMobileView('template')}
+              className={`flex min-h-12 flex-col items-center justify-center gap-1 text-xs font-semibold ${
+                manualMobileView === 'template' ? 'bg-primary text-on-accent' : 'text-ink-soft'
+              }`}
+            >
+              <PaintBrush aria-hidden="true" size={18} />
+              {t('builder.mobileManual.template')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={manualMobileView === 'content'}
+              onClick={() => setManualMobileView('content')}
+              className={`flex min-h-12 flex-col items-center justify-center gap-1 text-xs font-semibold ${
+                manualMobileView === 'content' ? 'bg-primary text-on-accent' : 'text-ink-soft'
+              }`}
+            >
+              <PencilSimple aria-hidden="true" size={18} />
+              {t('builder.mobileManual.content')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSave(true)}
+              disabled={isSaving || loadingState !== 'loaded'}
+              className="flex min-h-12 flex-col items-center justify-center gap-1 bg-primary text-on-accent text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isSaving ? (
+                <SpinnerGap aria-hidden="true" className="animate-spin" size={18} />
+              ) : (
+                <FloppyDisk aria-hidden="true" size={18} />
+              )}
+              {isSaving
+                ? t('builder.manualCreate.creating')
+                : t(
+                    manualMobileView === 'preview'
+                      ? 'builder.mobileManual.saveAndFinish'
+                      : 'builder.mobileManual.save'
+                  )}
+            </button>
+          </nav>
+        )}
       </div>
 
       {agentMode && (

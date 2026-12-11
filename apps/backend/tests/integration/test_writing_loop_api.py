@@ -605,7 +605,15 @@ async def test_progress_events_stream_stages_then_done() -> None:
         for e in events
         if e.startswith("data: ")
     ]
-    assert stages == ["load_job_keywords", "critique_writing"]
+    assert stages[0] == "load_job_keywords"
+    assert stages[1:] == ["critique_writing", "critique_writing"]
+    final_payload = json.loads(events[-2].split("data: ", 1)[1])
+    assert final_payload["elapsed_ms"] == 0
+    assert [item["stage"] for item in final_payload["completed_stages"]] == [
+        "load_job_keywords",
+        "critique_writing",
+    ]
+    assert all(item["duration_ms"] >= 200 for item in final_payload["completed_stages"])
     assert events[-1].startswith("event: done")
 
 

@@ -16,13 +16,14 @@ export function ResumePageThumbnails({ resumeData, settings }: ResumePageThumbna
   const { t } = useTranslations();
   const measurementRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
-  const [stripSize, setStripSize] = useState({ width: 0, height: 0 });
+  const [stripSize, setStripSize] = useState({ width: 0, height: 0, gap: 12 });
   const pageSettings = useMemo(() => ({ ...DEFAULT_TEMPLATE_SETTINGS, ...settings }), [settings]);
   const measure = useCallback(() => {
     if (stripRef.current) {
       setStripSize({
         width: stripRef.current.clientWidth,
         height: stripRef.current.clientHeight,
+        gap: Number.parseFloat(getComputedStyle(stripRef.current).columnGap) || 0,
       });
     }
   }, []);
@@ -42,7 +43,7 @@ export function ResumePageThumbnails({ resumeData, settings }: ResumePageThumbna
   const scale = Math.min(
     stripSize.height > 0 ? (stripSize.height - 12) / pageHeight : 0.2,
     stripSize.width > 0
-      ? (stripSize.width - 12 * (pages.length - 1)) / pages.length / pageWidth
+      ? (stripSize.width - stripSize.gap * (pages.length - 1)) / pages.length / pageWidth
       : 0.2
   );
   const additionalSectionLabels = useMemo(
@@ -100,7 +101,7 @@ export function ResumePageThumbnails({ resumeData, settings }: ResumePageThumbna
 
       <div
         ref={stripRef}
-        className="flex h-full w-full items-center justify-center gap-3 overflow-hidden"
+        className="flex h-full w-full items-center justify-center gap-3 overflow-hidden max-sm:gap-1"
         aria-label={t('dashboard.myResumes')}
       >
         {pages.map((page) => (

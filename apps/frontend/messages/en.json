@@ -167,6 +167,33 @@
     "editMode": "Edit Mode",
     "previewMode": "Preview Mode",
     "createAndPreview": "Create & Preview",
+    "mobileManual": {
+      "preview": "CV Preview",
+      "content": "Content",
+      "template": "Template",
+      "fillTitle": "Fill in your CV",
+      "templateTitle": "Template and formatting",
+      "templateGallery": "Resume templates",
+      "color": "Color",
+      "colorNames": {
+        "default": "Warm white",
+        "navy": "Navy",
+        "sage": "Sage",
+        "charcoal": "Charcoal",
+        "blue": "Blue",
+        "ochre": "Ochre"
+      },
+      "font": "Font",
+      "fontSizes": {
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large"
+      },
+      "close": "Close builder",
+      "navigation": "CV builder navigation",
+      "save": "Save",
+      "saveAndFinish": "Save and finish"
+    },
     "manualCreate": {
       "button": "Create resume",
       "creating": "Creating resume...",
@@ -230,7 +257,6 @@
       "addCertification": "Add certificate",
       "removeCertification": "Remove",
       "certificationLinkHint": "Enter the certificate name and its URL in the two fields. The name becomes clickable in the CV and PDF.",
-      "technicalSkillsHint": "Group skills on one line, like “Lab: PCR, qPCR”. A line with only --- starts a new row.",
       "placeholders": {
         "technicalSkills": "e.g. Python, Excel, forklift operation",
         "languages": "English\nSpanish",
@@ -680,8 +706,12 @@
       "alreadyOnePage": "Already fits on one page"
     },
     "personalInfoForm": {
+      "basicSectionTitle": "Basic information",
+      "basicFieldsProgress": "{completed} of 4 required fields completed",
       "placeholders": {
         "name": "John Doe",
+        "firstName": "First name",
+        "lastName": "Last name",
         "title": "Software Engineer",
         "email": "john@example.com",
         "phone": "+1 (555) 000-0000",
@@ -692,6 +722,8 @@
         "dateOfBirth": "e.g. 01.01.1990"
       },
       "fields": {
+        "firstName": "First name",
+        "lastName": "Last name",
         "linkedin": "LinkedIn",
         "website": "Portfolio / Website",
         "dateOfBirth": "Date of birth",
@@ -1103,10 +1135,13 @@
     "selectResumeDescription": "Bullets are drawn from this master resume.",
     "tailoringLabel": "Tailoring:",
     "steps": {
-      "label": "How tailoring works",
-      "paste": "Paste the job description",
-      "generate": "Generate a preview",
-      "review": "Review the changes and save"
+      "label": "Tailoring steps",
+      "progress": "Step {current} of 4",
+      "resume": "Choose a master resume",
+      "offer": "Paste a link and fetch the offer",
+      "settings": "Set intensity and page limit",
+      "review": "Review your choices and the offer",
+      "descriptionReview": "Job description to review"
     },
     "selectionSummary": "Kept {kept} of {total} bullets (up to {max} per job or project)",
     "selectionSummaryAll": "Kept {kept} of {total} bullets",
@@ -1228,8 +1263,8 @@
       "scoreChange": "ATS score {before} → {after}",
       "limitReached": "You can add up to {max} keywords to one resume."
     },
-    "offerUrlHint": "Paste a public link from a supported job site, then click Import offer. We’ll fetch the description and place it below for review.",
-    "offerImported": "Offer text loaded below. Review it before generating your tailored resume.",
+    "offerUrlHint": "Paste a public link from a supported job site, then click Import offer. Review the fetched description in step 4.",
+    "offerImported": "Offer text loaded. Review it in step 4 before generating your tailored resume.",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",
       "analysis": {

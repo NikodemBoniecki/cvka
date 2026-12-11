@@ -167,6 +167,33 @@
     "editMode": "편집 모드",
     "previewMode": "미리보기 모드",
     "createAndPreview": "만들고 미리보기",
+    "mobileManual": {
+      "preview": "이력서 미리보기",
+      "content": "내용",
+      "template": "템플릿",
+      "fillTitle": "이력서 내용 입력",
+      "templateTitle": "템플릿 및 서식",
+      "templateGallery": "이력서 템플릿",
+      "color": "색상",
+      "colorNames": {
+        "default": "웜 화이트",
+        "navy": "네이비",
+        "sage": "세이지",
+        "charcoal": "차콜",
+        "blue": "블루",
+        "ochre": "황토색"
+      },
+      "font": "글꼴",
+      "fontSizes": {
+        "small": "작게",
+        "medium": "보통",
+        "large": "크게"
+      },
+      "close": "편집기 닫기",
+      "navigation": "이력서 작성기 탐색",
+      "save": "저장",
+      "saveAndFinish": "저장 후 종료"
+    },
     "manualCreate": {
       "button": "이력서 만들기",
       "creating": "이력서 만드는 중...",
@@ -200,7 +227,6 @@
       "addCertification": "자격증 추가",
       "removeCertification": "삭제",
       "certificationLinkHint": "자격증 이름과 URL을 각각의 입력란에 적으세요. 이력서와 PDF에서 이름을 클릭할 수 있습니다.",
-      "technicalSkillsHint": "“실험실: PCR, qPCR”처럼 한 줄에 쓰면 스킬을 그룹으로 묶을 수 있습니다. --- 만 있는 줄은 새 줄을 시작합니다.",
       "placeholders": {
         "technicalSkills": "예: Python, Excel, 지게차 운전",
         "languages": "영어\n스페인어",
@@ -650,8 +676,12 @@
       "alreadyOnePage": "이미 한 페이지에 맞습니다"
     },
     "personalInfoForm": {
+      "basicSectionTitle": "기본 정보",
+      "basicFieldsProgress": "필수 항목 {completed}/4 입력 완료",
       "placeholders": {
         "name": "홍길동",
+        "firstName": "이름",
+        "lastName": "성",
         "title": "소프트웨어 엔지니어",
         "email": "john@example.com",
         "phone": "+82 10-0000-0000",
@@ -662,6 +692,8 @@
         "dateOfBirth": "예: 1990.01.01"
       },
       "fields": {
+        "firstName": "이름",
+        "lastName": "성",
         "linkedin": "LinkedIn",
         "website": "포트폴리오 / 웹사이트",
         "dateOfBirth": "생년월일",
@@ -1103,10 +1135,13 @@
     "selectResumeDescription": "글머리 기호는 이 마스터 이력서에서 가져옵니다.",
     "tailoringLabel": "맞춤화 대상:",
     "steps": {
-      "label": "맞춤화 진행 단계",
-      "paste": "채용 공고 붙여넣기",
-      "generate": "미리보기 생성",
-      "review": "변경 사항 검토 후 저장"
+      "label": "맞춤 단계",
+      "progress": "4단계 중 {current}단계",
+      "resume": "기본 이력서를 선택하세요",
+      "offer": "링크를 붙여넣고 공고를 가져오세요",
+      "settings": "맞춤 강도와 페이지 제한 설정",
+      "review": "선택 내용과 공고 확인",
+      "descriptionReview": "확인할 직무 설명"
     },
     "selectionSummary": "글머리 기호 {total}개 중 {kept}개 유지 (직무 또는 프로젝트당 최대 {max}개)",
     "selectionSummaryAll": "{total}개 중 {kept}개 항목 유지",
@@ -1228,8 +1263,8 @@
       "scoreChange": "ATS 점수 {before} → {after}",
       "limitReached": "이력서 하나에 키워드를 최대 {max}개까지 추가할 수 있습니다."
     },
-    "offerUrlHint": "지원되는 채용 사이트의 공개 링크를 붙여 넣은 다음 공고 가져오기를 클릭하세요. 공고 내용을 가져와 아래에 입력하므로 확인할 수 있습니다.",
-    "offerImported": "공고 내용을 아래에 불러왔습니다. 맞춤 이력서를 만들기 전에 확인하세요.",
+    "offerUrlHint": "지원되는 채용 사이트의 공개 링크를 붙여 넣고 공고를 가져오세요. 가져온 내용은 4단계에서 확인할 수 있습니다.",
+    "offerImported": "공고 내용을 가져왔습니다. 맞춤 이력서를 만들기 전에 4단계에서 확인하세요.",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",
       "analysis": {

@@ -5,7 +5,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
 import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
 
 import { Experience } from '@/components/dashboard/resume-component';
 import { Copy, Plus, Trash } from '@phosphor-icons/react';
@@ -86,24 +85,13 @@ export const ExperienceForm: React.FC<ExperienceFormProps> = ({ data, onChange }
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <Button variant="outline" size="sm" onClick={handleAdd}>
+        <Button data-manual-add-button="true" variant="outline" size="sm" onClick={handleAdd}>
           <Plus aria-hidden="true" />
           {t('builder.forms.experience.addJob')}
         </Button>
       </div>
 
-      {data.length === 0 ? (
-        <EmptyState
-          variant="framed"
-          title={t('builder.genericItemForm.noEntries', { label: t('resume.sections.experience') })}
-          action={
-            <Button variant="outline" size="sm" onClick={handleAdd}>
-              <Plus aria-hidden="true" />
-              {t('builder.forms.experience.addFirstJob')}
-            </Button>
-          }
-        />
-      ) : (
+      {data.length > 0 && (
         <SortableItemList id="experience-items" items={data} onReorder={onChange} animateItems>
           {(item) => (
             <div className="p-6 border border-line bg-paper relative group">

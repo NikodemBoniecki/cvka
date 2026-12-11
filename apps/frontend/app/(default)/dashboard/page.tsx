@@ -68,6 +68,7 @@ const MONOGRAM_FILLS = ['bg-primary', 'bg-ink', 'bg-success', 'bg-steel', 'bg-de
 export default function DashboardPage() {
   const { t, locale } = useTranslations();
   const [masterResumeId, setMasterResumeId] = useState<string | null>(null);
+  const [masterResumeSlots, setMasterResumeSlots] = useState<ResumeListItem[]>([]);
   const [masterResumeData, setMasterResumeData] = useState<ResumeData | null>(null);
   const [masterTemplateSettings, setMasterTemplateSettings] =
     useState<ResumeListItem['template_settings']>(null);
@@ -117,6 +118,7 @@ export default function DashboardPage() {
   // superseded is rescheduled (a successful load re-arms it through `otherMasters`).
   const [listRevision, setListRevision] = useState(0);
   const activeMasterIdRef = useRef<string | null>(null);
+  const masterResumeSlotsRef = useRef<ResumeListItem[]>([]);
   const mountedRef = useRef(true);
   // Lightweight in-memory cache for job snippets to avoid N+1 refetches
   const jobSnippetCacheRef = useRef<Record<string, string>>({});
@@ -142,9 +144,11 @@ export default function DashboardPage() {
       statusRequestIdRef.current += 1;
       retryMasterRef.current = null;
       pollAttemptsRef.current = 0;
-      setMasterResumeData(null);
-      setMasterTemplateSettings(null);
       setIsRetrying(false);
+      if (!resumeId) {
+        setMasterResumeData(null);
+        setMasterTemplateSettings(null);
+      }
     }
     activeMasterIdRef.current = resumeId;
     setMasterResumeId(resumeId);
@@ -199,6 +203,8 @@ export default function DashboardPage() {
           adoptMasterResume(null);
           return;
         }
+        setMasterResumeData(null);
+        setMasterTemplateSettings(null);
         setProcessingStatus('failed');
       } finally {
         if (isCurrent()) setStatusRevision((version) => version + 1);
@@ -246,9 +252,26 @@ export default function DashboardPage() {
         const data = await fetchResumeList(true);
         if (!isCurrent()) return;
         const masters = data.filter((r) => r.is_master);
+        const masterFromList = masters.find((r) => r.is_default_master) ?? masters[0];
+        const initialOrder = masterFromList
+          ? [
+              masterFromList,
+              ...masters.filter((resume) => resume.resume_id !== masterFromList.resume_id),
+            ]
+          : masters;
+        const mastersById = new Map(masters.map((resume) => [resume.resume_id, resume]));
+        const existingSlots = masterResumeSlotsRef.current
+          .filter((resume) => mastersById.has(resume.resume_id))
+          .map((resume) => mastersById.get(resume.resume_id)!);
+        const existingSlotIds = new Set(existingSlots.map((resume) => resume.resume_id));
+        const nextSlots = [
+          ...existingSlots,
+          ...initialOrder.filter((resume) => !existingSlotIds.has(resume.resume_id)),
+        ];
+        masterResumeSlotsRef.current = nextSlots;
+        setMasterResumeSlots(nextSlots);
         // Server truth for the shared flag Settings reads; other pages can leave it stale.
         setHasMasterResumeRef.current(masters.length > 0);
-        const masterFromList = masters.find((r) => r.is_default_master) ?? masters[0];
         const storedId = localStorage.getItem('master_resume_id');
         const resolvedMasterId = masterFromList?.resume_id || storedId;
 
@@ -398,13 +421,24 @@ export default function DashboardPage() {
 
   const handleSelectMaster = async (resumeId: string) => {
     if (resumeId === masterResumeId || switchingMasterId) return;
+    const previousResumeId = masterResumeId;
     setSwitchingMasterId(resumeId);
+    adoptMasterResume(resumeId);
+    setProcessingStatus('loading');
     try {
       await setDefaultMasterResume(resumeId);
       localStorage.setItem('master_resume_id', resumeId);
       await loadTailoredResumes();
     } catch (err) {
       console.error('Failed to switch the active master resume:', err);
+      if (previousResumeId) {
+        localStorage.setItem('master_resume_id', previousResumeId);
+        adoptMasterResume(previousResumeId);
+        void checkResumeStatus(previousResumeId);
+      } else {
+        localStorage.removeItem('master_resume_id');
+        adoptMasterResume(null);
+      }
       setActionError(t('resumeViewer.setDefaultError'));
     } finally {
       setSwitchingMasterId(null);
@@ -572,15 +606,17 @@ export default function DashboardPage() {
   const openMasterChoice = () =>
     agentMode ? setAgentTask('createMaster') : setIsMasterChoiceDialogOpen(true);
   const openTailorNewOffer = () => (agentMode ? setAgentTask('tailor') : router.push('/tailor'));
-  const masterResumeOptions = [
-    ...(masterResumeId
-      ? [{ resumeId: masterResumeId, title: defaultMasterTitle || t('dashboard.masterResume') }]
-      : []),
-    ...otherMasters.map((resume) => ({
+  const masterResumeOptions = masterResumeSlots
+    .map((resume) => ({
       resumeId: resume.resume_id,
-      title: resume.title || resume.filename || t('dashboard.masterTrack'),
-    })),
-  ].slice(0, MAX_MASTER_RESUMES);
+      title:
+        resume.title ||
+        resume.filename ||
+        (resume.resume_id === masterResumeId
+          ? defaultMasterTitle || t('dashboard.masterResume')
+          : t('dashboard.masterTrack')),
+    }))
+    .slice(0, MAX_MASTER_RESUMES);
   const statusDisplay = getStatusDisplay();
 
   return (

@@ -22,6 +22,7 @@ interface PaginatedPreviewProps {
   settings: TemplateSettings;
   showControls?: boolean;
   onPageCountChange?: (pageCount: number, isCalculating: boolean) => void;
+  fitToAvailableWidth?: boolean;
 }
 
 const MIN_ZOOM = 0.4;
@@ -39,6 +40,7 @@ export function PaginatedPreview({
   settings,
   showControls = true,
   onPageCountChange,
+  fitToAvailableWidth = false,
 }: PaginatedPreviewProps) {
   const { t } = useTranslations();
   // Orders the CJK font fallback so the preview matches the generated PDF.
@@ -46,8 +48,10 @@ export function PaginatedPreview({
   const measurementRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [showMargins, setShowMargins] = useState(false);
   const [autoZoom, setAutoZoom] = useState(true);
+  const shouldFitToAvailableWidth = fitToAvailableWidth && isMobileViewport;
   const resumeSettings: TemplateSettings = {
     ...settings,
     margins: { top: 0, bottom: 0, left: 0, right: 0 },
@@ -106,24 +110,38 @@ export function PaginatedPreview({
     measurementRef,
   });
 
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 767px)');
+    const updateViewport = () => setIsMobileViewport(mediaQuery.matches);
+    updateViewport();
+    mediaQuery.addEventListener('change', updateViewport);
+    return () => mediaQuery.removeEventListener('change', updateViewport);
+  }, []);
+
   // Calculate auto-zoom to fit container width
   const calculateAutoZoom = useCallback(() => {
     if (!containerRef.current || !autoZoom) return;
 
-    const containerWidth = containerRef.current.clientWidth - 48; // Padding
+    const horizontalPadding = shouldFitToAvailableWidth ? 16 : 48;
+    const containerWidth = containerRef.current.clientWidth - horizontalPadding;
     const pageWidthPx = mmToPx(PAGE_DIMENSIONS[settings.pageSize].width);
     const optimalZoom = Math.min(containerWidth / pageWidthPx, MAX_ZOOM);
     // Fit to the panel, but never open larger than the default zoom.
     setZoom(Math.max(MIN_ZOOM, Math.min(optimalZoom, DEFAULT_ZOOM)));
-  }, [settings.pageSize, autoZoom]);
+  }, [settings.pageSize, autoZoom, shouldFitToAvailableWidth]);
 
   // Auto-zoom on mount and when page size changes
   useEffect(() => {
     calculateAutoZoom();
-    // Add resize listener
     const handleResize = () => calculateAutoZoom();
     window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(calculateAutoZoom);
+    if (containerRef.current) observer?.observe(containerRef.current);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      observer?.disconnect();
+    };
   }, [calculateAutoZoom]);
 
   const handleZoomIn = () => {
@@ -208,7 +226,10 @@ export function PaginatedPreview({
       )}
 
       {/* Scrollable preview area */}
-      <div ref={containerRef} className="flex-1 overflow-auto bg-panel-hover p-6">
+      <div
+        ref={containerRef}
+        className={`flex-1 overflow-auto bg-panel-hover ${shouldFitToAvailableWidth ? 'p-2' : 'p-6'}`}
+      >
         {/* Hidden measurement container - renders content at actual size */}
         <div
           ref={measurementRef}

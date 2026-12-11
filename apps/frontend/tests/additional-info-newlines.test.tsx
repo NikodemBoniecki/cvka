@@ -42,12 +42,14 @@ describe('AdditionalForm newline handling (issue #763)', () => {
 });
 
 describe('AdditionalForm skill grouping hint', () => {
-  it('describes the Technical Skills box with the grouping hint', () => {
+  it('does not render a skill grouping hint', () => {
     render(<AdditionalForm data={{}} onChange={vi.fn()} />);
 
     const textarea = screen.getByLabelText('resume.additional.technicalSkills');
-    const hint = screen.getByText('builder.additionalForm.technicalSkillsHint');
-    expect(textarea).toHaveAttribute('aria-describedby', hint.id);
+    expect(textarea).not.toHaveAttribute('aria-describedby');
+    expect(
+      screen.queryByText('builder.additionalForm.technicalSkillsHint')
+    ).not.toBeInTheDocument();
   });
 });
 

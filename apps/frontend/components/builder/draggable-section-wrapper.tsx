@@ -10,6 +10,7 @@ interface DraggableSectionWrapperProps {
   id: string;
   children: React.ReactNode;
   disabled?: boolean;
+  hideHandleOnMobile?: boolean;
 }
 
 /**
@@ -26,6 +27,7 @@ export const DraggableSectionWrapper: React.FC<DraggableSectionWrapperProps> = (
   id,
   children,
   disabled = false,
+  hideHandleOnMobile = false,
 }) => {
   const reducedMotion = useReducedMotion();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -47,7 +49,7 @@ export const DraggableSectionWrapper: React.FC<DraggableSectionWrapperProps> = (
         <div
           {...attributes}
           {...listeners}
-          className="absolute left-0 top-0 h-full w-4 flex items-start justify-center cursor-grab active:cursor-grabbing z-10"
+          className={`absolute left-0 top-0 h-full w-4 items-start justify-center cursor-grab active:cursor-grabbing z-10 ${hideHandleOnMobile ? 'hidden md:flex' : 'flex'}`}
           title="Drag to reorder"
         >
           <DotsSixVertical
@@ -58,7 +60,9 @@ export const DraggableSectionWrapper: React.FC<DraggableSectionWrapperProps> = (
       )}
 
       {/* Section Content - add left padding to make room for drag handle */}
-      <div className={!disabled ? 'pl-4' : ''}>{children}</div>
+      <div className={!disabled ? (hideHandleOnMobile ? 'pl-0 md:pl-4' : 'pl-4') : ''}>
+        {children}
+      </div>
     </div>
   );
 };

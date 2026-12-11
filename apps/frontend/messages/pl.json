@@ -167,6 +167,33 @@
     "editMode": "Tryb edycji",
     "previewMode": "Tryb podglądu",
     "createAndPreview": "Utwórz i wyświetl podgląd",
+    "mobileManual": {
+      "preview": "Podgląd CV",
+      "content": "Treść",
+      "template": "Szablon",
+      "fillTitle": "Uzupełnij treść CV",
+      "templateTitle": "Szablon i formatowanie",
+      "templateGallery": "Szablony CV",
+      "color": "Kolor",
+      "colorNames": {
+        "default": "Ciepła biel",
+        "navy": "Granatowy",
+        "sage": "Szałwiowy",
+        "charcoal": "Antracytowy",
+        "blue": "Niebieski",
+        "ochre": "Ochra"
+      },
+      "font": "Czcionka",
+      "fontSizes": {
+        "small": "Mała",
+        "medium": "Średnia",
+        "large": "Duża"
+      },
+      "close": "Zamknij kreator",
+      "navigation": "Nawigacja kreatora CV",
+      "save": "Zapisz",
+      "saveAndFinish": "Zapisz i zakończ"
+    },
     "manualCreate": {
       "button": "Utwórz CV",
       "creating": "Tworzenie CV...",
@@ -230,7 +257,6 @@
       "addCertification": "Dodaj certyfikat",
       "removeCertification": "Usuń",
       "certificationLinkHint": "Wpisz nazwę certyfikatu i jego URL w osobnych polach. Nazwa będzie klikalna w CV i PDF.",
-      "technicalSkillsHint": "Pogrupuj umiejętności w jednym wierszu, np. „Laboratorium: PCR, qPCR”. Wiersz zawierający tylko --- rozpoczyna nowy wiersz.",
       "placeholders": {
         "technicalSkills": "np. Python, Excel, obsługa wózka widłowego",
         "languages": "Polski\nAngielski",
@@ -680,8 +706,12 @@
       "alreadyOnePage": "CV mieści się na 1 stronie"
     },
     "personalInfoForm": {
+      "basicSectionTitle": "Dane podstawowe",
+      "basicFieldsProgress": "Uzupełniono {completed} z 4 wymaganych pól",
       "placeholders": {
         "name": "np. Anna Nowak",
+        "firstName": "Imię",
+        "lastName": "Nazwisko",
         "title": "np. Specjalista ds. obsługi klienta",
         "email": "np. anna.nowak@domena.pl",
         "phone": "np. +48 500 600 700",
@@ -692,6 +722,8 @@
         "dateOfBirth": "np. 01.01.1990"
       },
       "fields": {
+        "firstName": "Imię",
+        "lastName": "Nazwisko",
         "linkedin": "LinkedIn",
         "website": "Portfolio / WWW",
         "dateOfBirth": "Data urodzenia",
@@ -1103,10 +1135,13 @@
     "selectResumeDescription": "Punkty zostaną pobrane z tego głównego CV.",
     "tailoringLabel": "Dopasowanie:",
     "steps": {
-      "label": "Jak działa dopasowanie",
-      "paste": "Wklej opis stanowiska",
-      "generate": "Wygeneruj podgląd",
-      "review": "Sprawdź zmiany i zapisz"
+      "label": "Kroki dopasowania",
+      "progress": "Krok {current} z 4",
+      "resume": "Wybierz główne CV",
+      "offer": "Wklej link i pobierz ofertę",
+      "settings": "Ustaw intensywność i limit stron",
+      "review": "Sprawdź podsumowanie i ofertę",
+      "descriptionReview": "Opis stanowiska do weryfikacji"
     },
     "selectionSummary": "Zachowano {kept} z {total} punktów (maks. {max} na stanowisko lub projekt)",
     "selectionSummaryAll": "Zachowano {kept} z {total} punktów",
@@ -1228,8 +1263,8 @@
       "scoreChange": "Wynik ATS: {before} → {after}",
       "limitReached": "Do jednego CV możesz dodać maksymalnie {max} słów kluczowych."
     },
-    "offerUrlHint": "Wklej publiczny link z obsługiwanego portalu, a następnie kliknij Pobierz ofertę. Pobierzemy treść oferty i wstawimy ją niżej do sprawdzenia.",
-    "offerImported": "Treść oferty została wczytana poniżej. Sprawdź ją przed wygenerowaniem dopasowanego CV.",
+    "offerUrlHint": "Wklej publiczny link z obsługiwanego portalu, a następnie kliknij Pobierz ofertę.",
+    "offerImported": "Treść oferty została pobrana. Sprawdź ją w kroku 4 przed wygenerowaniem dopasowanego CV.",
     "heavyPlus": {
       "analysisTitle": "Analiza oferty i CV",
       "analysis": {

@@ -111,7 +111,7 @@ export const GenericItemForm: React.FC<GenericItemFormProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex justify-end">
-        <Button variant="outline" size="sm" onClick={handleAdd}>
+        <Button data-manual-add-button="true" variant="outline" size="sm" onClick={handleAdd}>
           <Plus aria-hidden="true" />
           {finalAddLabel}
         </Button>
@@ -122,7 +122,7 @@ export const GenericItemForm: React.FC<GenericItemFormProps> = ({
           variant="framed"
           title={t('builder.genericItemForm.noEntries', { label: finalItemLabel })}
           action={
-            <Button variant="outline" size="sm" onClick={handleAdd}>
+            <Button data-manual-add-button="true" variant="outline" size="sm" onClick={handleAdd}>
               <Plus aria-hidden="true" />
               {t('builder.genericItemForm.addFirstItem', { label: finalItemLabel })}
             </Button>

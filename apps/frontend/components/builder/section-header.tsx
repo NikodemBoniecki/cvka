@@ -21,6 +21,7 @@ import { SectionCollapseToggle } from './section-collapse-toggle';
 
 interface SectionHeaderProps {
   section: SectionMeta;
+  mobileCreate?: boolean;
   onRename: (newName: string) => void;
   onDelete: () => void;
   onMoveUp: () => void;
@@ -47,6 +48,7 @@ interface SectionHeaderProps {
  */
 export const SectionHeader: React.FC<SectionHeaderProps> = ({
   section,
+  mobileCreate = false,
   onRename,
   onDelete,
   onMoveUp,
@@ -96,6 +98,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
 
   return (
     <div
+      data-manual-section={mobileCreate ? 'true' : undefined}
       className={`space-y-0 border p-6 bg-white shadow-sw-nested ${
         isHidden ? 'border-dashed border-steel opacity-60' : 'border-line'
       }`}
@@ -165,7 +168,12 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
             </div>
           ) : (
             <>
-              <h3 className="font-serif text-xl font-bold">{section.displayName}</h3>
+              <h3
+                data-manual-section-title={mobileCreate ? 'true' : undefined}
+                className="font-serif text-xl font-bold"
+              >
+                {section.displayName}
+              </h3>
               {!isPersonalInfo && (
                 <Button
                   variant="ghost"

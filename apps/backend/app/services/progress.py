@@ -37,26 +37,42 @@ def _append_timing_trace(record: dict[str, str | int]) -> None:
 
 
 class _TimedProgress(dict[str, str]):
-    """Progress dict that records elapsed stage durations for Heavy operations."""
+    """Progress dict that tracks stage durations for SSE and optional telemetry."""
 
-    def __init__(self, progress_id: str | None, stage: str) -> None:
+    def __init__(self, progress_id: str | None, stage: str, *, timed: bool) -> None:
         super().__init__(stage=stage)
         self.trace_id = progress_id or uuid4().hex[:12]
+        self.timed = timed
         self.started_at = time.perf_counter()
         self.stage_started_at = self.started_at
         self.stage_count = 1
         self.finished = False
-        _append_timing_trace(
-            {
-                "event": "stage_start",
-                "progress_id": self.trace_id,
-                "stage": stage,
-                "elapsed_ms": 0,
-            }
+        self.completed_stages: list[dict[str, str | int]] = []
+        if timed:
+            _append_timing_trace(
+                {
+                    "event": "stage_start",
+                    "progress_id": self.trace_id,
+                    "stage": stage,
+                    "elapsed_ms": 0,
+                }
+            )
+            logger.info(
+                f"[heavy-timing] event=stage_start progress_id={self.trace_id} stage={stage}"
+            )
+
+    def snapshot(self) -> dict[str, object]:
+        """Return the active stage and backend-measured stage durations."""
+        elapsed_ms = (
+            0
+            if self.finished
+            else round((time.perf_counter() - self.stage_started_at) * 1000)
         )
-        logger.info(
-            f"[heavy-timing] event=stage_start progress_id={self.trace_id} stage={stage}"
-        )
+        return {
+            "stage": self.get("stage", ""),
+            "elapsed_ms": elapsed_ms,
+            "completed_stages": list(self.completed_stages),
+        }
 
     def __setitem__(self, key: str, value: str) -> None:
         previous = self.get(key)
@@ -64,36 +80,41 @@ class _TimedProgress(dict[str, str]):
             now = time.perf_counter()
             if isinstance(previous, str):
                 duration_ms = round((now - self.stage_started_at) * 1000)
-                logger.info(
-                    "[heavy-timing] event=stage_complete "
-                    f"progress_id={self.trace_id} stage={previous} "
-                    f"duration_ms={duration_ms}"
+                self.completed_stages.append(
+                    {"stage": previous, "duration_ms": duration_ms}
                 )
-                _append_timing_trace(
-                    {
-                        "event": "stage_complete",
-                        "progress_id": self.trace_id,
-                        "stage": previous,
-                        "duration_ms": duration_ms,
-                    }
-                )
+                if self.timed:
+                    logger.info(
+                        "[heavy-timing] event=stage_complete "
+                        f"progress_id={self.trace_id} stage={previous} "
+                        f"duration_ms={duration_ms}"
+                    )
+                    _append_timing_trace(
+                        {
+                            "event": "stage_complete",
+                            "progress_id": self.trace_id,
+                            "stage": previous,
+                            "duration_ms": duration_ms,
+                        }
+                    )
             super().__setitem__(key, value)
             self.stage_started_at = now
             self.stage_count += 1
-            context = HEAVY_TIMING_CONTEXT.get()
-            if context is not None and context[0] == self.trace_id:
-                HEAVY_TIMING_CONTEXT.set((self.trace_id, value))
-            logger.info(
-                f"[heavy-timing] event=stage_start progress_id={self.trace_id} stage={value}"
-            )
-            _append_timing_trace(
-                {
-                    "event": "stage_start",
-                    "progress_id": self.trace_id,
-                    "stage": value,
-                    "elapsed_ms": round((now - self.started_at) * 1000),
-                }
-            )
+            if self.timed:
+                context = HEAVY_TIMING_CONTEXT.get()
+                if context is not None and context[0] == self.trace_id:
+                    HEAVY_TIMING_CONTEXT.set((self.trace_id, value))
+                logger.info(
+                    f"[heavy-timing] event=stage_start progress_id={self.trace_id} stage={value}"
+                )
+                _append_timing_trace(
+                    {
+                        "event": "stage_start",
+                        "progress_id": self.trace_id,
+                        "stage": value,
+                        "elapsed_ms": round((now - self.started_at) * 1000),
+                    }
+                )
             return
         super().__setitem__(key, value)
 
@@ -105,33 +126,35 @@ class _TimedProgress(dict[str, str]):
         stage = self.get("stage", "unknown")
         stage_duration_ms = round((finished_at - self.stage_started_at) * 1000)
         total_duration_ms = round((finished_at - self.started_at) * 1000)
-        logger.info(
-            "[heavy-timing] event=stage_complete "
-            f"progress_id={self.trace_id} stage={stage} "
-            f"duration_ms={stage_duration_ms}"
-        )
-        _append_timing_trace(
-            {
-                "event": "stage_complete",
-                "progress_id": self.trace_id,
-                "stage": stage,
-                "duration_ms": stage_duration_ms,
-            }
-        )
-        logger.info(
-            "[heavy-timing] event=operation_complete "
-            f"progress_id={self.trace_id} status={status} "
-            f"duration_ms={total_duration_ms} stages={self.stage_count}"
-        )
-        _append_timing_trace(
-            {
-                "event": "operation_complete",
-                "progress_id": self.trace_id,
-                "status": status,
-                "duration_ms": total_duration_ms,
-                "stages": self.stage_count,
-            }
-        )
+        self.completed_stages.append({"stage": stage, "duration_ms": stage_duration_ms})
+        if self.timed:
+            logger.info(
+                "[heavy-timing] event=stage_complete "
+                f"progress_id={self.trace_id} stage={stage} "
+                f"duration_ms={stage_duration_ms}"
+            )
+            _append_timing_trace(
+                {
+                    "event": "stage_complete",
+                    "progress_id": self.trace_id,
+                    "stage": stage,
+                    "duration_ms": stage_duration_ms,
+                }
+            )
+            logger.info(
+                "[heavy-timing] event=operation_complete "
+                f"progress_id={self.trace_id} status={status} "
+                f"duration_ms={total_duration_ms} stages={self.stage_count}"
+            )
+            _append_timing_trace(
+                {
+                    "event": "operation_complete",
+                    "progress_id": self.trace_id,
+                    "status": status,
+                    "duration_ms": total_duration_ms,
+                    "stages": self.stage_count,
+                }
+            )
         super().__setitem__("done", "1")
         self.finished = True
 
@@ -140,14 +163,10 @@ class _TimedProgress(dict[str, str]):
 def tracked_progress(
     progress_id: str | None, stage: str, *, timed: bool = False
 ) -> Iterator[dict[str, str]]:
-    """Yield progress state, optionally timing a Heavy operation."""
-    progress: dict[str, str] = (
-        _TimedProgress(progress_id, stage) if timed else {"stage": stage}
-    )
+    """Yield live stage state and optionally emit Heavy timing telemetry."""
+    progress: _TimedProgress = _TimedProgress(progress_id, stage, timed=timed)
     timing_token = (
-        HEAVY_TIMING_CONTEXT.set((progress.trace_id, stage))
-        if isinstance(progress, _TimedProgress)
-        else None
+        HEAVY_TIMING_CONTEXT.set((progress.trace_id, stage)) if timed else None
     )
     if progress_id:
         while len(_REGISTRY) >= _MAX_ENTRIES:
@@ -183,10 +202,11 @@ def _forget(progress_id: str, progress: dict[str, str]) -> None:
 
 
 async def progress_events(progress_id: str, max_seconds: float) -> AsyncIterator[str]:
-    """Server-sent events: one ``data`` line per new stage, then ``done``."""
+    """Stream backend-measured stage snapshots, then signal completion."""
     deadline = time.monotonic() + max_seconds
     registration_deadline = time.monotonic() + _REGISTRATION_WAIT_SECONDS
     last_stage: str | None = None
+    last_completed_count = -1
     seen = False
     while time.monotonic() < deadline:
         entry = _REGISTRY.get(progress_id)
@@ -196,9 +216,18 @@ async def progress_events(progress_id: str, max_seconds: float) -> AsyncIterator
         else:
             seen = True
             stage = entry.get("stage", "")
-            if stage != last_stage:
+            completed_count = (
+                len(entry.completed_stages) if isinstance(entry, _TimedProgress) else 0
+            )
+            if stage != last_stage or completed_count != last_completed_count:
                 last_stage = stage
-                yield f"data: {json.dumps({'stage': stage})}\n\n"
+                last_completed_count = completed_count
+                payload = (
+                    entry.snapshot()
+                    if isinstance(entry, _TimedProgress)
+                    else {"stage": stage}
+                )
+                yield f"data: {json.dumps(payload)}\n\n"
             if entry.get("done"):
                 break
         await asyncio.sleep(_POLL_SECONDS)

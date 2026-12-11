@@ -53,17 +53,24 @@ import { useTranslations } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { isLikelySoftSkill } from '@/lib/utils/skill-classifier';
+import type { ResumeGdprConsent } from '@/lib/types/template-settings';
 
 interface ResumeFormProps {
   resumeData: ResumeData;
   currentResumeId?: string | null;
   onUpdate: (data: ResumeData) => void;
+  mobileCreate?: boolean;
+  gdprConsent?: ResumeGdprConsent;
+  onGdprConsentChange?: (value: ResumeGdprConsent) => void;
 }
 
 export const ResumeForm: React.FC<ResumeFormProps> = ({
   resumeData,
   currentResumeId = null,
   onUpdate,
+  mobileCreate = false,
+  gdprConsent = 'current',
+  onGdprConsentChange = () => undefined,
 }) => {
   const { t } = useTranslations();
   const [confirmDeletePersonalInfo, setConfirmDeletePersonalInfo] = useState(false);
@@ -577,6 +584,7 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
             <PersonalInfoForm
               data={resumeData.personalInfo || ({} as PersonalInfo)}
               onChange={(data) => onUpdate({ ...resumeData, personalInfo: data })}
+              mobileCreate={mobileCreate}
             />
           );
 
@@ -675,6 +683,7 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
     // The form components provide their own container styling
     return (
       <SectionHeader
+        mobileCreate={mobileCreate}
         section={section}
         copyFromResume={
           <CopyFromResumeButton
@@ -845,6 +854,7 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
 
     return (
       <SectionHeader
+        mobileCreate={mobileCreate}
         section={section}
         copyFromResume={
           <CopyFromResumeButton
@@ -883,7 +893,10 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
         items={sortedAllSections.map((s) => s.id)}
         strategy={verticalListSortingStrategy}
       >
-        <div className="space-y-6 pb-20">
+        <div
+          className="space-y-6 pb-20"
+          data-manual-create-form={mobileCreate ? 'true' : undefined}
+        >
           {sortedAllSections.map((section, index) => {
             const isFirst = index === 0 || section.id === 'personalInfo';
             const isLast = index === sortedAllSections.length - 1;
@@ -894,16 +907,61 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
               : renderCustomSection(section, isFirst, isLast);
 
             return (
-              <DraggableSectionWrapper key={section.id} id={section.id} disabled={isPersonalInfo}>
+              <DraggableSectionWrapper
+                key={section.id}
+                id={section.id}
+                disabled={isPersonalInfo}
+                hideHandleOnMobile={mobileCreate}
+              >
                 {sectionContent}
               </DraggableSectionWrapper>
             );
           })}
 
+          <section
+            data-manual-gdpr-section={mobileCreate ? 'true' : undefined}
+            className="space-y-3 border border-line bg-white p-4 shadow-sw-nested"
+          >
+            <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-ink-soft">
+              {t('builder.formatting.gdpr.title')}
+            </h3>
+            <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
+              <input
+                type="checkbox"
+                checked={gdprConsent !== 'none'}
+                onChange={(event) => onGdprConsentChange(event.target.checked ? 'current' : 'none')}
+                className="size-4 accent-ink"
+              />
+              {t('builder.formatting.gdpr.enable')}
+            </label>
+            {gdprConsent !== 'none' && (
+              <div className="space-y-2">
+                <label
+                  htmlFor="resume-content-gdpr-scope"
+                  className="block text-sm font-medium text-ink"
+                >
+                  {t('builder.formatting.gdpr.scope')}
+                </label>
+                <select
+                  id="resume-content-gdpr-scope"
+                  className="min-h-11 w-full border border-line bg-white px-3 py-2 text-sm"
+                  value={gdprConsent}
+                  onChange={(event) => onGdprConsentChange(event.target.value as ResumeGdprConsent)}
+                >
+                  <option value="current">{t('builder.formatting.gdpr.current')}</option>
+                  <option value="current_future">
+                    {t('builder.formatting.gdpr.currentFuture')}
+                  </option>
+                </select>
+              </div>
+            )}
+          </section>
+
           {/* Add Section Button */}
           <AddSectionButton
             onAdd={handleAddSection}
             existingSectionKeys={allSections.map((section) => section.key)}
+            mobileCreate={mobileCreate}
           />
         </div>
       </SortableContext>

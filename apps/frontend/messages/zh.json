@@ -167,6 +167,33 @@
     "editMode": "编辑模式",
     "previewMode": "预览模式",
     "createAndPreview": "创建与预览",
+    "mobileManual": {
+      "preview": "简历预览",
+      "content": "内容",
+      "template": "模板",
+      "fillTitle": "填写简历内容",
+      "templateTitle": "模板和格式",
+      "templateGallery": "简历模板",
+      "color": "颜色",
+      "colorNames": {
+        "default": "暖白色",
+        "navy": "海军蓝",
+        "sage": "鼠尾草绿",
+        "charcoal": "炭灰色",
+        "blue": "蓝色",
+        "ochre": "赭色"
+      },
+      "font": "字体",
+      "fontSizes": {
+        "small": "小",
+        "medium": "中",
+        "large": "大"
+      },
+      "close": "关闭编辑器",
+      "navigation": "简历编辑器导航",
+      "save": "保存",
+      "saveAndFinish": "保存并完成"
+    },
     "manualCreate": {
       "button": "创建简历",
       "creating": "正在创建简历...",
@@ -230,7 +257,6 @@
       "addCertification": "添加证书",
       "removeCertification": "删除",
       "certificationLinkHint": "请在不同输入框中填写证书名称和网址。简历和 PDF 中的名称可以点击。",
-      "technicalSkillsHint": "像“实验室：PCR、qPCR”这样写在一行，即可将技能分组。只有 --- 的一行会另起一行。",
       "placeholders": {
         "technicalSkills": "例如：Python、Excel、叉车操作",
         "languages": "中文\n英语",
@@ -680,8 +706,12 @@
       "alreadyOnePage": "已适合一页"
     },
     "personalInfoForm": {
+      "basicSectionTitle": "基本信息",
+      "basicFieldsProgress": "已填写 {completed}/4 个必填项",
       "placeholders": {
         "name": "张三",
+        "firstName": "名",
+        "lastName": "姓",
         "title": "软件工程师",
         "email": "zhangsan@example.com",
         "phone": "+86 138 0000 0000",
@@ -692,6 +722,8 @@
         "dateOfBirth": "例如：1990.01.01"
       },
       "fields": {
+        "firstName": "名",
+        "lastName": "姓",
         "linkedin": "LinkedIn",
         "website": "作品集 / 网站",
         "dateOfBirth": "出生日期",
@@ -1103,10 +1135,13 @@
     "selectResumeDescription": "要点将从这份主简历中选取。",
     "tailoringLabel": "定制对象：",
     "steps": {
-      "label": "定制流程",
-      "paste": "粘贴职位描述",
-      "generate": "生成预览",
-      "review": "查看更改并保存"
+      "label": "定制步骤",
+      "progress": "第 {current} 步，共 4 步",
+      "resume": "选择主简历",
+      "offer": "粘贴链接并导入职位",
+      "settings": "设置匹配强度和页数上限",
+      "review": "检查选择和职位",
+      "descriptionReview": "待核对的职位描述"
     },
     "selectionSummary": "已保留 {total} 条要点中的 {kept} 条（每个职位或项目最多 {max} 条）",
     "selectionSummaryAll": "保留了 {total} 条要点中的 {kept} 条",
@@ -1228,8 +1263,8 @@
       "scoreChange": "ATS 分数 {before} → {after}",
       "limitReached": "每份简历最多可添加 {max} 个关键词。"
     },
-    "offerUrlHint": "粘贴受支持招聘网站的公开链接，然后点击“导入职位”。我们会获取职位描述并填入下方，供你检查。",
-    "offerImported": "职位描述已载入下方。生成定制简历前请先检查。",
+    "offerUrlHint": "粘贴受支持招聘网站的公开链接并导入职位。请在第 4 步检查获取的职位描述。",
+    "offerImported": "职位描述已获取。生成定制简历前，请在第 4 步检查。",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",
       "analysis": {

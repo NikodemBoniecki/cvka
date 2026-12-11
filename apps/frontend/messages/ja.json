@@ -167,6 +167,33 @@
     "editMode": "編集モード",
     "previewMode": "プレビューモード",
     "createAndPreview": "作成＆プレビュー",
+    "mobileManual": {
+      "preview": "履歴書プレビュー",
+      "content": "内容",
+      "template": "テンプレート",
+      "fillTitle": "履歴書の内容を入力",
+      "templateTitle": "テンプレートと書式",
+      "templateGallery": "履歴書テンプレート",
+      "color": "色",
+      "colorNames": {
+        "default": "ウォームホワイト",
+        "navy": "ネイビー",
+        "sage": "セージ",
+        "charcoal": "チャコール",
+        "blue": "ブルー",
+        "ochre": "オーカー"
+      },
+      "font": "フォント",
+      "fontSizes": {
+        "small": "小",
+        "medium": "中",
+        "large": "大"
+      },
+      "close": "ビルダーを閉じる",
+      "navigation": "履歴書ビルダーのナビゲーション",
+      "save": "保存",
+      "saveAndFinish": "保存して終了"
+    },
     "manualCreate": {
       "button": "履歴書を作成",
       "creating": "履歴書を作成中...",
@@ -230,7 +257,6 @@
       "addCertification": "資格を追加",
       "removeCertification": "削除",
       "certificationLinkHint": "証明書名とURLをそれぞれの欄に入力してください。CVとPDFでは名前をクリックできます。",
-      "technicalSkillsHint": "「ラボ：PCR、qPCR」のように1行に書くと、スキルをグループにできます。--- だけの行で次の段に移ります。",
       "placeholders": {
         "technicalSkills": "例：Python、Excel、フォークリフト操作",
         "languages": "日本語\n英語",
@@ -680,8 +706,12 @@
       "alreadyOnePage": "すでに1ページに収まっています"
     },
     "personalInfoForm": {
+      "basicSectionTitle": "基本情報",
+      "basicFieldsProgress": "必須項目 {completed}/4 入力済み",
       "placeholders": {
         "name": "山田 太郎",
+        "firstName": "名",
+        "lastName": "姓",
         "title": "ソフトウェアエンジニア",
         "email": "taro@example.com",
         "phone": "+81 90-0000-0000",
@@ -692,6 +722,8 @@
         "dateOfBirth": "例：1990.01.01"
       },
       "fields": {
+        "firstName": "名",
+        "lastName": "姓",
         "linkedin": "LinkedIn",
         "website": "ポートフォリオ / Webサイト",
         "dateOfBirth": "生年月日",
@@ -1103,10 +1135,13 @@
     "selectResumeDescription": "箇条書きはこのマスター履歴書から選ばれます。",
     "tailoringLabel": "カスタマイズ対象：",
     "steps": {
-      "label": "カスタマイズの流れ",
-      "paste": "求人内容を貼り付け",
-      "generate": "プレビューを生成",
-      "review": "変更を確認して保存"
+      "label": "カスタマイズの手順",
+      "progress": "4段階中{current}段階目",
+      "resume": "メインの履歴書を選択",
+      "offer": "リンクを貼り付けて求人を取得",
+      "settings": "調整レベルとページ数を設定",
+      "review": "選択内容と求人を確認",
+      "descriptionReview": "確認する職務内容"
     },
     "selectionSummary": "{total}件中{kept}件の箇条書きを採用（職務・プロジェクトごとに最大{max}件）",
     "selectionSummaryAll": "{total}件中{kept}件の箇条書きを保持",
@@ -1228,8 +1263,8 @@
       "scoreChange": "ATSスコア {before} → {after}",
       "limitReached": "1つの履歴書に追加できるキーワードは最大{max}個です。"
     },
-    "offerUrlHint": "対応する求人サイトの公開リンクを貼り付けてから、「求人を取り込む」をクリックしてください。募集内容を取得し、確認できるよう下に入力します。",
-    "offerImported": "求人内容を下に読み込みました。履歴書を作成する前に確認してください。",
+    "offerUrlHint": "対応する求人サイトの公開リンクを貼り付けてから求人を取り込んでください。取得した内容は手順4で確認できます。",
+    "offerImported": "求人内容を取得しました。履歴書を作成する前に手順4で確認してください。",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",
       "analysis": {

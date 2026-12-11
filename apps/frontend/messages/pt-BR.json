@@ -167,6 +167,33 @@
     "editMode": "Modo Edição",
     "previewMode": "Modo Visualização",
     "createAndPreview": "Criar e Visualizar",
+    "mobileManual": {
+      "preview": "Pré-visualização do currículo",
+      "content": "Conteúdo",
+      "template": "Modelo",
+      "fillTitle": "Preencha seu currículo",
+      "templateTitle": "Modelo e formatação",
+      "templateGallery": "Modelos de currículo",
+      "color": "Cor",
+      "colorNames": {
+        "default": "Branco quente",
+        "navy": "Azul-marinho",
+        "sage": "Sálvia",
+        "charcoal": "Carvão",
+        "blue": "Azul",
+        "ochre": "Ocre"
+      },
+      "font": "Fonte",
+      "fontSizes": {
+        "small": "Pequena",
+        "medium": "Média",
+        "large": "Grande"
+      },
+      "close": "Fechar o editor",
+      "navigation": "Navegação do criador de currículo",
+      "save": "Salvar",
+      "saveAndFinish": "Salvar e finalizar"
+    },
     "manualCreate": {
       "button": "Criar currículo",
       "creating": "Criando currículo...",
@@ -230,7 +257,6 @@
       "addCertification": "Adicionar certificado",
       "removeCertification": "Remover",
       "certificationLinkHint": "Digite o nome do certificado e a URL nos campos separados. O nome ficará clicável no currículo e no PDF.",
-      "technicalSkillsHint": "Agrupe habilidades em uma linha, como “Laboratório: PCR, qPCR”. Uma linha só com --- inicia uma nova fileira.",
       "placeholders": {
         "technicalSkills": "ex.: Python, Excel, operação de empilhadeira",
         "languages": "Inglês\nEspanhol",
@@ -680,8 +706,12 @@
       "alreadyOnePage": "Já cabe em uma página"
     },
     "personalInfoForm": {
+      "basicSectionTitle": "Dados básicos",
+      "basicFieldsProgress": "{completed} de 4 campos obrigatórios preenchidos",
       "placeholders": {
         "name": "João Silva",
+        "firstName": "Nome",
+        "lastName": "Sobrenome",
         "title": "Engenheiro de Software",
         "email": "joao@exemplo.com",
         "phone": "+55 (11) 99999-0000",
@@ -692,6 +722,8 @@
         "dateOfBirth": "ex.: 01.01.1990"
       },
       "fields": {
+        "firstName": "Nome",
+        "lastName": "Sobrenome",
         "linkedin": "LinkedIn",
         "website": "Portfólio / Site",
         "dateOfBirth": "Data de nascimento",
@@ -1103,10 +1135,13 @@
     "selectResumeDescription": "Os marcadores são extraídos deste currículo principal.",
     "tailoringLabel": "Personalizando:",
     "steps": {
-      "label": "Como funciona a personalização",
-      "paste": "Cole a descrição da vaga",
-      "generate": "Gere uma prévia",
-      "review": "Revise as alterações e salve"
+      "label": "Etapas de personalização",
+      "progress": "Etapa {current} de 4",
+      "resume": "Escolha um currículo principal",
+      "offer": "Cole um link e importe a vaga",
+      "settings": "Defina a intensidade e o limite de páginas",
+      "review": "Revise suas escolhas e a vaga",
+      "descriptionReview": "Descrição da vaga para revisão"
     },
     "selectionSummary": "{kept} de {total} marcadores mantidos (até {max} por cargo ou projeto)",
     "selectionSummaryAll": "{kept} de {total} tópicos mantidos",
@@ -1228,8 +1263,8 @@
       "scoreChange": "Pontuação ATS {before} → {after}",
       "limitReached": "Você pode adicionar até {max} palavras-chave a um currículo."
     },
-    "offerUrlHint": "Cole um link público de um portal compatível e clique em Importar vaga. Vamos buscar a descrição e inseri-la abaixo para você revisar.",
-    "offerImported": "O texto da vaga foi carregado abaixo. Revise-o antes de gerar o currículo personalizado.",
+    "offerUrlHint": "Cole um link público de um portal compatível e importe a vaga. Revise a descrição obtida na etapa 4.",
+    "offerImported": "O texto da vaga foi carregado. Revise-o na etapa 4 antes de gerar o currículo personalizado.",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",
       "analysis": {
