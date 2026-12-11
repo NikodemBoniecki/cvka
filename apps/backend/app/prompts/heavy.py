@@ -114,13 +114,13 @@ RONALDINHO_INTERVIEW_PROMPT = """Prepare the offer analysis and a short set of q
 
 Return keys "analysis" and "questions". The analysis must contain concise string arrays "hard_must_have", "hard_nice_to_have", "soft_skills", "responsibilities_and_business_goal", "ats_keywords", "company_profile", "company_culture_and_tone", "company_relevant_challenges", "resume_strengths", "generic_or_weak_copy", "irrelevant_or_outdated_content", "overlap_points", and "gaps", plus "company_sources" as an array of objects with "title" and "url" copied from COMPANY_RESEARCH.
 
-Return 0 to 5 questions, only for important offer requirements whose evidence is missing or unclear in the structured resume. Return zero when no material gap needs clarification. Each question must have:
+Return 1 to 5 questions. Always ask about the most important responsibilities or requirements in the offer, even when the resume shows related experience: the candidate must confirm which concrete actions they actually performed. Prioritize material gaps, but do not return zero questions. Each question must have:
 - "keyword": one concise offer requirement or tool.
 - "question": one short, natural question about the candidate's experience with it.
 - "activities": 2 to 4 short, concrete actions relevant to that requirement, phrased as selectable facts (not first-person sentences).
 
 Question rules:
-1. Do not ask about evidence already clear in the resume. Prioritize requirements that materially affect the match. Do not invent generic filler to reach a question count; return fewer when fewer gaps matter.
+1. Prioritize requirements that materially affect the match. Ground the question and its activity choices in the offer and the candidate's resume; do not invent generic filler. At least one useful question is required.
 2. Derive each activity from a concrete responsibility or requirement in the offer. Keep choices distinct, specific, concise, and easy to recognize. Do not phrase them as claims about the candidate: the candidate confirms a choice by selecting it.
 3. Keep each question about one requirement. Do not ask for free text, years, metrics, employers, or outcomes. The application lets the candidate select the activity and attach it to an existing work or project entry from the resume.
 4. Do not create an activity option that simply restates the requirement, implies a result or seniority, or combines several unrelated tasks. The application supplies a separate "none of these" choice.

@@ -622,10 +622,8 @@ async def prepare_heavy_plus_interview(
         if not isinstance(analysis, dict) or not isinstance(questions, list):
             raise ValueError("Heavy+ interview must contain analysis and questions")
         if quick_actions:
-            if len(questions) > 5:
-                raise ValueError(
-                    "RONALDINHO interview must contain at most 5 questions"
-                )
+            if not 1 <= len(questions) <= 5:
+                raise ValueError("RONALDINHO interview must contain 1 to 5 questions")
         elif not 5 <= len(questions) <= 8:
             raise ValueError("Heavy+ interview must contain 5 to 8 questions")
         for key in analysis_keys:
