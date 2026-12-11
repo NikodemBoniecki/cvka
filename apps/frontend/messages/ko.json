@@ -992,7 +992,14 @@
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
-    "heavyNoQuestions": "No clarification questions were found. Heavy requires answers about skills from the job offer.",
+    "ronaldinho": {
+      "help": "실제로 수행한 활동을 선택하고 해당 직무나 프로젝트에 연결하세요.",
+      "selectActivities": "해당하는 활동을 모두 선택하세요.",
+      "noneOfThese": "해당하는 활동이 없습니다",
+      "contextQuestion": "어떤 이력서 항목인가요?",
+      "selectContexts": "해당하는 경력, 프로젝트 또는 학력을 모두 선택하세요.",
+      "invalidQuestions": "RONALDINHO이(가) 이전 질문 형식을 받았습니다. 백엔드를 다시 시작한 후 다시 시도하세요."
+    },
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
     "heavyChoiceNone": "Do not know",
@@ -1004,33 +1011,21 @@
         "label": "약하게 조정",
         "description": "기존 경력을 더 잘 맞추도록 최소한으로 수정합니다."
       },
-      "keywords": {
-        "label": "키워드 강화",
-        "description": "역할이나 범위는 바꾸지 않고 관련 키워드를 반영합니다."
-      },
       "full": {
         "label": "전체 맞춤화",
         "description": "채용 공고를 활용해 전면적으로 맞춤화합니다."
       },
-      "heavy": {
-        "label": "전면 재작성",
-        "description": "Grounded rewriting of real work, with factual review before saving."
-      },
       "heavy_plus": {
         "label": "Heavy+ interview",
-        "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
+        "description": "공고와 이력서를 분석하고 A/B/C 질문에 답하면, 답변과 관련 경험을 바탕으로 맞춤 이력서를 만듭니다."
       },
-      "heavysimple": {
-        "label": "HeavySimple",
-        "description": "앱에서 A/B/C 질문에 답한 뒤 하나의 완전한 프롬프트로 맞춤 이력서를 작성합니다."
+      "heavy": {
+        "label": "Heavy",
+        "description": "요구사항에 맞춰 근거를 정리하고 필요한 질문을 한 뒤 이력서를 작성합니다."
       },
-      "heavysimple2": {
-        "label": "HeavySimple 2",
-        "description": "근거에 기반한 간결한 이력서를 작성하고 경험으로 뒷받침되는 채용 공고 표현을 자연스럽게 반영합니다."
-      },
-      "slop": {
-        "label": "SLOP",
-        "description": "답변을 수집해 전체 이력서를 작성한 다음 출처를 바탕으로 주장을 다시 확인합니다."
+      "ronaldinho": {
+        "label": "RONALDINHO",
+        "description": "해당 활동을 선택해 관련 경력, 프로젝트 또는 학력 항목에 연결하면 맞춤 이력서에 반영합니다."
       }
     },
     "length": {
@@ -1083,8 +1078,7 @@
       "languageChanges": "언어 변경 사항",
       "awardChanges": "수상 내역 변경 사항",
       "rejectButton": "거부하고 다시 생성",
-      "confirmButton": "확인하고 저장",
-      "heavyTag": "전면 재작성"
+      "confirmButton": "확인하고 저장"
     },
     "atsScore": {
       "title": "ATS 점수 상세",
@@ -1283,7 +1277,8 @@
         "gaps": "Gaps to clarify"
       },
       "sources": "Company sources"
-    }
+    },
+    "interviewNoQuestions": "No clarification questions were found. This mode requires answers about skills from the job offer."
   },
   "settings": {
     "title": "설정",

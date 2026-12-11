@@ -128,7 +128,7 @@ export default function SettingsPage() {
 
   const [promptConfigLoading, setPromptConfigLoading] = useState(false);
   const [promptOptions, setPromptOptions] = useState<PromptOption[]>([]);
-  const [defaultPromptId, setDefaultPromptId] = useState('keywords');
+  const [defaultPromptId, setDefaultPromptId] = useState('ronaldinho');
 
   // Danger Zone state
   const [showResetDatabaseDialog, setShowResetDatabaseDialog] = useState(false);
@@ -156,19 +156,9 @@ export default function SettingsPage() {
         description: t('tailor.promptOptions.nudge.description'),
       },
       {
-        id: 'keywords',
-        label: t('tailor.promptOptions.keywords.label'),
-        description: t('tailor.promptOptions.keywords.description'),
-      },
-      {
         id: 'full',
         label: t('tailor.promptOptions.full.label'),
         description: t('tailor.promptOptions.full.description'),
-      },
-      {
-        id: 'heavy',
-        label: t('tailor.promptOptions.heavy.label'),
-        description: t('tailor.promptOptions.heavy.description'),
       },
       {
         id: 'heavy_plus',
@@ -184,17 +174,9 @@ export default function SettingsPage() {
         label: t('tailor.promptOptions.nudge.label'),
         description: t('tailor.promptOptions.nudge.description'),
       },
-      keywords: {
-        label: t('tailor.promptOptions.keywords.label'),
-        description: t('tailor.promptOptions.keywords.description'),
-      },
       full: {
         label: t('tailor.promptOptions.full.label'),
         description: t('tailor.promptOptions.full.description'),
-      },
-      heavy: {
-        label: t('tailor.promptOptions.heavy.label'),
-        description: t('tailor.promptOptions.heavy.description'),
       },
       heavy_plus: {
         label: t('tailor.promptOptions.heavy_plus.label'),
@@ -298,7 +280,7 @@ export default function SettingsPage() {
 
         if (promptConfig) {
           setPromptOptions(promptConfig.prompt_options || []);
-          setDefaultPromptId(promptConfig.default_prompt_id || 'keywords');
+          setDefaultPromptId(promptConfig.default_prompt_id || 'ronaldinho');
         }
 
         setStatus('idle');

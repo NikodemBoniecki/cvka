@@ -201,6 +201,7 @@ interface ResumeProps {
   additionalSectionLabels?: Partial<AdditionalSectionLabels>;
   sectionHeadings?: Partial<ResumeSectionHeadings>;
   fallbackLabels?: Partial<ResumeFallbackLabels>;
+  preserveText?: boolean;
   /**
    * Content locale ("zh" | "ja" | "ko" | ...). Orders the CJK font fallback
    * stack so a shared codepoint resolves to the right regional face.
@@ -224,6 +225,7 @@ const Resume: React.FC<ResumeProps> = ({
   sectionHeadings,
   fallbackLabels: _fallbackLabels,
   locale,
+  preserveText = false,
 }) => {
   // Merge provided settings with defaults
   const mergedSettings: TemplateSettings = {
@@ -240,7 +242,7 @@ const Resume: React.FC<ResumeProps> = ({
 
   // Convert settings to CSS variables
   const cssVars = settingsToCssVars(mergedSettings, locale);
-  const displayData = protectResumeText(resumeData) as ResumeData;
+  const displayData = preserveText ? resumeData : (protectResumeText(resumeData) as ResumeData);
   const gdprText =
     mergedSettings.gdprConsent === 'current'
       ? 'Wyrażam zgodę na przetwarzanie moich danych osobowych dla potrzeb niezbędnych do realizacji procesu rekrutacji zgodnie z Rozporządzeniem Parlamentu Europejskiego i Rady (UE) 2016/679 z dnia 27 kwietnia 2016 r. w sprawie ochrony osób fizycznych w związku z przetwarzaniem danych osobowych i w sprawie swobodnego przepływu takich danych oraz uchylenia dyrektywy 95/46/WE (RODO).'

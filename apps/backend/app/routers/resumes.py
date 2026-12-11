@@ -92,15 +92,15 @@ from app.services.heavy_grounding import (
     missing_heavy_questions,
     prepare_heavy_plus_interview,
     requires_interview,
+    ronaldinho_question_contexts,
     source_fingerprint,
     source_with_confirmed_skills,
     uses_direct_writer,
+    valid_ronaldinho_answers,
 )
 from app.services.heavy_plus_rewrite import (
     rewrite_heavy_plus,
-    rewrite_heavy_simple,
-    rewrite_heavy_simple2,
-    rewrite_slop,
+    rewrite_ronaldinho,
 )
 from app.services.heavy_rewrite import (
     assess_heavy,
@@ -412,19 +412,6 @@ def _heavy_answers_cover_questions(
         and len(answer.get("context", "")) <= 240
         for answer_id, answer in received.items()
     )
-
-
-def _add_unconfirmed_option(questions: list[dict[str, Any]], language: str) -> None:
-    """Let HeavySimple distinguish unknown facts from an asserted lack of skill."""
-    label = (
-        "Niepotwierdzone w przekazanym CV; pomiń tę informację, jeśli nie ma innego potwierdzenia."
-        if language.casefold().startswith("pl")
-        else "Not confirmed by the supplied resume; omit unless separately supported."
-    )
-    for question in questions:
-        options = question.get("options")
-        if isinstance(options, dict):
-            options["d"] = label
 
 
 def _heavy_rewrite_required_paths(
@@ -1743,22 +1730,22 @@ async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
                     job["content"],
                     target_language,
                     {"company": job.get("company"), "role": job.get("role")},
+                    quick_actions=request.prompt_id == "ronaldinho",
                 )
-                questions = [
-                    {
+                questions = []
+                for index, question in enumerate(interview["questions"], start=1):
+                    prepared_question = {
                         "id": f"q{index}",
                         "keyword": question["keyword"],
                         "question": question["question"],
-                        "options": {
-                            "a": question["a"],
-                            "b": question["b"],
-                            "c": question["c"],
-                        },
                     }
-                    for index, question in enumerate(interview["questions"], start=1)
-                ]
-                if request.prompt_id in {"heavysimple", "heavysimple2", "slop"}:
-                    _add_unconfirmed_option(questions, target_language)
+                    if request.prompt_id == "ronaldinho":
+                        prepared_question["activities"] = question["activities"]
+                    else:
+                        prepared_question["options"] = {
+                            key: question[key] for key in ("a", "b", "c")
+                        }
+                    questions.append(prepared_question)
                 analysis = interview["analysis"]
             else:
                 heavy_source = source_with_confirmed_skills(
@@ -1795,6 +1782,11 @@ async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
         "questions": questions,
         "ats_plan": None,
         "analysis": analysis,
+        **(
+            {"contexts": ronaldinho_question_contexts(source)}
+            if request.prompt_id == "ronaldinho"
+            else {}
+        ),
     }
 
 
@@ -1840,22 +1832,22 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
                 description,
                 language,
                 {"company": request.company, "role": request.role},
+                quick_actions=request.prompt_id == "ronaldinho",
             )
-            questions = [
-                {
+            questions = []
+            for index, question in enumerate(interview["questions"], start=1):
+                prepared_question = {
                     "id": f"q{index}",
                     "keyword": question["keyword"],
                     "question": question["question"],
-                    "options": {
-                        "a": question["a"],
-                        "b": question["b"],
-                        "c": question["c"],
-                    },
                 }
-                for index, question in enumerate(interview["questions"], start=1)
-            ]
-            if request.prompt_id in {"heavysimple", "heavysimple2", "slop"}:
-                _add_unconfirmed_option(questions, language)
+                if request.prompt_id == "ronaldinho":
+                    prepared_question["activities"] = question["activities"]
+                else:
+                    prepared_question["options"] = {
+                        key: question[key] for key in ("a", "b", "c")
+                    }
+                questions.append(prepared_question)
             analysis = interview["analysis"]
         else:
             questions = missing_heavy_questions(
@@ -1869,6 +1861,11 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
         "fingerprint": fingerprint,
         "questions": questions,
         "analysis": analysis,
+        **(
+            {"contexts": ronaldinho_question_contexts(source)}
+            if request.prompt_id == "ronaldinho"
+            else {}
+        ),
     }
 
 
@@ -1994,22 +1991,22 @@ async def _improve_preview_flow(
                     "This mode requires its prepared offer and resume analysis"
                 )
             answers = request.heavy_answers
-            valid = 5 <= len(answers) <= 8 and len(
-                {str(answer.get("id") or "") for answer in answers}
-            ) == len(answers)
-            if not valid or any(
-                not re.fullmatch(r"q[1-8]", str(answer.get("id") or ""))
-                or not isinstance(answer.get("keyword"), str)
-                or not answer["keyword"].strip()
-                or answer.get("level")
-                not in (
-                    {"used", "basic", "none", "unknown"}
-                    if prompt_id in {"heavysimple", "heavysimple2", "slop"}
-                    else {"used", "basic", "none"}
+            valid = (
+                valid_ronaldinho_answers(original_resume_data, answers)
+                if prompt_id == "ronaldinho"
+                else 5 <= len(answers) <= 8
+                and len({str(answer.get("id") or "") for answer in answers})
+                == len(answers)
+                and not any(
+                    not re.fullmatch(r"q[1-8]", str(answer.get("id") or ""))
+                    or not isinstance(answer.get("keyword"), str)
+                    or not answer["keyword"].strip()
+                    or answer.get("level") not in {"used", "basic", "none"}
+                    or len(answer.get("context", "")) > 500
+                    for answer in answers
                 )
-                or len(answer.get("context", "")) > 500
-                for answer in answers
-            ):
+            )
+            if not valid:
                 raise PreviewConflictError(
                     "This mode requires one answer to each interview question"
                 )
@@ -2087,30 +2084,8 @@ async def _improve_preview_flow(
             progress,
         )
         await _cache_job_keywords(request.job_id, content_hash, job_keywords)
-    elif original_resume_data and prompt_id == "heavysimple":
-        improved_data = await rewrite_heavy_simple(
-            original_resume_data,
-            job["content"],
-            request.heavy_plus_analysis or {},
-            request.heavy_answers,
-            language,
-            request.max_pages,
-            progress,
-        )
-        await _cache_job_keywords(request.job_id, content_hash, job_keywords)
-    elif original_resume_data and prompt_id == "heavysimple2":
-        improved_data = await rewrite_heavy_simple2(
-            original_resume_data,
-            job["content"],
-            request.heavy_plus_analysis or {},
-            request.heavy_answers,
-            language,
-            request.max_pages,
-            progress,
-        )
-        await _cache_job_keywords(request.job_id, content_hash, job_keywords)
-    elif original_resume_data and prompt_id == "slop":
-        improved_data = await rewrite_slop(
+    elif original_resume_data and prompt_id == "ronaldinho":
+        improved_data = await rewrite_ronaldinho(
             original_resume_data,
             job["content"],
             request.heavy_plus_analysis or {},
@@ -2940,7 +2915,7 @@ async def execute_tailoring_pipeline(
     prompt_id: str | None = None,
     max_pages: int | None = None,
     heavy_strength: str = "safe",
-    heavy_answers: list[dict[str, str]] | None = None,
+    heavy_answers: list[dict[str, Any]] | None = None,
     heavy_plus_analysis: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], str, dict[str, Any]]:
     """Run the tailoring pipeline and time heavy rewrites end to end."""
@@ -2980,7 +2955,7 @@ async def _execute_tailoring_pipeline_inner(
     max_pages: int | None = None,
     progress: dict[str, str] | None = None,
     heavy_strength: str = "safe",
-    heavy_answers: list[dict[str, str]] | None = None,
+    heavy_answers: list[dict[str, Any]] | None = None,
     heavy_plus_analysis: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], str, dict[str, Any]]:
     """Core tailoring pipeline for a single resume and job description.
@@ -3032,7 +3007,7 @@ async def _execute_tailoring_pipeline_inner(
                 status_code=409,
                 detail="Heavy tailoring requires a structured master CV",
             )
-        if not heavy_answers:
+        if not heavy_answers and effective_prompt_id != "ronaldinho":
             raise HTTPException(
                 status_code=409,
                 detail="Heavy tailoring requires answers to its clarification questions",
@@ -3041,6 +3016,13 @@ async def _execute_tailoring_pipeline_inner(
             raise HTTPException(
                 status_code=409,
                 detail="This mode requires its prepared offer and resume analysis",
+            )
+        if effective_prompt_id == "ronaldinho" and not valid_ronaldinho_answers(
+            original_resume_data, heavy_answers or []
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="This RONALDINHO item has invalid activity selections",
             )
 
     # Heavy+ receives the original profile and selected interview answers as
@@ -3068,40 +3050,8 @@ async def _execute_tailoring_pipeline_inner(
             )
             or job
         )
-    elif original_resume_data and effective_prompt_id == "heavysimple":
-        improved_data = await rewrite_heavy_simple(
-            original_resume_data,
-            job["content"],
-            heavy_plus_analysis or {},
-            heavy_answers or [],
-            language,
-            max_pages,
-            progress=progress,
-        )
-        job = (
-            await _cache_job_keywords(
-                job_id, _hash_job_content(job["content"]), job_keywords
-            )
-            or job
-        )
-    elif original_resume_data and effective_prompt_id == "heavysimple2":
-        improved_data = await rewrite_heavy_simple2(
-            original_resume_data,
-            job["content"],
-            heavy_plus_analysis or {},
-            heavy_answers or [],
-            language,
-            max_pages,
-            progress=progress,
-        )
-        job = (
-            await _cache_job_keywords(
-                job_id, _hash_job_content(job["content"]), job_keywords
-            )
-            or job
-        )
-    elif original_resume_data and effective_prompt_id == "slop":
-        improved_data = await rewrite_slop(
+    elif original_resume_data and effective_prompt_id == "ronaldinho":
+        improved_data = await rewrite_ronaldinho(
             original_resume_data,
             job["content"],
             heavy_plus_analysis or {},
@@ -3480,6 +3430,11 @@ async def _execute_tailoring_pipeline_inner(
 
     request_id = str(uuid4())
     _set_pipeline_stage(progress, "save_tailored_resume")
+    tailored_template_settings = copy.deepcopy(resume.get("template_settings"))
+    if effective_prompt_id == "ronaldinho":
+        if not isinstance(tailored_template_settings, dict):
+            tailored_template_settings = {}
+        tailored_template_settings["gdprConsent"] = "none"
     tailored_resume = await db.create_tailored_resume(
         request_id=request_id,
         original_resume_id=resume_id,
@@ -3497,7 +3452,7 @@ async def _execute_tailoring_pipeline_inner(
             "outreach_message": outreach_message,
             "interview_prep": _serialize_interview_prep(interview_prep),
             "title": title,
-            "template_settings": copy.deepcopy(resume.get("template_settings")),
+            "template_settings": tailored_template_settings,
         },
         improvements=improvements,
         ats_score=ats_record,

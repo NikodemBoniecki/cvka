@@ -992,7 +992,14 @@
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
-    "heavyNoQuestions": "No clarification questions were found. Heavy requires answers about skills from the job offer.",
+    "ronaldinho": {
+      "help": "选择你实际做过的工作内容，并将其关联到对应的工作经历或项目。",
+      "selectActivities": "请选择所有符合的活动。",
+      "noneOfThese": "以上都不是",
+      "contextQuestion": "对应简历中的哪些条目？",
+      "selectContexts": "请选择所有符合的工作经历、项目或教育经历。",
+      "invalidQuestions": "RONALDINHO 收到了旧版问题格式。请重启后端并重试。"
+    },
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
     "heavyChoiceNone": "Do not know",
@@ -1004,33 +1011,21 @@
         "label": "轻度调整",
         "description": "最小化修改以更好匹配现有经验。"
       },
-      "keywords": {
-        "label": "关键词增强",
-        "description": "不改变角色或范围，融入相关关键词。"
-      },
       "full": {
         "label": "完全定制",
         "description": "基于职位描述进行全面定制。"
       },
-      "heavy": {
-        "label": "深度改写",
-        "description": "Grounded rewriting of real work, with factual review before saving."
-      },
       "heavy_plus": {
         "label": "Heavy+ interview",
-        "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
+        "description": "分析职位和简历，提出 A/B/C 问题，并根据回答和相关经历生成定制简历。"
       },
-      "heavysimple": {
-        "label": "HeavySimple",
-        "description": "在应用中回答 A/B/C 问题，然后用一个完整提示生成定制简历。"
+      "heavy": {
+        "label": "Heavy",
+        "description": "根据职位要求规划简历内容，询问缺失信息，然后生成完整的定制简历。"
       },
-      "heavysimple2": {
-        "label": "HeavySimple 2",
-        "description": "生成简洁且有事实依据的简历，并自然融入经历所支持的职位用语。"
-      },
-      "slop": {
-        "label": "SLOP",
-        "description": "收集回答、生成完整简历，然后根据来源独立核查其中的陈述。"
+      "ronaldinho": {
+        "label": "RONALDINHO",
+        "description": "选择符合的工作内容，并将其关联到相应的工作经历、项目或教育经历；此模式会将其写入定制简历。"
       }
     },
     "length": {
@@ -1083,8 +1078,7 @@
       "languageChanges": "语言变更",
       "awardChanges": "奖项变更",
       "rejectButton": "拒绝并重新生成",
-      "confirmButton": "确认并保存",
-      "heavyTag": "深度改写"
+      "confirmButton": "确认并保存"
     },
     "atsScore": {
       "title": "ATS 评分明细",
@@ -1283,7 +1277,8 @@
         "gaps": "Gaps to clarify"
       },
       "sources": "Company sources"
-    }
+    },
+    "interviewNoQuestions": "No clarification questions were found. This mode requires answers about skills from the job offer."
   },
   "settings": {
     "title": "设置",

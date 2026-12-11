@@ -109,3 +109,30 @@ JOB_OFFER:
 STRUCTURED_RESUME:
 {resume_data}
 """
+
+RONALDINHO_INTERVIEW_PROMPT = """Prepare the offer analysis and a short set of quick-pick questions for RONALDINHO. Return JSON only. Do not write or rewrite the CV.
+
+Return keys "analysis" and "questions". The analysis must contain concise string arrays "hard_must_have", "hard_nice_to_have", "soft_skills", "responsibilities_and_business_goal", "ats_keywords", "company_profile", "company_culture_and_tone", "company_relevant_challenges", "resume_strengths", "generic_or_weak_copy", "irrelevant_or_outdated_content", "overlap_points", and "gaps", plus "company_sources" as an array of objects with "title" and "url" copied from COMPANY_RESEARCH.
+
+Return 0 to 5 questions, only for important offer requirements whose evidence is missing or unclear in the structured resume. Return zero when no material gap needs clarification. Each question must have:
+- "keyword": one concise offer requirement or tool.
+- "question": one short, natural question about the candidate's experience with it.
+- "activities": 2 to 4 short, concrete actions relevant to that requirement, phrased as selectable facts (not first-person sentences).
+
+Question rules:
+1. Do not ask about evidence already clear in the resume. Prioritize requirements that materially affect the match. Do not invent generic filler to reach a question count; return fewer when fewer gaps matter.
+2. Derive each activity from a concrete responsibility or requirement in the offer. Keep choices distinct, specific, concise, and easy to recognize. Do not phrase them as claims about the candidate: the candidate confirms a choice by selecting it.
+3. Keep each question about one requirement. Do not ask for free text, years, metrics, employers, or outcomes. The application lets the candidate select the activity and attach it to an existing work or project entry from the resume.
+4. Do not create an activity option that simply restates the requirement, implies a result or seniority, or combines several unrelated tasks. The application supplies a separate "none of these" choice.
+5. Write the analysis, questions, and activity choices in TARGET_LANGUAGE. Do not include answer letters or A/B/C labels.
+
+TARGET_LANGUAGE: {target_language}
+COMPANY_METADATA: {company_metadata}
+COMPANY_RESEARCH:
+{company_research}
+JOB_OFFER:
+{job_description}
+
+STRUCTURED_RESUME:
+{resume_data}
+"""

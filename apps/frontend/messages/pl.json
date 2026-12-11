@@ -992,7 +992,14 @@
     "heavyQuestionsTitle": "Potwierdź brakujące informacje",
     "heavyQuestionsHelp": "Pytania są opcjonalne. Potwierdzone umiejętności zapiszemy przy bazowym CV na kolejne oferty.",
     "heavyQuestionsRequiredHelp": "Odpowiedz na każde pytanie. Potwierdzone umiejętności zapiszemy przy bazowym CV na kolejne oferty.",
-    "heavyNoQuestions": "Nie znaleziono pytań do potwierdzenia. Heavy wymaga odpowiedzi na pytania o wymagania z oferty.",
+    "ronaldinho": {
+      "help": "Zaznacz wykonywane czynności i przypisz je do stanowiska lub projektu, którego dotyczą.",
+      "selectActivities": "Zaznacz wszystkie pasujące czynności.",
+      "noneOfThese": "Żadna z tych czynności",
+      "contextQuestion": "Których wpisów CV dotyczy ta czynność?",
+      "selectContexts": "Zaznacz wszystkie pasujące stanowiska, projekty lub wpisy edukacji.",
+      "invalidQuestions": "RONALDINHO dostał pytania w starym formacie. Uruchom ponownie backend i spróbuj ponownie."
+    },
     "heavyChoiceUsed": "Używałem(-am) w praktyce",
     "heavyChoiceBasic": "Znam podstawy",
     "heavyChoiceNone": "Nie znam",
@@ -1004,33 +1011,21 @@
         "label": "Lekkie dopasowanie",
         "description": "Drobne zmiany dopasowujące istniejące doświadczenie."
       },
-      "keywords": {
-        "label": "Dopasuj słowa kluczowe",
-        "description": "Dodaj odpowiednie słowa kluczowe bez zmiany roli ani zakresu obowiązków."
-      },
       "full": {
         "label": "Pełne dopasowanie",
         "description": "Dokładne dopasowanie CV na podstawie opisu stanowiska."
       },
-      "heavy": {
-        "label": "Gruntowne przepisanie",
-        "description": "Przeformułowanie prawdziwych doświadczeń z kontrolą faktów przed zapisem."
-      },
       "heavy_plus": {
         "label": "Wywiad Heavy+",
-        "description": "Analiza oferty i CV, pytania A/B/C, a następnie pełne dopasowanie CV."
+        "description": "Analizuje ofertę i CV, zadaje pytania A/B/C, a potem tworzy dopasowane CV na podstawie odpowiedzi i doświadczenia."
       },
-      "heavysimple": {
-        "label": "HeavySimple",
-        "description": "Pytania A/B/C oraz opcja „niepotwierdzone”, a następnie jeden prompt tworzący dopasowane CV."
+      "heavy": {
+        "label": "Heavy",
+        "description": "Planowanie dopasowania na podstawie wymagań i faktów z CV, pytania o brakujące informacje, potem pełne CV."
       },
-      "heavysimple2": {
-        "label": "HeavySimple 2",
-        "description": "Tworzy zwięzłe CV oparte na faktach i naturalnie wplata potwierdzone słownictwo z oferty."
-      },
-      "slop": {
-        "label": "SLOP",
-        "description": "Zbiera odpowiedzi, tworzy pełne CV, a potem niezależnie sprawdza jego twierdzenia ze źródłami."
+      "ronaldinho": {
+        "label": "RONALDINHO",
+        "description": "Zaznaczasz pasujące czynności i przypisujesz je do stanowisk, projektów lub edukacji; tryb uwzględnia je w dopasowanym CV."
       }
     },
     "length": {
@@ -1083,8 +1078,7 @@
       "languageChanges": "Zmiany w językach",
       "awardChanges": "Zmiany w nagrodach",
       "rejectButton": "Odrzuć i wygeneruj ponownie",
-      "confirmButton": "Potwierdź i zapisz",
-      "heavyTag": "Gruntownie przepisano"
+      "confirmButton": "Potwierdź i zapisz"
     },
     "atsScore": {
       "title": "Szczegóły wyniku ATS",
@@ -1283,7 +1277,8 @@
         "gaps": "Luki do wyjaśnienia"
       },
       "sources": "Źródła o firmie"
-    }
+    },
+    "interviewNoQuestions": "Nie znaleziono pytań do potwierdzenia. Ten tryb wymaga odpowiedzi na pytania o wymagania z oferty."
   },
   "settings": {
     "title": "Ustawienia",

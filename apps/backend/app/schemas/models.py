@@ -910,7 +910,7 @@ class ImproveResumeRequest(BaseModel):
     job_id: str
     prompt_id: str | None = None
     heavy_strength: Literal["safe", "strong"] = "safe"
-    heavy_answers: list[dict[str, str]] = Field(default_factory=list)
+    heavy_answers: list[dict[str, Any]] = Field(default_factory=list)
     heavy_plus_analysis: dict[str, Any] | None = None
     heavy_source_fingerprint: str | None = Field(None, min_length=64, max_length=64)
     max_bullets_per_entry: int | None = Field(None, ge=1, le=10)
@@ -1387,7 +1387,7 @@ class JobQueueAddRequest(BaseModel):
     max_pages: int | None = Field(default=None, ge=1, le=5)
     prompt_id: str | None = None
     heavy_strength: Literal["safe", "strong"] = "safe"
-    heavy_answers: list[dict[str, str]] = Field(default_factory=list)
+    heavy_answers: list[dict[str, Any]] = Field(default_factory=list)
     heavy_plus_analysis: HeavyPlusAnalysis | None = None
     heavy_source_fingerprint: str | None = Field(None, min_length=64, max_length=64)
 
@@ -1398,8 +1398,10 @@ class HeavyPrepareTextRequest(BaseModel):
     resume_id: str
     job_description: str
     prompt_id: Literal[
-        "keywords", "heavy", "heavy_plus", "heavysimple", "heavysimple2", "slop"
-    ] = "heavy"
+        "heavy",
+        "heavy_plus",
+        "ronaldinho",
+    ] = "ronaldinho"
     company: str | None = Field(default=None, max_length=300)
     role: str | None = Field(default=None, max_length=300)
     progress_id: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")

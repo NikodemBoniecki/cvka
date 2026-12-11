@@ -68,7 +68,7 @@ Prompts are **plain Python string constants** — no Jinja, no external prompt f
 
 | File | Holds |
 |------|-------|
-| `app/prompts/templates.py` | Resume parse, keyword extraction, the 4 improve variants, diff prompt, skill-target plan, cover-letter / outreach / follow-up email / title, `RESUME_SCHEMA_EXAMPLE`, `CRITICAL_TRUTHFULNESS_RULES`, `LANGUAGE_NAMES` + `get_language_name()` |
+| `app/prompts/templates.py` | Resume parse, keyword extraction, the available improve strategies, diff prompt, skill-target plan, cover-letter / outreach / follow-up email / title, `RESUME_SCHEMA_EXAMPLE`, `CRITICAL_TRUTHFULNESS_RULES`, `LANGUAGE_NAMES` + `get_language_name()` |
 | `app/prompts/enrichment.py` | `ANALYZE_RESUME_PROMPT`, `ENHANCE_DESCRIPTION_PROMPT`, `REGENERATE_ITEM_PROMPT`, `REGENERATE_SKILLS_PROMPT` |
 | `app/prompts/refinement.py` | `KEYWORD_INJECTION_PROMPT`, `AI_PHRASE_BLACKLIST`, `AI_PHRASE_REPLACEMENTS` |
 | `app/prompts/writing.py` | `WRITING_RUBRIC` (copied verbatim into the cvka SKILL.md; a test keeps them equal), `WRITING_CRITIQUE_PROMPT`, `WRITING_REWRITE_PROMPT`, `KEYWORD_PLACEMENT_PROMPT`, `FORCED_KEYWORDS_PREP_NOTE` |
@@ -76,7 +76,7 @@ Prompts are **plain Python string constants** — no Jinja, no external prompt f
 
 **Loading / parameterization:** services `from app.prompts import ...` then call `PROMPT.format(**vars)`. So `{placeholder}` = a real format key, and any *literal* `{}` (e.g. JSON examples) **must be doubled `{{ }}`** — see `EXTRACT_KEYWORDS_PROMPT`, `DIFF_IMPROVE_PROMPT`, the enrichment prompts. `PARSE_RESUME_PROMPT` is the exception: it embeds the schema via `{schema}` so it does *not* double-brace.
 
-**Improve prompt selection:** `IMPROVE_RESUME_PROMPTS` = `{nudge, keywords, full, heavy}` (`heavy` = Heavy rewrite: full CAR rewrites, new summary, bullet reorder via a deferred `reorder` diff on a description path); `IMPROVE_PROMPT_OPTIONS` is the UI list; `DEFAULT_IMPROVE_PROMPT_ID = "keywords"`. The active id comes from `config.json` `default_prompt_id` (validated against option ids) or the request's `prompt_id`. `CRITICAL_TRUTHFULNESS_RULES[id]` is injected into each improve prompt via `{critical_truthfulness_rules}`.
+**Improve prompt selection:** `IMPROVE_PROMPT_OPTIONS` is the list of selectable strategies; the default is `ronaldinho`. Removed strategies are rejected when saving settings, and stale stored defaults fall back to `ronaldinho`. `IMPROVE_RESUME_PROMPTS` supplies the underlying template for each supported strategy. `CRITICAL_TRUTHFULNESS_RULES[id]` is injected into each improve prompt via `{critical_truthfulness_rules}`.
 
 **Follow-up email (`FOLLOW_UP_EMAIL_PROMPT`):** inputs are `{application_context}` (Company, Role, and `Applied: N days ago` when the applied date is known), `{job_description}`, `{resume_data}` and `{output_language}`. It asks for a `Subject:` line and a 60-120 word body that restates interest, gives one evidence-backed match (with a real result when the resume has one), asks politely about the timeline, and signs off with the candidate's name. It greets a hiring contact only when the job description names one, and must not invent contacts, conversations, interviews, dates or metrics. Not user-editable. `services/cover_letter.py::generate_follow_up_email` builds it; the draft is returned to the tracker modal for the user to edit and copy, never saved.
 

@@ -2,6 +2,7 @@
 
 import logging
 import re
+from typing import Any
 from uuid import uuid4
 
 import httpx
@@ -21,9 +22,12 @@ from app.schemas import (
 )
 from app.services.heavy_grounding import (
     get_original_resume_data,
+    interview_answer_instruction,
     is_heavy_prompt,
     requires_interview,
     source_fingerprint,
+    uses_direct_writer,
+    valid_ronaldinho_answers,
 )
 from app.services.job_import import (
     JobImportError,
@@ -187,14 +191,18 @@ async def _create_tailoring_item(
         raise HTTPException(status_code=404, detail="Master resume not found")
     await db.ensure_resume_creation_available()
 
-    heavy_answers: list[dict[str, str]] = []
-    if requires_interview(request.prompt_id) and not request.heavy_answers:
+    heavy_answers: list[dict[str, Any]] = []
+    if (
+        requires_interview(request.prompt_id)
+        and request.prompt_id != "ronaldinho"
+        and not request.heavy_answers
+    ):
         raise HTTPException(
             status_code=409,
             detail="Heavy queue items require answers to the prepared questions",
         )
     if (
-        request.prompt_id in {"heavy_plus", "heavysimple", "heavysimple2", "slop"}
+        request.prompt_id in {"heavy_plus", "ronaldinho"}
         and request.heavy_plus_analysis is None
     ):
         raise HTTPException(
@@ -206,12 +214,9 @@ async def _create_tailoring_item(
         if (
             request.prompt_id
             not in {
-                "keywords",
                 "heavy",
                 "heavy_plus",
-                "heavysimple",
-                "heavysimple2",
-                "slop",
+                "ronaldinho",
             }
             or not source
             or request.heavy_source_fingerprint
@@ -221,92 +226,96 @@ async def _create_tailoring_item(
                 status_code=409,
                 detail="Resume or offer changed after questions were prepared",
             )
-        if (
-            request.prompt_id in {"heavy_plus", "heavysimple", "heavysimple2", "slop"}
-            and not 5 <= len(request.heavy_answers) <= 8
-        ):
-            raise HTTPException(
-                status_code=409,
-                detail="Interview modes require answers to all prepared questions",
-            )
-        for answer in request.heavy_answers:
-            keyword = answer.get("keyword", "").strip()
-            level = answer.get("level", "")
-            context = answer.get("context", "").strip()
-            if (
-                not re.fullmatch(r"q[1-9]\d*", str(answer.get("id") or ""))
-                or not keyword
-                or level
-                not in (
-                    {"used", "basic", "none", "unknown"}
-                    if request.prompt_id in {"heavysimple", "heavysimple2", "slop"}
-                    else {"used", "basic", "none"}
-                    if requires_interview(request.prompt_id)
-                    else {"used", "basic"}
-                )
-                or len(context)
-                > (
-                    500
-                    if request.prompt_id
-                    in {"heavy_plus", "heavysimple", "heavysimple2", "slop"}
-                    else 240
-                )
-            ):
+        if request.prompt_id == "ronaldinho":
+            if not valid_ronaldinho_answers(source, request.heavy_answers):
                 raise HTTPException(
-                    status_code=409, detail="Unknown clarification answer"
+                    status_code=409, detail="Unknown RONALDINHO activity selection"
                 )
-            if level == "unknown":
-                heavy_answers.append(
-                    {
-                        "id": answer["id"],
-                        "keyword": keyword,
-                        "level": level,
-                        "context": context,
-                        "answer": context,
-                    }
-                )
-                continue
-            if level == "none":
-                heavy_answers.append(
-                    {
-                        "id": answer["id"],
-                        "keyword": keyword,
-                        "level": level,
-                        "context": context,
-                        "answer": f"I do not have experience with {keyword}.",
-                    }
-                )
-                continue
-            if request.prompt_id in {
-                "heavy_plus",
-                "heavysimple",
-                "heavysimple2",
-                "slop",
-            }:
-                heavy_answers.append(
-                    {
-                        "id": answer["id"],
-                        "keyword": keyword,
-                        "level": level,
-                        "context": context,
-                        "answer": context,
-                    }
-                )
-                continue
-            statement = (
-                f"I have used {keyword} in practice."
-                if level == "used"
-                else f"I have basic knowledge of {keyword}."
-            )
-            heavy_answers.append(
+            heavy_answers = [
                 {
                     "id": answer["id"],
-                    "keyword": keyword,
-                    "level": level,
-                    "context": context,
-                    "answer": f"{statement} {context}".strip(),
+                    "keyword": answer["keyword"],
+                    "activities": answer["activities"],
+                    "context_ids": answer.get(
+                        "context_ids",
+                        [answer["context_id"]] if answer.get("context_id") else [],
+                    ),
+                    "none": answer["none"],
                 }
-            )
+                for answer in request.heavy_answers
+            ]
+        else:
+            if (
+                request.prompt_id == "heavy_plus"
+                and not 5 <= len(request.heavy_answers) <= 8
+            ):
+                raise HTTPException(
+                    status_code=409,
+                    detail="Interview modes require answers to all prepared questions",
+                )
+            for answer in request.heavy_answers:
+                keyword = answer.get("keyword", "").strip()
+                level = answer.get("level", "")
+                context = answer.get("context", "").strip()
+                if (
+                    not re.fullmatch(r"q[1-9]\d*", str(answer.get("id") or ""))
+                    or not keyword
+                    or level
+                    not in (
+                        {"used", "basic", "none"}
+                        if requires_interview(request.prompt_id)
+                        else {"used", "basic"}
+                    )
+                    or len(context)
+                    > (500 if request.prompt_id == "heavy_plus" else 240)
+                ):
+                    raise HTTPException(
+                        status_code=409, detail="Unknown clarification answer"
+                    )
+                if level == "none":
+                    heavy_answers.append(
+                        {
+                            "id": answer["id"],
+                            "keyword": keyword,
+                            "level": level,
+                            "context": context,
+                            "answer": (
+                                interview_answer_instruction(level, keyword)
+                                if uses_direct_writer(request.prompt_id)
+                                else f"I do not have experience with {keyword}."
+                            ),
+                        }
+                    )
+                    continue
+                if request.prompt_id == "heavy_plus":
+                    heavy_answers.append(
+                        {
+                            "id": answer["id"],
+                            "keyword": keyword,
+                            "level": level,
+                            "context": context,
+                            "answer": interview_answer_instruction(
+                                level,
+                                keyword,
+                                context if level == "used" else "",
+                            ),
+                        }
+                    )
+                    continue
+                statement = (
+                    f"I have used {keyword} in practice."
+                    if level == "used"
+                    else f"I have basic knowledge of {keyword}."
+                )
+                heavy_answers.append(
+                    {
+                        "id": answer["id"],
+                        "keyword": keyword,
+                        "level": level,
+                        "context": context,
+                        "answer": f"{statement} {context}".strip(),
+                    }
+                )
 
     # Extract metadata if not provided
     extracted = extract_job_details(job_description)
@@ -329,9 +338,9 @@ async def _create_tailoring_item(
             "context": item["context"],
         }
         for item in heavy_answers
-        if item["level"] in {"used", "basic"}
+        if item.get("level") in {"used", "basic"}
     ]
-    if confirmed_skills:
+    if confirmed_skills and request.prompt_id != "ronaldinho":
         await db.save_confirmed_skills(
             request.resume_id,
             confirmed_skills,
@@ -353,8 +362,7 @@ async def _create_tailoring_item(
         heavy_answers=heavy_answers,
         heavy_plus_analysis=(
             request.heavy_plus_analysis.model_dump(mode="json")
-            if request.prompt_id
-            in {"heavy_plus", "heavysimple", "heavysimple2", "slop"}
+            if request.prompt_id in {"heavy_plus", "ronaldinho"}
             and request.heavy_plus_analysis
             else None
         ),

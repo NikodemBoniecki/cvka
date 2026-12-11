@@ -179,12 +179,14 @@
 [data-no-break],
 [data-resume-section] li {
   break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 /* A long entry may split, but only between bullets: its header rows stay with
    the first two bullets, and the last two bullets stay together. */
 [data-resume-item='split'] {
   break-inside: auto;
+  page-break-inside: auto;
 }
 
 /* Only the header rows (before the list) avoid a break after them. Bullet
@@ -213,6 +215,7 @@
    with the first two lines of text, that follows it. */
 [data-resume-section-title] {
   break-after: avoid;
+  page-break-after: avoid;
 }
 
 [data-resume-section] p {

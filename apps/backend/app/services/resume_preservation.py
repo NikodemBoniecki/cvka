@@ -276,6 +276,55 @@ def localize_heavy_section_labels(
     return checked
 
 
+_RONALDINHO_SECTION_LABELS: dict[str, dict[str, str]] = {
+    "en": {
+        "personalInfo": "Personal information",
+        "summary": "Summary",
+        "workExperience": "Experience",
+        "education": "Education",
+        "personalProjects": "Projects",
+        "additional": "Skills",
+        "preset:languages": "Languages",
+        "preset:certificates": "Certificates and licenses",
+        "preset:awards": "Awards and honors",
+        "preset:projects": "Projects / portfolio",
+    },
+    "pl": {
+        "personalInfo": "Dane osobowe",
+        "summary": "Podsumowanie",
+        "workExperience": "Doświadczenie",
+        "education": "Wykształcenie",
+        "personalProjects": "Projekty",
+        "additional": "Umiejętności",
+        "preset:languages": "Języki",
+        "preset:certificates": "Certyfikaty",
+        "preset:awards": "Nagrody",
+        "preset:projects": "Projekty / portfolio",
+    },
+}
+
+
+def localize_ronaldinho_section_labels(
+    resume: dict[str, Any], target_language: str
+) -> dict[str, Any]:
+    """Set standard RONALDINHO section headings to the offer language."""
+    language_code = _normalized(target_language)
+    labels = _RONALDINHO_SECTION_LABELS.get(language_code)
+    if not labels:
+        return resume
+    localized = copy.deepcopy(resume)
+    sections = localized.get("sectionMeta")
+    if not isinstance(sections, list):
+        return localized
+    for section in sections:
+        if not isinstance(section, dict):
+            continue
+        key = section.get("key")
+        if isinstance(key, str) and key in labels:
+            section["displayName"] = labels[key]
+    return localized
+
+
 def _identity(
     entry: dict[str, Any], section: str, *, allow_translated_titles: bool = False
 ) -> tuple[str, ...]:

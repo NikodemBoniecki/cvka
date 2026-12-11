@@ -33,8 +33,6 @@ interface DiffPreviewModalProps {
   detailedChanges?: ResumeFieldDiff[];
   errorMessage?: string;
   selectionSummary?: BulletSelectionSummary | null;
-  /** The preview came from Heavy rewrite: warn to review every line. */
-  heavyMode?: boolean;
   /** Keyword picker shown under the summary (the ATS keyword chips). */
   keywordPanel?: React.ReactNode;
   /** Where each forced keyword landed, and the resume to name the lines. */
@@ -56,7 +54,6 @@ export function DiffPreviewModal({
   detailedChanges,
   errorMessage,
   selectionSummary,
-  heavyMode = false,
   keywordPanel,
   placements,
   resume,
@@ -164,11 +161,6 @@ export function DiffPreviewModal({
             {'// '}
             {t('tailor.diffModal.subtitle')}
           </p>
-          {heavyMode && (
-            <p className="mt-1 w-fit border border-line bg-primary px-2 py-1 font-mono text-xs uppercase tracking-wider text-on-accent">
-              {t('tailor.diffModal.heavyTag')}
-            </p>
-          )}
         </DialogHeader>
 
         <DialogBody className="space-y-4">

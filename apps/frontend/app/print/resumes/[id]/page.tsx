@@ -86,6 +86,7 @@ async function fetchResumeData(
 ): Promise<{
   resumeData: ResumeData;
   templateSettings?: TemplateSettings | null;
+  promptId?: string | null;
 }> {
   const url =
     draftToken && /^[a-f0-9]{32}$/.test(draftToken)
@@ -104,12 +105,21 @@ async function fetchResumeData(
       processed_resume?: ResumeData;
       raw_resume?: { content?: string };
       template_settings?: TemplateSettings | null;
+      prompt_id?: string | null;
     };
   };
+  if (payload.data.prompt_id === 'ronaldinho' && payload.data.raw_resume?.content) {
+    return {
+      resumeData: JSON.parse(payload.data.raw_resume.content) as ResumeData,
+      templateSettings: payload.data.template_settings,
+      promptId: payload.data.prompt_id,
+    };
+  }
   if (payload.data.processed_resume) {
     return {
       resumeData: payload.data.processed_resume,
       templateSettings: payload.data.template_settings,
+      promptId: payload.data.prompt_id,
     };
   }
   if (payload.data.raw_resume?.content) {
@@ -117,6 +127,7 @@ async function fetchResumeData(
       return {
         resumeData: JSON.parse(payload.data.raw_resume.content) as ResumeData,
         templateSettings: payload.data.template_settings,
+        promptId: payload.data.prompt_id,
       };
     } catch (error) {
       // Log error for debugging instead of silently failing
@@ -178,10 +189,12 @@ export default async function PrintResumePage({ params, searchParams }: PageProp
   const draftToken = resolvedSearchParams?.draft;
   let resumeData: ResumeData;
   let savedTemplateSettings: TemplateSettings | null | undefined;
+  let promptId: string | null | undefined;
   try {
     const fetched = await fetchResumeData(resolvedParams.id, draftToken);
     resumeData = fetched.resumeData;
     savedTemplateSettings = fetched.templateSettings;
+    promptId = fetched.promptId;
   } catch (error) {
     // Render a marker the PDF renderer waits for, so a resume that cannot load
     // (an expired page-fit draft, an unreachable backend) fails fast instead
@@ -199,7 +212,8 @@ export default async function PrintResumePage({ params, searchParams }: PageProp
   const t = (key: string, params?: Record<string, string | number>) =>
     translate(locale, key, params);
   // Keep the content identical to the resume preview, including its headline.
-  const localizedResumeData = withLocalizedDefaultSections(resumeData, t);
+  const localizedResumeData =
+    promptId === 'ronaldinho' ? resumeData : withLocalizedDefaultSections(resumeData, t);
   const additionalSectionLabels = {
     technicalSkills: t('resume.additionalLabels.technicalSkills'),
     softSkills: t('resume.additionalLabels.softSkills'),
@@ -321,6 +335,7 @@ export default async function PrintResumePage({ params, searchParams }: PageProp
         additionalSectionLabels={additionalSectionLabels}
         sectionHeadings={sectionHeadings}
         fallbackLabels={fallbackLabels}
+        preserveText={promptId === 'ronaldinho'}
       />
     </div>
   );

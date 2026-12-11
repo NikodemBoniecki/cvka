@@ -15,6 +15,7 @@ from app.prompts.heavy import (
     HEAVY_CRITIC_PROMPT,
     HEAVY_PLUS_COMPANY_RESEARCH_PROMPT,
     HEAVY_PLUS_INTERVIEW_PROMPT,
+    RONALDINHO_INTERVIEW_PROMPT,
 )
 from app.services.ats_matching import ats_term_matches, skill_phrase_matches
 from app.services.improver import _validate_resume_result
@@ -45,12 +46,8 @@ _NON_SKILL_OFFER_TEXT = re.compile(
     re.IGNORECASE,
 )
 HEAVY_PROMPT_IDS = frozenset({"heavy", "heavy_plus"})
-INTERVIEW_PROMPT_IDS = frozenset(
-    {"heavy", "heavy_plus", "heavysimple", "heavysimple2", "slop"}
-)
-DIRECT_WRITER_PROMPT_IDS = frozenset(
-    {"heavy_plus", "heavysimple", "heavysimple2", "slop"}
-)
+INTERVIEW_PROMPT_IDS = frozenset({"heavy", "heavy_plus", "ronaldinho"})
+DIRECT_WRITER_PROMPT_IDS = frozenset({"heavy_plus", "ronaldinho"})
 
 
 def is_heavy_prompt(prompt_id: str | None) -> bool:
@@ -66,6 +63,238 @@ def requires_interview(prompt_id: str | None) -> bool:
 def uses_direct_writer(prompt_id: str | None) -> bool:
     """Whether the selected mode writes directly without Heavy postprocessing."""
     return prompt_id in DIRECT_WRITER_PROMPT_IDS
+
+
+def interview_answer_instruction(
+    level: str, keyword: str, selected_answer: str = ""
+) -> str:
+    """Turn an A/B/C choice into writing guidance instead of copy-ready CV text."""
+    clean_keyword = keyword.strip()
+    if level == "used":
+        detail = selected_answer.strip()
+        selected_detail = f" Candidate-confirmed detail: {detail}" if detail else ""
+        return (
+            f"A — CONFIRMED PRACTICAL EXPERIENCE: The candidate confirms practical use of "
+            f"{clean_keyword}.{selected_detail} Use supported details in the summary or the "
+            "relevant experience entry. In Skills, use only the clean competency/tool name; "
+            "never copy this answer or its sentence into Skills."
+        )
+    if level == "basic":
+        return (
+            f"B — CONFIRMED IN A LIMITED SCOPE: The candidate confirms some exposure to "
+            f"{clean_keyword}. Use it only to describe a specific action independently "
+            "supported by the master CV. Do not copy the selected option. Do not use "
+            "'basic', 'indirect', 'limited', or a disclaimer about lack of responsibility. "
+            "Do not add it to Skills unless the master CV supports the clean competency name."
+        )
+    if level == "none":
+        return (
+            f"C — NO EXPERIENCE: The candidate confirms no experience with {clean_keyword}. "
+            "Omit this topic entirely from the CV; do not mention the absence."
+        )
+    if level == "unknown":
+        return (
+            f"D — UNCONFIRMED: Do not infer experience with {clean_keyword}. "
+            "Use only evidence stated in the master CV."
+        )
+    raise ValueError(f"Unsupported interview answer level: {level}")
+
+
+def writer_interview_answers(
+    answers: list[dict[str, str]] | None,
+) -> list[dict[str, str]]:
+    """Prepare answer metadata without exposing raw B/C option text to the writer."""
+    prepared: list[dict[str, str]] = []
+    for answer in answers or []:
+        level = str(answer.get("level") or "")
+        keyword = str(answer.get("keyword") or "").strip()
+        selected_answer = (
+            str(answer.get("context") or answer.get("answer") or "")
+            if level == "used"
+            else ""
+        )
+        prepared.append(
+            {
+                "id": str(answer.get("id") or ""),
+                "keyword": keyword,
+                "level": level,
+                "answer": interview_answer_instruction(level, keyword, selected_answer),
+            }
+        )
+    return prepared
+
+
+def ronaldinho_question_contexts(source: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return selectable work, education and project contexts from the CV."""
+    contexts: list[dict[str, Any]] = []
+    for section, title_keys, detail_keys in (
+        ("workExperience", ("title",), ("company", "years")),
+        ("education", ("institution", "degree"), ("degree", "years")),
+        ("personalProjects", ("name",), ("role", "years")),
+    ):
+        entries = source.get(section)
+        if not isinstance(entries, list):
+            continue
+        for index, entry in enumerate(entries):
+            if not isinstance(entry, dict):
+                continue
+            title = next(
+                (
+                    str(entry.get(key) or "").strip()
+                    for key in title_keys
+                    if str(entry.get(key) or "").strip()
+                ),
+                "",
+            )
+            if not title:
+                continue
+            details = [
+                str(entry.get(key) or "").strip()
+                for key in detail_keys
+                if str(entry.get(key) or "").strip()
+                and str(entry.get(key) or "").strip() != title
+            ]
+            contexts.append(
+                {
+                    "id": f"{section}:{index}",
+                    "section": section,
+                    "entry_index": index,
+                    "label": " · ".join([title, *details]),
+                }
+            )
+    return contexts
+
+
+def ronaldinho_writer_answers(
+    source: dict[str, Any], answers: list[dict[str, Any]] | None
+) -> list[dict[str, Any]]:
+    """Group confirmed quick selections by the CV entries they belong to."""
+    contexts = {
+        context["id"]: context for context in ronaldinho_question_contexts(source)
+    }
+    prepared: list[dict[str, Any]] = []
+    prepared_by_context: dict[str, dict[str, Any]] = {}
+
+    def action_key(action: str) -> str:
+        return re.sub(r"\s+", " ", action).strip().rstrip(".,;:").casefold()
+
+    for answer in answers or []:
+        actions = answer.get("activities")
+        actions = (
+            [
+                action.strip()
+                for action in actions
+                if isinstance(action, str) and action.strip()
+            ]
+            if isinstance(actions, list)
+            else []
+        )
+        raw_context_ids = answer.get("context_ids")
+        context_ids = (
+            [str(context_id) for context_id in raw_context_ids]
+            if isinstance(raw_context_ids, list)
+            else ([str(answer["context_id"])] if answer.get("context_id") else [])
+        )
+        if not actions:
+            prepared.append(
+                {
+                    "id": str(answer.get("id") or ""),
+                    "keyword": str(answer.get("keyword") or "").strip(),
+                    "confirmed_actions": [],
+                    "cv_context": None,
+                    "status": "none",
+                }
+            )
+            continue
+
+        keyword = str(answer.get("keyword") or "").strip()
+        scoped_context_ids = context_ids or [""]
+        for context_id in scoped_context_ids:
+            context = contexts.get(context_id) if context_id else None
+            if context_id and context is None:
+                continue
+            grouping_key = context_id or "__unassigned__"
+            grouped = prepared_by_context.get(grouping_key)
+            if grouped is None:
+                grouped = {
+                    "cv_context": context,
+                    "confirmed_actions": [],
+                    "keywords": [],
+                    "status": "confirmed",
+                }
+                prepared_by_context[grouping_key] = grouped
+                prepared.append(grouped)
+
+            known_actions = {
+                action_key(existing) for existing in grouped["confirmed_actions"]
+            }
+            for action in actions:
+                if action_key(action) not in known_actions:
+                    grouped["confirmed_actions"].append(action)
+                    known_actions.add(action_key(action))
+            if keyword and keyword.casefold() not in {
+                existing.casefold() for existing in grouped["keywords"]
+            }:
+                grouped["keywords"].append(keyword)
+    return prepared
+
+
+def valid_ronaldinho_answers(
+    source: dict[str, Any], answers: list[dict[str, Any]]
+) -> bool:
+    """Validate complete quick selections and ensure their CV context exists."""
+    if len(answers) > 5:
+        return False
+    contexts = {context["id"] for context in ronaldinho_question_contexts(source)}
+    answer_ids: set[str] = set()
+    for answer in answers:
+        answer_id = str(answer.get("id") or "")
+        keyword = answer.get("keyword")
+        actions = answer.get("activities")
+        raw_context_ids = answer.get("context_ids")
+        legacy_context_id = answer.get("context_id")
+        if raw_context_ids is not None and legacy_context_id is not None:
+            return False
+        if raw_context_ids is None:
+            context_ids = [legacy_context_id] if legacy_context_id else []
+        elif isinstance(raw_context_ids, list):
+            context_ids = raw_context_ids
+        else:
+            return False
+        none_selected = answer.get("none")
+        if (
+            not re.fullmatch(r"q[1-5]", answer_id)
+            or answer_id in answer_ids
+            or not isinstance(keyword, str)
+            or not keyword.strip()
+            or not isinstance(actions, list)
+            or not isinstance(none_selected, bool)
+            or len(actions) > 4
+            or any(
+                not isinstance(action, str) or not action.strip() or len(action) > 180
+                for action in actions
+            )
+        ):
+            return False
+        answer_ids.add(answer_id)
+        if none_selected != (not actions):
+            return False
+        if any(not isinstance(context_id, str) for context_id in context_ids):
+            return False
+        if len(context_ids) != len(set(context_ids)):
+            return False
+        if (
+            actions
+            and contexts
+            and (
+                not context_ids
+                or any(context_id not in contexts for context_id in context_ids)
+            )
+        ):
+            return False
+        if ((actions and not contexts) or not actions) and context_ids:
+            return False
+    return answer_ids == {f"q{index}" for index in range(1, len(answers) + 1)}
 
 
 def source_with_confirmed_skills(
@@ -343,8 +572,10 @@ async def prepare_heavy_plus_interview(
     job_description: str,
     target_language: str,
     company_metadata: dict[str, Any] | None = None,
+    *,
+    quick_actions: bool = False,
 ) -> dict[str, Any]:
-    """Prepare interview analysis and candidate-attested A/B/C questions."""
+    """Prepare offer analysis and either A/B/C or quick-action questions."""
     config = get_llm_config()
 
     def validate_company_research(value: dict[str, Any]) -> dict[str, Any]:
@@ -390,7 +621,12 @@ async def prepare_heavy_plus_interview(
         }
         if not isinstance(analysis, dict) or not isinstance(questions, list):
             raise ValueError("Heavy+ interview must contain analysis and questions")
-        if not 5 <= len(questions) <= 8:
+        if quick_actions:
+            if len(questions) > 5:
+                raise ValueError(
+                    "RONALDINHO interview must contain at most 5 questions"
+                )
+        elif not 5 <= len(questions) <= 8:
             raise ValueError("Heavy+ interview must contain 5 to 8 questions")
         for key in analysis_keys:
             items = analysis.get(key)
@@ -411,9 +647,29 @@ async def prepare_heavy_plus_interview(
         for question in questions:
             if not isinstance(question, dict) or not all(
                 isinstance(question.get(key), str) and question[key].strip()
-                for key in ("keyword", "question", "a", "b", "c")
+                for key in ("keyword", "question")
             ):
-                raise ValueError("Heavy+ question requires keyword, question and A/B/C")
+                raise ValueError("Interview question requires a keyword and question")
+            if quick_actions:
+                activities = question.get("activities")
+                if (
+                    not isinstance(activities, list)
+                    or not 2 <= len(activities) <= 4
+                    or any(
+                        not isinstance(activity, str)
+                        or not activity.strip()
+                        or len(activity) > 180
+                        for activity in activities
+                    )
+                ):
+                    raise ValueError(
+                        "RONALDINHO questions require 2 to 4 short activities"
+                    )
+            elif not all(
+                isinstance(question.get(key), str) and question[key].strip()
+                for key in ("a", "b", "c")
+            ):
+                raise ValueError("Heavy+ question requires A/B/C answer options")
         return value
 
     company_research = await complete_json(
@@ -435,7 +691,11 @@ async def prepare_heavy_plus_interview(
     company_research = validate_company_research(company_research)
 
     raw = await complete_json(
-        prompt=HEAVY_PLUS_INTERVIEW_PROMPT.format(
+        prompt=(
+            RONALDINHO_INTERVIEW_PROMPT
+            if quick_actions
+            else HEAVY_PLUS_INTERVIEW_PROMPT
+        ).format(
             target_language=target_language,
             company_metadata=json.dumps(company_metadata or {}, ensure_ascii=False),
             company_research=json.dumps(company_research, ensure_ascii=False),

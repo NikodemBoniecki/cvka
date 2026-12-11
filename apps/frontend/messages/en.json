@@ -992,7 +992,14 @@
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
-    "heavyNoQuestions": "No clarification questions were found. Heavy requires answers about skills from the job offer.",
+    "ronaldinho": {
+      "help": "Select the activities you have done and attach them to the work or project entry where they belong.",
+      "selectActivities": "Select every activity that applies.",
+      "noneOfThese": "None of these",
+      "contextQuestion": "Which CV entries?",
+      "selectContexts": "Select every matching role, project, or education entry.",
+      "invalidQuestions": "RONALDINHO received an outdated question format. Restart the backend and try again."
+    },
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
     "heavyChoiceNone": "Do not know",
@@ -1004,33 +1011,21 @@
         "label": "Light nudge",
         "description": "Minimal edits to better align existing experience."
       },
-      "keywords": {
-        "label": "Keyword enhance",
-        "description": "Blend in relevant keywords without changing role or scope."
-      },
       "full": {
         "label": "Full tailor",
         "description": "Comprehensive tailoring using the job description."
       },
-      "heavy": {
-        "label": "Heavy rewrite",
-        "description": "Grounded rewriting of real work, with factual review before saving."
-      },
       "heavy_plus": {
         "label": "Heavy+ interview",
-        "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
+        "description": "Analyze the offer and resume, answer tailored A/B/C questions, then create a tailored resume using your answers and relevant experience."
       },
-      "heavysimple": {
-        "label": "HeavySimple",
-        "description": "App-led A/B/C questions, plus an unconfirmed option, followed by one complete CV-writing prompt."
+      "heavy": {
+        "label": "Heavy",
+        "description": "Plans evidence against job requirements, asks focused questions, then builds a complete tailored resume."
       },
-      "heavysimple2": {
-        "label": "HeavySimple 2",
-        "description": "Creates a concise, evidence-led CV and naturally weaves in supported job language."
-      },
-      "slop": {
-        "label": "SLOP",
-        "description": "Answers tailored questions, writes the full CV, then independently checks claims against the source."
+      "ronaldinho": {
+        "label": "RONALDINHO",
+        "description": "Select matching activities and link them to the relevant job, project, or education entry; the mode adds them to your tailored resume."
       }
     },
     "length": {
@@ -1083,8 +1078,7 @@
       "languageChanges": "Language Changes",
       "awardChanges": "Award Changes",
       "rejectButton": "Reject & Regenerate",
-      "confirmButton": "Confirm & Save",
-      "heavyTag": "Heavy rewrite"
+      "confirmButton": "Confirm & Save"
     },
     "atsScore": {
       "title": "ATS Score Breakdown",
@@ -1283,7 +1277,8 @@
         "gaps": "Gaps to clarify"
       },
       "sources": "Company sources"
-    }
+    },
+    "interviewNoQuestions": "No clarification questions were found. This mode requires answers about skills from the job offer."
   },
   "settings": {
     "title": "Settings",

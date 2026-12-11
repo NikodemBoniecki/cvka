@@ -22,8 +22,6 @@
   padding-right: 0.875rem;
   border-right: 1px solid var(--resume-border-tertiary);
   min-width: 0;
-  /* Prevent content overflow into sidebar */
-  overflow: hidden;
 }
 
 .sidebarColumn {
@@ -32,8 +30,6 @@
   /* The section gap twice: sections here have no margin (see below). */
   gap: calc(var(--section-gap) * 2);
   padding-left: 0.75rem;
-  /* Prevent sidebar content from overflowing */
-  overflow: hidden;
   /* Ensure minimum width for dates */
   min-width: 0;
   overflow-wrap: anywhere;

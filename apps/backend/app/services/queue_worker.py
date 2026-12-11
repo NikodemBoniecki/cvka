@@ -357,21 +357,12 @@ class QueueManager:
                         ),
                         **(
                             {"heavy_plus_analysis": item["heavy_plus_analysis"]}
-                            if item.get("prompt_id")
-                            in {"heavy_plus", "heavysimple", "heavysimple2", "slop"}
+                            if item.get("prompt_id") in {"heavy_plus", "ronaldinho"}
                             and item.get("heavy_plus_analysis")
                             else {}
                         ),
                     }
-                    if item.get("prompt_id")
-                    in {
-                        "keywords",
-                        "heavy",
-                        "heavy_plus",
-                        "heavysimple",
-                        "heavysimple2",
-                        "slop",
-                    }
+                    if item.get("prompt_id") in {"heavy", "heavy_plus", "ronaldinho"}
                     else {}
                 ),
             )

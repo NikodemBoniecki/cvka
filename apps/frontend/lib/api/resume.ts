@@ -307,7 +307,15 @@ export interface HeavyQuestion {
   id: string;
   keyword: string;
   question: string;
-  options?: { a: string; b: string; c: string; d?: string };
+  activities?: string[];
+  options?: { a: string; b: string; c: string };
+}
+
+export interface HeavyQuestionContext {
+  id: string;
+  label: string;
+  section: 'workExperience' | 'education' | 'personalProjects';
+  entry_index: number;
 }
 
 export interface HeavyPlusAnalysis {
@@ -330,13 +338,14 @@ export interface HeavyPlusAnalysis {
 export interface HeavyPreparation {
   fingerprint: string;
   questions: HeavyQuestion[];
+  contexts?: HeavyQuestionContext[];
   analysis?: HeavyPlusAnalysis | null;
 }
 
 export async function prepareHeavy(
   resumeId: string,
   jobId: string,
-  promptId: string = 'heavy',
+  promptId: string = 'ronaldinho',
   progressId?: string
 ): Promise<HeavyPreparation> {
   const response = await apiPost('/resumes/improve/heavy/prepare', {
@@ -352,7 +361,7 @@ export async function prepareHeavy(
 export async function prepareQueueHeavy(
   resumeId: string,
   jobDescription: string,
-  promptId: string = 'heavy',
+  promptId: string = 'ronaldinho',
   progressId?: string,
   company?: string,
   role?: string
@@ -387,9 +396,13 @@ export async function previewImproveResume(
     heavyAnswers?: Array<{
       id: string;
       keyword: string;
-      answer: string;
-      level?: 'used' | 'basic' | 'none' | 'unknown';
+      answer?: string;
+      level?: 'used' | 'basic' | 'none';
       context?: string;
+      activities?: string[];
+      context_id?: string;
+      context_ids?: string[];
+      none?: boolean;
     }>;
     heavySourceFingerprint?: string;
   }
@@ -449,6 +462,16 @@ export async function fetchResume(resumeId: string): Promise<ResumeResponse['dat
     throw new Error(`Failed to load resume (status ${res.status}).`);
   }
   const payload = (await res.json()) as ResumeResponse;
+  if (payload.data.prompt_id === 'ronaldinho' && payload.data.raw_resume?.content) {
+    try {
+      return {
+        ...payload.data,
+        processed_resume: JSON.parse(payload.data.raw_resume.content) as ProcessedResume,
+      };
+    } catch (error) {
+      console.error('Failed to parse RONALDINHO resume JSON:', error);
+    }
+  }
   // Support both raw_resume content (initial) and processed_resume (if available)
   // The viewer/builder logic should prioritize processed data if present
   return payload.data;
@@ -867,8 +890,12 @@ export async function addJobToQueue(
   heavyAnswers?: Array<{
     id: string;
     keyword: string;
-    level: 'used' | 'basic' | 'none' | 'unknown';
-    context: string;
+    level?: 'used' | 'basic' | 'none';
+    context?: string;
+    activities?: string[];
+    context_id?: string;
+    context_ids?: string[];
+    none?: boolean;
   }>,
   heavySourceFingerprint?: string,
   maxPages?: number | null,

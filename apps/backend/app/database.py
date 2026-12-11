@@ -1631,7 +1631,7 @@ class Database:
         prompt_id: str | None = None,
         source_url: str = "",
         heavy_strength: str = "safe",
-        heavy_answers: list[dict[str, str]] | None = None,
+        heavy_answers: list[dict[str, Any]] | None = None,
         heavy_plus_analysis: dict[str, Any] | None = None,
         max_pages: int | None = None,
         visible_in_queue: bool = True,

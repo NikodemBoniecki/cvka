@@ -60,11 +60,11 @@ const trimPracujApplicationTail = (content: string) => {
 const MAX_COOLDOWN_SECONDS = 60;
 const clampCooldown = (value: number) =>
   Number.isFinite(value) ? Math.min(MAX_COOLDOWN_SECONDS, Math.max(0, value)) : 0;
-const VISIBLE_PROMPT_IDS = ['keywords', 'heavy', 'heavy_plus', 'heavysimple', 'slop'] as const;
+const VISIBLE_PROMPT_IDS = ['heavy', 'heavy_plus', 'ronaldinho'] as const;
 const isVisiblePromptId = (id: string) =>
   VISIBLE_PROMPT_IDS.includes(id as (typeof VISIBLE_PROMPT_IDS)[number]);
 const isHeavyPromptId = (id: string) =>
-  id === 'heavy' || id === 'heavy_plus' || id === 'heavysimple' || id === 'slop';
+  id === 'heavy' || id === 'heavy_plus' || id === 'ronaldinho';
 
 const STATUS_TONE: Record<QueueItemStatus, StatusTone> = {
   pending: 'neutral',
@@ -92,13 +92,13 @@ export default function QueuePage() {
 
   // Prompt options
   const [promptOptions, setPromptOptions] = useState<PromptOption[]>([]);
-  const [selectedPromptId, setSelectedPromptId] = useState('keywords');
+  const [selectedPromptId, setSelectedPromptId] = useState('ronaldinho');
   const [maxPages, setMaxPages] = useState<TailorPageLimit>(null);
   const [queueHeavyPreparation, setQueueHeavyPreparation] = useState<
     (HeavyPreparation & { resumeId: string; jobDescription: string }) | null
   >(null);
   const [heavyAnswers, setHeavyAnswers] = useState<
-    Record<string, { level: 'used' | 'basic' | 'none' | 'unknown'; context: string }>
+    Record<string, { level: 'used' | 'basic' | 'none'; context: string }>
   >({});
   const [promptLoading, setPromptLoading] = useState(true);
   const hasUserSelectedPrompt = useRef(false);
@@ -160,7 +160,7 @@ export default function QueuePage() {
           setPromptOptions(config.prompt_options || []);
           if (!hasUserSelectedPrompt.current) {
             setSelectedPromptId(
-              isVisiblePromptId(config.default_prompt_id) ? config.default_prompt_id : 'keywords'
+              isVisiblePromptId(config.default_prompt_id) ? config.default_prompt_id : 'ronaldinho'
             );
           }
         }
@@ -334,7 +334,7 @@ export default function QueuePage() {
             .map((question) => ({
               id: question.id,
               keyword: question.keyword,
-              level: heavyAnswers[question.id].level as 'used' | 'basic' | 'none' | 'unknown',
+              level: heavyAnswers[question.id].level,
               context: heavyAnswers[question.id].context.trim(),
             }))
         : [];
@@ -400,7 +400,7 @@ export default function QueuePage() {
           jobDescription: trimmed,
         };
         if (isHeavyPromptId(selectedPromptId) && !prepared.questions.length) {
-          setQueueError(t('tailor.heavyNoQuestions'));
+          setQueueError(t('tailor.interviewNoQuestions'));
           return;
         }
         if (prepared.questions.length) {
@@ -600,7 +600,7 @@ export default function QueuePage() {
               }
               label={t('tailor.length.pageLimitLabel')}
               description={t(
-                ['heavysimple', 'slop'].includes(selectedPromptId)
+                ['ronaldinho'].includes(selectedPromptId)
                   ? 'tailor.length.pageLimitSimpleDescription'
                   : 'tailor.length.pageLimitDescription'
               )}
@@ -763,28 +763,18 @@ export default function QueuePage() {
                     : 'tailor.heavyQuestionsHelp'
                 )}
               </p>
-              {['heavy_plus', 'heavysimple', 'slop'].includes(selectedPromptId) &&
+              {['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
                 activeQueueHeavyPreparation.analysis && (
                   <HeavyPlusAnalysisView analysis={activeQueueHeavyPreparation.analysis} />
                 )}
               {activeQueueHeavyPreparation.questions.map((question) => (
                 <div key={question.id} className="space-y-2 border border-line p-3">
                   <p className="text-sm font-medium">{question.question}</p>
-                  {['heavy_plus', 'heavysimple', 'slop'].includes(selectedPromptId) &&
+                  {['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
                   question.options ? (
                     <div className="grid gap-2" role="group" aria-label={question.question}>
-                      {(['heavysimple', 'slop'].includes(selectedPromptId)
-                        ? (['a', 'b', 'c', 'd'] as const)
-                        : (['a', 'b', 'c'] as const)
-                      ).map((choice) => {
-                        const level =
-                          choice === 'a'
-                            ? 'used'
-                            : choice === 'b'
-                              ? 'basic'
-                              : choice === 'd'
-                                ? 'unknown'
-                                : 'none';
+                      {(['a', 'b', 'c'] as const).map((choice) => {
+                        const level = choice === 'a' ? 'used' : choice === 'b' ? 'basic' : 'none';
                         return (
                           <Button
                             key={choice}
@@ -848,7 +838,7 @@ export default function QueuePage() {
                       ))}
                     </div>
                   )}
-                  {!['heavy_plus', 'heavysimple', 'slop'].includes(selectedPromptId) &&
+                  {!['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
                     heavyAnswers[question.id]?.level &&
                     heavyAnswers[question.id].level !== 'none' && (
                       <Textarea

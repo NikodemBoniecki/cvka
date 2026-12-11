@@ -992,7 +992,14 @@
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
-    "heavyNoQuestions": "No clarification questions were found. Heavy requires answers about skills from the job offer.",
+    "ronaldinho": {
+      "help": "Selecciona las actividades que has realizado y asígnalas al puesto o proyecto correspondiente.",
+      "selectActivities": "Selecciona todas las actividades que correspondan.",
+      "noneOfThese": "Ninguna de estas opciones",
+      "contextQuestion": "¿Qué entradas del CV?",
+      "selectContexts": "Selecciona todos los puestos, proyectos o estudios que correspondan.",
+      "invalidQuestions": "RONALDINHO recibió un formato de preguntas antiguo. Reinicia el backend e inténtalo de nuevo."
+    },
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
     "heavyChoiceNone": "Do not know",
@@ -1004,33 +1011,21 @@
         "label": "Ajuste leve",
         "description": "Cambios mínimos para alinear tu experiencia existente."
       },
-      "keywords": {
-        "label": "Mejora de palabras clave",
-        "description": "Integra palabras clave relevantes sin cambiar rol ni alcance."
-      },
       "full": {
         "label": "Ajuste completo",
         "description": "Ajuste integral usando la descripción del puesto."
       },
-      "heavy": {
-        "label": "Reescritura profunda",
-        "description": "Grounded rewriting of real work, with factual review before saving."
-      },
       "heavy_plus": {
         "label": "Heavy+ interview",
-        "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
+        "description": "Analiza la oferta y el CV, hace preguntas A/B/C y crea un CV adaptado a partir de tus respuestas y experiencia relevante."
       },
-      "heavysimple": {
-        "label": "HeavySimple",
-        "description": "Preguntas A/B/C en la aplicación y un único prompt completo para crear el CV adaptado."
+      "heavy": {
+        "label": "Heavy",
+        "description": "Planifica la adaptación según los requisitos, pregunta por información faltante y crea un CV completo."
       },
-      "heavysimple2": {
-        "label": "HeavySimple 2",
-        "description": "Crea un CV conciso basado en pruebas e integra de forma natural el lenguaje de la oferta respaldado por la experiencia."
-      },
-      "slop": {
-        "label": "SLOP",
-        "description": "Recopila respuestas, redacta el CV completo y comprueba las afirmaciones con las fuentes."
+      "ronaldinho": {
+        "label": "RONALDINHO",
+        "description": "Selecciona las actividades pertinentes y asígnalas a los puestos, proyectos o estudios correspondientes; el modo las incorpora al CV adaptado."
       }
     },
     "length": {
@@ -1083,8 +1078,7 @@
       "languageChanges": "Cambios en idiomas",
       "awardChanges": "Cambios en premios",
       "rejectButton": "Rechazar y regenerar",
-      "confirmButton": "Confirmar y guardar",
-      "heavyTag": "Reescritura profunda"
+      "confirmButton": "Confirmar y guardar"
     },
     "atsScore": {
       "title": "Desglose de puntuación ATS",
@@ -1283,7 +1277,8 @@
         "gaps": "Gaps to clarify"
       },
       "sources": "Company sources"
-    }
+    },
+    "interviewNoQuestions": "No clarification questions were found. This mode requires answers about skills from the job offer."
   },
   "settings": {
     "title": "Configuración",

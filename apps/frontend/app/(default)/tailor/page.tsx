@@ -23,6 +23,7 @@ import {
   ResumeCreationQuotaError,
   type QueueItem,
   type HeavyPreparation,
+  type HeavyQuestionContext,
   fetchResumeList,
   type ResumeListItem,
 } from '@/lib/api/resume';
@@ -52,25 +53,20 @@ import { HeavyPlusAnalysisView } from '@/components/tailor/heavy-plus-analysis';
 import { useOperationOwner } from '@/hooks/use-operation-owner';
 import { cn } from '@/lib/utils';
 
-const VISIBLE_PROMPT_IDS = [
-  'keywords',
-  'heavy',
-  'heavy_plus',
-  'heavysimple',
-  'heavysimple2',
-  'slop',
-] as const;
+const VISIBLE_PROMPT_IDS = ['heavy', 'heavy_plus', 'ronaldinho'] as const;
 
 const isVisiblePromptId = (id: string): id is (typeof VISIBLE_PROMPT_IDS)[number] =>
   VISIBLE_PROMPT_IDS.includes(id as (typeof VISIBLE_PROMPT_IDS)[number]);
 const isHeavyPromptId = (id: string) =>
-  id === 'heavy' ||
-  id === 'heavy_plus' ||
-  id === 'heavysimple' ||
-  id === 'heavysimple2' ||
-  id === 'slop';
+  id === 'heavy' || id === 'heavy_plus' || id === 'ronaldinho';
 
 const masterLabel = (m: ResumeListItem) => m.title || m.filename || m.resume_id;
+
+type RonaldinhoAnswer = {
+  activities: string[];
+  contextIds: string[];
+  none: boolean;
+};
 
 export default function TailorPage() {
   const { t } = useTranslations();
@@ -91,13 +87,14 @@ export default function TailorPage() {
     limit: number;
   } | null>(null);
   const [promptOptions, setPromptOptions] = useState<PromptOption[]>([]);
-  const [selectedPromptId, setSelectedPromptId] = useState('keywords');
+  const [selectedPromptId, setSelectedPromptId] = useState('ronaldinho');
   const [heavyPreparation, setHeavyPreparation] = useState<
     (HeavyPreparation & { resumeId: string; jobDescription: string }) | null
   >(null);
   const [heavyAnswers, setHeavyAnswers] = useState<
-    Record<string, { level: 'used' | 'basic' | 'none' | 'unknown'; context: string }>
+    Record<string, { level: 'used' | 'basic' | 'none'; context: string }>
   >({});
+  const [ronaldinhoAnswers, setRonaldinhoAnswers] = useState<Record<string, RonaldinhoAnswer>>({});
   const [promptLoading, setPromptLoading] = useState(false);
   const hasUserSelectedPrompt = useRef(false);
   // Live stage of the running preview (null until the first update).
@@ -119,9 +116,9 @@ export default function TailorPage() {
   } = useStatusCache();
   // Page limit / bullet cap for tailoring; loaded from storage after mount.
   const [tailorLength, setTailorLength] = useState<TailorLengthSettings>(DEFAULT_TAILOR_LENGTH);
-  const [heavySimpleMaxPages, setHeavySimpleMaxPages] = useState<TailorPageLimit>(null);
-  const activeMaxPages = ['heavysimple', 'heavysimple2', 'slop'].includes(selectedPromptId)
-    ? heavySimpleMaxPages
+  const [interviewMaxPages, setInterviewMaxPages] = useState<TailorPageLimit>(null);
+  const activeMaxPages = ['ronaldinho'].includes(selectedPromptId)
+    ? interviewMaxPages
     : tailorLength.maxPages;
 
   useEffect(() => {
@@ -141,7 +138,7 @@ export default function TailorPage() {
         setTailoringOperation(operation);
         setMasterResumeId(operation.resume_id);
         localStorage.setItem('master_resume_id', operation.resume_id);
-        setSelectedPromptId(operation.prompt_id || 'keywords');
+        setSelectedPromptId(operation.prompt_id || 'ronaldinho');
         hasUserSelectedPrompt.current = true;
         setWithHeavyPreparation(isHeavyPromptId(operation.prompt_id || ''));
         setIsGenerating(operation.status === 'pending' || operation.status === 'processing');
@@ -313,7 +310,7 @@ export default function TailorPage() {
           setPromptOptions(config.prompt_options || []);
           if (!hasUserSelectedPrompt.current) {
             setSelectedPromptId(
-              isVisiblePromptId(config.default_prompt_id) ? config.default_prompt_id : 'keywords'
+              isVisiblePromptId(config.default_prompt_id) ? config.default_prompt_id : 'ronaldinho'
             );
           }
         }
@@ -344,30 +341,44 @@ export default function TailorPage() {
     return null;
   };
 
+  const buildPreparedAnswers = (preparation: HeavyPreparation, skipAnswers = false) => {
+    if (selectedPromptId === 'ronaldinho') {
+      return preparation.questions.map((question) => {
+        const answer = ronaldinhoAnswers[question.id];
+        return {
+          id: question.id,
+          keyword: question.keyword,
+          activities: answer?.none ? [] : (answer?.activities ?? []),
+          context_ids: answer?.none ? [] : (answer?.contextIds ?? []),
+          none: answer?.none ?? false,
+        };
+      });
+    }
+    return preparation.questions
+      .filter((question) => {
+        const level = heavyAnswers[question.id]?.level;
+        return (
+          !skipAnswers &&
+          (isHeavyPromptId(selectedPromptId)
+            ? Boolean(level)
+            : ['used', 'basic'].includes(level ?? ''))
+        );
+      })
+      .map((question) => ({
+        id: question.id,
+        keyword: question.keyword,
+        level: heavyAnswers[question.id].level,
+        context: heavyAnswers[question.id].context.trim(),
+      }));
+  };
+
   const enqueueTailoring = async (
     resumeId: string,
     description: string,
     preparation?: HeavyPreparation,
     skipAnswers = false
   ) => {
-    const answers = preparation
-      ? preparation.questions
-          .filter((question) => {
-            const level = heavyAnswers[question.id]?.level;
-            return (
-              !skipAnswers &&
-              (isHeavyPromptId(selectedPromptId)
-                ? Boolean(level)
-                : ['used', 'basic'].includes(level ?? ''))
-            );
-          })
-          .map((question) => ({
-            id: question.id,
-            keyword: question.keyword,
-            level: heavyAnswers[question.id].level,
-            context: heavyAnswers[question.id].context.trim(),
-          }))
-      : undefined;
+    const answers = preparation ? buildPreparedAnswers(preparation, skipAnswers) : undefined;
     const operationId = crypto.randomUUID();
     localStorage.setItem('active_tailor_operation_id', operationId);
     localStorage.setItem('active_tailor_job_description', description);
@@ -389,6 +400,7 @@ export default function TailorPage() {
     incrementJobs();
     setHeavyPreparation(null);
     setHeavyAnswers({});
+    setRonaldinhoAnswers({});
     localStorage.setItem('master_resume_id', resumeId);
   };
 
@@ -398,19 +410,7 @@ export default function TailorPage() {
     setIsQueueing(true);
     setError(null);
     try {
-      const answers = heavyPreparation.questions
-        .filter((question) => {
-          const level = heavyAnswers[question.id]?.level;
-          return isHeavyPromptId(selectedPromptId)
-            ? Boolean(level)
-            : ['used', 'basic'].includes(level ?? '');
-        })
-        .map((question) => ({
-          id: question.id,
-          keyword: question.keyword,
-          level: heavyAnswers[question.id].level,
-          context: heavyAnswers[question.id].context.trim(),
-        }));
+      const answers = buildPreparedAnswers(heavyPreparation);
       await addJobToQueue(
         masterResumeId,
         heavyPreparation.jobDescription,
@@ -503,15 +503,29 @@ export default function TailorPage() {
       stopProgress?.();
       stopProgress = null;
       if (!isCurrent(token)) return;
+      if (
+        selectedPromptId === 'ronaldinho' &&
+        preparation.questions.some(
+          (question) =>
+            !question.activities ||
+            question.activities.length < 2 ||
+            question.activities.length > 4 ||
+            question.activities.some((activity) => typeof activity !== 'string' || !activity.trim())
+        )
+      ) {
+        setError(t('tailor.ronaldinho.invalidQuestions'));
+        return false;
+      }
       if (preparation.questions.length > 0) {
         setProgressStage('prepare_questions_done');
         setProgressStageComplete(true);
         setHeavyPreparation({ ...preparation, resumeId, jobDescription: description });
         setHeavyAnswers({});
+        setRonaldinhoAnswers({});
         return true;
       }
-      if (isHeavyPromptId(selectedPromptId)) {
-        setError(t('tailor.heavyNoQuestions'));
+      if (isHeavyPromptId(selectedPromptId) && selectedPromptId !== 'ronaldinho') {
+        setError(t('tailor.interviewNoQuestions'));
         return false;
       }
       await enqueueTailoring(resumeId, description, preparation);
@@ -527,11 +541,7 @@ export default function TailorPage() {
 
   const handleHeavyContinue = async (skipAnswers = false) => {
     if (!heavyPreparation || isLoading) return;
-    if (
-      isHeavyPromptId(selectedPromptId) &&
-      (skipAnswers ||
-        !heavyPreparation.questions.every((question) => Boolean(heavyAnswers[question.id]?.level)))
-    ) {
+    if (isHeavyPromptId(selectedPromptId) && (skipAnswers || !allHeavyQuestionsAnswered)) {
       return;
     }
     const token = begin();
@@ -608,9 +618,19 @@ export default function TailorPage() {
     }
   };
 
-  const allHeavyQuestionsAnswered =
-    heavyPreparation?.questions.every((question) => Boolean(heavyAnswers[question.id]?.level)) ??
-    true;
+  const allHeavyQuestionsAnswered = heavyPreparation
+    ? selectedPromptId === 'ronaldinho'
+      ? heavyPreparation.questions.every((question) => {
+          const answer = ronaldinhoAnswers[question.id];
+          return Boolean(
+            answer &&
+            (answer.none ||
+              (answer.activities.length > 0 &&
+                (!heavyPreparation.contexts?.length || answer.contextIds.length > 0)))
+          );
+        })
+      : heavyPreparation.questions.every((question) => Boolean(heavyAnswers[question.id]?.level))
+    : true;
 
   const fallbackPromptOptions = [
     {
@@ -619,19 +639,9 @@ export default function TailorPage() {
       description: t('tailor.promptOptions.nudge.description'),
     },
     {
-      id: 'keywords',
-      label: t('tailor.promptOptions.keywords.label'),
-      description: t('tailor.promptOptions.keywords.description'),
-    },
-    {
       id: 'full',
       label: t('tailor.promptOptions.full.label'),
       description: t('tailor.promptOptions.full.description'),
-    },
-    {
-      id: 'heavy',
-      label: t('tailor.promptOptions.heavy.label'),
-      description: t('tailor.promptOptions.heavy.description'),
     },
     {
       id: 'heavy_plus',
@@ -639,19 +649,14 @@ export default function TailorPage() {
       description: t('tailor.promptOptions.heavy_plus.description'),
     },
     {
-      id: 'heavysimple',
-      label: t('tailor.promptOptions.heavysimple.label'),
-      description: t('tailor.promptOptions.heavysimple.description'),
+      id: 'heavy',
+      label: t('tailor.promptOptions.heavy.label'),
+      description: t('tailor.promptOptions.heavy.description'),
     },
     {
-      id: 'heavysimple2',
-      label: t('tailor.promptOptions.heavysimple2.label'),
-      description: t('tailor.promptOptions.heavysimple2.description'),
-    },
-    {
-      id: 'slop',
-      label: t('tailor.promptOptions.slop.label'),
-      description: t('tailor.promptOptions.slop.description'),
+      id: 'ronaldinho',
+      label: t('tailor.promptOptions.ronaldinho.label'),
+      description: t('tailor.promptOptions.ronaldinho.description'),
     },
   ];
   const visiblePromptOptions = (promptOptions.length > 0 ? promptOptions : fallbackPromptOptions)
@@ -776,6 +781,8 @@ export default function TailorPage() {
                     onChange={(value) => {
                       setMasterResumeId(value);
                       setHeavyPreparation(null);
+                      setHeavyAnswers({});
+                      setRonaldinhoAnswers({});
                     }}
                     disabled={isLoading || operationRunning || promptLoading}
                   />
@@ -877,6 +884,8 @@ export default function TailorPage() {
                     hasUserSelectedPrompt.current = true;
                     setSelectedPromptId(value);
                     setHeavyPreparation(null);
+                    setHeavyAnswers({});
+                    setRonaldinhoAnswers({});
                   }}
                   label={t('tailor.promptLabel')}
                   description={t('tailor.promptDescription')}
@@ -889,8 +898,8 @@ export default function TailorPage() {
                   }))}
                   value={String(activeMaxPages ?? 'none')}
                   onChange={(value) =>
-                    ['heavysimple', 'heavysimple2', 'slop'].includes(selectedPromptId)
-                      ? setHeavySimpleMaxPages(
+                    selectedPromptId === 'ronaldinho'
+                      ? setInterviewMaxPages(
                           (value === 'none' ? null : Number(value)) as TailorPageLimit
                         )
                       : updateTailorLength({
@@ -899,7 +908,7 @@ export default function TailorPage() {
                   }
                   label={t('tailor.length.pageLimitLabel')}
                   description={t(
-                    ['heavysimple', 'heavysimple2', 'slop'].includes(selectedPromptId)
+                    selectedPromptId === 'ronaldinho'
                       ? 'tailor.length.pageLimitSimpleDescription'
                       : 'tailor.length.pageLimitDescription'
                   )}
@@ -986,34 +995,149 @@ export default function TailorPage() {
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
               <p className="text-sm text-ink-soft">
                 {t(
-                  isHeavyPromptId(selectedPromptId)
-                    ? 'tailor.heavyQuestionsRequiredHelp'
-                    : 'tailor.heavyQuestionsHelp'
+                  selectedPromptId === 'ronaldinho'
+                    ? 'tailor.ronaldinho.help'
+                    : isHeavyPromptId(selectedPromptId)
+                      ? 'tailor.heavyQuestionsRequiredHelp'
+                      : 'tailor.heavyQuestionsHelp'
                 )}
               </p>
-              {['heavy_plus', 'heavysimple', 'heavysimple2', 'slop'].includes(selectedPromptId) &&
+              {['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
                 heavyPreparation.analysis && (
                   <HeavyPlusAnalysisView analysis={heavyPreparation.analysis} />
                 )}
               {heavyPreparation.questions.map((question) => (
                 <div key={question.id} className="space-y-2 border border-line p-3">
                   <p className="text-sm font-medium">{question.question}</p>
-                  {['heavy_plus', 'heavysimple', 'heavysimple2', 'slop'].includes(
-                    selectedPromptId
-                  ) && question.options ? (
+                  {selectedPromptId === 'ronaldinho' ? (
+                    question.activities ? (
+                      <div className="space-y-3">
+                        <p className="text-sm text-ink-soft">
+                          {t('tailor.ronaldinho.selectActivities')}
+                        </p>
+                        <div className="grid gap-2" role="group" aria-label={question.question}>
+                          {question.activities.map((activity) => {
+                            const answer = ronaldinhoAnswers[question.id];
+                            const selected = answer?.activities.includes(activity) ?? false;
+                            return (
+                              <Button
+                                key={activity}
+                                type="button"
+                                variant={selected ? 'default' : 'outline'}
+                                className="h-auto justify-start whitespace-normal py-3 text-left"
+                                aria-pressed={selected}
+                                onClick={() =>
+                                  setRonaldinhoAnswers((current) => {
+                                    const previous = current[question.id] ?? {
+                                      activities: [],
+                                      contextIds: [],
+                                      none: false,
+                                    };
+                                    const activities = selected
+                                      ? previous.activities.filter((item) => item !== activity)
+                                      : [...previous.activities, activity];
+                                    return {
+                                      ...current,
+                                      [question.id]: {
+                                        ...previous,
+                                        activities,
+                                        contextIds: activities.length ? previous.contextIds : [],
+                                        none: false,
+                                      },
+                                    };
+                                  })
+                                }
+                                disabled={isLoading}
+                              >
+                                {activity}
+                              </Button>
+                            );
+                          })}
+                          <Button
+                            type="button"
+                            variant={ronaldinhoAnswers[question.id]?.none ? 'default' : 'outline'}
+                            className="h-auto justify-start whitespace-normal py-3 text-left"
+                            aria-pressed={ronaldinhoAnswers[question.id]?.none ?? false}
+                            onClick={() =>
+                              setRonaldinhoAnswers((current) => ({
+                                ...current,
+                                [question.id]: {
+                                  activities: [],
+                                  contextIds: [],
+                                  none: !(current[question.id]?.none ?? false),
+                                },
+                              }))
+                            }
+                            disabled={isLoading}
+                          >
+                            {t('tailor.ronaldinho.noneOfThese')}
+                          </Button>
+                        </div>
+                        {(ronaldinhoAnswers[question.id]?.activities.length ?? 0) > 0 &&
+                          (heavyPreparation?.contexts?.length ?? 0) > 0 && (
+                            <div className="space-y-2">
+                              <p className="text-sm font-medium">
+                                {t('tailor.ronaldinho.contextQuestion')}
+                              </p>
+                              <p className="text-sm text-ink-soft">
+                                {t('tailor.ronaldinho.selectContexts')}
+                              </p>
+                              <div className="flex flex-wrap gap-2" role="group">
+                                {heavyPreparation?.contexts?.map(
+                                  (context: HeavyQuestionContext) => (
+                                    <Button
+                                      key={context.id}
+                                      type="button"
+                                      size="sm"
+                                      variant={
+                                        ronaldinhoAnswers[question.id]?.contextIds.includes(
+                                          context.id
+                                        )
+                                          ? 'default'
+                                          : 'outline'
+                                      }
+                                      aria-pressed={ronaldinhoAnswers[
+                                        question.id
+                                      ]?.contextIds.includes(context.id)}
+                                      onClick={() =>
+                                        setRonaldinhoAnswers((current) => {
+                                          const previous = current[question.id] ?? {
+                                            activities: [],
+                                            contextIds: [],
+                                            none: false,
+                                          };
+                                          const contextIds = previous.contextIds.includes(
+                                            context.id
+                                          )
+                                            ? previous.contextIds.filter((id) => id !== context.id)
+                                            : [...previous.contextIds, context.id];
+                                          return {
+                                            ...current,
+                                            [question.id]: {
+                                              ...previous,
+                                              contextIds,
+                                              none: false,
+                                            },
+                                          };
+                                        })
+                                      }
+                                      disabled={isLoading}
+                                    >
+                                      {context.label}
+                                    </Button>
+                                  )
+                                )}
+                              </div>
+                            </div>
+                          )}
+                      </div>
+                    ) : (
+                      <Alert tone="error">{t('tailor.ronaldinho.invalidQuestions')}</Alert>
+                    )
+                  ) : ['heavy_plus'].includes(selectedPromptId) && question.options ? (
                     <div className="grid gap-2" role="group" aria-label={question.question}>
-                      {(['heavysimple', 'heavysimple2', 'slop'].includes(selectedPromptId)
-                        ? (['a', 'b', 'c', 'd'] as const)
-                        : (['a', 'b', 'c'] as const)
-                      ).map((choice) => {
-                        const level =
-                          choice === 'a'
-                            ? 'used'
-                            : choice === 'b'
-                              ? 'basic'
-                              : choice === 'd'
-                                ? 'unknown'
-                                : 'none';
+                      {(['a', 'b', 'c'] as const).map((choice) => {
+                        const level = choice === 'a' ? 'used' : choice === 'b' ? 'basic' : 'none';
                         const answerText = question.options?.[choice];
                         if (!answerText) return null;
                         return (
@@ -1074,9 +1198,7 @@ export default function TailorPage() {
                       ))}
                     </div>
                   )}
-                  {!['heavy_plus', 'heavysimple', 'heavysimple2', 'slop'].includes(
-                    selectedPromptId
-                  ) &&
+                  {!['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
                     heavyAnswers[question.id]?.level &&
                     heavyAnswers[question.id].level !== 'none' && (
                       <Textarea

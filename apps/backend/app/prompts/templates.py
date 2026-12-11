@@ -286,9 +286,6 @@ CRITICAL_TRUTHFULNESS_RULES = {
     "nudge": _build_truthfulness_rules(
         "DO NOT add new bullet points or content - only rephrase existing content"
     ),
-    "keywords": _build_truthfulness_rules(
-        "You may rephrase existing bullet points to include keywords, but do NOT add new bullet points"
-    ),
     "full": _build_truthfulness_rules(
         "You may expand existing bullet points or add new ones that elaborate on existing work, but DO NOT invent entirely new responsibilities"
     ),
@@ -299,6 +296,9 @@ CRITICAL_TRUTHFULNESS_RULES = {
 4. Use only confirmed skills; keep skill labels to one to four words and omit organizational requirements.
 5. Create a natural headline without copying HR gender markers or the posting title verbatim.
 """,
+    "heavy_plus": _build_truthfulness_rules(
+        "Rewrite relevant content using the source resume and selected answers; do not invent facts or responsibilities"
+    ),
 }
 
 IMPROVE_RESUME_PROMPT_NUDGE = """Lightly nudge this resume toward the job description. Output ONLY the JSON object, no other text.
@@ -325,36 +325,6 @@ Job Description:
 {job_description}
 
 Keywords to emphasize (only if already supported by resume content):
-{job_keywords}
-
-Original Resume:
-{original_resume}
-
-Output in this JSON format:
-{schema}"""
-
-IMPROVE_RESUME_PROMPT_KEYWORDS = """Enhance this resume with relevant keywords from the job description. Output ONLY the JSON object, no other text.
-
-{critical_truthfulness_rules}
-
-IMPORTANT: Generate ALL text content (summary, descriptions, skills) in {output_language}.
-Do NOT include personalInfo in your output - it will be preserved from the original resume.
-
-Rules:
-- Strengthen alignment by weaving in relevant keywords where evidence already exists
-- You may rephrase bullet points to include keyword phrasing
-- Do NOT introduce new skills, tools, or certifications not in the resume
-- Do NOT change role, industry, or seniority level
-- Preserve descriptionStyles arrays and keep them aligned one-to-one with description arrays
-- For customSections: preserve exact structure, item count, titles, subtitles, and years. If an item's description is an empty array [] in the original, keep it empty []. Do NOT generate descriptions for items that had none.
-- Copy the "years" field values EXACTLY as they appear in the original resume (including any month prefixes like "Jan 2020 - Present"). Do not shorten, reformat, or drop months.
-- If resume is non-technical, keep language non-technical while still aligning keywords
-- Do NOT use em dash ("—") anywhere in the writing/output, even if it exists, remove it
-
-Job Description:
-{job_description}
-
-Keywords to emphasize:
 {job_keywords}
 
 Original Resume:
@@ -443,19 +413,14 @@ IMPROVE_PROMPT_OPTIONS = [
         "description": "Minimal edits to better align existing experience.",
     },
     {
-        "id": "keywords",
-        "label": "Keyword enhance",
-        "description": "Blend in relevant keywords without changing role or scope.",
-    },
-    {
         "id": "full",
         "label": "Full tailor",
         "description": "Comprehensive tailoring using the job description.",
     },
     {
         "id": "heavy",
-        "label": "Heavy rewrite",
-        "description": "Broadly rewrites job-relevant experience and the summary, using evidence-based skill inference to improve match.",
+        "label": "Heavy",
+        "description": "Plans evidence against job requirements, asks focused questions, then builds a complete tailored resume.",
     },
     {
         "id": "heavy_plus",
@@ -463,34 +428,19 @@ IMPROVE_PROMPT_OPTIONS = [
         "description": "Reviews the offer and resume, asks a tailored A/B/C interview, then creates a fully tailored resume.",
     },
     {
-        "id": "heavysimple",
-        "label": "HeavySimple",
-        "description": "Collects answers in the app, then sends one complete prompt to create a tailored resume.",
-    },
-    {
-        "id": "heavysimple2",
-        "label": "HeavySimple 2",
-        "description": "Creates a concise, evidence-led resume and naturally weaves in supported job language.",
-    },
-    {
-        "id": "slop",
-        "label": "SLOP",
-        "description": "Creates a complete tailored resume, then independently audits claims against the source resume and answers.",
+        "id": "ronaldinho",
+        "label": "RONALDINHO",
+        "description": "Analyzes the offer and CV, collects quick selections about relevant activities, then generates and saves a tailored CV.",
     },
 ]
 
 IMPROVE_RESUME_PROMPTS = {
     "nudge": IMPROVE_RESUME_PROMPT_NUDGE,
-    "keywords": IMPROVE_RESUME_PROMPT_KEYWORDS,
     "full": IMPROVE_RESUME_PROMPT_FULL,
-    "heavy": IMPROVE_RESUME_PROMPT_HEAVY,
     "heavy_plus": IMPROVE_RESUME_PROMPT_HEAVY,
-    "heavysimple": IMPROVE_RESUME_PROMPT_HEAVY,
-    "heavysimple2": IMPROVE_RESUME_PROMPT_HEAVY,
-    "slop": IMPROVE_RESUME_PROMPT_HEAVY,
 }
 
-DEFAULT_IMPROVE_PROMPT_ID = "keywords"
+DEFAULT_IMPROVE_PROMPT_ID = "ronaldinho"
 
 # Backward-compatible alias
 IMPROVE_RESUME_PROMPT = IMPROVE_RESUME_PROMPT_FULL
@@ -655,13 +605,8 @@ Output the title only, nothing else."""
 
 DIFF_STRATEGY_INSTRUCTIONS = {
     "nudge": "Make minimal edits. Only rephrase where there is a clear match. Do not add new bullet points.",
-    "keywords": "Weave in relevant keywords where evidence already exists. You may rephrase bullets but do not add new ones.",
     "full": "Make targeted adjustments. You may rephrase bullets, add verified JD skills, and add new bullets that elaborate on existing work, but do not invent new responsibilities.",
-    "heavy": "Heavy rewrite grounded in the original resume. Rewrite for clarity and job relevance while preserving the original role, project domain, principal tasks, tools and experience level. Do not infer named tools, procedures, outcomes or responsibilities from the job offer. Missing requirements may remain missing. Keep technical skills (tools, systems, technologies and specialist methods) in technicalSkills and people-focused capabilities such as communication, customer service, training, onboarding, teamwork and coordination in softSkills; never mix the categories. Keep skill labels short and the headline natural; never copy the posting title verbatim.",
     "heavy_plus": "Heavy rewrite grounded in the original resume and the candidate's selected interview answers. Follow the Heavy+ plan, preserve all source facts and never treat an unselected answer as evidence. Keep technical and people-focused skills in their matching fields.",
-    "heavysimple": "Generate a complete tailored resume from the source resume, job offer, analysis, and selected interview answers. Treat selected A/B answers as candidate attestations, omit C answers, and never invent facts, metrics, skills, or responsibilities.",
-    "heavysimple2": "Generate a concise, evidence-led resume from the source resume, job offer, analysis, and selected interview answers. Naturally weave in supported job language wherever it fits, without copying sentences or keyword stuffing.",
-    "slop": "Generate a complete tailored resume from the source resume, job offer, analysis, and selected interview answers. Treat selected A/B answers as candidate attestations, omit C/D answers, then independently audit the result against the evidence.",
 }
 
 # Appended to the strategy rule when the harness already chose the bullets (bullet selection).

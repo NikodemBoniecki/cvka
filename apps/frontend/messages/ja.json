@@ -992,7 +992,14 @@
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
-    "heavyNoQuestions": "No clarification questions were found. Heavy requires answers about skills from the job offer.",
+    "ronaldinho": {
+      "help": "実際に行った活動を選び、該当する職務またはプロジェクトに紐付けてください。",
+      "selectActivities": "当てはまる活動をすべて選択してください。",
+      "noneOfThese": "どれも当てはまらない",
+      "contextQuestion": "どの履歴書の項目ですか？",
+      "selectContexts": "該当する職務、プロジェクト、学歴をすべて選択してください。",
+      "invalidQuestions": "RONALDINHO が古い質問形式を受け取りました。バックエンドを再起動して、もう一度お試しください。"
+    },
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
     "heavyChoiceNone": "Do not know",
@@ -1004,33 +1011,21 @@
         "label": "軽く調整",
         "description": "既存の経験に合わせて最小限の修正。"
       },
-      "keywords": {
-        "label": "キーワード強化",
-        "description": "役割や範囲を変えずにキーワードを追加。"
-      },
       "full": {
         "label": "完全に調整",
         "description": "求人情報を使って全面的に調整。"
       },
-      "heavy": {
-        "label": "大幅な書き直し",
-        "description": "Grounded rewriting of real work, with factual review before saving."
-      },
       "heavy_plus": {
         "label": "Heavy+ interview",
-        "description": "Review the offer and resume, answer tailored A/B/C questions, then generate a fully tailored CV."
+        "description": "求人と履歴書を分析し、A/B/C形式の質問に回答すると、回答と関連する経験に基づいて応募先に合わせた履歴書を作成します。"
       },
-      "heavysimple": {
-        "label": "HeavySimple",
-        "description": "アプリ内のA/B/C質問に回答し、1つの完全なプロンプトで応募先に合わせた履歴書を作成します。"
+      "heavy": {
+        "label": "Heavy",
+        "description": "求人要件に合わせて根拠を整理し、不足情報を質問してから履歴書を作成します。"
       },
-      "heavysimple2": {
-        "label": "HeavySimple 2",
-        "description": "根拠に基づく簡潔な履歴書を作成し、経験で裏付けられた求人用語を自然に盛り込みます。"
-      },
-      "slop": {
-        "label": "SLOP",
-        "description": "回答を収集して履歴書を作成し、内容の主張を元資料と照合します。"
+      "ronaldinho": {
+        "label": "RONALDINHO",
+        "description": "該当する業務を選び、関連する職歴・プロジェクト・学歴に紐づけると、応募先に合わせた履歴書に反映します。"
       }
     },
     "length": {
@@ -1083,8 +1078,7 @@
       "languageChanges": "言語の変更",
       "awardChanges": "賞の変更",
       "rejectButton": "拒否して再生成",
-      "confirmButton": "確認して保存",
-      "heavyTag": "大幅な書き直し"
+      "confirmButton": "確認して保存"
     },
     "atsScore": {
       "title": "ATSスコアの内訳",
@@ -1283,7 +1277,8 @@
         "gaps": "Gaps to clarify"
       },
       "sources": "Company sources"
-    }
+    },
+    "interviewNoQuestions": "No clarification questions were found. This mode requires answers about skills from the job offer."
   },
   "settings": {
     "title": "設定",
