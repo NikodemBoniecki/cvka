@@ -899,7 +899,7 @@ export default function TailorPage() {
                             setOfferImported(false);
                             setHeavyPreparation(null);
                           }}
-                          className="group absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-panel text-ink opacity-100 transition-colors duration-200 hover:bg-panel-hover hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30"
+                          className="group absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center text-ink opacity-100 transition-colors duration-200 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30"
                         >
                           <X
                             aria-hidden="true"
