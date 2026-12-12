@@ -1136,7 +1136,7 @@
       "failedToConfirm": "Nie udało się zastosować zmian. Spróbuj ponownie.",
       "previewUnavailable": "Podgląd wygasł lub źródłowe CV uległo zmianie. Wygeneruj nowy podgląd przed zapisaniem."
     },
-    "selectResumeDescription": "Punkty zostaną pobrane z tego głównego CV.",
+    "selectResumeDescription": "Punkty pobierzemy z tego CV.",
     "tailoringLabel": "Dopasowanie:",
     "steps": {
       "label": "Kroki dopasowania",

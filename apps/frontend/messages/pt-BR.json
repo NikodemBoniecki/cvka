@@ -1136,7 +1136,7 @@
       "failedToConfirm": "Não foi possível aplicar as alterações. Tente novamente.",
       "previewUnavailable": "Esta prévia expirou ou o currículo original mudou. Gere uma nova prévia antes de salvar."
     },
-    "selectResumeDescription": "Os marcadores são extraídos deste currículo principal.",
+    "selectResumeDescription": "Usaremos os tópicos deste currículo.",
     "tailoringLabel": "Personalizando:",
     "steps": {
       "label": "Etapas de personalização",

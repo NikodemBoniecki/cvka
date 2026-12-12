@@ -1136,7 +1136,7 @@
       "failedToConfirm": "No se pudieron aplicar los cambios. Inténtalo de nuevo.",
       "previewUnavailable": "La vista previa caducó o el currículum original cambió. Genera una nueva vista previa antes de guardar."
     },
-    "selectResumeDescription": "Las viñetas se toman de este currículum maestro.",
+    "selectResumeDescription": "Usaremos los puntos de este currículum.",
     "tailoringLabel": "Personalizando:",
     "steps": {
       "label": "Pasos de personalización",

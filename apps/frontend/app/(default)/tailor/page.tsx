@@ -749,15 +749,12 @@ export default function TailorPage() {
             aria-labelledby="tailor-step-title"
             className="space-y-6 border border-line p-4 sm:p-6"
           >
-            <div className="space-y-2">
-              <p className={labelClass}>{t('tailor.steps.progress', { current: step })}</p>
-              <h2
-                id="tailor-step-title"
-                className="font-serif text-3xl font-bold leading-tight md:text-4xl"
-              >
-                {t(`tailor.steps.${steps[step - 1]}`)}
-              </h2>
-            </div>
+            <h2
+              id="tailor-step-title"
+              className="font-serif text-3xl font-bold leading-tight md:text-4xl"
+            >
+              {t(`tailor.steps.${steps[step - 1]}`)}
+            </h2>
 
             {step === 1 && (
               <div className="grid gap-4">

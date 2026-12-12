@@ -1136,7 +1136,7 @@
       "failedToConfirm": "无法应用更改。请重试。",
       "previewUnavailable": "此预览已过期或原始简历已更改。请先生成新的预览再保存。"
     },
-    "selectResumeDescription": "要点将从这份主简历中选取。",
+    "selectResumeDescription": "要点将从这份简历中提取。",
     "tailoringLabel": "定制对象：",
     "steps": {
       "label": "定制步骤",

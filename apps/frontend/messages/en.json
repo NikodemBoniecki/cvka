@@ -1136,7 +1136,7 @@
       "failedToConfirm": "Couldn't apply the changes. Please try again.",
       "previewUnavailable": "This preview expired or the source resume changed. Generate a fresh preview before saving."
     },
-    "selectResumeDescription": "Bullets are drawn from this master resume.",
+    "selectResumeDescription": "We’ll use bullets from this resume.",
     "tailoringLabel": "Tailoring:",
     "steps": {
       "label": "Tailoring steps",
