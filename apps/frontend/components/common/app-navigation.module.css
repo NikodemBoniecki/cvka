@@ -89,6 +89,26 @@
   color: var(--app-nav-hover);
 }
 
+.languageCode {
+  display: inline-grid;
+  width: 1.8rem;
+  height: 1.35rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--app-nav-line);
+  border-radius: 0.25rem;
+  color: var(--app-nav-muted);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.languageOption[aria-selected='true'] .languageCode {
+  border-color: var(--app-nav-hover);
+  color: var(--app-nav-hover);
+}
+
 .languageOption:hover,
 .languageOption:focus-visible {
   background: var(--app-nav-hover-bg);

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   CaretDown,
   FileText,
+  GlobeHemisphereWest,
   House,
   ListNumbers,
   PencilSimpleLine,
@@ -17,7 +18,7 @@ import { CvkaWordmark } from '@/components/common/cvka-wordmark';
 import { apiFetch } from '@/lib/api/client';
 import { useLanguage } from '@/lib/context/language-context';
 import { useTranslations } from '@/lib/i18n';
-import { localeFlags, type Locale } from '@/i18n/config';
+import type { Locale } from '@/i18n/config';
 import styles from './app-navigation.module.css';
 
 type AccountProfile = {
@@ -28,6 +29,16 @@ type AccountProfile = {
 };
 
 const LOCAL_PROFILE_PHOTO_KEY = 'cvka.profilePhoto';
+const LANGUAGE_CODES: Record<Locale, string> = {
+  pl: 'PL',
+  en: 'EN',
+  es: 'ES',
+  zh: 'ZH',
+  ja: 'JA',
+  pt: 'PT',
+  fr: 'FR',
+  ko: 'KO',
+};
 
 async function prepareProfilePhoto(file: File): Promise<string> {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10_000_000) {
@@ -176,7 +187,7 @@ export function AppNavigation() {
             aria-label={t('settings.uiLanguage')}
             onClick={() => setLanguageOpen((open) => !open)}
           >
-            <span aria-hidden="true">{localeFlags[uiLanguage]}</span>
+            <GlobeHemisphereWest aria-hidden="true" size={17} />
             <span>{languageNames[uiLanguage]}</span>
             <CaretDown aria-hidden="true" size={14} />
           </button>
@@ -198,7 +209,9 @@ export function AppNavigation() {
                     setLanguageOpen(false);
                   }}
                 >
-                  <span aria-hidden="true">{localeFlags[language]}</span>
+                  <span aria-hidden="true" className={styles.languageCode}>
+                    {LANGUAGE_CODES[language]}
+                  </span>
                   <span>{languageNames[language]}</span>
                 </button>
               ))}

@@ -685,12 +685,6 @@ export default function TailorPage() {
   return (
     <PageFrame width="narrow" className="min-w-0 max-w-full overflow-x-clip">
       <PageHeader className="flex flex-row items-center gap-2 p-4 sm:gap-3 sm:p-6 md:p-12">
-        <PageHeader.Back
-          href="/dashboard"
-          className="mb-0 min-h-11 shrink-0 gap-1 border-line bg-panel px-2 text-xs text-ink hover:bg-panel-hover sm:px-4 sm:text-sm"
-        >
-          {t('common.back')}
-        </PageHeader.Back>
         <PageHeader.Title className="min-w-0 flex-1 whitespace-nowrap text-center text-sm sm:text-2xl md:absolute md:left-1/2 md:w-max md:-translate-x-1/2 md:text-4xl lg:text-5xl">
           {t('tailor.heroTitle')}
         </PageHeader.Title>
