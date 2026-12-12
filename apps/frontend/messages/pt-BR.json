@@ -68,7 +68,12 @@
     "backToDashboard": "Voltar ao Painel",
     "goToSettings": "Ir para Configurações",
     "applicationTracker": "Acompanhamento de candidaturas",
-    "queue": "Fila de personalização"
+    "queue": "Fila de personalização",
+    "mobileDashboard": "Início",
+    "mobileTailor": "Ajustar",
+    "mobileBuilder": "Criar",
+    "mobileQueue": "Fila",
+    "mobileSettings": "Conta"
   },
   "dashboard": {
     "title": "Painel",

@@ -1,57 +1,24 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import Image from 'next/image';
+import React from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
-  Camera,
   CopySimple,
   FilePlus,
-  Gear,
-  House,
-  ListNumbers,
   PencilSimpleLine,
   SpinnerGap,
   UploadSimple,
-  UserCircle,
-  X,
 } from '@phosphor-icons/react';
-import { CommunityLinks } from '@/components/common/community-links';
-import { CvkaWordmark } from '@/components/common/cvka-wordmark';
 import { ResumePageThumbnails } from '@/components/dashboard/resume-page-thumbnails';
 import type { ResumeData } from '@/components/dashboard/resume-component';
 import { buttonClass } from '@/components/ui/button';
 import { PageFrame } from '@/components/ui/page-frame';
 import { useTranslations } from '@/lib/i18n';
-import { apiFetch } from '@/lib/api/client';
 import type { TemplateSettings } from '@/lib/types/template-settings';
 import { cn } from '@/lib/utils';
 
 type MasterResumeOption = { resumeId: string; title: string };
-
-const LOCAL_PROFILE_PHOTO_KEY = 'cvka.profilePhoto';
-
-async function prepareProfilePhoto(file: File): Promise<string> {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10_000_000) {
-    throw new Error('Unsupported profile photo');
-  }
-  const image = await createImageBitmap(file);
-  const scale = Math.min(1, 256 / Math.max(image.width, image.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(image.width * scale));
-  canvas.height = Math.max(1, Math.round(image.height * scale));
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('Could not process profile photo');
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  image.close();
-  const dataUrl = canvas.toDataURL('image/webp', 0.84);
-  if (!dataUrl.startsWith('data:image/webp;base64,')) {
-    throw new Error('WebP is not supported by this browser');
-  }
-  return dataUrl;
-}
 
 type SwissGridProps = {
   /** Page-level alerts, shown above the dashboard content. */
@@ -96,206 +63,9 @@ export const SwissGrid = ({
   onTailorNewOffer,
 }: SwissGridProps) => {
   const { t } = useTranslations();
-  const router = useRouter();
-  const [accountEmail, setAccountEmail] = useState('');
-  const [accountPhoto, setAccountPhoto] = useState('');
-  const [customAccountPhoto, setCustomAccountPhoto] = useState(false);
-  const photoInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    let active = true;
-    void apiFetch('/auth/me', { cache: 'no-store' }, 15_000)
-      .then(async (response) => {
-        if (response.ok && active) {
-          const account = (await response.json()) as {
-            email?: string;
-            profile_picture_url?: string;
-            profile_photo_data_url?: string;
-          };
-          setAccountEmail(account.email ?? '');
-          const customPhoto = account.profile_photo_data_url ?? '';
-          setAccountPhoto(customPhoto || account.profile_picture_url || '');
-          setCustomAccountPhoto(Boolean(customPhoto));
-          if (customPhoto) localStorage.setItem(LOCAL_PROFILE_PHOTO_KEY, customPhoto);
-          else localStorage.removeItem(LOCAL_PROFILE_PHOTO_KEY);
-        } else if (active) {
-          setAccountPhoto(localStorage.getItem(LOCAL_PROFILE_PHOTO_KEY) ?? '');
-          setCustomAccountPhoto(Boolean(localStorage.getItem(LOCAL_PROFILE_PHOTO_KEY)));
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setAccountPhoto(localStorage.getItem(LOCAL_PROFILE_PHOTO_KEY) ?? '');
-          setCustomAccountPhoto(Boolean(localStorage.getItem(LOCAL_PROFILE_PHOTO_KEY)));
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const updateProfilePhoto = async (file?: File) => {
-    if (!file) return;
-    try {
-      const photoDataUrl = await prepareProfilePhoto(file);
-      setAccountPhoto(photoDataUrl);
-      setCustomAccountPhoto(true);
-      localStorage.setItem(LOCAL_PROFILE_PHOTO_KEY, photoDataUrl);
-      const response = await apiFetch('/auth/me/photo', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photo_data_url: photoDataUrl }),
-      });
-      if (response.ok) localStorage.removeItem(LOCAL_PROFILE_PHOTO_KEY);
-    } catch (error) {
-      console.error('Could not save profile photo:', error);
-    } finally {
-      if (photoInputRef.current) photoInputRef.current.value = '';
-    }
-  };
-
-  const removeProfilePhoto = async () => {
-    setCustomAccountPhoto(false);
-    localStorage.removeItem(LOCAL_PROFILE_PHOTO_KEY);
-    try {
-      const response = await apiFetch('/auth/me/photo', { method: 'DELETE' }, 15_000);
-      if (response.ok) {
-        const account = (await response.json()) as { profile_picture_url?: string };
-        setAccountPhoto(account.profile_picture_url ?? '');
-      } else {
-        setAccountPhoto('');
-      }
-    } catch {
-      setAccountPhoto('');
-    }
-  };
-
-  const signOut = async () => {
-    await apiFetch('/auth/logout', { method: 'POST' }, 15_000);
-    router.replace('/');
-  };
-
-  const navItems = [
-    { href: '/dashboard', label: t('nav.dashboard'), Icon: House, current: true },
-    { href: '/tailor', label: t('nav.tailor'), Icon: PencilSimpleLine },
-    { href: '/queue', label: t('nav.queue'), Icon: ListNumbers },
-    { href: '/settings', label: t('nav.settings'), Icon: Gear },
-  ];
 
   return (
-    <PageFrame height="screen" width="wide" className="md:flex-row">
-      <aside className="z-30 flex shrink-0 flex-col border-b border-line bg-paper md:w-64 md:border-r md:border-b-0">
-        <Link
-          href="/dashboard"
-          className="hidden items-center gap-3 border-b border-line p-4 md:flex"
-        >
-          <Image src="/logo.svg" alt="221 Studio" width={42} height={20} className="h-5 w-auto" />
-          <CvkaWordmark />
-        </Link>
-
-        <div className="relative flex items-center gap-3 border-b border-line p-4 md:flex-col md:py-8 md:text-center">
-          <div className="relative shrink-0">
-            <input
-              ref={photoInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="sr-only"
-              onChange={(event) => void updateProfilePhoto(event.target.files?.[0])}
-              aria-label={t('dashboard.profilePhoto.upload')}
-            />
-            <button
-              type="button"
-              onClick={() => photoInputRef.current?.click()}
-              className="group relative block rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              aria-label={t('dashboard.profilePhoto.upload')}
-              title={t('dashboard.profilePhoto.upload')}
-            >
-              {accountPhoto ? (
-                <Image
-                  src={accountPhoto}
-                  alt=""
-                  width={64}
-                  height={64}
-                  unoptimized
-                  referrerPolicy="no-referrer"
-                  className="size-12 rounded-full border border-line object-cover md:size-16"
-                />
-              ) : (
-                <UserCircle aria-hidden="true" className="size-12 text-primary md:size-16" />
-              )}
-              <span className="absolute bottom-0 right-0 grid size-5 place-items-center rounded-full bg-primary text-on-accent">
-                <Camera aria-hidden="true" size={12} />
-              </span>
-            </button>
-            {customAccountPhoto && (
-              <button
-                type="button"
-                onClick={() => void removeProfilePhoto()}
-                className="absolute -right-2 -top-2 grid size-5 place-items-center rounded-full border border-line bg-paper text-ink hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                aria-label={t('dashboard.profilePhoto.remove')}
-                title={t('dashboard.profilePhoto.remove')}
-              >
-                <X aria-hidden="true" size={12} />
-              </button>
-            )}
-          </div>
-          <div className="min-w-0 flex-1 md:flex-none">
-            <p className="truncate font-serif text-base font-bold max-sm:text-[19px]">
-              {masterResumeData?.personalInfo?.name || t('dashboard.profileNamePlaceholder')}
-            </p>
-            {accountEmail && (
-              <p className="truncate font-mono text-xs text-steel md:hidden">{accountEmail}</p>
-            )}
-          </div>
-          {accountEmail && (
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="shrink-0 text-right font-mono text-xs uppercase text-ink underline underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
-            >
-              {t('nav.signOut')}
-            </button>
-          )}
-        </div>
-
-        <nav
-          aria-label={t('nav.dashboard')}
-          className="grid grid-cols-2 gap-1 p-3 md:flex md:flex-1 md:flex-col"
-        >
-          {navItems.map(({ href, label, Icon, current }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-current={current ? 'page' : undefined}
-              className={cn(
-                'flex min-w-0 items-center gap-3 rounded-none border border-transparent px-3 py-3 font-mono text-xs transition-colors hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:shrink-0 max-sm:text-[15px]',
-                current && 'bg-panel text-primary'
-              )}
-            >
-              <Icon aria-hidden="true" size={18} className="shrink-0 max-sm:size-[22px]" />
-              {label}
-            </Link>
-          ))}
-        </nav>
-
-        {accountEmail && (
-          <div className="hidden border-t border-line p-4 md:block">
-            <p className="truncate font-mono text-xs text-steel">{accountEmail}</p>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="mt-3 w-full text-left font-mono text-xs uppercase text-ink underline underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              {t('nav.signOut')}
-            </button>
-          </div>
-        )}
-
-        <div className="hidden border-t border-line p-4 md:block">
-          <CommunityLinks variant="strip" />
-        </div>
-      </aside>
-
+    <PageFrame width="wide">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="flex-1 overflow-y-auto overflow-x-hidden">
           {banner && <div className="space-y-4 px-4 pt-4 md:px-8">{banner}</div>}
@@ -307,7 +77,6 @@ export const SwissGrid = ({
                 </h1>
                 <p className="mt-2 text-base text-steel">{t('dashboard.subtitle')}</p>
               </div>
-              <CvkaWordmark className="size-16 shrink-0 md:hidden" />
             </header>
 
             <section

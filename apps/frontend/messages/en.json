@@ -68,7 +68,12 @@
     "backToDashboard": "Back to Dashboard",
     "goToSettings": "Go to Settings",
     "applicationTracker": "Application Tracker",
-    "queue": "Tailoring Queue"
+    "queue": "Tailoring Queue",
+    "mobileDashboard": "Start",
+    "mobileTailor": "Tailor",
+    "mobileBuilder": "Create",
+    "mobileQueue": "Queue",
+    "mobileSettings": "Account"
   },
   "dashboard": {
     "title": "Dashboard",

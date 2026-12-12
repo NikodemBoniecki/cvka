@@ -68,7 +68,12 @@
     "backToDashboard": "Wróć do panelu",
     "goToSettings": "Otwórz ustawienia",
     "applicationTracker": "Śledzenie aplikacji",
-    "queue": "Kolejka dopasowywania"
+    "queue": "Kolejka dopasowywania",
+    "mobileDashboard": "Start",
+    "mobileTailor": "Dopasuj",
+    "mobileBuilder": "Kreator",
+    "mobileQueue": "Kolejka",
+    "mobileSettings": "Konto"
   },
   "dashboard": {
     "title": "Panel główny",

@@ -68,7 +68,12 @@
     "backToDashboard": "返回仪表板",
     "goToSettings": "前往设置",
     "applicationTracker": "申请追踪",
-    "queue": "定制队列"
+    "queue": "定制队列",
+    "mobileDashboard": "首页",
+    "mobileTailor": "定制",
+    "mobileBuilder": "创建",
+    "mobileQueue": "队列",
+    "mobileSettings": "账户"
   },
   "dashboard": {
     "title": "仪表板",

@@ -1,0 +1,276 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  CaretDown,
+  FileText,
+  House,
+  ListNumbers,
+  PencilSimpleLine,
+  SignOut,
+  UserCircle,
+} from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+import { CvkaWordmark } from '@/components/common/cvka-wordmark';
+import { apiFetch } from '@/lib/api/client';
+import { useLanguage } from '@/lib/context/language-context';
+import { useTranslations } from '@/lib/i18n';
+import type { Locale } from '@/i18n/config';
+import styles from './app-navigation.module.css';
+
+type AccountProfile = {
+  display_name?: string;
+  email?: string;
+  profile_picture_url?: string;
+  profile_photo_data_url?: string;
+};
+
+const LOCAL_PROFILE_PHOTO_KEY = 'cvka.profilePhoto';
+
+async function prepareProfilePhoto(file: File): Promise<string> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10_000_000) {
+    throw new Error('Unsupported profile photo');
+  }
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1, 256 / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Could not process profile photo');
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  const dataUrl = canvas.toDataURL('image/webp', 0.84);
+  if (!dataUrl.startsWith('data:image/webp;base64,')) {
+    throw new Error('WebP is not supported by this browser');
+  }
+  return dataUrl;
+}
+
+export function AppNavigation() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { t } = useTranslations();
+  const { uiLanguage, setUiLanguage, supportedLanguages, languageNames } = useLanguage();
+  const [account, setAccount] = useState<AccountProfile | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    void apiFetch('/auth/me', { cache: 'no-store' }, 15_000)
+      .then(async (response) => {
+        if (response.ok && active) {
+          const current = (await response.json()) as AccountProfile;
+          setAccount(current);
+          const photo = current.profile_photo_data_url ?? '';
+          if (photo) localStorage.setItem(LOCAL_PROFILE_PHOTO_KEY, photo);
+          else localStorage.removeItem(LOCAL_PROFILE_PHOTO_KEY);
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        const photo = localStorage.getItem(LOCAL_PROFILE_PHOTO_KEY) ?? '';
+        if (photo) setAccount({ profile_photo_data_url: photo });
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Node && !profileRef.current?.contains(event.target)) {
+        setProfileOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setProfileOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [profileOpen]);
+
+  if (pathname === '/') return null;
+
+  const desktopItems = [
+    { href: '/dashboard', label: t('nav.dashboard') },
+    { href: '/tailor', label: t('nav.tailor') },
+    { href: '/queue', label: t('nav.queue') },
+    { href: '/settings', label: t('nav.settings') },
+  ];
+  const mobileItems = [
+    { href: '/dashboard', label: t('nav.mobileDashboard'), Icon: House },
+    { href: '/tailor', label: t('nav.mobileTailor'), Icon: PencilSimpleLine },
+    { href: '/resume-wizard', label: t('nav.mobileBuilder'), Icon: FileText },
+    { href: '/queue', label: t('nav.mobileQueue'), Icon: ListNumbers },
+    { href: '/settings', label: t('nav.mobileSettings'), Icon: UserCircle },
+  ];
+  const isActive = (href: string) => {
+    if (href === '/dashboard') return pathname === href || pathname.startsWith('/resumes/');
+    if (href === '/resume-wizard') {
+      return pathname === href || pathname.startsWith('/builder');
+    }
+    return pathname === href;
+  };
+  const photo = account?.profile_photo_data_url || account?.profile_picture_url;
+  const displayName =
+    account?.display_name || account?.email || t('dashboard.profileNamePlaceholder');
+
+  const signOut = async () => {
+    await apiFetch('/auth/logout', { method: 'POST' }, 15_000);
+    router.replace('/');
+  };
+
+  const updateProfilePhoto = async (file?: File) => {
+    if (!file) return;
+    try {
+      const photoDataUrl = await prepareProfilePhoto(file);
+      setAccount((current) => ({ ...current, profile_photo_data_url: photoDataUrl }));
+      localStorage.setItem(LOCAL_PROFILE_PHOTO_KEY, photoDataUrl);
+      const response = await apiFetch(
+        '/auth/me/photo',
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ photo_data_url: photoDataUrl }),
+        },
+        15_000
+      );
+      if (response.ok) localStorage.removeItem(LOCAL_PROFILE_PHOTO_KEY);
+    } catch (error) {
+      console.error('Could not save profile photo:', error);
+    } finally {
+      if (photoInputRef.current) photoInputRef.current.value = '';
+    }
+  };
+
+  return (
+    <>
+      <header className={styles.header}>
+        <Link href="/dashboard" className={styles.brand} aria-label="CVKA — panel główny">
+          <Image src="/logo.svg" alt="221 Studio" width={42} height={20} className="h-5 w-auto" />
+          <CvkaWordmark className="brand-wordmark" />
+        </Link>
+
+        <label className="sr-only" htmlFor="app-language-select">
+          {t('settings.uiLanguage')}
+        </label>
+        <select
+          id="app-language-select"
+          className={styles.language}
+          value={uiLanguage}
+          onChange={(event) => setUiLanguage(event.target.value as Locale)}
+        >
+          {supportedLanguages.map((language) => (
+            <option key={language} value={language}>
+              {languageNames[language]}
+            </option>
+          ))}
+        </select>
+
+        <nav className={styles.links} aria-label={t('nav.dashboard')}>
+          {desktopItems.map(({ href, label }) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={isActive(href) ? 'page' : undefined}
+              className={`${styles.link}${isActive(href) ? ` ${styles.selected}` : ''}`}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className={styles.profile} ref={profileRef}>
+          <button
+            type="button"
+            className={styles.profileButton}
+            aria-expanded={profileOpen}
+            aria-haspopup="menu"
+            aria-label={displayName}
+            onClick={() => setProfileOpen((open) => !open)}
+          >
+            {photo ? (
+              <Image
+                src={photo}
+                alt=""
+                width={36}
+                height={36}
+                unoptimized
+                referrerPolicy="no-referrer"
+                className="size-9 rounded-full object-cover"
+              />
+            ) : (
+              <UserCircle aria-hidden="true" size={36} />
+            )}
+            <span className={styles.profileName}>{displayName}</span>
+            <CaretDown aria-hidden="true" size={14} className="hidden md:block" />
+          </button>
+          {profileOpen && (
+            <div className={styles.profileMenu} role="menu">
+              {account?.email && <p className={styles.menuLabel}>{account.email}</p>}
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={(event) => void updateProfilePhoto(event.target.files?.[0])}
+                aria-label={t('dashboard.profilePhoto.upload')}
+              />
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.menuButton}
+                onClick={() => photoInputRef.current?.click()}
+              >
+                {t('dashboard.profilePhoto.upload')}
+              </button>
+              <Link
+                href="/settings"
+                role="menuitem"
+                className={styles.menuButton}
+                onClick={() => setProfileOpen(false)}
+              >
+                {t('nav.settings')}
+              </Link>
+              <button
+                type="button"
+                role="menuitem"
+                className={styles.menuButton}
+                onClick={() => void signOut()}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <SignOut aria-hidden="true" size={16} />
+                  {t('nav.signOut')}
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+
+      <nav className={styles.bottomBar} aria-label={t('nav.dashboard')}>
+        {mobileItems.map(({ href, label, Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={isActive(href) ? 'page' : undefined}
+            className={`${styles.bottomLink}${isActive(href) ? ` ${styles.bottomSelected}` : ''}`}
+          >
+            <Icon aria-hidden="true" size={19} />
+            <span>{label}</span>
+          </Link>
+        ))}
+      </nav>
+    </>
+  );
+}

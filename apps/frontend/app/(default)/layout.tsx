@@ -4,6 +4,7 @@ import { LanguageProvider } from '@/lib/context/language-context';
 import { LocalizedErrorBoundary } from '@/components/common/error-boundary';
 import { MotionProvider } from '@/components/common/motion-provider';
 import { LazyToaster } from '@/components/ui/lazy-toaster';
+import { AppNavigation } from '@/components/common/app-navigation';
 
 export default function DefaultLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -12,7 +13,12 @@ export default function DefaultLayout({ children }: { children: React.ReactNode 
         <ResumePreviewProvider>
           <LocalizedErrorBoundary>
             <MotionProvider>
-              <main className="min-h-screen flex flex-col">{children}</main>
+              <main className="flex min-h-screen flex-col">
+                <AppNavigation />
+                <div className="flex-1 pb-[calc(4.25rem+env(safe-area-inset-bottom))] md:pb-0">
+                  {children}
+                </div>
+              </main>
             </MotionProvider>
           </LocalizedErrorBoundary>
         </ResumePreviewProvider>

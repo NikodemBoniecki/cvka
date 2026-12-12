@@ -68,7 +68,12 @@
     "backToDashboard": "ダッシュボードに戻る",
     "goToSettings": "設定へ",
     "applicationTracker": "応募トラッカー",
-    "queue": "カスタマイズキュー"
+    "queue": "カスタマイズキュー",
+    "mobileDashboard": "ホーム",
+    "mobileTailor": "調整",
+    "mobileBuilder": "作成",
+    "mobileQueue": "キュー",
+    "mobileSettings": "アカウント"
   },
   "dashboard": {
     "title": "ダッシュボード",

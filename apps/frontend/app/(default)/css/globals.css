@@ -34,6 +34,12 @@
   --sw-highlight: #b3a798;
   --sw-diff-highlight: #ccc8c2;
   --sw-overlay: rgb(13 12 12 / 0.78);
+  --app-nav-bg: var(--sw-canvas);
+  --app-nav-text: var(--sw-ink);
+  --app-nav-muted: var(--sw-steel);
+  --app-nav-hover: var(--sw-warning);
+  --app-nav-hover-bg: var(--sw-panel-hover);
+  --app-nav-line: var(--sw-line);
 }
 
 @theme inline {

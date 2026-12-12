@@ -68,7 +68,12 @@
     "backToDashboard": "Volver al Panel",
     "goToSettings": "Ir a Configuración",
     "applicationTracker": "Seguimiento de candidaturas",
-    "queue": "Cola de adaptación"
+    "queue": "Cola de adaptación",
+    "mobileDashboard": "Inicio",
+    "mobileTailor": "Adaptar",
+    "mobileBuilder": "Crear",
+    "mobileQueue": "Cola",
+    "mobileSettings": "Cuenta"
   },
   "dashboard": {
     "title": "Panel",
