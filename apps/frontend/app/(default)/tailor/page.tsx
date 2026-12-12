@@ -700,7 +700,7 @@ export default function TailorPage() {
         )}
       </PageHeader>
 
-      <div className="p-6">
+      <div className="mx-auto w-full max-w-7xl p-6">
         <div className="space-y-3">
           {agentMode && (
             <Alert tone="info" title={t('agentPrompt.modeTitle')}>

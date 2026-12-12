@@ -619,7 +619,7 @@ export default function QueuePage() {
 
       <nav
         aria-label={t('queue.wizard.label')}
-        className="min-w-0 w-full px-4 pt-6 sm:px-6 md:px-8"
+        className="mx-auto min-w-0 w-full max-w-7xl px-4 pt-6 sm:px-6 md:px-8"
       >
         <ol className="grid min-w-0 w-full grid-cols-2 gap-2 sm:grid-cols-5">
           {(['resume', 'offers', 'settings', 'review', 'processing'] as const).map(
@@ -654,7 +654,7 @@ export default function QueuePage() {
 
       <div
         className={cn(
-          'grid min-w-0 w-full gap-8 p-4 sm:p-6 md:p-8',
+          'mx-auto grid min-w-0 w-full max-w-7xl gap-8 p-4 sm:p-6 md:p-8',
           wizardStep === 5 && 'lg:grid-cols-2'
         )}
       >
