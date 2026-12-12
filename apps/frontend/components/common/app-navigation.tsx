@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   CaretDown,
   FileText,
@@ -67,7 +67,6 @@ async function prepareProfilePhoto(file: File): Promise<string> {
 export function AppNavigation() {
   const pathname = usePathname();
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { t } = useTranslations();
   const { uiLanguage, setUiLanguage, supportedLanguages, languageNames } = useLanguage();
   const [account, setAccount] = useState<AccountProfile | null>(null);
@@ -208,11 +207,18 @@ export function AppNavigation() {
     masterResumeName ||
     account?.email ||
     t('dashboard.profileNamePlaceholder');
-  const isManualCreateMode =
-    pathname === '/builder' && searchParams.get('mode') === 'create' && !searchParams.get('id');
+  const isManualCreateMode = () => {
+    if (typeof window === 'undefined') return false;
+    const searchParams = new URLSearchParams(window.location.search);
+    return (
+      window.location.pathname === '/builder' &&
+      searchParams.get('mode') === 'create' &&
+      !searchParams.get('id')
+    );
+  };
 
   const handleNavigation = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
-    if (!isManualCreateMode || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    if (!isManualCreateMode() || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return;
     }
     event.preventDefault();
@@ -386,7 +392,7 @@ export function AppNavigation() {
                 className={styles.menuButton}
                 onClick={() => {
                   setProfileOpen(false);
-                  if (isManualCreateMode) setPendingExitHref('/');
+                  if (isManualCreateMode()) setPendingExitHref('/');
                   else void signOut();
                 }}
               >

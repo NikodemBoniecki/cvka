@@ -35,6 +35,8 @@ interface DiffPreviewModalProps {
   selectionSummary?: BulletSelectionSummary | null;
   /** Keyword picker shown under the summary (the ATS keyword chips). */
   keywordPanel?: React.ReactNode;
+  /** The tailoring run used the heavier rewrite mode. */
+  heavyMode?: boolean;
   /** Where each forced keyword landed, and the resume to name the lines. */
   placements?: KeywordPlacement[];
   resume?: ResumeData | null;
@@ -55,6 +57,7 @@ export function DiffPreviewModal({
   errorMessage,
   selectionSummary,
   keywordPanel,
+  heavyMode = false,
   placements,
   resume,
   scoreChange,
@@ -167,6 +170,12 @@ export function DiffPreviewModal({
           {/* Summary cards */}
           <div className="border-2 border-line bg-white p-4">
             <PanelHeader level="h3" title={t('tailor.diffModal.summary')} />
+
+            {heavyMode && (
+              <Alert tone="warning" className="mb-4" title={t('tailor.diffModal.heavyTag')}>
+                {t('tailor.heavyWarning')}
+              </Alert>
+            )}
 
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
               <StatCard
