@@ -86,6 +86,7 @@
     "uploadResume": "Subir Currículum",
     "createNew": "Crear Nuevo",
     "manualCreateSaved": "CV guardado en tus CV principales",
+    "resumeEdited": "CV editado correctamente",
     "lastModified": "Última modificación",
     "actions": "Acciones",
     "preview": "Vista previa",
@@ -202,6 +203,8 @@
       "save": "Guardar",
       "saveAndFinish": "Guardar y finalizar"
     },
+    "saveChanges": "Guardar cambios",
+    "leaveEditTitle": "¿Salir del editor?",
     "manualCreate": {
       "button": "Crear CV",
       "saveResume": "Guardar CV",

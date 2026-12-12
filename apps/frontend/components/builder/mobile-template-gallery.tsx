@@ -399,7 +399,7 @@ export function MobileTemplateGallery({
                 onClick={() => onTemplateChange(template.id)}
                 className={`relative ${
                   desktop
-                    ? 'w-[min(430px,62%)] min-w-[260px]'
+                    ? 'w-[min(300px,48%)] min-w-[220px]'
                     : 'w-[calc(100vw-2rem)] max-w-[430px]'
                 } shrink-0 snap-center overflow-hidden border-2 bg-paper text-left shadow-sw-nested transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                   selected ? 'border-primary' : 'border-line'

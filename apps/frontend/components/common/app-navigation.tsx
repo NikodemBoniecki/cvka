@@ -217,8 +217,15 @@ export function AppNavigation() {
     );
   };
 
+  const isResumeEditMode = () => {
+    if (typeof window === 'undefined' || window.location.pathname !== '/builder') return false;
+    const searchParams = new URLSearchParams(window.location.search);
+    return Boolean(searchParams.get('id'));
+  };
+
   const handleNavigation = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
-    if (!isManualCreateMode() || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    const isBuilderWorkflow = isManualCreateMode() || isResumeEditMode();
+    if (!isBuilderWorkflow || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return;
     }
     event.preventDefault();
@@ -234,8 +241,10 @@ export function AppNavigation() {
   const confirmExit = () => {
     const destination = pendingExitHref;
     setPendingExitHref(null);
-    safeStorage.remove(getResumeDraftStorageKey('__manual_create__'));
-    clearAttachmentDraft('__manual_create__');
+    if (isManualCreateMode()) {
+      safeStorage.remove(getResumeDraftStorageKey('__manual_create__'));
+      clearAttachmentDraft('__manual_create__');
+    }
     if (destination === '/') {
       void signOut();
       return;
@@ -392,7 +401,7 @@ export function AppNavigation() {
                 className={styles.menuButton}
                 onClick={() => {
                   setProfileOpen(false);
-                  if (isManualCreateMode()) setPendingExitHref('/');
+                  if (isManualCreateMode() || isResumeEditMode()) setPendingExitHref('/');
                   else void signOut();
                 }}
               >
@@ -425,7 +434,7 @@ export function AppNavigation() {
         onOpenChange={(open) => {
           if (!open) setPendingExitHref(null);
         }}
-        title={t('builder.manualCreate.leaveTitle')}
+        title={t(isResumeEditMode() ? 'builder.leaveEditTitle' : 'builder.manualCreate.leaveTitle')}
         description={t('builder.manualCreate.leaveDescription')}
         confirmLabel={t('builder.manualCreate.leave')}
         cancelLabel={t('common.cancel')}

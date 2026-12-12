@@ -86,6 +86,7 @@
     "uploadResume": "Téléverser un CV",
     "createNew": "Créer nouveau",
     "manualCreateSaved": "CV enregistré dans vos CV principaux",
+    "resumeEdited": "CV modifié avec succès",
     "lastModified": "Dernière modification",
     "actions": "Actions",
     "preview": "Aperçu",
@@ -202,6 +203,8 @@
       "save": "Enregistrer",
       "saveAndFinish": "Enregistrer et terminer"
     },
+    "saveChanges": "Enregistrer les modifications",
+    "leaveEditTitle": "Quitter l’éditeur ?",
     "manualCreate": {
       "button": "Créer le CV",
       "saveResume": "Enregistrer le CV",

@@ -86,6 +86,7 @@
     "uploadResume": "上传简历",
     "createNew": "新建",
     "manualCreateSaved": "简历已保存到主要简历",
+    "resumeEdited": "简历已成功编辑",
     "lastModified": "最后修改",
     "actions": "操作",
     "preview": "预览",
@@ -202,6 +203,8 @@
       "save": "保存",
       "saveAndFinish": "保存并完成"
     },
+    "saveChanges": "保存更改",
+    "leaveEditTitle": "退出编辑器吗？",
     "manualCreate": {
       "button": "创建简历",
       "saveResume": "保存简历",

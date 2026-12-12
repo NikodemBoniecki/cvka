@@ -17,7 +17,10 @@ import Link from 'next/link';
 import { useTranslations } from '@/lib/i18n';
 import { formatDate } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
-import { consumeManualCreateSavedNotice } from '@/lib/utils/manual-create-storage';
+import {
+  consumeManualCreateSavedNotice,
+  consumeResumeEditedNotice,
+} from '@/lib/utils/manual-create-storage';
 
 // Optimized Imports for Performance (No Barrel Imports)
 import { ArrowsClockwise, FileText, Plus, TrashSimple } from '@phosphor-icons/react';
@@ -90,6 +93,7 @@ export default function DashboardPage() {
   const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
   const [isMasterChoiceDialogOpen, setIsMasterChoiceDialogOpen] = useState(false);
   const [manualCreateSavedNotice, setManualCreateSavedNotice] = useState(false);
+  const [resumeEditedNotice, setResumeEditedNotice] = useState(false);
   const [agentTask, setAgentTask] = useState<AgentTask | null>(null);
   // Set by "Delete and re-upload": the next completed upload replaces the deleted default.
   const [reuploadReplacesDefault, setReuploadReplacesDefault] = useState(false);
@@ -127,6 +131,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (consumeManualCreateSavedNotice()) setManualCreateSavedNotice(true);
+    if (consumeResumeEditedNotice()) setResumeEditedNotice(true);
   }, []);
 
   // Check if LLM is configured (API key is set)
@@ -789,6 +794,16 @@ export default function DashboardPage() {
         confirmVariant="default"
         showCancelButton={false}
         onConfirm={() => setManualCreateSavedNotice(false)}
+      />
+      <ConfirmDialog
+        open={resumeEditedNotice}
+        onOpenChange={setResumeEditedNotice}
+        title={t('dashboard.resumeEdited')}
+        description=""
+        confirmLabel={t('common.ok')}
+        confirmVariant="default"
+        showCancelButton={false}
+        onConfirm={() => setResumeEditedNotice(false)}
       />
       <MasterResumeChoiceDialog
         open={isMasterChoiceDialogOpen}

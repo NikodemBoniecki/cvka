@@ -86,6 +86,7 @@
     "uploadResume": "이력서 업로드",
     "createNew": "새로 만들기",
     "manualCreateSaved": "이력서를 기본 이력서에 저장했습니다",
+    "resumeEdited": "이력서가 성공적으로 수정되었습니다",
     "lastModified": "마지막 수정",
     "actions": "작업",
     "preview": "미리보기",
@@ -202,6 +203,8 @@
       "save": "저장",
       "saveAndFinish": "저장 후 종료"
     },
+    "saveChanges": "변경 사항 저장",
+    "leaveEditTitle": "편집기를 나가시겠습니까?",
     "manualCreate": {
       "button": "이력서 만들기",
       "saveResume": "이력서 저장",

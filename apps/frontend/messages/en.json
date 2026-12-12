@@ -86,6 +86,7 @@
     "uploadResume": "Upload Resume",
     "createNew": "Create New",
     "manualCreateSaved": "CV saved to your master CVs",
+    "resumeEdited": "CV edited successfully",
     "lastModified": "Last modified",
     "actions": "Actions",
     "preview": "Preview",
@@ -202,6 +203,8 @@
       "save": "Save",
       "saveAndFinish": "Save and finish"
     },
+    "saveChanges": "Save changes",
+    "leaveEditTitle": "Exit the Editor?",
     "manualCreate": {
       "button": "Create resume",
       "saveResume": "Save CV",

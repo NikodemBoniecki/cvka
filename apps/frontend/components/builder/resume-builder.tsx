@@ -94,7 +94,10 @@ import type { RegenerateItemInput } from '@/lib/api/enrichment';
 import { AgentPromptDialog, type AgentTask } from '@/components/agent/agent-prompt-dialog';
 import { useAgentRefresh } from '@/hooks/use-agent-refresh';
 import { clearResumeWizardCompletion } from '@/lib/utils/resume-wizard-storage';
-import { flagManualCreateSavedNotice } from '@/lib/utils/manual-create-storage';
+import {
+  flagManualCreateSavedNotice,
+  flagResumeEditedNotice,
+} from '@/lib/utils/manual-create-storage';
 import {
   createInitialResumeWizardState,
   finalizeResumeWizard,
@@ -358,6 +361,8 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     return () => mediaQuery.removeEventListener('change', updateViewport);
   }, []);
   const useMobileEditorStyling = isManualCreateMode || (isMobileEditMode && isMobileViewport);
+  const isDesktopEditMode = isMobileEditMode && !isMobileViewport;
+  const useManualFormLayout = isManualCreateMode || isMobileEditMode;
   const draftResumeId = isManualCreateMode ? '__manual_create__' : resumeId;
   const { incrementResumes, setHasMasterResume } = useStatusCache();
   const [notificationDialog, setNotificationDialog] = useState<{
@@ -536,6 +541,8 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
 
   // Tab state
   const [activeTab, setActiveTab] = useState<TabId>(() => getTabFromSearchParams(searchParams));
+  const useDesktopManualEditor = isDesktopEditMode && activeTab === 'resume';
+  const useManualDesktopLayout = isManualCreateMode || useDesktopManualEditor;
   const [manualMobileView, setManualMobileView] = useState<'preview' | 'content' | 'template'>(
     'preview'
   );
@@ -1388,6 +1395,16 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     if (resumeSaved && attachmentsSaved) setManualMobileView('preview');
   };
 
+  const handleDesktopEditorSave = async () => {
+    if (!resumeId) return;
+    const resumeSaved = await flushResumeChanges(true);
+    if (!resumeSaved) return;
+    const attachmentsSaved = await flushAttachmentChanges();
+    if (!attachmentsSaved) return;
+    flagResumeEditedNotice();
+    router.replace('/dashboard');
+  };
+
   const handleReset = () => {
     const saveInFlight = isSaving || isAutoSaving;
     setResumeData(lastSavedData);
@@ -2213,7 +2230,11 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
         {/* Header: one compact toolbar row (owner F2, builder only) */}
         <PageHeader
           className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-3 md:px-6 md:py-3 no-print ${
-            isManualCreateMode ? 'hidden' : isMobileWorkflowMode ? 'hidden md:flex' : ''
+            isManualCreateMode || useDesktopManualEditor
+              ? 'hidden'
+              : isMobileWorkflowMode
+                ? 'hidden md:flex'
+                : ''
           }`}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
@@ -2268,7 +2289,9 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                 </Button>
                 <Button
                   size="sm"
-                  onClick={() => void handleSave()}
+                  onClick={() =>
+                    void (isDesktopEditMode ? handleDesktopEditorSave() : handleSave())
+                  }
                   disabled={
                     (!resumeId && !isManualCreateMode) ||
                     (isManualCreateMode && !resumeData.personalInfo?.name?.trim()) ||
@@ -2285,13 +2308,15 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                     ? isSaving
                       ? t('builder.manualCreate.creating')
                       : t('builder.manualCreate.button')
-                    : isSaving
-                      ? t('common.saving')
-                      : autoSaveError
-                        ? t('builder.autoSave.retrySave')
-                        : hasUnsavedChanges
-                          ? t('builder.autoSave.saveNow')
-                          : t('builder.autoSave.savedButton')}
+                    : isDesktopEditMode
+                      ? t('builder.saveChanges')
+                      : isSaving
+                        ? t('common.saving')
+                        : autoSaveError
+                          ? t('builder.autoSave.retrySave')
+                          : hasUnsavedChanges
+                            ? t('builder.autoSave.saveNow')
+                            : t('builder.autoSave.savedButton')}
                 </Button>
                 <Button
                   variant="outline"
@@ -2378,7 +2403,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
           </div>
         )}
 
-        {isManualCreateMode && (
+        {useManualDesktopLayout && (
           <div className="hidden min-h-0 flex-1 grid-cols-2 gap-px overflow-hidden bg-ink md:grid">
             <section className="flex min-h-0 flex-col bg-canvas">
               {manualDesktopView === 'content' ? (
@@ -2465,7 +2490,10 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   <button
                     type="button"
                     aria-pressed={manualDesktopView === 'content'}
-                    onClick={() => setManualDesktopView('content')}
+                    onClick={() => {
+                      setActiveTab('resume');
+                      setManualDesktopView('content');
+                    }}
                     className={`inline-flex min-h-11 items-center gap-2 border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                       manualDesktopView === 'content'
                         ? 'border-line bg-canvas text-ink'
@@ -2478,7 +2506,10 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   <button
                     type="button"
                     aria-pressed={manualDesktopView === 'template'}
-                    onClick={() => setManualDesktopView('template')}
+                    onClick={() => {
+                      setActiveTab('resume');
+                      setManualDesktopView('template');
+                    }}
                     className={`inline-flex min-h-11 items-center gap-2 border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
                       manualDesktopView === 'template'
                         ? 'border-line bg-canvas text-ink'
@@ -2490,7 +2521,8 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   </button>
                 </div>
                 <div className="flex min-w-0 flex-1 items-center justify-center px-2">
-                  {manualChangesSaved && (
+                  {(manualChangesSaved ||
+                    (useDesktopManualEditor && resumeSaveStatus?.tone === 'ready')) && (
                     <span
                       role="status"
                       className="inline-flex items-center gap-2 whitespace-nowrap text-[1.2rem] font-semibold text-brand-white"
@@ -2519,7 +2551,9 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   </Button>
                   <Button
                     size="lg"
-                    onClick={() => void handleSave()}
+                    onClick={() =>
+                      void (useDesktopManualEditor ? handleDesktopEditorSave() : handleSave())
+                    }
                     disabled={
                       !resumeData.personalInfo?.name?.trim() ||
                       isSaving ||
@@ -2533,10 +2567,51 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                     )}
                     {isSaving
                       ? t('builder.manualCreate.creating')
-                      : t('builder.manualCreate.saveResume')}
+                      : useDesktopManualEditor
+                        ? t('builder.saveChanges')
+                        : t('builder.manualCreate.saveResume')}
                   </Button>
                 </div>
               </div>
+              {useDesktopManualEditor && (
+                <div className="shrink-0 border-b border-line bg-panel px-3 pt-2 md:px-4">
+                  <RetroTabs
+                    idPrefix="builder-desktop-edit"
+                    aria-label={t('builder.panels.preview')}
+                    tabs={[
+                      { id: 'resume', label: t('builder.previewTabs.resume') },
+                      {
+                        id: 'cover-letter',
+                        label: t('builder.previewTabs.coverLetter'),
+                        disabled: !coverLetter,
+                      },
+                      {
+                        id: 'outreach',
+                        label: t('builder.previewTabs.outreach'),
+                        disabled: !outreachMessage,
+                      },
+                      {
+                        id: 'interview-prep',
+                        label: t('builder.previewTabs.interviewPrep'),
+                        disabled: !isTailoredResume,
+                      },
+                      {
+                        id: 'jd-match',
+                        label: t('builder.previewTabs.jdMatch'),
+                        disabled: !jobDescription,
+                      },
+                      {
+                        id: 'ats-check',
+                        label: t('builder.previewTabs.atsCheck'),
+                        disabled: !resumeId,
+                      },
+                      { id: 'writing', label: t('builder.previewTabs.writing') },
+                    ]}
+                    activeTab={activeTab}
+                    onTabChange={(id) => setActiveTab(id as TabId)}
+                  />
+                </div>
+              )}
               <div className="min-h-0 flex-1 overflow-y-auto">
                 <PaginatedPreview
                   resumeData={localizedResumeDataForPreview}
@@ -2553,7 +2628,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
         {/* Content Grid */}
         <div
           className={`grid min-w-0 grid-cols-1 bg-ink gap-px flex-1 min-h-0 lg:grid-cols-2 ${
-            isManualCreateMode ? 'md:hidden' : ''
+            isManualCreateMode ? 'md:hidden' : useDesktopManualEditor ? 'hidden md:hidden' : ''
           }`}
         >
           {/* Left Panel: editor and generate controls */}
@@ -2606,7 +2681,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                       />
                     </div>
                     <div
-                      data-manual-create-form={useMobileEditorStyling ? 'true' : undefined}
+                      data-manual-create-form={useManualFormLayout ? 'true' : undefined}
                       className={
                         isMobileWorkflowMode && manualMobileView !== 'content'
                           ? 'hidden md:block'
@@ -2618,9 +2693,9 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                         resumeData={resumeData}
                         currentResumeId={resumeId}
                         onUpdate={handleUpdate}
-                        mobileCreate={useMobileEditorStyling}
+                        mobileCreate={useManualFormLayout}
                         photoControl={
-                          useMobileEditorStyling ? (
+                          useManualFormLayout ? (
                             <FormattingControls
                               photoOnly
                               settings={templateSettings}

@@ -86,6 +86,7 @@
     "uploadResume": "Prześlij CV",
     "createNew": "Utwórz nowe",
     "manualCreateSaved": "CV zapisano w głównych CV",
+    "resumeEdited": "CV edytowano pomyślnie",
     "lastModified": "Ostatnia zmiana",
     "actions": "Akcje",
     "preview": "Podgląd",
@@ -202,6 +203,8 @@
       "save": "Zapisz",
       "saveAndFinish": "Zapisz i zakończ"
     },
+    "saveChanges": "Zapisz zmiany",
+    "leaveEditTitle": "Wyjść z Edytora?",
     "manualCreate": {
       "button": "Utwórz CV",
       "saveResume": "Zapisz CV",
