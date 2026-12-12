@@ -81,6 +81,8 @@
     "welcome": "欢迎回来",
     "subtitle": "管理您的简历和求职申请",
     "myResumes": "我的简历",
+    "mainResumesHeading": "主要简历",
+    "tailoredResumesHeading": "为你定制的简历",
     "noResumes": "暂无简历",
     "noResumesDescription": "上传您的第一份简历开始使用",
     "uploadResume": "上传简历",
@@ -101,6 +103,7 @@
     "selectModule": "选择模块",
     "modulesHeading": "简历模块",
     "masterResume": "主简历",
+    "addMainResume": "添加简历",
     "tailoredResume": "定制简历",
     "initializeMasterResume": "初始化主简历",
     "initializeSequence": "初始化流程",
@@ -1146,7 +1149,7 @@
       "label": "定制步骤",
       "resume": "选择主简历",
       "offer": "粘贴链接并导入职位",
-      "settings": "设置匹配强度和页数上限",
+      "settings": "匹配强度和页数上限",
       "review": "查看摘要",
       "descriptionReview": "待核对的职位描述"
     },
@@ -1893,7 +1896,7 @@
       "steps": {
         "resume": "选择主简历",
         "offers": "添加职位",
-        "settings": "设置匹配选项",
+        "settings": "匹配强度和页数上限",
         "review": "检查队列",
         "processing": "正在匹配"
       },

@@ -81,6 +81,8 @@
     "welcome": "Hola",
     "subtitle": "Gestiona tus currículums y solicitudes de empleo",
     "myResumes": "Mis Currículums",
+    "mainResumesHeading": "CV principales",
+    "tailoredResumesHeading": "Tus CV adaptados",
     "noResumes": "Sin currículums aún",
     "noResumesDescription": "Sube tu primer currículum para comenzar",
     "uploadResume": "Subir Currículum",
@@ -101,6 +103,7 @@
     "selectModule": "Seleccionar módulo",
     "modulesHeading": "Módulos de currículum",
     "masterResume": "Currículum maestro",
+    "addMainResume": "Añadir CV",
     "tailoredResume": "Currículum personalizado",
     "initializeMasterResume": "Inicializar currículum maestro",
     "initializeSequence": "Secuencia de inicialización",
@@ -1146,7 +1149,7 @@
       "label": "Pasos de personalización",
       "resume": "Elige un CV principal",
       "offer": "Pega un enlace e importa la oferta",
-      "settings": "Define el nivel y el límite de páginas",
+      "settings": "Nivel y límite de páginas",
       "review": "Revisa el resumen",
       "descriptionReview": "Descripción del puesto para revisar"
     },
@@ -1893,7 +1896,7 @@
       "steps": {
         "resume": "Elegir CV principal",
         "offers": "Añadir ofertas",
-        "settings": "Configurar adaptación",
+        "settings": "Nivel y límite de páginas",
         "review": "Revisar cola",
         "processing": "Adaptando"
       },

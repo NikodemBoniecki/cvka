@@ -18,7 +18,6 @@ import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusIndicator } from '@/components/ui/status-indicator';
 import { toast } from '@/components/ui/toaster';
-import { DefaultBadge } from '@/components/common/default-badge';
 import Resume, { type ResumeData } from '@/components/dashboard/resume-component';
 import { PaginatedPreview } from '@/components/preview';
 import { AtsScorePanel } from '@/components/builder/ats-score-panel';
@@ -425,6 +424,9 @@ export default function ResumeViewerPage() {
         // The server commit is authoritative; a blocked browser cache must not
         // report a completed default change as failed.
       }
+      window.dispatchEvent(
+        new CustomEvent('cvka:default-master-changed', { detail: { resumeId } })
+      );
       if (!isCurrentSetDefault(token)) return;
       setIsDefaultMaster(true);
       setShowSetDefaultSuccessDialog(true);
@@ -688,7 +690,17 @@ export default function ResumeViewerPage() {
           <PageHeader.Back href="/dashboard" className="mb-0">
             {t('nav.backToDashboard')}
           </PageHeader.Back>
-          {isDefaultMaster && <DefaultBadge>{t('resumeViewer.defaultBadge')}</DefaultBadge>}
+          {isMasterResume && !isDefaultMaster && (
+            <Button
+              type="button"
+              onClick={handleSetDefault}
+              disabled={isSettingDefault}
+              className="shrink-0"
+            >
+              {isSettingDefault && <SpinnerGap aria-hidden="true" className="animate-spin" />}
+              {t('resumeViewer.setDefault')}
+            </Button>
+          )}
         </div>
 
         {/* Editable title (the track name for a master) */}
@@ -726,17 +738,6 @@ export default function ResumeViewerPage() {
                   <PencilSimple aria-hidden="true" />
                 </Button>
               </>
-            )}
-            {isMasterResume && !isDefaultMaster && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleSetDefault}
-                disabled={isSettingDefault}
-              >
-                {t('resumeViewer.setDefault')}
-              </Button>
             )}
           </div>
           {isTailoredResume &&

@@ -81,6 +81,8 @@
     "welcome": "Dzień dobry",
     "subtitle": "Zarządzaj CV i aplikacjami o pracę",
     "myResumes": "Moje CV",
+    "mainResumesHeading": "Główne CV",
+    "tailoredResumesHeading": "Twoje dopasowane CV",
     "noResumes": "Nie masz jeszcze żadnego CV",
     "noResumesDescription": "Prześlij pierwsze CV, aby rozpocząć",
     "uploadResume": "Prześlij CV",
@@ -101,6 +103,7 @@
     "selectModule": "Wybierz moduł",
     "modulesHeading": "Moduły CV",
     "masterResume": "Główne CV",
+    "addMainResume": "Dodaj CV",
     "tailoredResume": "Dopasowane CV",
     "initializeMasterResume": "Utwórz główne CV",
     "initializeSequence": "Rozpocznij",
@@ -1146,7 +1149,7 @@
       "label": "Kroki dopasowania",
       "resume": "Wybierz główne CV",
       "offer": "Wklej link i pobierz ofertę",
-      "settings": "Ustaw intensywność i limit stron",
+      "settings": "Intensywność i limit stron",
       "review": "Sprawdź podsumowanie",
       "descriptionReview": "Opis stanowiska do weryfikacji"
     },
@@ -1893,7 +1896,7 @@
       "steps": {
         "resume": "Wybierz główne CV",
         "offers": "Dodaj oferty",
-        "settings": "Ustaw dopasowanie",
+        "settings": "Intensywność i limit stron",
         "review": "Sprawdź kolejkę",
         "processing": "Dopasowywanie"
       },

@@ -73,9 +73,12 @@ export default function DashboardPage() {
   const { t, locale } = useTranslations();
   const [masterResumeId, setMasterResumeId] = useState<string | null>(null);
   const [masterResumeSlots, setMasterResumeSlots] = useState<ResumeListItem[]>([]);
-  const [masterResumeData, setMasterResumeData] = useState<ResumeData | null>(null);
-  const [masterTemplateSettings, setMasterTemplateSettings] =
+  const [previewMasterId, setPreviewMasterId] = useState<string | null>(null);
+  const [previewMasterData, setPreviewMasterData] = useState<ResumeData | null>(null);
+  const [previewTemplateSettings, setPreviewTemplateSettings] =
     useState<ResumeListItem['template_settings']>(null);
+  const [previewProcessingStatus, setPreviewProcessingStatus] =
+    useState<ProcessingStatus>('loading');
   const [switchingMasterId, setSwitchingMasterId] = useState<string | null>(null);
   const [processingStatus, setProcessingStatus] = useState<ProcessingStatus>('loading');
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
@@ -116,7 +119,6 @@ export default function DashboardPage() {
   // Request id guard for concurrent loadTailoredResumes invocations
   const loadRequestIdRef = useRef(0);
   const statusRequestIdRef = useRef(0);
-  const retryMasterRef = useRef<string | null>(null);
   const pollAttemptsRef = useRef(0);
   const otherMastersPollAttemptsRef = useRef(0);
   const [statusRevision, setStatusRevision] = useState(0);
@@ -125,6 +127,9 @@ export default function DashboardPage() {
   const [listRevision, setListRevision] = useState(0);
   const activeMasterIdRef = useRef<string | null>(null);
   const masterResumeSlotsRef = useRef<ResumeListItem[]>([]);
+  const previewMasterIdRef = useRef<string | null>(null);
+  const previewLoadedIdRef = useRef<string | null>(null);
+  const previewRequestIdRef = useRef(0);
   const mountedRef = useRef(true);
   // Lightweight in-memory cache for job snippets to avoid N+1 refetches
   const jobSnippetCacheRef = useRef<Record<string, string>>({});
@@ -153,13 +158,8 @@ export default function DashboardPage() {
   const adoptMasterResume = useCallback((resumeId: string | null) => {
     if (activeMasterIdRef.current !== resumeId) {
       statusRequestIdRef.current += 1;
-      retryMasterRef.current = null;
       pollAttemptsRef.current = 0;
       setIsRetrying(false);
-      if (!resumeId) {
-        setMasterResumeData(null);
-        setMasterTemplateSettings(null);
-      }
     }
     activeMasterIdRef.current = resumeId;
     setMasterResumeId(resumeId);
@@ -176,12 +176,7 @@ export default function DashboardPage() {
 
   const checkResumeStatus = useCallback(
     async (resumeId: string, background = false) => {
-      if (
-        !mountedRef.current ||
-        activeMasterIdRef.current !== resumeId ||
-        retryMasterRef.current === resumeId
-      )
-        return;
+      if (!mountedRef.current || activeMasterIdRef.current !== resumeId) return;
       if (!background) pollAttemptsRef.current = 0;
       const requestId = ++statusRequestIdRef.current;
       const isCurrent = () =>
@@ -192,11 +187,6 @@ export default function DashboardPage() {
         if (!background) setProcessingStatus('loading');
         const data = await fetchResume(resumeId);
         if (!isCurrent()) return;
-        const processedResume = data.processed_resume as ResumeData | null;
-        setMasterResumeData(
-          processedResume && hasMeaningfulResumeContent(processedResume) ? processedResume : null
-        );
-        setMasterTemplateSettings(data.template_settings ?? null);
         const savedStatus = data.raw_resume?.processing_status || 'pending';
         // Older backend versions accepted `{}` as a valid ResumeData object.
         // Surface that legacy state as failed so users can retry it safely.
@@ -214,8 +204,6 @@ export default function DashboardPage() {
           adoptMasterResume(null);
           return;
         }
-        setMasterResumeData(null);
-        setMasterTemplateSettings(null);
         setProcessingStatus('failed');
       } finally {
         if (isCurrent()) setStatusRevision((version) => version + 1);
@@ -224,20 +212,79 @@ export default function DashboardPage() {
     [adoptMasterResume]
   );
 
+  const handleSelectMaster = useCallback(async (resumeId: string) => {
+    if (previewMasterIdRef.current === resumeId && previewLoadedIdRef.current === resumeId) return;
+    const requestId = ++previewRequestIdRef.current;
+    previewMasterIdRef.current = resumeId;
+    setPreviewMasterId(resumeId);
+    setSwitchingMasterId(resumeId);
+    setPreviewMasterData(null);
+    setPreviewTemplateSettings(null);
+    setPreviewProcessingStatus('loading');
+    try {
+      const data = await fetchResume(resumeId);
+      if (!mountedRef.current || requestId !== previewRequestIdRef.current) return;
+      const processedResume = data.processed_resume as ResumeData | null;
+      const savedStatus = data.raw_resume?.processing_status || 'pending';
+      const status =
+        savedStatus === 'ready' && !hasMeaningfulResumeContent(processedResume)
+          ? 'failed'
+          : savedStatus;
+      setPreviewMasterData(
+        processedResume && hasMeaningfulResumeContent(processedResume) ? processedResume : null
+      );
+      setPreviewTemplateSettings(data.template_settings ?? null);
+      setPreviewProcessingStatus(status as ProcessingStatus);
+      previewLoadedIdRef.current = resumeId;
+    } catch (err) {
+      if (!mountedRef.current || requestId !== previewRequestIdRef.current) return;
+      console.error('Failed to load selected master resume preview:', err);
+      setPreviewProcessingStatus('failed');
+      previewLoadedIdRef.current = resumeId;
+    } finally {
+      if (mountedRef.current && requestId === previewRequestIdRef.current) {
+        setSwitchingMasterId(null);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     const storedId = localStorage.getItem('master_resume_id');
     if (storedId) {
       adoptMasterResume(storedId);
+      void handleSelectMaster(storedId);
       void checkResumeStatus(storedId);
     }
-  }, [adoptMasterResume, checkResumeStatus]);
+  }, [adoptMasterResume, checkResumeStatus, handleSelectMaster]);
+
+  useEffect(() => {
+    const handleDefaultMasterChanged = (event: Event) => {
+      const resumeId = (event as CustomEvent<{ resumeId?: string }>).detail?.resumeId;
+      if (!resumeId) return;
+      try {
+        localStorage.setItem('master_resume_id', resumeId);
+      } catch {
+        // The dashboard state can still update if browser storage is unavailable.
+      }
+      adoptMasterResume(resumeId);
+      previewMasterIdRef.current = resumeId;
+      previewLoadedIdRef.current = null;
+      setDefaultMasterTitle(
+        masterResumeSlotsRef.current.find((resume) => resume.resume_id === resumeId)?.title ?? null
+      );
+      void handleSelectMaster(resumeId);
+      void checkResumeStatus(resumeId);
+    };
+    window.addEventListener('cvka:default-master-changed', handleDefaultMasterChanged);
+    return () =>
+      window.removeEventListener('cvka:default-master-changed', handleDefaultMasterChanged);
+  }, [adoptMasterResume, checkResumeStatus, handleSelectMaster]);
 
   // A bounded backoff preserves the processing label and never overlaps requests.
   // Focus or an explicit refresh starts a fresh observation window.
   useEffect(() => {
     if (
       !masterResumeId ||
-      isRetrying ||
       !['pending', 'processing'].includes(processingStatus) ||
       pollAttemptsRef.current >= 12
     )
@@ -250,7 +297,7 @@ export default function DashboardPage() {
       void checkResumeStatus(masterResumeId, true);
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [masterResumeId, processingStatus, isRetrying, statusRevision, checkResumeStatus]);
+  }, [masterResumeId, processingStatus, statusRevision, checkResumeStatus]);
 
   // `background` marks a poll-driven refresh: it must not reset the default master's
   // observation window or flash its status back to "checking".
@@ -281,6 +328,21 @@ export default function DashboardPage() {
         ];
         masterResumeSlotsRef.current = nextSlots;
         setMasterResumeSlots(nextSlots);
+        const selectedPreviewExists = masters.some(
+          (resume) => resume.resume_id === previewMasterIdRef.current
+        );
+        const nextPreviewId = selectedPreviewExists
+          ? previewMasterIdRef.current
+          : (masterFromList?.resume_id ?? null);
+        if (nextPreviewId && previewLoadedIdRef.current !== nextPreviewId) {
+          void handleSelectMaster(nextPreviewId);
+        } else if (!nextPreviewId) {
+          previewMasterIdRef.current = null;
+          previewLoadedIdRef.current = null;
+          setPreviewMasterId(null);
+          setPreviewMasterData(null);
+          setPreviewTemplateSettings(null);
+        }
         // Server truth for the shared flag Settings reads; other pages can leave it stale.
         setHasMasterResumeRef.current(masters.length > 0);
         const storedId = localStorage.getItem('master_resume_id');
@@ -342,7 +404,7 @@ export default function DashboardPage() {
         setListRevision((version) => version + 1);
       }
     },
-    [adoptMasterResume, checkResumeStatus]
+    [adoptMasterResume, checkResumeStatus, handleSelectMaster]
   );
 
   // Extra masters parse in the background; refresh the list with the same bounded
@@ -430,32 +492,6 @@ export default function DashboardPage() {
 
   const handleOpenUpload = () => setIsUploadDialogOpen(true);
 
-  const handleSelectMaster = async (resumeId: string) => {
-    if (resumeId === masterResumeId || switchingMasterId) return;
-    const previousResumeId = masterResumeId;
-    setSwitchingMasterId(resumeId);
-    adoptMasterResume(resumeId);
-    setProcessingStatus('loading');
-    try {
-      await setDefaultMasterResume(resumeId);
-      localStorage.setItem('master_resume_id', resumeId);
-      await loadTailoredResumes();
-    } catch (err) {
-      console.error('Failed to switch the active master resume:', err);
-      if (previousResumeId) {
-        localStorage.setItem('master_resume_id', previousResumeId);
-        adoptMasterResume(previousResumeId);
-        void checkResumeStatus(previousResumeId);
-      } else {
-        localStorage.removeItem('master_resume_id');
-        adoptMasterResume(null);
-      }
-      setActionError(t('resumeViewer.setDefaultError'));
-    } finally {
-      setSwitchingMasterId(null);
-    }
-  };
-
   const handleDuplicate = async (resumeId: string) => {
     setIsDuplicating(true);
     try {
@@ -480,45 +516,23 @@ export default function DashboardPage() {
   };
 
   const handleRetryProcessing = async () => {
-    if (!masterResumeId || retryMasterRef.current === masterResumeId) return;
-    const resumeId = masterResumeId;
-    retryMasterRef.current = resumeId;
-    const requestId = ++statusRequestIdRef.current;
-    const isCurrent = () =>
-      mountedRef.current &&
-      requestId === statusRequestIdRef.current &&
-      activeMasterIdRef.current === resumeId;
+    const resumeId = previewMasterId;
+    if (!resumeId || isRetrying) return;
+    const requestId = previewRequestIdRef.current;
     setIsRetrying(true);
-    setProcessingStatus('loading');
+    setPreviewProcessingStatus('loading');
     try {
       const result = await retryProcessing(resumeId);
-      if (!isCurrent()) return;
-      if (result.processing_status === 'ready') {
-        setProcessingStatus('ready');
-      } else if (
-        result.processing_status === 'processing' ||
-        result.processing_status === 'pending'
-      ) {
-        pollAttemptsRef.current = 0;
-        setProcessingStatus(result.processing_status);
-      } else {
-        setProcessingStatus('failed');
-      }
+      if (!mountedRef.current || requestId !== previewRequestIdRef.current) return;
+      setPreviewProcessingStatus(result.processing_status);
+      previewLoadedIdRef.current = null;
+      if (result.processing_status === 'ready') void handleSelectMaster(resumeId);
     } catch (err) {
-      if (!isCurrent()) return;
-      console.error('Retry processing failed:', err);
-      if (err instanceof Error && err.message.includes('status 404')) {
-        localStorage.removeItem('master_resume_id');
-        adoptMasterResume(null);
-        setHasMasterResume(false);
-        return;
-      }
-      setProcessingStatus('failed');
+      if (!mountedRef.current || requestId !== previewRequestIdRef.current) return;
+      console.error('Retry selected resume processing failed:', err);
+      setPreviewProcessingStatus('failed');
     } finally {
-      if (isCurrent()) {
-        retryMasterRef.current = null;
-        setIsRetrying(false);
-      }
+      if (mountedRef.current && requestId === previewRequestIdRef.current) setIsRetrying(false);
     }
   };
 
@@ -624,6 +638,9 @@ export default function DashboardPage() {
     }))
     .slice(0, MAX_MASTER_RESUMES);
   const statusDisplay = getStatusDisplay();
+  const previewStatusText = t(
+    `dashboard.status.${previewProcessingStatus === 'loading' ? 'checking' : previewProcessingStatus}`
+  );
 
   return (
     <SwissGrid
@@ -643,16 +660,16 @@ export default function DashboardPage() {
           </Alert>
         )
       }
-      masterResumeId={masterResumeId}
-      masterResumeStatus={masterResumeId ? statusDisplay.text : undefined}
-      masterResumeProcessingStatus={processingStatus}
-      masterResumeData={masterResumeData}
-      masterTemplateSettings={masterTemplateSettings}
+      masterResumeId={previewMasterId}
+      masterResumeStatus={previewMasterId ? previewStatusText : undefined}
+      masterResumeProcessingStatus={previewProcessingStatus}
+      masterResumeData={previewMasterData}
+      masterTemplateSettings={previewTemplateSettings}
       masterResumeOptions={masterResumeOptions}
       switchingMasterId={switchingMasterId}
       onSelectMaster={handleSelectMaster}
       onRetryMaster={handleRetryProcessing}
-      onDeleteMaster={handleDeleteAndReupload}
+      onDeleteMaster={previewMasterId === masterResumeId ? handleDeleteAndReupload : undefined}
       onDuplicateMaster={handleDuplicate}
       isRetryingMaster={isRetrying}
       isDuplicatingMaster={isDuplicating}

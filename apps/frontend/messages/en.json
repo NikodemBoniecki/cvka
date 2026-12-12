@@ -81,6 +81,8 @@
     "welcome": "Good to see you",
     "subtitle": "Manage your resumes and job applications",
     "myResumes": "My Resumes",
+    "mainResumesHeading": "Main Resumes",
+    "tailoredResumesHeading": "Your Tailored Resumes",
     "noResumes": "No resumes yet",
     "noResumesDescription": "Upload your first resume to get started",
     "uploadResume": "Upload Resume",
@@ -101,6 +103,7 @@
     "selectModule": "Select Module",
     "modulesHeading": "Resume modules",
     "masterResume": "Master Resume",
+    "addMainResume": "Add Resume",
     "tailoredResume": "Tailored Resume",
     "initializeMasterResume": "Initialize Master Resume",
     "initializeSequence": "Initialize Sequence",
@@ -1146,7 +1149,7 @@
       "label": "Tailoring steps",
       "resume": "Choose a master resume",
       "offer": "Paste a link and fetch the offer",
-      "settings": "Set intensity and page limit",
+      "settings": "Intensity and page limit",
       "review": "Review summary",
       "descriptionReview": "Job description to review"
     },
@@ -1893,7 +1896,7 @@
       "steps": {
         "resume": "Choose master resume",
         "offers": "Add job offers",
-        "settings": "Set tailoring options",
+        "settings": "Intensity and page limit",
         "review": "Review queue",
         "processing": "Matching"
       },

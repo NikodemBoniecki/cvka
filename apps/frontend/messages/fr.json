@@ -81,6 +81,8 @@
     "welcome": "Bonjour",
     "subtitle": "Gérez vos CV et candidatures",
     "myResumes": "Mes CV",
+    "mainResumesHeading": "CV principaux",
+    "tailoredResumesHeading": "Vos CV adaptés",
     "noResumes": "Aucun CV pour l'instant",
     "noResumesDescription": "Téléversez votre premier CV pour commencer",
     "uploadResume": "Téléverser un CV",
@@ -101,6 +103,7 @@
     "selectModule": "Sélectionner un module",
     "modulesHeading": "Modules de CV",
     "masterResume": "CV principal",
+    "addMainResume": "Ajouter un CV",
     "tailoredResume": "CV personnalisé",
     "initializeMasterResume": "Initialiser le CV principal",
     "initializeSequence": "Séquence d'initialisation",
@@ -1146,7 +1149,7 @@
       "label": "Étapes de personnalisation",
       "resume": "Choisissez un CV principal",
       "offer": "Collez un lien et importez l’offre",
-      "settings": "Définissez l’intensité et la limite de pages",
+      "settings": "Intensité et limite de pages",
       "review": "Vérifiez le résumé",
       "descriptionReview": "Description du poste à vérifier"
     },
@@ -1893,7 +1896,7 @@
       "steps": {
         "resume": "Choisir le CV principal",
         "offers": "Ajouter des offres",
-        "settings": "Régler l’adaptation",
+        "settings": "Intensité et limite de pages",
         "review": "Vérifier la file",
         "processing": "Adaptation"
       },

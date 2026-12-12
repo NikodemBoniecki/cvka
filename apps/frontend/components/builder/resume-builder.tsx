@@ -2203,29 +2203,61 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
             )}
           </div>
         )}
-        {isMobileEditMode && activeTab === 'resume' && (
-          <div className="flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-line bg-panel px-3 py-2 md:hidden">
-            <CommunityLinks variant="builder" className="shrink-0 flex-nowrap" />
-            <div className="flex shrink-0 items-center gap-1">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleStartRegenerate}
-                disabled={!resumeId || isSaving}
-              >
-                {t('builder.regenerate.buttonLabel')}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleReset}
-                disabled={!hasUnsavedChanges}
-              >
-                <ArrowCounterClockwise aria-hidden="true" />
-                {t('common.reset')}
-              </Button>
-            </div>
-          </div>
+        {isMobileWorkflowMode && (
+          <nav
+            className="grid shrink-0 grid-cols-3 gap-1 border-b border-line bg-panel p-2 md:hidden"
+            aria-label={t('builder.mobileManual.navigation')}
+          >
+            <button
+              type="button"
+              aria-pressed={manualMobileView === 'template'}
+              onClick={() => {
+                setActiveTab('resume');
+                setManualMobileView('template');
+              }}
+              className={`flex min-h-12 flex-col items-center justify-center gap-1 text-xs font-semibold ${
+                manualMobileView === 'template' ? 'bg-primary text-on-accent' : 'text-ink-soft'
+              }`}
+            >
+              <PaintBrush aria-hidden="true" size={18} />
+              {t('builder.mobileManual.template')}
+            </button>
+            <button
+              type="button"
+              aria-pressed={manualMobileView === 'content'}
+              onClick={() => {
+                setActiveTab('resume');
+                setManualMobileView('content');
+              }}
+              className={`flex min-h-12 flex-col items-center justify-center gap-1 text-xs font-semibold ${
+                manualMobileView === 'content' ? 'bg-primary text-on-accent' : 'text-ink-soft'
+              }`}
+            >
+              <PencilSimple aria-hidden="true" size={18} />
+              {t('builder.mobileManual.content')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleMobileWorkflowSave()}
+              disabled={isSaving || loadingState !== 'loaded'}
+              className="flex min-h-12 flex-col items-center justify-center gap-1 bg-primary text-on-accent text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isSaving ? (
+                <SpinnerGap aria-hidden="true" className="animate-spin" size={18} />
+              ) : (
+                <FloppyDisk aria-hidden="true" size={18} />
+              )}
+              {isSaving
+                ? isManualCreateMode
+                  ? t('builder.manualCreate.creating')
+                  : t('common.saving')
+                : t(
+                    manualMobileView === 'preview'
+                      ? 'builder.mobileManual.saveAndFinish'
+                      : 'builder.mobileManual.save'
+                  )}
+            </button>
+          </nav>
         )}
         {/* Header: one compact toolbar row (owner F2, builder only) */}
         <PageHeader
@@ -2259,8 +2291,8 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {/* Community links: quiet ghost actions, left of the tab's own actions */}
-            <CommunityLinks variant="builder" />
+            {/* Community links are hidden in the editor and manual creator workflows. */}
+            {!isMobileWorkflowMode && <CommunityLinks variant="builder" />}
 
             {/* Resume tab actions */}
             {activeTab === 'resume' && (
@@ -2270,23 +2302,27 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                     Porównaj CV
                   </Button>
                 )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleStartRegenerate}
-                  disabled={!resumeId || isSaving}
-                >
-                  {t('builder.regenerate.buttonLabel')}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleReset}
-                  disabled={!hasUnsavedChanges}
-                >
-                  <ArrowCounterClockwise aria-hidden="true" />
-                  {t('common.reset')}
-                </Button>
+                {!isMobileWorkflowMode && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleStartRegenerate}
+                      disabled={!resumeId || isSaving}
+                    >
+                      {t('builder.regenerate.buttonLabel')}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleReset}
+                      disabled={!hasUnsavedChanges}
+                    >
+                      <ArrowCounterClockwise aria-hidden="true" />
+                      {t('common.reset')}
+                    </Button>
+                  </>
+                )}
                 <Button
                   size="sm"
                   onClick={() =>
@@ -2581,6 +2617,12 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                     tabs={[
                       { id: 'resume', label: t('builder.previewTabs.resume') },
                       {
+                        id: 'ats-check',
+                        label: t('builder.previewTabs.atsCheck'),
+                        disabled: !resumeId,
+                      },
+                      { id: 'writing', label: t('builder.previewTabs.writing') },
+                      {
                         id: 'cover-letter',
                         label: t('builder.previewTabs.coverLetter'),
                         disabled: !coverLetter,
@@ -2600,12 +2642,6 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                         label: t('builder.previewTabs.jdMatch'),
                         disabled: !jobDescription,
                       },
-                      {
-                        id: 'ats-check',
-                        label: t('builder.previewTabs.atsCheck'),
-                        disabled: !resumeId,
-                      },
-                      { id: 'writing', label: t('builder.previewTabs.writing') },
                     ]}
                     activeTab={activeTab}
                     onTabChange={(id) => setActiveTab(id as TabId)}
@@ -2904,6 +2940,12 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                 tabs={[
                   { id: 'resume', label: t('builder.previewTabs.resume') },
                   {
+                    id: 'ats-check',
+                    label: t('builder.previewTabs.atsCheck'),
+                    disabled: !resumeId,
+                  },
+                  { id: 'writing', label: t('builder.previewTabs.writing') },
+                  {
                     id: 'cover-letter',
                     label: t('builder.previewTabs.coverLetter'),
                     disabled: !coverLetter,
@@ -2923,12 +2965,6 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                     label: t('builder.previewTabs.jdMatch'),
                     disabled: !jobDescription,
                   },
-                  {
-                    id: 'ats-check',
-                    label: t('builder.previewTabs.atsCheck'),
-                    disabled: !resumeId,
-                  },
-                  { id: 'writing', label: t('builder.previewTabs.writing') },
                 ]}
                 activeTab={activeTab}
                 onTabChange={(id) => setActiveTab(id as TabId)}
@@ -3016,62 +3052,6 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
             </div>
           </div>
         </div>
-        {isMobileWorkflowMode && (
-          <nav
-            className="grid shrink-0 grid-cols-3 gap-1 border-t border-line bg-panel p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
-            aria-label={t('builder.mobileManual.navigation')}
-          >
-            <button
-              type="button"
-              aria-pressed={manualMobileView === 'template'}
-              onClick={() => {
-                setActiveTab('resume');
-                setManualMobileView('template');
-              }}
-              className={`flex min-h-12 flex-col items-center justify-center gap-1 text-xs font-semibold ${
-                manualMobileView === 'template' ? 'bg-primary text-on-accent' : 'text-ink-soft'
-              }`}
-            >
-              <PaintBrush aria-hidden="true" size={18} />
-              {t('builder.mobileManual.template')}
-            </button>
-            <button
-              type="button"
-              aria-pressed={manualMobileView === 'content'}
-              onClick={() => {
-                setActiveTab('resume');
-                setManualMobileView('content');
-              }}
-              className={`flex min-h-12 flex-col items-center justify-center gap-1 text-xs font-semibold ${
-                manualMobileView === 'content' ? 'bg-primary text-on-accent' : 'text-ink-soft'
-              }`}
-            >
-              <PencilSimple aria-hidden="true" size={18} />
-              {t('builder.mobileManual.content')}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleMobileWorkflowSave()}
-              disabled={isSaving || loadingState !== 'loaded'}
-              className="flex min-h-12 flex-col items-center justify-center gap-1 bg-primary text-on-accent text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isSaving ? (
-                <SpinnerGap aria-hidden="true" className="animate-spin" size={18} />
-              ) : (
-                <FloppyDisk aria-hidden="true" size={18} />
-              )}
-              {isSaving
-                ? isManualCreateMode
-                  ? t('builder.manualCreate.creating')
-                  : t('common.saving')
-                : t(
-                    manualMobileView === 'preview'
-                      ? 'builder.mobileManual.saveAndFinish'
-                      : 'builder.mobileManual.save'
-                  )}
-            </button>
-          </nav>
-        )}
       </div>
 
       {agentMode && (

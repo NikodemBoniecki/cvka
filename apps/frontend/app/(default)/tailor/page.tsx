@@ -53,6 +53,20 @@ import { useOperationOwner } from '@/hooks/use-operation-owner';
 import { cn } from '@/lib/utils';
 
 const VISIBLE_PROMPT_IDS = ['heavy', 'heavy_plus', 'ronaldinho'] as const;
+const TAILOR_DRAFT_STORAGE_KEY = 'active_tailor_draft';
+
+type TailorDraft = {
+  step?: number;
+  masterResumeId?: string | null;
+  jobDescription?: string;
+  jobOfferUrl?: string;
+  offerImported?: boolean;
+  selectedPromptId?: string;
+  heavyPreparation?: HeavyPreparation & { resumeId: string; jobDescription: string };
+  heavyAnswers?: Record<string, { level: 'used' | 'basic' | 'none'; context: string }>;
+  ronaldinhoAnswers?: Record<string, RonaldinhoAnswer>;
+  withHeavyPreparation?: boolean;
+};
 
 const isVisiblePromptId = (id: string): id is (typeof VISIBLE_PROMPT_IDS)[number] =>
   VISIBLE_PROMPT_IDS.includes(id as (typeof VISIBLE_PROMPT_IDS)[number]);
@@ -115,7 +129,11 @@ export default function TailorPage() {
   const [withHeavyPreparation, setWithHeavyPreparation] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [tailoringOperation, setTailoringOperation] = useState<QueueItem | null>(null);
+  const operationRunning =
+    tailoringOperation?.status === 'pending' || tailoringOperation?.status === 'processing';
   const redirectedResumeIdRef = useRef<string | null>(null);
+  const draftRestoredRef = useRef(false);
+  const skipInitialDraftWriteRef = useRef(true);
   const [elapsed, setElapsed] = useState(0);
   const {
     status: systemStatus,
@@ -136,6 +154,34 @@ export default function TailorPage() {
   }, []);
 
   useEffect(() => {
+    try {
+      const savedDraft = localStorage.getItem(TAILOR_DRAFT_STORAGE_KEY);
+      if (savedDraft) {
+        const draft = JSON.parse(savedDraft) as TailorDraft;
+        if (typeof draft.step === 'number' && draft.step >= 1 && draft.step <= 4) {
+          setStep(draft.step);
+        }
+        if (draft.masterResumeId) setMasterResumeId(draft.masterResumeId);
+        if (typeof draft.jobDescription === 'string') setJobDescription(draft.jobDescription);
+        if (typeof draft.jobOfferUrl === 'string') setJobOfferUrl(draft.jobOfferUrl);
+        if (typeof draft.offerImported === 'boolean') setOfferImported(draft.offerImported);
+        if (typeof draft.selectedPromptId === 'string') {
+          setSelectedPromptId(draft.selectedPromptId);
+          hasUserSelectedPrompt.current = true;
+        }
+        if (draft.heavyPreparation) setHeavyPreparation(draft.heavyPreparation);
+        if (draft.heavyAnswers) setHeavyAnswers(draft.heavyAnswers);
+        if (draft.ronaldinhoAnswers) setRonaldinhoAnswers(draft.ronaldinhoAnswers);
+        if (typeof draft.withHeavyPreparation === 'boolean') {
+          setWithHeavyPreparation(draft.withHeavyPreparation);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to restore tailoring draft', err);
+      localStorage.removeItem(TAILOR_DRAFT_STORAGE_KEY);
+    }
+    draftRestoredRef.current = true;
+
     const operationId = localStorage.getItem('active_tailor_operation_id');
     if (!operationId) return;
     const savedDescription = localStorage.getItem('active_tailor_job_description');
@@ -147,6 +193,7 @@ export default function TailorPage() {
         if (cancelled) return;
         setTailoringOperation(operation);
         setMasterResumeId(operation.resume_id);
+        setStep(4);
         localStorage.setItem('master_resume_id', operation.resume_id);
         setSelectedPromptId(operation.prompt_id || 'ronaldinho');
         hasUserSelectedPrompt.current = true;
@@ -168,6 +215,38 @@ export default function TailorPage() {
       window.clearInterval(interval);
     };
   }, []);
+
+  useEffect(() => {
+    if (!draftRestoredRef.current || skipInitialDraftWriteRef.current || operationRunning) {
+      skipInitialDraftWriteRef.current = false;
+      return;
+    }
+    const draft: TailorDraft = {
+      step,
+      masterResumeId,
+      jobDescription,
+      jobOfferUrl,
+      offerImported,
+      selectedPromptId,
+      heavyPreparation: heavyPreparation ?? undefined,
+      heavyAnswers,
+      ronaldinhoAnswers,
+      withHeavyPreparation,
+    };
+    localStorage.setItem(TAILOR_DRAFT_STORAGE_KEY, JSON.stringify(draft));
+  }, [
+    heavyAnswers,
+    heavyPreparation,
+    jobDescription,
+    jobOfferUrl,
+    masterResumeId,
+    offerImported,
+    operationRunning,
+    ronaldinhoAnswers,
+    selectedPromptId,
+    step,
+    withHeavyPreparation,
+  ]);
 
   useEffect(() => {
     if (!tailoringOperation || !['pending', 'processing'].includes(tailoringOperation.status))
@@ -212,6 +291,7 @@ export default function TailorPage() {
     if (!resumeId || redirectedResumeIdRef.current === resumeId) return;
     redirectedResumeIdRef.current = resumeId;
     localStorage.removeItem('active_tailor_operation_id');
+    localStorage.removeItem(TAILOR_DRAFT_STORAGE_KEY);
     router.push(`/resumes/${encodeURIComponent(resumeId)}`);
   }, [router, tailoringOperation?.status, tailoringOperation?.tailored_resume_id]);
 
@@ -245,9 +325,6 @@ export default function TailorPage() {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, []);
-
-  const operationRunning =
-    tailoringOperation?.status === 'pending' || tailoringOperation?.status === 'processing';
 
   // Check if LLM is configured
   const isLlmConfigured = !statusLoading && systemStatus?.llm_configured;
@@ -284,8 +361,18 @@ export default function TailorPage() {
         if (cancelled) return;
         const ready = rows.filter((r) => r.is_master && r.processing_status === 'ready');
         setMastersLoaded(true);
+        let draftResumeId: string | null = null;
+        try {
+          const savedDraft = localStorage.getItem(TAILOR_DRAFT_STORAGE_KEY);
+          if (savedDraft) {
+            draftResumeId = (JSON.parse(savedDraft) as TailorDraft).masterResumeId ?? null;
+          }
+        } catch {
+          // A malformed draft should not prevent loading the available master resumes.
+        }
         const storedId = localStorage.getItem('master_resume_id');
         const initial =
+          ready.find((r) => r.resume_id === draftResumeId) ??
           ready.find((r) => r.is_default_master) ??
           ready.find((r) => r.resume_id === storedId) ??
           ready[0];

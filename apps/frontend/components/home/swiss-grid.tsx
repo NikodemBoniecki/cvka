@@ -86,7 +86,7 @@ export const SwissGrid = ({
               <section className="flex min-h-44 flex-col justify-between gap-4 rounded-xl border border-primary bg-primary p-6 text-on-accent shadow-sw-nested sm:flex-row sm:items-center">
                 <div>
                   <h2 className="max-w-sm font-serif text-2xl font-bold leading-tight">
-                    {t('dashboard.masterResume')}
+                    {t('dashboard.addMainResume')}
                   </h2>
                   <p className="mt-2 max-w-sm text-sm">{t('dashboard.initializeSequence')}</p>
                   <div className="mt-4 flex flex-wrap gap-3">
@@ -141,7 +141,7 @@ export const SwissGrid = ({
               <article className="flex min-h-64 flex-col rounded-xl border border-line bg-panel p-6 shadow-sw-nested md:min-h-[32rem] md:p-6 max-sm:-mx-1 max-sm:p-2">
                 <div className="flex flex-wrap items-center justify-between gap-3 md:block">
                   <h2 className="font-serif text-xl font-bold max-sm:text-3xl">
-                    {t('dashboard.myResumes')}
+                    {t('dashboard.mainResumesHeading')}
                   </h2>
                   {masterResumeId && (
                     <Link
@@ -310,16 +310,17 @@ export const SwissGrid = ({
               <div className="flex items-center justify-between gap-4 px-6 py-4 max-sm:flex-col max-sm:justify-center max-sm:gap-3 max-sm:px-3">
                 <h2
                   id="dashboard-library-heading"
-                  className="whitespace-nowrap font-serif text-xl font-bold max-sm:text-3xl"
+                  className="whitespace-nowrap font-serif text-xl font-bold max-sm:order-2 max-sm:text-3xl"
                 >
-                  {t('dashboard.tailoredResume')}
+                  {t('dashboard.tailoredResumesHeading')}
                 </h2>
                 <button
                   type="button"
                   className={buttonClass({
                     variant: 'warning',
                     size: 'default',
-                    className: 'max-sm:min-h-12 max-sm:w-fit max-sm:px-4 max-sm:text-sm',
+                    className:
+                      'max-sm:min-h-12 max-sm:order-1 max-sm:w-fit max-sm:px-4 max-sm:text-sm',
                   })}
                   onClick={onTailorNewOffer}
                 >
