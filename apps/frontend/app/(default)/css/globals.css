@@ -148,6 +148,23 @@
   }
 }
 
+.job-offer-url-input:autofill,
+.job-offer-url-input:-webkit-autofill,
+.job-offer-url-input:-webkit-autofill:hover,
+.job-offer-url-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--sw-ink);
+  caret-color: var(--sw-ink);
+  -webkit-box-shadow: 0 0 0 1000px var(--sw-panel) inset !important;
+  transition: background-color 9999s ease-out;
+}
+
+.job-offer-url-input-imported:autofill,
+.job-offer-url-input-imported:-webkit-autofill,
+.job-offer-url-input-imported:-webkit-autofill:hover,
+.job-offer-url-input-imported:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--sw-import-success-tint) inset !important;
+}
+
 @media print {
   html,
   body {
