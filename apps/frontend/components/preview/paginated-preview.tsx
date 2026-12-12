@@ -23,6 +23,7 @@ interface PaginatedPreviewProps {
   showControls?: boolean;
   onPageCountChange?: (pageCount: number, isCalculating: boolean) => void;
   fitToAvailableWidth?: boolean;
+  fitToAvailableHeight?: boolean;
   hideMarginsOnMobile?: boolean;
   hideMargins?: boolean;
   mobilePageLimit?: number;
@@ -35,8 +36,9 @@ interface PaginatedPreviewProps {
 const MIN_ZOOM = 0.4;
 const MOBILE_MIN_ZOOM = 0.25;
 const MAX_ZOOM = 1.5;
-// Opening zoom, and the ceiling for fit-to-width: a panel with room for at least 85% of the page opens here.
+// Opening zoom, and the ceiling for automatic fitting in the preview panel.
 const DEFAULT_ZOOM = 0.85;
+const FIT_MIN_ZOOM = 0.2;
 const ZOOM_STEP = 0.1;
 
 /**
@@ -49,6 +51,7 @@ export function PaginatedPreview({
   showControls = true,
   onPageCountChange,
   fitToAvailableWidth = false,
+  fitToAvailableHeight = false,
   hideMarginsOnMobile = false,
   hideMargins = false,
   mobilePageLimit,
@@ -67,7 +70,11 @@ export function PaginatedPreview({
   const [showMargins, setShowMargins] = useState(false);
   const [autoZoom, setAutoZoom] = useState(true);
   const shouldFitToAvailableWidth = fitToAvailableWidth && isMobileViewport;
-  const minZoom = shouldFitToAvailableWidth ? MOBILE_MIN_ZOOM : MIN_ZOOM;
+  const minZoom = shouldFitToAvailableWidth
+    ? MOBILE_MIN_ZOOM
+    : fitToAvailableHeight
+      ? FIT_MIN_ZOOM
+      : MIN_ZOOM;
   const resumeSettings: TemplateSettings = {
     ...settings,
     margins: { top: 0, bottom: 0, left: 0, right: 0 },
@@ -143,16 +150,22 @@ export function PaginatedPreview({
 
     const horizontalPadding = shouldFitToAvailableWidth ? 0 : 48;
     const containerWidth = containerRef.current.clientWidth - horizontalPadding;
+    const verticalPadding = shouldFitToAvailableWidth ? 0 : 48;
+    const containerHeight = containerRef.current.clientHeight - verticalPadding - 16;
     const pageWidthPx = mmToPx(PAGE_DIMENSIONS[settings.pageSize].width);
+    const pageHeightPx = mmToPx(PAGE_DIMENSIONS[settings.pageSize].height);
     const pageCount = horizontalFit
       ? Math.max(1, Math.min(visiblePages.length, pagesPerRow ?? visiblePages.length))
       : 1;
     const gaps = pageLayout !== 'vertical' ? 16 * Math.max(pageCount - 1, 0) : 0;
-    const optimalZoom = Math.min((containerWidth - gaps) / (pageWidthPx * pageCount), MAX_ZOOM);
-    // Fit to the panel, but never open larger than the default zoom.
+    const widthZoom = (containerWidth - gaps) / (pageWidthPx * pageCount);
+    const heightZoom = fitToAvailableHeight ? containerHeight / pageHeightPx : MAX_ZOOM;
+    const optimalZoom = Math.min(widthZoom, heightZoom, MAX_ZOOM);
+    // Fit the requested panel dimensions, but never open larger than the default zoom.
     setZoom(Math.max(horizontalFit ? 0.18 : minZoom, Math.min(optimalZoom, DEFAULT_ZOOM)));
   }, [
     settings.pageSize,
+    fitToAvailableHeight,
     autoZoom,
     minZoom,
     shouldFitToAvailableWidth,

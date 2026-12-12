@@ -84,6 +84,7 @@
     "noResumesDescription": "上传您的第一份简历开始使用",
     "uploadResume": "上传简历",
     "createNew": "新建",
+    "manualCreateSaved": "简历已保存到主要简历",
     "lastModified": "最后修改",
     "actions": "操作",
     "preview": "预览",
@@ -203,6 +204,7 @@
     "manualCreate": {
       "button": "创建简历",
       "saveResume": "保存简历",
+      "changesSaved": "更改已保存",
       "creating": "正在创建简历...",
       "nameRequired": "请输入姓名以创建简历。",
       "createFailed": "无法创建简历，请重试。",

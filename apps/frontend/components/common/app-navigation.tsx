@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   CaretDown,
   FileText,
@@ -12,11 +12,14 @@ import {
   SignOut,
   UserCircle,
 } from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { CvkaWordmark } from '@/components/common/cvka-wordmark';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { apiFetch } from '@/lib/api/client';
 import { useLanguage } from '@/lib/context/language-context';
 import { useTranslations } from '@/lib/i18n';
+import { clearAttachmentDraft } from '@/lib/utils/attachment-draft-storage';
+import { getResumeDraftStorageKey, safeStorage } from '@/lib/utils/resume-draft-storage';
 import type { Locale } from '@/i18n/config';
 import styles from './app-navigation.module.css';
 
@@ -52,10 +55,12 @@ async function prepareProfilePhoto(file: File): Promise<string> {
 export function AppNavigation() {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { t } = useTranslations();
   const { uiLanguage, setUiLanguage, supportedLanguages, languageNames } = useLanguage();
   const [account, setAccount] = useState<AccountProfile | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [pendingExitHref, setPendingExitHref] = useState<string | null>(null);
   const profileRef = useRef<HTMLDivElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
@@ -124,10 +129,33 @@ export function AppNavigation() {
   const photo = account?.profile_photo_data_url || account?.profile_picture_url;
   const displayName =
     account?.display_name || account?.email || t('dashboard.profileNamePlaceholder');
+  const isManualCreateMode =
+    pathname === '/builder' && searchParams.get('mode') === 'create' && !searchParams.get('id');
+
+  const handleNavigation = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (!isManualCreateMode || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    setProfileOpen(false);
+    setPendingExitHref(href);
+  };
 
   const signOut = async () => {
     await apiFetch('/auth/logout', { method: 'POST' }, 15_000);
     router.replace('/');
+  };
+
+  const confirmExit = () => {
+    const destination = pendingExitHref;
+    setPendingExitHref(null);
+    safeStorage.remove(getResumeDraftStorageKey('__manual_create__'));
+    clearAttachmentDraft('__manual_create__');
+    if (destination === '/') {
+      void signOut();
+      return;
+    }
+    if (destination) router.push(destination);
   };
 
   const updateProfilePhoto = async (file?: File) => {
@@ -156,7 +184,12 @@ export function AppNavigation() {
   return (
     <>
       <header className={styles.header}>
-        <Link href="/dashboard" className={styles.brand} aria-label="CVKA — panel główny">
+        <Link
+          href="/dashboard"
+          className={styles.brand}
+          aria-label="CVKA — panel główny"
+          onClick={(event) => handleNavigation(event, '/dashboard')}
+        >
           <Image src="/logo.svg" alt="221 Studio" width={42} height={20} className="h-5 w-auto" />
           <CvkaWordmark className="brand-wordmark" />
         </Link>
@@ -182,6 +215,7 @@ export function AppNavigation() {
             <Link
               key={href}
               href={href}
+              onClick={(event) => handleNavigation(event, href)}
               aria-current={isActive(href) ? 'page' : undefined}
               className={`${styles.link}${isActive(href) ? ` ${styles.selected}` : ''}`}
             >
@@ -238,7 +272,7 @@ export function AppNavigation() {
                 href="/settings"
                 role="menuitem"
                 className={styles.menuButton}
-                onClick={() => setProfileOpen(false)}
+                onClick={(event) => handleNavigation(event, '/settings')}
               >
                 {t('nav.settings')}
               </Link>
@@ -246,7 +280,11 @@ export function AppNavigation() {
                 type="button"
                 role="menuitem"
                 className={styles.menuButton}
-                onClick={() => void signOut()}
+                onClick={() => {
+                  setProfileOpen(false);
+                  if (isManualCreateMode) setPendingExitHref('/');
+                  else void signOut();
+                }}
               >
                 <span className="inline-flex items-center gap-2">
                   <SignOut aria-hidden="true" size={16} />
@@ -263,6 +301,7 @@ export function AppNavigation() {
           <Link
             key={href}
             href={href}
+            onClick={(event) => handleNavigation(event, href)}
             aria-current={isActive(href) ? 'page' : undefined}
             className={`${styles.bottomLink}${isActive(href) ? ` ${styles.bottomSelected}` : ''}`}
           >
@@ -271,6 +310,20 @@ export function AppNavigation() {
           </Link>
         ))}
       </nav>
+      <ConfirmDialog
+        open={pendingExitHref !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingExitHref(null);
+        }}
+        title={t('builder.manualCreate.leaveTitle')}
+        description={t('builder.manualCreate.leaveDescription')}
+        confirmLabel={t('builder.manualCreate.leave')}
+        cancelLabel={t('common.cancel')}
+        cancelVariant="secondary"
+        confirmVariant="danger"
+        variant="danger"
+        onConfirm={confirmExit}
+      />
     </>
   );
 }

@@ -334,6 +334,167 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
     return t('builder.formatting.fontNames.mono');
   };
 
+  const photoSection = (
+    <section
+      data-manual-photo="true"
+      className={`space-y-4 ${photoOnly ? '' : 'border-t border-paper pt-4'}`}
+    >
+      <div className={photoOnly ? 'space-y-3' : ''}>
+        <div className={photoOnly ? 'flex items-center justify-between gap-3' : ''}>
+          <h4
+            className={`font-mono text-xs font-bold uppercase tracking-wider text-ink-soft ${photoOnly ? '' : 'mb-3'}`}
+          >
+            {t('builder.formatting.photo.title')}
+          </h4>
+          {photoOnly && (
+            <Button
+              data-manual-photo-upload="true"
+              variant="default"
+              size="default"
+              disabled={isPhotoProcessing}
+              onClick={() => photoInputRef.current?.click()}
+            >
+              {t(
+                isPhotoProcessing
+                  ? 'builder.formatting.photo.processing'
+                  : settings.photo
+                    ? 'builder.formatting.photo.change'
+                    : 'builder.formatting.photo.upload'
+              )}
+            </Button>
+          )}
+        </div>
+        <input
+          ref={photoInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          aria-label={t('builder.formatting.photo.upload')}
+          disabled={isPhotoProcessing}
+          onChange={(event) => void handlePhotoUpload(event.target.files?.[0])}
+        />
+        <div className="flex items-center gap-3">
+          {settings.photo?.dataUrl && (
+            <button
+              type="button"
+              aria-label={t('builder.formatting.photo.crop')}
+              onClick={() => setCropOpen(true)}
+              className="group relative w-[72px] shrink-0 overflow-hidden border border-line"
+            >
+              <Image
+                src={settings.photo.dataUrl}
+                alt={t('builder.formatting.photo.previewAlt')}
+                width={72}
+                height={72}
+                unoptimized
+                draggable={false}
+                className="pointer-events-none block h-auto w-full object-contain"
+                style={{
+                  transform: `scale(${settings.photo.zoom ?? 1}) translate(${-(settings.photo.cropX ?? 0)}%, ${-(settings.photo.cropY ?? 0)}%)`,
+                }}
+              />
+              <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-1 py-0.5 text-center text-[10px] text-paper opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                {t('builder.formatting.photo.crop')}
+              </span>
+            </button>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {!photoOnly && (
+              <Button
+                data-manual-add-field="true"
+                variant="outline"
+                size="sm"
+                disabled={isPhotoProcessing}
+                onClick={() => photoInputRef.current?.click()}
+              >
+                {t(
+                  isPhotoProcessing
+                    ? 'builder.formatting.photo.processing'
+                    : settings.photo
+                      ? 'builder.formatting.photo.change'
+                      : 'builder.formatting.photo.upload'
+                )}
+              </Button>
+            )}
+            {settings.photo && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onChange({ ...settings, photo: null })}
+              >
+                {t('builder.formatting.photo.remove')}
+              </Button>
+            )}
+          </div>
+        </div>
+        <p className="mt-2 text-xs text-ink-soft">{t('builder.formatting.photo.help')}</p>
+        {photoError && <p className="mt-2 text-sm text-destructive">{photoError}</p>}
+        {settings.photo && (
+          <div className="mt-3">
+            <ToggleSwitch
+              variant="inline"
+              label={t('builder.formatting.photo.hide')}
+              checked={Boolean(settings.hidePhoto)}
+              onCheckedChange={(hidePhoto) => onChange({ ...settings, hidePhoto })}
+            />
+          </div>
+        )}
+        {settings.photo && (
+          <div className="mt-4 space-y-3">
+            <div>
+              <p
+                id={`${contentId}-photo-size`}
+                className="font-mono text-xs uppercase text-ink-soft"
+              >
+                {t('builder.formatting.photo.size')}
+              </p>
+              <SegmentedControl
+                size="sm"
+                className="mt-2 grid grid-cols-5"
+                aria-labelledby={`${contentId}-photo-size`}
+                value={settings.photo.size}
+                onChange={(size: ResumePhotoSize) => updatePhoto({ size })}
+                items={(
+                  ['compact', 'small', 'medium', 'large', 'portrait'] as ResumePhotoSize[]
+                ).map((size) => ({
+                  value: size,
+                  label: t(`builder.formatting.photo.sizes.${size}`),
+                }))}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+
+  const photoCropDialog = (
+    <PhotoCropDialog
+      open={cropOpen}
+      dataUrl={settings.photo?.dataUrl ?? null}
+      size={settings.photo?.size ?? 'medium'}
+      initial={{
+        zoom: settings.photo?.zoom ?? 1,
+        cropX: settings.photo?.cropX ?? 0,
+        cropY: settings.photo?.cropY ?? 0,
+      }}
+      onClose={() => setCropOpen(false)}
+      onSave={(crop) => {
+        updatePhoto(crop);
+        setCropOpen(false);
+      }}
+    />
+  );
+
+  if (photoOnly) {
+    return (
+      <div data-manual-photo-only="true" className="space-y-4">
+        {photoSection}
+        {photoCropDialog}
+      </div>
+    );
+  }
+
   return (
     <>
       {hidePhotoOnMobile && !photoOnly && !layoutControlsOnly && (
@@ -470,135 +631,7 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
                 </div>
               )}
 
-              {/* Resume photo */}
-              <section data-manual-photo="true" className="space-y-4 border-t border-paper pt-4">
-                <div className={photoOnly ? 'space-y-3' : ''}>
-                  <div className={photoOnly ? 'flex items-center justify-between gap-3' : ''}>
-                    <h4
-                      className={`font-mono text-xs font-bold uppercase tracking-wider text-ink-soft ${photoOnly ? '' : 'mb-3'}`}
-                    >
-                      {t('builder.formatting.photo.title')}
-                    </h4>
-                    {photoOnly && (
-                      <Button
-                        data-manual-photo-upload="true"
-                        variant="default"
-                        size="default"
-                        disabled={isPhotoProcessing}
-                        onClick={() => photoInputRef.current?.click()}
-                      >
-                        {t(
-                          isPhotoProcessing
-                            ? 'builder.formatting.photo.processing'
-                            : settings.photo
-                              ? 'builder.formatting.photo.change'
-                              : 'builder.formatting.photo.upload'
-                        )}
-                      </Button>
-                    )}
-                  </div>
-                  <input
-                    ref={photoInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="sr-only"
-                    aria-label={t('builder.formatting.photo.upload')}
-                    disabled={isPhotoProcessing}
-                    onChange={(event) => void handlePhotoUpload(event.target.files?.[0])}
-                  />
-                  <div className="flex items-center gap-3">
-                    {settings.photo?.dataUrl && (
-                      <button
-                        type="button"
-                        aria-label={t('builder.formatting.photo.crop')}
-                        onClick={() => setCropOpen(true)}
-                        className="group relative w-[72px] shrink-0 overflow-hidden border border-line"
-                      >
-                        <Image
-                          src={settings.photo.dataUrl}
-                          alt={t('builder.formatting.photo.previewAlt')}
-                          width={72}
-                          height={72}
-                          unoptimized
-                          draggable={false}
-                          className="pointer-events-none block h-auto w-full object-contain"
-                          style={{
-                            transform: `scale(${settings.photo.zoom ?? 1}) translate(${-(settings.photo.cropX ?? 0)}%, ${-(settings.photo.cropY ?? 0)}%)`,
-                          }}
-                        />
-                        <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-1 py-0.5 text-center text-[10px] text-paper opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                          {t('builder.formatting.photo.crop')}
-                        </span>
-                      </button>
-                    )}
-                    <div className="flex flex-wrap gap-2">
-                      {!photoOnly && (
-                        <Button
-                          data-manual-add-field="true"
-                          variant="outline"
-                          size="sm"
-                          disabled={isPhotoProcessing}
-                          onClick={() => photoInputRef.current?.click()}
-                        >
-                          {t(
-                            isPhotoProcessing
-                              ? 'builder.formatting.photo.processing'
-                              : settings.photo
-                                ? 'builder.formatting.photo.change'
-                                : 'builder.formatting.photo.upload'
-                          )}
-                        </Button>
-                      )}
-                      {settings.photo && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onChange({ ...settings, photo: null })}
-                        >
-                          {t('builder.formatting.photo.remove')}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                  <p className="mt-2 text-xs text-ink-soft">{t('builder.formatting.photo.help')}</p>
-                  {photoError && <p className="mt-2 text-sm text-destructive">{photoError}</p>}
-                  {settings.photo && (
-                    <div className="mt-3">
-                      <ToggleSwitch
-                        variant="inline"
-                        label={t('builder.formatting.photo.hide')}
-                        checked={Boolean(settings.hidePhoto)}
-                        onCheckedChange={(hidePhoto) => onChange({ ...settings, hidePhoto })}
-                      />
-                    </div>
-                  )}
-                  {settings.photo && (
-                    <div className="mt-4 space-y-3">
-                      <div>
-                        <p
-                          id={`${contentId}-photo-size`}
-                          className="font-mono text-xs uppercase text-ink-soft"
-                        >
-                          {t('builder.formatting.photo.size')}
-                        </p>
-                        <SegmentedControl
-                          size="sm"
-                          className="mt-2 grid grid-cols-5"
-                          aria-labelledby={`${contentId}-photo-size`}
-                          value={settings.photo.size}
-                          onChange={(size: ResumePhotoSize) => updatePhoto({ size })}
-                          items={(
-                            ['compact', 'small', 'medium', 'large', 'portrait'] as ResumePhotoSize[]
-                          ).map((size) => ({
-                            value: size,
-                            label: t(`builder.formatting.photo.sizes.${size}`),
-                          }))}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </section>
+              {!layoutControlsOnly && photoSection}
 
               <div data-manual-photo-contact="true" className="border-t border-paper pt-4">
                 <ToggleSwitch
@@ -875,21 +908,7 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
             </details>
           </div>
         )}
-        <PhotoCropDialog
-          open={cropOpen}
-          dataUrl={settings.photo?.dataUrl ?? null}
-          size={settings.photo?.size ?? 'medium'}
-          initial={{
-            zoom: settings.photo?.zoom ?? 1,
-            cropX: settings.photo?.cropX ?? 0,
-            cropY: settings.photo?.cropY ?? 0,
-          }}
-          onClose={() => setCropOpen(false)}
-          onSave={(crop) => {
-            updatePhoto(crop);
-            setCropOpen(false);
-          }}
-        />
+        {photoCropDialog}
       </div>
     </>
   );

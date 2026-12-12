@@ -84,6 +84,7 @@
     "noResumesDescription": "最初の履歴書をアップロードして始めましょう",
     "uploadResume": "履歴書をアップロード",
     "createNew": "新規作成",
+    "manualCreateSaved": "CVをメインCVに保存しました",
     "lastModified": "最終更新",
     "actions": "アクション",
     "preview": "プレビュー",
@@ -203,6 +204,7 @@
     "manualCreate": {
       "button": "履歴書を作成",
       "saveResume": "履歴書を保存",
+      "changesSaved": "変更を保存しました",
       "creating": "履歴書を作成中...",
       "nameRequired": "履歴書を作成するには名前を入力してください。",
       "createFailed": "履歴書を作成できませんでした。もう一度お試しください。",

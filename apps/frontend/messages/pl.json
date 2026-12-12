@@ -84,6 +84,7 @@
     "noResumesDescription": "Prześlij pierwsze CV, aby rozpocząć",
     "uploadResume": "Prześlij CV",
     "createNew": "Utwórz nowe",
+    "manualCreateSaved": "CV zapisano w głównych CV",
     "lastModified": "Ostatnia zmiana",
     "actions": "Akcje",
     "preview": "Podgląd",
@@ -203,11 +204,12 @@
     "manualCreate": {
       "button": "Utwórz CV",
       "saveResume": "Zapisz CV",
+      "changesSaved": "Zapisano zmiany",
       "creating": "Tworzenie CV...",
       "nameRequired": "Wpisz imię i nazwisko, aby utworzyć CV.",
       "createFailed": "Nie udało się utworzyć CV. Spróbuj ponownie.",
-      "leaveTitle": "Wyjść do menu?",
-      "leaveDescription": "Niezapisane CV zostanie utracone. Czy na pewno chcesz wrócić do menu?",
+      "leaveTitle": "Wyjść z Kreatora?",
+      "leaveDescription": "Niezapisane CV zostanie utracone.",
       "leave": "Wyjdź"
     },
     "unsavedDraft": "Niezapisany szkic",

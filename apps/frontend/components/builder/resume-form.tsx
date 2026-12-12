@@ -60,6 +60,7 @@ interface ResumeFormProps {
   currentResumeId?: string | null;
   onUpdate: (data: ResumeData) => void;
   mobileCreate?: boolean;
+  photoControl?: React.ReactNode;
   gdprConsent?: ResumeGdprConsent;
   onGdprConsentChange?: (value: ResumeGdprConsent) => void;
 }
@@ -69,6 +70,7 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
   currentResumeId = null,
   onUpdate,
   mobileCreate = false,
+  photoControl,
   gdprConsent = 'current',
   onGdprConsentChange = () => undefined,
 }) => {
@@ -663,6 +665,7 @@ export const ResumeForm: React.FC<ResumeFormProps> = ({
             </Button>
           </div>
           {renderContent()}
+          {mobileCreate && photoControl}
           <ConfirmDialog
             open={confirmDeletePersonalInfo}
             onOpenChange={setConfirmDeletePersonalInfo}

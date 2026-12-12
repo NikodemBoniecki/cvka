@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/toaster';
 import {
+  CheckCircle,
   DownloadSimple,
   FloppyDisk,
   ArrowLeft,
@@ -93,6 +94,7 @@ import type { RegenerateItemInput } from '@/lib/api/enrichment';
 import { AgentPromptDialog, type AgentTask } from '@/components/agent/agent-prompt-dialog';
 import { useAgentRefresh } from '@/hooks/use-agent-refresh';
 import { clearResumeWizardCompletion } from '@/lib/utils/resume-wizard-storage';
+import { flagManualCreateSavedNotice } from '@/lib/utils/manual-create-storage';
 import {
   createInitialResumeWizardState,
   finalizeResumeWizard,
@@ -538,6 +540,24 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     'preview'
   );
   const [manualDesktopView, setManualDesktopView] = useState<'content' | 'template'>('content');
+  const [manualChangesSaved, setManualChangesSaved] = useState(false);
+  const manualChangesSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showManualChangesSaved = useCallback(() => {
+    if (manualChangesSavedTimerRef.current) clearTimeout(manualChangesSavedTimerRef.current);
+    setManualChangesSaved(true);
+    manualChangesSavedTimerRef.current = setTimeout(() => {
+      setManualChangesSaved(false);
+      manualChangesSavedTimerRef.current = null;
+    }, 1500);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (manualChangesSavedTimerRef.current) clearTimeout(manualChangesSavedTimerRef.current);
+    },
+    []
+  );
 
   useEffect(() => {
     setActiveTab(getTabFromSearchParams(searchParams));
@@ -959,9 +979,11 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
       setHasUnsavedChanges(true);
       setAutoSaveError(null);
       // Auto-save draft to localStorage
-      setHasCurrentLocalDraft(writeStoredResumeDraft(draftResumeId, newData));
+      const draftSaved = writeStoredResumeDraft(draftResumeId, newData);
+      setHasCurrentLocalDraft(draftSaved);
+      if (isManualCreateMode && draftSaved) showManualChangesSaved();
     },
-    [draftResumeId]
+    [draftResumeId, isManualCreateMode, showManualChangesSaved]
   );
 
   // Sends right away, also while the page unloads (the request is keepalive). Each save
@@ -1008,6 +1030,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
       // the defaults over it.
       if (loadingState !== 'loaded') return;
       setTemplateSettings(newSettings);
+      if (isManualCreateMode) showManualChangesSaved();
       if (!resumeId) return;
       formattingSessionRef.current ??= `${Date.now().toString(36)}-${Math.random()
         .toString(36)
@@ -1023,7 +1046,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
       if (formattingTimerRef.current) clearTimeout(formattingTimerRef.current);
       formattingTimerRef.current = setTimeout(flushFormattingSave, FORMATTING_SAVE_DEBOUNCE_MS);
     },
-    [resumeId, loadingState, flushFormattingSave]
+    [resumeId, loadingState, flushFormattingSave, isManualCreateMode, showManualChangesSaved]
   );
 
   // Save pending formatting before switching resumes, leaving the builder, or a
@@ -1328,9 +1351,8 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
           toast.warning(t('builder.alerts.formattingSaveFailed'));
         }
         clearStoredResumeDraft(draftResumeId);
-        router.replace(
-          finishMobileCreate ? '/dashboard' : `/builder?id=${encodeURIComponent(created.resume_id)}`
-        );
+        flagManualCreateSavedNotice();
+        router.replace('/dashboard');
       } catch (error) {
         console.error('Failed to create resume from the manual builder:', error);
         const message =
@@ -2138,7 +2160,11 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={handleBackToDashboard}
+                  onClick={() =>
+                    isManualCreateMode
+                      ? setShowManualCreateExitDialog(true)
+                      : void handleBackToDashboard()
+                  }
                   aria-label={t('nav.backToDashboard')}
                   title={t('nav.backToDashboard')}
                 >
@@ -2355,16 +2381,6 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
         {isManualCreateMode && (
           <div className="hidden min-h-0 flex-1 grid-cols-2 gap-px overflow-hidden bg-ink md:grid">
             <section className="flex min-h-0 flex-col bg-canvas">
-              <div className="shrink-0 border-b border-line bg-panel px-6 py-3">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowManualCreateExitDialog(true)}
-                >
-                  <ArrowLeft aria-hidden="true" />
-                  {t('nav.backToDashboard')}
-                </Button>
-              </div>
               {manualDesktopView === 'content' ? (
                 <>
                   <div className="shrink-0 space-y-3 border-b border-line bg-panel px-6 py-4">
@@ -2401,6 +2417,13 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                         currentResumeId={resumeId}
                         onUpdate={handleUpdate}
                         mobileCreate
+                        photoControl={
+                          <FormattingControls
+                            photoOnly
+                            settings={templateSettings}
+                            onChange={handleSettingsChange}
+                          />
+                        }
                         gdprConsent={templateSettings.gdprConsent ?? 'current'}
                         onGdprConsentChange={(gdprConsent) =>
                           handleSettingsChange({ ...templateSettings, gdprConsent })
@@ -2466,6 +2489,24 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                     {t('builder.mobileManual.template')}
                   </button>
                 </div>
+                <div className="flex min-w-0 flex-1 items-center justify-center px-2">
+                  {manualChangesSaved && (
+                    <span
+                      role="status"
+                      className="inline-flex items-center gap-2 whitespace-nowrap text-[1.2rem] font-semibold text-brand-white"
+                    >
+                      <CheckCircle
+                        aria-hidden="true"
+                        size={26}
+                        weight="fill"
+                        className="text-brand-white"
+                      />
+                      <span className="text-brand-white">
+                        {t('builder.manualCreate.changesSaved')}
+                      </span>
+                    </span>
+                  )}
+                </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <Button
                     variant="outline"
@@ -2501,6 +2542,7 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                   resumeData={localizedResumeDataForPreview}
                   settings={templateSettings}
                   onPageCountChange={onPreviewPageCountChange}
+                  fitToAvailableHeight
                   hideMargins
                 />
               </div>
@@ -2571,21 +2613,21 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
                           : ''
                       }
                     >
-                      {useMobileEditorStyling && (
-                        <div className="mb-6 md:hidden">
-                          <FormattingControls
-                            photoOnly
-                            settings={templateSettings}
-                            onChange={handleSettingsChange}
-                          />
-                        </div>
-                      )}
                       <ResumeForm
                         key={resumeFormKey}
                         resumeData={resumeData}
                         currentResumeId={resumeId}
                         onUpdate={handleUpdate}
                         mobileCreate={useMobileEditorStyling}
+                        photoControl={
+                          useMobileEditorStyling ? (
+                            <FormattingControls
+                              photoOnly
+                              settings={templateSettings}
+                              onChange={handleSettingsChange}
+                            />
+                          ) : undefined
+                        }
                         gdprConsent={templateSettings.gdprConsent ?? 'current'}
                         onGdprConsentChange={(gdprConsent) =>
                           handleSettingsChange({ ...templateSettings, gdprConsent })

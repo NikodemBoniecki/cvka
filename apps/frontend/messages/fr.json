@@ -84,6 +84,7 @@
     "noResumesDescription": "Téléversez votre premier CV pour commencer",
     "uploadResume": "Téléverser un CV",
     "createNew": "Créer nouveau",
+    "manualCreateSaved": "CV enregistré dans vos CV principaux",
     "lastModified": "Dernière modification",
     "actions": "Actions",
     "preview": "Aperçu",
@@ -203,6 +204,7 @@
     "manualCreate": {
       "button": "Créer le CV",
       "saveResume": "Enregistrer le CV",
+      "changesSaved": "Modifications enregistrées",
       "creating": "Création du CV...",
       "nameRequired": "Saisissez votre nom pour créer le CV.",
       "createFailed": "Impossible de créer le CV. Réessayez.",

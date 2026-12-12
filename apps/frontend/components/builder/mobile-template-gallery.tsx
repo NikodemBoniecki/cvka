@@ -1,12 +1,13 @@
 'use client';
 
 import Image from 'next/image';
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Check, EnvelopeSimple, LinkSimple, MapPin, Phone } from '@phosphor-icons/react';
 import { useTranslations } from '@/lib/i18n';
 import {
   A4_COLLECTION_TEMPLATES,
   BODY_FONT_MAP,
+  DEFAULT_TEMPLATE_SETTINGS,
   FONT_SIZE_MAP,
   HEADER_FONT_MAP,
   HEADER_SCALE_MAP,
@@ -54,6 +55,8 @@ const FONT_SIZE_OPTIONS: { label: 'small' | 'medium' | 'large'; value: SpacingLe
 
 const ACCENT_VALUES: AccentColor[] = ['blue', 'green', 'orange', 'red'];
 
+const SAMPLE_PREVIEW_SETTINGS = DEFAULT_TEMPLATE_SETTINGS;
+
 function templateAccent(settings: TemplateSettings, template: TemplateType): string {
   if (A4_COLLECTION_TEMPLATES.has(template) && settings.theme && settings.theme !== 'default') {
     return TEMPLATE_THEME_COLORS[settings.theme].accent;
@@ -66,7 +69,7 @@ function templateAccent(settings: TemplateSettings, template: TemplateType): str
   }[settings.accentColor];
 }
 
-function ResumePageMock({
+const ResumePageMock = memo(function ResumePageMock({
   template,
   settings,
 }: {
@@ -192,7 +195,7 @@ function ResumePageMock({
       </div>
     </div>
   );
-}
+});
 
 function MockSection({
   title,
@@ -257,11 +260,33 @@ export function MobileTemplateGallery({
     startX: number;
     startScrollLeft: number;
   } | null>(null);
+  const carouselRef = useRef<HTMLDivElement>(null);
   const draggedCarousel = useRef(false);
   const [isDraggingCarousel, setIsDraggingCarousel] = useState(false);
   const supportsThemes = A4_COLLECTION_TEMPLATES.has(settings.template);
   const selectedTemplate = settings.template;
   const selectedTheme = settings.theme ?? 'default';
+  const sampleSettings = desktop ? SAMPLE_PREVIEW_SETTINGS : settings;
+
+  useEffect(() => {
+    const carousel = carouselRef.current;
+    if (!carousel) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      const maxScrollLeft = carousel.scrollWidth - carousel.clientWidth;
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || maxScrollLeft <= 0) return;
+
+      const atStart = carousel.scrollLeft <= 0;
+      const atEnd = carousel.scrollLeft >= maxScrollLeft - 1;
+      if ((event.deltaY < 0 && atStart) || (event.deltaY > 0 && atEnd)) return;
+
+      event.preventDefault();
+      carousel.scrollBy({ left: event.deltaY, behavior: 'auto' });
+    };
+
+    carousel.addEventListener('wheel', handleWheel, { passive: false });
+    return () => carousel.removeEventListener('wheel', handleWheel);
+  }, []);
 
   return (
     <section
@@ -275,6 +300,7 @@ export function MobileTemplateGallery({
       <div>
         <h2 className="mb-4 font-serif text-xl font-bold">{t('builder.mobileManual.template')}</h2>
         <div
+          ref={carouselRef}
           className={`flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
             desktop
               ? `cursor-grab px-1 active:cursor-grabbing ${isDraggingCarousel ? 'select-none snap-none' : ''}`
@@ -289,7 +315,10 @@ export function MobileTemplateGallery({
               startScrollLeft: event.currentTarget.scrollLeft,
             };
             draggedCarousel.current = false;
-            event.currentTarget.setPointerCapture(event.pointerId);
+            const card = (event.target as HTMLElement).closest<HTMLButtonElement>(
+              '[data-template-card]'
+            );
+            (card ?? event.currentTarget).setPointerCapture(event.pointerId);
           }}
           onPointerMove={(event) => {
             const drag = carouselDrag.current;
@@ -357,26 +386,13 @@ export function MobileTemplateGallery({
             event.stopPropagation();
             draggedCarousel.current = false;
           }}
-          onWheel={(event) => {
-            if (
-              Math.abs(event.deltaY) <= Math.abs(event.deltaX) ||
-              event.currentTarget.scrollWidth <= event.currentTarget.clientWidth
-            ) {
-              return;
-            }
-            const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            event.currentTarget.scrollBy({
-              left: event.deltaY,
-              behavior: reducedMotion ? 'auto' : 'smooth',
-            });
-            event.preventDefault();
-          }}
         >
           {TEMPLATE_OPTIONS.map((template) => {
             const selected = template.id === selectedTemplate;
             return (
               <button
                 key={template.id}
+                data-template-card="true"
                 type="button"
                 aria-pressed={selected}
                 aria-label={template.name}
@@ -389,7 +405,7 @@ export function MobileTemplateGallery({
                   selected ? 'border-primary' : 'border-line'
                 }`}
               >
-                <ResumePageMock template={template.id} settings={settings} />
+                <ResumePageMock template={template.id} settings={sampleSettings} />
                 <span className="inline-flex w-full items-center justify-center gap-2 border-t border-line bg-panel px-3 py-2 text-center text-xs font-semibold text-ink">
                   {selected && <Check aria-hidden="true" size={14} weight="bold" />}
                   {template.name}

@@ -17,6 +17,7 @@ import Link from 'next/link';
 import { useTranslations } from '@/lib/i18n';
 import { formatDate } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
+import { consumeManualCreateSavedNotice } from '@/lib/utils/manual-create-storage';
 
 // Optimized Imports for Performance (No Barrel Imports)
 import { ArrowsClockwise, FileText, Plus, Trash } from '@phosphor-icons/react';
@@ -88,6 +89,7 @@ export default function DashboardPage() {
   const [isDuplicating, setIsDuplicating] = useState(false);
   const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
   const [isMasterChoiceDialogOpen, setIsMasterChoiceDialogOpen] = useState(false);
+  const [manualCreateSavedNotice, setManualCreateSavedNotice] = useState(false);
   const [agentTask, setAgentTask] = useState<AgentTask | null>(null);
   // Set by "Delete and re-upload": the next completed upload replaces the deleted default.
   const [reuploadReplacesDefault, setReuploadReplacesDefault] = useState(false);
@@ -122,6 +124,10 @@ export default function DashboardPage() {
   const mountedRef = useRef(true);
   // Lightweight in-memory cache for job snippets to avoid N+1 refetches
   const jobSnippetCacheRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    if (consumeManualCreateSavedNotice()) setManualCreateSavedNotice(true);
+  }, []);
 
   // Check if LLM is configured (API key is set)
   const isLlmConfigured = !statusLoading && systemStatus?.llm_configured;
@@ -779,6 +785,16 @@ export default function DashboardPage() {
       </>
 
       <AgentPromptDialog task={agentTask} onClose={() => setAgentTask(null)} />
+      <ConfirmDialog
+        open={manualCreateSavedNotice}
+        onOpenChange={setManualCreateSavedNotice}
+        title={t('dashboard.manualCreateSaved')}
+        description=""
+        confirmLabel={t('common.ok')}
+        confirmVariant="default"
+        showCancelButton={false}
+        onConfirm={() => setManualCreateSavedNotice(false)}
+      />
       <MasterResumeChoiceDialog
         open={isMasterChoiceDialogOpen}
         onOpenChange={setIsMasterChoiceDialogOpen}

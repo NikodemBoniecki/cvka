@@ -84,6 +84,7 @@
     "noResumesDescription": "첫 이력서를 업로드하여 시작하세요",
     "uploadResume": "이력서 업로드",
     "createNew": "새로 만들기",
+    "manualCreateSaved": "이력서를 기본 이력서에 저장했습니다",
     "lastModified": "마지막 수정",
     "actions": "작업",
     "preview": "미리보기",
@@ -203,6 +204,7 @@
     "manualCreate": {
       "button": "이력서 만들기",
       "saveResume": "이력서 저장",
+      "changesSaved": "변경사항이 저장되었습니다",
       "creating": "이력서 만드는 중...",
       "nameRequired": "이력서를 만들려면 이름을 입력하세요.",
       "createFailed": "이력서를 만들지 못했습니다. 다시 시도하세요.",

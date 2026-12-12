@@ -84,6 +84,7 @@
     "noResumesDescription": "Sube tu primer currículum para comenzar",
     "uploadResume": "Subir Currículum",
     "createNew": "Crear Nuevo",
+    "manualCreateSaved": "CV guardado en tus CV principales",
     "lastModified": "Última modificación",
     "actions": "Acciones",
     "preview": "Vista previa",
@@ -203,6 +204,7 @@
     "manualCreate": {
       "button": "Crear CV",
       "saveResume": "Guardar CV",
+      "changesSaved": "Cambios guardados",
       "creating": "Creando CV...",
       "nameRequired": "Introduce tu nombre para crear el CV.",
       "createFailed": "No se pudo crear el CV. Inténtalo de nuevo.",
