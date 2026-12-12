@@ -1000,7 +1000,6 @@
     "pasteJobDescriptionBelow": "Cole a Descrição da Vaga Abaixo",
     "jobDescriptionPlaceholder": "A descrição completa da vaga aparecerá aqui...",
     "promptLabel": "Intensidade de personalização",
-    "promptDescription": "Escolha o quanto alinhar seu currículo à descrição da vaga.",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
@@ -1042,8 +1041,6 @@
     },
     "length": {
       "pageLimitLabel": "Limite de páginas",
-      "pageLimitDescription": "Remove os tópicos menos relevantes para caber quando possível. Sem limite desativa o ajuste de páginas.",
-      "pageLimitSimpleDescription": "O limite é enviado ao modelo como uma meta. Sem limite, a quantidade de páginas fica livre.",
       "pageLimitOptions": {
         "1": "1 página",
         "2": "2 páginas",
@@ -1138,11 +1135,9 @@
       "failedToConfirm": "Não foi possível aplicar as alterações. Tente novamente.",
       "previewUnavailable": "Esta prévia expirou ou o currículo original mudou. Gere uma nova prévia antes de salvar."
     },
-    "selectResumeDescription": "Os marcadores são extraídos deste currículo principal.",
     "tailoringLabel": "Personalizando:",
     "steps": {
       "label": "Etapas de personalização",
-      "progress": "Etapa {current} de 4",
       "resume": "Escolha um currículo principal",
       "offer": "Cole um link e importe a vaga",
       "settings": "Defina a intensidade e o limite de páginas",
@@ -1269,7 +1264,6 @@
       "scoreChange": "Pontuação ATS {before} → {after}",
       "limitReached": "Você pode adicionar até {max} palavras-chave a um currículo."
     },
-    "offerUrlHint": "Cole um link público de um portal compatível e importe a vaga. Revise a descrição obtida na etapa 4.",
     "offerImported": "O texto da vaga foi carregado. Revise-o na etapa 4 antes de gerar o currículo personalizado.",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",
@@ -1882,7 +1876,10 @@
       "deleteFailed": "Não foi possível remover a vaga. Tente novamente.",
       "deleteInProgress": "Esta vaga está sendo personalizada. Remova-a quando terminar.",
       "clearFailed": "Não foi possível limpar a fila. Tente novamente.",
-      "importFailed": "Não foi possível ler esta vaga. Confira se o link é público e válido ou cole a descrição abaixo."
+      "importFailed": "Não foi possível baixar a vaga. Confirme se a página é pública e tente novamente.",
+      "invalidOfferLink": "O link está incompleto ou inválido. Cole o endereço HTTPS completo da vaga.",
+      "unsupportedOfferLink": "Cole um link HTTPS público de uma vaga do Pracuj.pl, OLX Praca, No Fluff Jobs, Just Join IT ou RocketJobs.",
+      "offerUnavailable": "Esta vaga está indisponível ou expirou. Verifique o link ou escolha outra vaga."
     },
     "wizard": {
       "label": "Etapas da fila de adaptação",

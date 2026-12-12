@@ -1000,7 +1000,6 @@
     "pasteJobDescriptionBelow": "Wklej opis stanowiska poniżej",
     "jobDescriptionPlaceholder": "Tutaj pojawi się pełny opis stanowiska…",
     "promptLabel": "Intensywność dopasowania",
-    "promptDescription": "Wybierz, jak mocno dopasować CV do treści oferty.",
     "heavyQuestionsTitle": "Potwierdź brakujące informacje",
     "heavyQuestionsHelp": "Pytania są opcjonalne. Potwierdzone umiejętności zapiszemy przy bazowym CV na kolejne oferty.",
     "heavyQuestionsRequiredHelp": "Odpowiedz na każde pytanie. Potwierdzone umiejętności zapiszemy przy bazowym CV na kolejne oferty.",
@@ -1042,8 +1041,6 @@
     },
     "length": {
       "pageLimitLabel": "Limit stron",
-      "pageLimitDescription": "W miarę możliwości usuwa najmniej istotne punkty, aby zmieścić CV. Bez limitu nie dopasowuje liczby stron.",
-      "pageLimitSimpleDescription": "Limit trafia do modelu jako cel. Bez limitu liczba stron nie jest określana.",
       "pageLimitOptions": {
         "1": "1 strona",
         "2": "2 strony",
@@ -1138,11 +1135,9 @@
       "failedToConfirm": "Nie udało się zastosować zmian. Spróbuj ponownie.",
       "previewUnavailable": "Podgląd wygasł lub źródłowe CV uległo zmianie. Wygeneruj nowy podgląd przed zapisaniem."
     },
-    "selectResumeDescription": "Punkty zostaną pobrane z tego głównego CV.",
     "tailoringLabel": "Dopasowanie:",
     "steps": {
       "label": "Kroki dopasowania",
-      "progress": "Krok {current} z 4",
       "resume": "Wybierz główne CV",
       "offer": "Wklej link i pobierz ofertę",
       "settings": "Ustaw intensywność i limit stron",
@@ -1269,7 +1264,6 @@
       "scoreChange": "Wynik ATS: {before} → {after}",
       "limitReached": "Do jednego CV możesz dodać maksymalnie {max} słów kluczowych."
     },
-    "offerUrlHint": "Wklej publiczny link z obsługiwanego portalu, a następnie kliknij Pobierz ofertę.",
     "offerImported": "Treść oferty została pobrana. Sprawdź ją w kroku 4 przed wygenerowaniem dopasowanego CV.",
     "heavyPlus": {
       "analysisTitle": "Analiza oferty i CV",
@@ -1882,7 +1876,10 @@
       "deleteFailed": "Nie udało się usunąć oferty. Spróbuj ponownie.",
       "deleteInProgress": "Oferta jest właśnie przetwarzana. Usuń ją po zakończeniu.",
       "clearFailed": "Nie udało się wyczyścić kolejki. Spróbuj ponownie.",
-      "importFailed": "Nie udało się odczytać oferty. Sprawdź, czy link do ogłoszenia jest publiczny i aktualny, albo wklej opis poniżej."
+      "importFailed": "Nie udało się pobrać oferty. Sprawdź, czy strona jest publiczna, i spróbuj ponownie.",
+      "invalidOfferLink": "Link jest niepełny lub nieprawidłowy. Wklej pełny adres HTTPS do ogłoszenia.",
+      "unsupportedOfferLink": "Wklej publiczny link HTTPS do ogłoszenia z Pracuj.pl, OLX Praca, No Fluff Jobs, Just Join IT lub RocketJobs.",
+      "offerUnavailable": "To ogłoszenie jest niedostępne lub wygasło. Sprawdź link albo wybierz inną ofertę."
     },
     "wizard": {
       "label": "Kroki kolejki dopasowania",

@@ -1000,7 +1000,6 @@
     "pasteJobDescriptionBelow": "Collez la fiche de poste ci-dessous",
     "jobDescriptionPlaceholder": "La description complète du poste apparaîtra ici...",
     "promptLabel": "Intensité de personnalisation",
-    "promptDescription": "Choisissez dans quelle mesure aligner votre CV sur la fiche de poste.",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
@@ -1042,8 +1041,6 @@
     },
     "length": {
       "pageLimitLabel": "Limite de pages",
-      "pageLimitDescription": "Supprime les puces les moins pertinentes pour tenir dans la limite quand c'est possible. Avec « Sans limite », l'ajustement des pages est désactivé.",
-      "pageLimitSimpleDescription": "Transmis au modèle comme objectif. Sans limite, le nombre de pages reste libre.",
       "pageLimitOptions": {
         "1": "1 page",
         "2": "2 pages",
@@ -1138,11 +1135,9 @@
       "failedToConfirm": "Impossible d'appliquer les modifications. Veuillez réessayer.",
       "previewUnavailable": "Cet aperçu a expiré ou le CV source a changé. Générez un nouvel aperçu avant de sauvegarder."
     },
-    "selectResumeDescription": "Les puces sont tirées de ce CV principal.",
     "tailoringLabel": "CV à personnaliser :",
     "steps": {
       "label": "Étapes de personnalisation",
-      "progress": "Étape {current} sur 4",
       "resume": "Choisissez un CV principal",
       "offer": "Collez un lien et importez l’offre",
       "settings": "Définissez l’intensité et la limite de pages",
@@ -1269,7 +1264,6 @@
       "scoreChange": "Score ATS {before} → {after}",
       "limitReached": "Vous pouvez ajouter jusqu'à {max} mots-clés à un CV."
     },
-    "offerUrlHint": "Collez un lien public d’un site pris en charge, puis cliquez sur Importer l’offre. Vérifiez la description récupérée à l’étape 4.",
     "offerImported": "L’offre a été chargée. Vérifiez-la à l’étape 4 avant de générer le CV adapté.",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",
@@ -1882,7 +1876,10 @@
       "deleteFailed": "Impossible de retirer l'offre. Veuillez réessayer.",
       "deleteInProgress": "Cette offre est en cours d'adaptation. Retirez-la une fois terminée.",
       "clearFailed": "Impossible de vider la file. Veuillez réessayer.",
-      "importFailed": "Impossible de lire cette offre. Vérifiez que le lien est public et valide, ou collez la description ci-dessous."
+      "importFailed": "Impossible de télécharger cette offre. Vérifiez que la page est publique, puis réessayez.",
+      "invalidOfferLink": "Ce lien est incomplet ou invalide. Collez l’adresse HTTPS complète d’une offre.",
+      "unsupportedOfferLink": "Collez un lien HTTPS public vers une offre de Pracuj.pl, OLX Praca, No Fluff Jobs, Just Join IT ou RocketJobs.",
+      "offerUnavailable": "Cette offre est indisponible ou a expiré. Vérifiez le lien ou choisissez une autre offre."
     },
     "wizard": {
       "label": "Étapes de la file d’adaptation",

@@ -1000,7 +1000,6 @@
     "pasteJobDescriptionBelow": "아래에 채용 공고를 붙여넣으세요",
     "jobDescriptionPlaceholder": "여기에 전체 직무 설명이 표시됩니다...",
     "promptLabel": "맞춤화 강도",
-    "promptDescription": "이력서를 채용 공고에 얼마나 강하게 맞출지 선택하세요.",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
@@ -1042,8 +1041,6 @@
     },
     "length": {
       "pageLimitLabel": "페이지 제한",
-      "pageLimitDescription": "가능한 경우 관련성이 낮은 항목부터 줄여 페이지 수에 맞춥니다. 제한 없음을 선택하면 페이지 맞춤을 하지 않습니다.",
-      "pageLimitSimpleDescription": "페이지 수 목표로 모델에 전달합니다. 제한 없음이면 페이지 수를 지정하지 않습니다.",
       "pageLimitOptions": {
         "1": "1페이지",
         "2": "2페이지",
@@ -1138,11 +1135,9 @@
       "failedToConfirm": "변경 사항을 적용할 수 없습니다. 다시 시도해 주세요.",
       "previewUnavailable": "미리보기가 만료되었거나 원본 이력서가 변경되었습니다. 저장하기 전에 새 미리보기를 생성하세요."
     },
-    "selectResumeDescription": "글머리 기호는 이 마스터 이력서에서 가져옵니다.",
     "tailoringLabel": "맞춤화 대상:",
     "steps": {
       "label": "맞춤 단계",
-      "progress": "4단계 중 {current}단계",
       "resume": "기본 이력서를 선택하세요",
       "offer": "링크를 붙여넣고 공고를 가져오세요",
       "settings": "맞춤 강도와 페이지 제한 설정",
@@ -1269,7 +1264,6 @@
       "scoreChange": "ATS 점수 {before} → {after}",
       "limitReached": "이력서 하나에 키워드를 최대 {max}개까지 추가할 수 있습니다."
     },
-    "offerUrlHint": "지원되는 채용 사이트의 공개 링크를 붙여 넣고 공고를 가져오세요. 가져온 내용은 4단계에서 확인할 수 있습니다.",
     "offerImported": "공고 내용을 가져왔습니다. 맞춤 이력서를 만들기 전에 4단계에서 확인하세요.",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",
@@ -1882,7 +1876,10 @@
       "deleteFailed": "공고를 제거하지 못했습니다. 다시 시도하세요.",
       "deleteInProgress": "이 공고는 맞춤화 중입니다. 완료된 뒤 제거하세요.",
       "clearFailed": "대기열을 지우지 못했습니다. 다시 시도하세요.",
-      "importFailed": "공고를 읽을 수 없습니다. 공개된 유효한 링크인지 확인하거나 아래에 공고 내용을 붙여 넣으세요."
+      "importFailed": "공고를 다운로드할 수 없습니다. 페이지가 공개되어 있는지 확인한 후 다시 시도하세요.",
+      "invalidOfferLink": "링크가 불완전하거나 올바르지 않습니다. 채용 공고의 전체 HTTPS 주소를 붙여 넣으세요.",
+      "unsupportedOfferLink": "Pracuj.pl, OLX Praca, No Fluff Jobs, Just Join IT 또는 RocketJobs의 공개 채용 공고 링크를 붙여 넣으세요.",
+      "offerUnavailable": "공고를 찾을 수 없거나 만료되었습니다. 링크를 확인하거나 다른 공고를 사용하세요."
     },
     "wizard": {
       "label": "이력서 맞춤 대기열 단계",

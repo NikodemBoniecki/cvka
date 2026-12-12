@@ -432,7 +432,6 @@ export default function SettingsPage() {
     <>
       <PageFrame width="narrow">
         <PageHeader>
-          <PageHeader.Back href="/dashboard">{t('common.back')}</PageHeader.Back>
           <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
             <div>
               <PageHeader.Title>{t('settings.title')}</PageHeader.Title>

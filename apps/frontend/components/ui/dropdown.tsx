@@ -19,6 +19,7 @@ interface DropdownProps {
   value: string;
   onChange: (value: string) => void;
   label?: string;
+  labelVisuallyHidden?: boolean;
   description?: string;
   /** Shown, and nothing is marked selected, when `value` matches no option. */
   placeholder?: string;
@@ -69,6 +70,7 @@ export function Dropdown({
   value,
   onChange,
   label,
+  labelVisuallyHidden = false,
   description,
   placeholder,
   disabled = false,
@@ -156,7 +158,7 @@ export function Dropdown({
   return (
     <div ref={containerRef} className={cn('space-y-1', className)}>
       {label && (
-        <span id={labelId} className={cn('block', labelClass)}>
+        <span id={labelId} className={cn('block', labelClass, labelVisuallyHidden && 'sr-only')}>
           {label}
         </span>
       )}

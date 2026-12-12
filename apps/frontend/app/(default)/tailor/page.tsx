@@ -13,10 +13,10 @@ import { LlmSetupAlert } from '@/components/common/llm-setup-alert';
 import { AgentPromptDialog } from '@/components/agent/agent-prompt-dialog';
 import { FadePresence } from '@/components/common/presence';
 import {
-  addJobToQueue,
   fetchTailoringOperation,
   fetchResumeCreationQuota,
   importJobOfferUrl,
+  JobOfferImportError,
   prepareQueueHeavy,
   startTailoringOperation,
   ResumeCreationQuotaError,
@@ -38,7 +38,14 @@ import {
 import { fetchPromptConfig, type PromptOption } from '@/lib/api/config';
 import { Dropdown } from '@/components/ui/dropdown';
 import { useStatusCache } from '@/lib/context/status-cache';
-import { ArrowLeft, ArrowRight, CaretDown, SpinnerGap, X } from '@phosphor-icons/react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CaretDown,
+  CheckCircle,
+  SpinnerGap,
+  X,
+} from '@phosphor-icons/react';
 import { useTranslations } from '@/lib/i18n';
 import { TailorProgress } from '@/components/tailor/tailor-progress';
 import { HeavyPlusAnalysisView } from '@/components/tailor/heavy-plus-analysis';
@@ -51,6 +58,15 @@ const isVisiblePromptId = (id: string): id is (typeof VISIBLE_PROMPT_IDS)[number
   VISIBLE_PROMPT_IDS.includes(id as (typeof VISIBLE_PROMPT_IDS)[number]);
 const isHeavyPromptId = (id: string) =>
   id === 'heavy' || id === 'heavy_plus' || id === 'ronaldinho';
+
+const isValidHttpUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) && url.hostname.includes('.');
+  } catch {
+    return false;
+  }
+};
 
 const masterLabel = (m: ResumeListItem) => m.title || m.filename || m.resume_id;
 
@@ -68,6 +84,8 @@ export default function TailorPage() {
   const [jobOfferUrl, setJobOfferUrl] = useState('');
   const [isImportingOffer, setIsImportingOffer] = useState(false);
   const [offerImported, setOfferImported] = useState(false);
+  const offerImportInFlightRef = useRef(false);
+  const lastAttemptedOfferUrlRef = useRef('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [masterResumeId, setMasterResumeId] = useState<string | null>(null);
@@ -95,7 +113,6 @@ export default function TailorPage() {
   const [progressStageComplete, setProgressStageComplete] = useState(false);
   const [withHeavyPreparation, setWithHeavyPreparation] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [isQueueing, setIsQueueing] = useState(false);
   const [tailoringOperation, setTailoringOperation] = useState<QueueItem | null>(null);
   const redirectedResumeIdRef = useRef<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -325,13 +342,16 @@ export default function TailorPage() {
     if (e.key === 'Enter') e.stopPropagation();
   };
 
-  const getGenerateValidationError = (trimmedDescription: string) => {
-    if (!trimmedDescription) return null;
-    if (trimmedDescription.length < 50) {
-      return t('tailor.errors.jobDescriptionTooShort');
-    }
-    return null;
-  };
+  const getGenerateValidationError = useCallback(
+    (trimmedDescription: string) => {
+      if (!trimmedDescription) return null;
+      if (trimmedDescription.length < 50) {
+        return t('tailor.errors.jobDescriptionTooShort');
+      }
+      return null;
+    },
+    [t]
+  );
 
   const buildPreparedAnswers = (preparation: HeavyPreparation, skipAnswers = false) => {
     if (selectedPromptId === 'ronaldinho') {
@@ -394,79 +414,6 @@ export default function TailorPage() {
     setHeavyAnswers({});
     setRonaldinhoAnswers({});
     localStorage.setItem('master_resume_id', resumeId);
-  };
-
-  const handleAddQuestionsToQueue = async () => {
-    if (!heavyPreparation || isQueueing || !masterResumeId) return;
-    if (isHeavyPromptId(selectedPromptId) && !allHeavyQuestionsAnswered) return;
-    setIsQueueing(true);
-    setError(null);
-    try {
-      const answers = buildPreparedAnswers(heavyPreparation);
-      await addJobToQueue(
-        masterResumeId,
-        heavyPreparation.jobDescription,
-        0,
-        undefined,
-        undefined,
-        undefined,
-        selectedPromptId,
-        offerImported ? jobOfferUrl.trim() : undefined,
-        answers,
-        heavyPreparation.fingerprint,
-        activeMaxPages,
-        heavyPreparation.analysis ?? undefined
-      );
-      incrementJobs();
-      router.push('/queue');
-    } catch (err) {
-      console.error('Failed to add tailoring to queue', err);
-      setError(getQueueErrorMessage(err));
-    } finally {
-      setIsQueueing(false);
-    }
-  };
-
-  const handleQueueCurrentOffer = async () => {
-    if (!masterResumeId || isQueueing || operationRunning) return;
-    if (isHeavyPromptId(selectedPromptId) && !heavyPreparation) {
-      await handleGenerate();
-      return;
-    }
-    if (heavyPreparation) {
-      await handleAddQuestionsToQueue();
-      return;
-    }
-    const description = jobDescription.trim();
-    const validationError = getGenerateValidationError(description);
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
-    setIsQueueing(true);
-    setError(null);
-    try {
-      await addJobToQueue(
-        masterResumeId,
-        description,
-        0,
-        undefined,
-        undefined,
-        undefined,
-        selectedPromptId,
-        offerImported ? jobOfferUrl.trim() : undefined,
-        undefined,
-        undefined,
-        activeMaxPages
-      );
-      incrementJobs();
-      router.push('/queue');
-    } catch (err) {
-      console.error('Failed to add tailoring to queue', err);
-      setError(getQueueErrorMessage(err));
-    } finally {
-      setIsQueueing(false);
-    }
   };
 
   const runGenerate = async (resumeId: string, description: string, token: number) => {
@@ -588,27 +535,63 @@ export default function TailorPage() {
     }
   };
 
-  const handleImportOfferUrl = async () => {
-    const url = jobOfferUrl.trim();
-    if (!url || isImportingOffer || isLoading) return;
-    setIsImportingOffer(true);
-    setError(null);
-    setOfferImported(false);
-    try {
-      const imported = await importJobOfferUrl(url);
-      if (!imported.job_description.trim()) {
-        throw new Error(t('queue.errors.importFailed'));
+  const handleImportOfferUrl = useCallback(
+    async (rawUrl: string): Promise<string | null> => {
+      const url = rawUrl.trim();
+      if (!url || offerImportInFlightRef.current || isLoading) return null;
+      lastAttemptedOfferUrlRef.current = url;
+      if (!isValidHttpUrl(url)) {
+        setError(t('queue.errors.importFailed'));
+        setOfferImported(false);
+        return null;
       }
-      setJobDescription(imported.job_description);
-      setHeavyPreparation(null);
-      setOfferImported(true);
-    } catch (err) {
-      console.error('Failed to import job offer URL', err);
-      setError(err instanceof Error && err.message ? err.message : t('queue.errors.importFailed'));
-    } finally {
-      setIsImportingOffer(false);
-    }
-  };
+      offerImportInFlightRef.current = true;
+      setIsImportingOffer(true);
+      setError(null);
+      setOfferImported(false);
+      try {
+        const imported = await importJobOfferUrl(url);
+        const description = imported.job_description.trim();
+        if (!description) throw new Error(t('queue.errors.importFailed'));
+        const validationError = getGenerateValidationError(description);
+        if (validationError) throw new Error(validationError);
+        setJobDescription(imported.job_description);
+        setHeavyPreparation(null);
+        setOfferImported(true);
+        return imported.job_description;
+      } catch (err) {
+        console.error('Failed to import job offer URL', err);
+        setError(
+          err instanceof JobOfferImportError
+            ? t(`queue.errors.${err.code}`)
+            : err instanceof Error && err.message
+              ? err.message
+              : t('queue.errors.importFailed')
+        );
+        return null;
+      } finally {
+        offerImportInFlightRef.current = false;
+        setIsImportingOffer(false);
+      }
+    },
+    [getGenerateValidationError, isLoading, t]
+  );
+
+  useEffect(() => {
+    const url = jobOfferUrl.trim();
+    if (
+      step !== 2 ||
+      !url ||
+      offerImported ||
+      isImportingOffer ||
+      lastAttemptedOfferUrlRef.current === url
+    )
+      return;
+    const timer = window.setTimeout(() => {
+      void handleImportOfferUrl(url);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [handleImportOfferUrl, isImportingOffer, jobOfferUrl, offerImported, step]);
 
   const allHeavyQuestionsAnswered = heavyPreparation
     ? selectedPromptId === 'ronaldinho'
@@ -667,12 +650,18 @@ export default function TailorPage() {
     step === 1
       ? mastersLoaded && Boolean(masterResumeId)
       : step === 2
-        ? jobDescription.trim().length >= 50
+        ? Boolean(jobOfferUrl.trim()) || jobDescription.trim().length >= 50
         : true;
 
-  const advanceStep = () => {
+  const advanceStep = async () => {
     if (step === 2) {
-      const validationError = getGenerateValidationError(jobDescription.trim());
+      let description = jobDescription.trim();
+      if (jobOfferUrl.trim() && !offerImported) {
+        const importedDescription = await handleImportOfferUrl(jobOfferUrl);
+        if (!importedDescription) return;
+        description = importedDescription.trim();
+      }
+      const validationError = getGenerateValidationError(description);
       if (validationError) {
         setError(validationError);
         return;
@@ -685,12 +674,6 @@ export default function TailorPage() {
   return (
     <PageFrame width="narrow" className="min-w-0 max-w-full overflow-x-clip">
       <PageHeader className="flex flex-row items-center gap-2 p-4 sm:gap-3 sm:p-6 md:p-12">
-        <PageHeader.Back
-          href="/dashboard"
-          className="mb-0 min-h-11 shrink-0 gap-1 border-line bg-panel px-2 text-xs text-ink hover:bg-panel-hover sm:px-4 sm:text-sm"
-        >
-          {t('common.back')}
-        </PageHeader.Back>
         <PageHeader.Title className="min-w-0 flex-1 whitespace-nowrap text-center text-sm sm:text-2xl md:absolute md:left-1/2 md:w-max md:-translate-x-1/2 md:text-4xl lg:text-5xl">
           {t('tailor.heroTitle')}
         </PageHeader.Title>
@@ -706,7 +689,7 @@ export default function TailorPage() {
         )}
       </PageHeader>
 
-      <div className="p-6">
+      <div className="mx-auto w-full max-w-7xl p-6">
         <div className="space-y-3">
           {agentMode && (
             <Alert tone="info" title={t('agentPrompt.modeTitle')}>
@@ -736,7 +719,7 @@ export default function TailorPage() {
                       disabled={stepNumber > step || isLoading || operationRunning}
                       onClick={() => setStep(stepNumber)}
                       className={cn(
-                        'flex min-h-14 w-full items-center gap-3 border border-line px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40',
+                        'flex min-h-14 w-full items-center gap-3 rounded-md border border-line px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40',
                         current
                           ? 'bg-primary text-on-accent'
                           : 'bg-panel text-ink hover:bg-panel-hover'
@@ -755,22 +738,19 @@ export default function TailorPage() {
             aria-labelledby="tailor-step-title"
             className="space-y-6 border border-line p-4 sm:p-6"
           >
-            <div className="space-y-2">
-              <p className={labelClass}>{t('tailor.steps.progress', { current: step })}</p>
-              <h2
-                id="tailor-step-title"
-                className="font-serif text-3xl font-bold leading-tight md:text-4xl"
-              >
-                {t(`tailor.steps.${steps[step - 1]}`)}
-              </h2>
-            </div>
+            <h2
+              id="tailor-step-title"
+              className="font-serif text-3xl font-bold leading-tight md:text-4xl"
+            >
+              {t(`tailor.steps.${steps[step - 1]}`)}
+            </h2>
 
             {step === 1 && (
               <div className="grid gap-4">
                 {masters.length > 1 ? (
                   <Dropdown
                     label={t('tailor.selectResume')}
-                    description={t('tailor.selectResumeDescription')}
+                    labelVisuallyHidden
                     options={masters.map((m) => ({ id: m.resume_id, label: masterLabel(m) }))}
                     value={masterResumeId ?? ''}
                     onChange={(value) => {
@@ -782,9 +762,7 @@ export default function TailorPage() {
                     disabled={isLoading || operationRunning || promptLoading}
                   />
                 ) : (
-                  <div className="space-y-2">
-                    <span className={cn('block', labelClass)}>{t('tailor.tailoringLabel')}</span>
-                    <p className="text-sm text-ink-soft">{t('tailor.selectResumeDescription')}</p>
+                  <div>
                     <p className="flex min-h-12 items-center border border-line bg-panel px-4 font-mono text-sm font-bold break-words text-ink">
                       {mastersLoaded && masters.length === 1
                         ? masterLabel(masters[0])
@@ -804,22 +782,39 @@ export default function TailorPage() {
                       <Input
                         id="tailor-job-url"
                         type="url"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         placeholder={t('queue.form.jobUrlPlaceholder')}
                         value={jobOfferUrl}
                         onChange={(event) => {
                           setJobOfferUrl(event.target.value);
+                          lastAttemptedOfferUrlRef.current = '';
+                          setError(null);
+                          setJobDescription('');
                           setOfferImported(false);
+                          setHeavyPreparation(null);
                         }}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') {
                             event.preventDefault();
-                            void handleImportOfferUrl();
+                            void advanceStep();
                           }
                         }}
                         disabled={isLoading || isImportingOffer}
-                        aria-describedby="tailor-job-url-hint"
-                        className="pr-12"
+                        className={cn(
+                          'job-offer-url-input pr-12',
+                          offerImported &&
+                            'job-offer-url-input-imported border-import-success bg-import-success-tint pl-11 focus-visible:border-import-success focus-visible:ring-import-success'
+                        )}
                       />
+                      {offerImported && (
+                        <CheckCircle
+                          aria-hidden="true"
+                          className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-import-success"
+                        />
+                      )}
                       {jobOfferUrl && (
                         <button
                           type="button"
@@ -828,10 +823,13 @@ export default function TailorPage() {
                           disabled={isLoading || isImportingOffer}
                           onClick={() => {
                             setJobOfferUrl('');
+                            lastAttemptedOfferUrlRef.current = '';
+                            setError(null);
+                            setJobDescription('');
                             setOfferImported(false);
                             setHeavyPreparation(null);
                           }}
-                          className="group absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center text-ink/40 opacity-60 transition-colors duration-200 hover:text-black hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30"
+                          className="group absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center text-ink opacity-100 transition-colors duration-200 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30"
                         >
                           <X
                             aria-hidden="true"
@@ -841,28 +839,9 @@ export default function TailorPage() {
                         </button>
                       )}
                     </div>
-                    <Button
-                      type="button"
-                      variant={jobOfferUrl.trim() ? 'default' : 'outline'}
-                      onClick={() => void handleImportOfferUrl()}
-                      disabled={isLoading || isImportingOffer || !jobOfferUrl.trim()}
-                      className={cn(jobOfferUrl.trim() && 'button-ready')}
-                    >
-                      {isImportingOffer ? (
-                        <>
-                          <SpinnerGap className="animate-spin" aria-hidden="true" />
-                          {t('queue.form.importingUrl')}
-                        </>
-                      ) : (
-                        t('queue.form.importUrl')
-                      )}
-                    </Button>
                   </div>
-                  <p id="tailor-job-url-hint" className="text-sm text-ink-soft">
-                    {t('tailor.offerUrlHint')}
-                  </p>
                   {offerImported && (
-                    <p role="status" className="text-sm text-primary">
+                    <p role="status" className="sr-only">
                       {t('tailor.offerImported')}
                     </p>
                   )}
@@ -883,7 +862,6 @@ export default function TailorPage() {
                     setRonaldinhoAnswers({});
                   }}
                   label={t('tailor.promptLabel')}
-                  description={t('tailor.promptDescription')}
                   disabled={isLoading || operationRunning || promptLoading}
                 />
                 <Dropdown
@@ -902,11 +880,6 @@ export default function TailorPage() {
                         })
                   }
                   label={t('tailor.length.pageLimitLabel')}
-                  description={t(
-                    selectedPromptId === 'ronaldinho'
-                      ? 'tailor.length.pageLimitSimpleDescription'
-                      : 'tailor.length.pageLimitDescription'
-                  )}
                   disabled={isLoading || operationRunning}
                 />
               </div>
@@ -954,12 +927,12 @@ export default function TailorPage() {
               {step > 1 ? (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => {
                     setError(null);
                     setStep((current) => Math.max(1, current - 1));
                   }}
-                  disabled={isLoading || operationRunning}
+                  disabled={isLoading || operationRunning || isImportingOffer}
                 >
                   <ArrowLeft aria-hidden="true" />
                   {t('common.back')}
@@ -969,11 +942,21 @@ export default function TailorPage() {
               )}
               <Button
                 type="button"
-                onClick={advanceStep}
+                onClick={() => void advanceStep()}
                 disabled={!canAdvance || isLoading || operationRunning || isImportingOffer}
+                aria-busy={isImportingOffer}
               >
-                {t('common.next')}
-                <ArrowRight aria-hidden="true" />
+                {isImportingOffer && step === 2 ? (
+                  <>
+                    <SpinnerGap className="animate-spin" aria-hidden="true" />
+                    {t('queue.form.importingUrl')}
+                  </>
+                ) : (
+                  <>
+                    {t('common.next')}
+                    <ArrowRight aria-hidden="true" />
+                  </>
+                )}
               </Button>
             </div>
           )}
@@ -988,15 +971,6 @@ export default function TailorPage() {
               aria-label={t('tailor.heavyQuestionsTitle')}
             >
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
-              <p className="text-sm text-ink-soft">
-                {t(
-                  selectedPromptId === 'ronaldinho'
-                    ? 'tailor.ronaldinho.help'
-                    : isHeavyPromptId(selectedPromptId)
-                      ? 'tailor.heavyQuestionsRequiredHelp'
-                      : 'tailor.heavyQuestionsHelp'
-                )}
-              </p>
               {['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
                 heavyPreparation.analysis && (
                   <HeavyPlusAnalysisView analysis={heavyPreparation.analysis} />
@@ -1007,9 +981,6 @@ export default function TailorPage() {
                   {selectedPromptId === 'ronaldinho' ? (
                     question.activities ? (
                       <div className="space-y-3">
-                        <p className="text-sm text-ink-soft">
-                          {t('tailor.ronaldinho.selectActivities')}
-                        </p>
                         <div className="grid gap-2" role="group" aria-label={question.question}>
                           {question.activities.map((activity) => {
                             const answer = ronaldinhoAnswers[question.id];
@@ -1073,9 +1044,6 @@ export default function TailorPage() {
                             <div className="space-y-2">
                               <p className="text-sm font-medium">
                                 {t('tailor.ronaldinho.contextQuestion')}
-                              </p>
-                              <p className="text-sm text-ink-soft">
-                                {t('tailor.ronaldinho.selectContexts')}
                               </p>
                               <div className="flex flex-wrap gap-2" role="group">
                                 {heavyPreparation?.contexts?.map(
@@ -1235,15 +1203,6 @@ export default function TailorPage() {
                     {t('tailor.heavySkip')}
                   </Button>
                 )}
-                <Button
-                  variant="outline"
-                  onClick={handleAddQuestionsToQueue}
-                  disabled={
-                    isQueueing || (isHeavyPromptId(selectedPromptId) && !allHeavyQuestionsAnswered)
-                  }
-                >
-                  {isQueueing ? t('common.processing') : t('queue.form.submit')}
-                </Button>
               </div>
             </section>
           )}
@@ -1284,29 +1243,11 @@ export default function TailorPage() {
                     t('tailor.generateTailored')
                   )}
                 </Button>
-
-                {!heavyPreparation && (
-                  <Button
-                    variant="outline"
-                    onClick={handleQueueCurrentOffer}
-                    disabled={
-                      isQueueing ||
-                      operationRunning ||
-                      isLoading ||
-                      statusLoading ||
-                      !jobDescription.trim() ||
-                      !masterResumeId
-                    }
-                    className="w-full sm:flex-1"
-                  >
-                    {isQueueing ? t('common.processing') : t('queue.form.submit')}
-                  </Button>
-                )}
               </div>
               {step > 1 && !heavyPreparation && (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => {
                     setError(null);
                     setStep(3);

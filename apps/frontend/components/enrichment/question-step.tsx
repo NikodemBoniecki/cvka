@@ -133,7 +133,7 @@ export function QuestionStep({
 
       {/* Navigation */}
       <div className="flex items-center justify-between pt-6 border-t border-paper mt-6">
-        <Button variant="outline" onClick={onPrev} disabled={isFirst}>
+        <Button variant="secondary" onClick={onPrev} disabled={isFirst}>
           <CaretLeft aria-hidden="true" />
           {t('common.back')}
         </Button>

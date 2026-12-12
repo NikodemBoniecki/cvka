@@ -9,7 +9,6 @@
   padding: 0 1.25rem;
   color: var(--app-nav-text);
   background: var(--app-nav-bg);
-  border-bottom: 1px solid var(--app-nav-line);
 }
 
 .brand {
@@ -21,9 +20,17 @@
   text-decoration: none;
 }
 
-.language {
+.languagePicker {
+  position: relative;
   flex: 0 0 auto;
+  margin-left: 0.75rem;
+}
+
+.language {
+  display: inline-flex;
   max-width: 9.5rem;
+  align-items: center;
+  gap: 0.45rem;
   border: 0;
   border-radius: 0.5rem;
   background: transparent;
@@ -36,14 +43,77 @@
   cursor: pointer;
 }
 
-.language option {
-  font-family: inherit;
-  font-size: inherit;
-  font-weight: inherit;
+.language:hover,
+.language:focus-visible {
+  color: var(--app-nav-hover);
 }
 
-.language:hover,
-.language:focus-visible,
+.languageOptions {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  z-index: 50;
+  display: grid;
+  width: max-content;
+  min-width: 10.5rem;
+  gap: 0.15rem;
+  border: 1px solid var(--app-nav-line);
+  border-radius: 0.65rem;
+  background: var(--app-nav-bg);
+  padding: 0.35rem;
+  color: var(--app-nav-text);
+  box-shadow: 0 0.7rem 2rem rgb(0 0 0 / 0.45);
+}
+
+.languageOption {
+  display: flex;
+  min-height: 2.4rem;
+  align-items: center;
+  gap: 0.6rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  padding: 0.45rem 0.65rem;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.languageOption[aria-selected='true'] {
+  background: var(--app-nav-hover-bg);
+  color: var(--app-nav-hover);
+}
+
+.languageCode {
+  display: inline-grid;
+  width: 1.8rem;
+  height: 1.35rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--app-nav-line);
+  border-radius: 0.25rem;
+  color: var(--app-nav-muted);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.languageOption[aria-selected='true'] .languageCode {
+  border-color: var(--app-nav-hover);
+  color: var(--app-nav-hover);
+}
+
+.languageOption:hover,
+.languageOption:focus-visible {
+  background: var(--app-nav-hover-bg);
+  color: var(--app-nav-hover);
+}
+
 .link:hover,
 .link:focus-visible {
   color: var(--app-nav-hover);
@@ -170,8 +240,17 @@
     padding: 0 0.75rem;
   }
 
-  .header :global(.brand-wordmark) {
-    display: none;
+  .brand > img:first-child {
+    height: 1.5rem;
+  }
+
+  .brand :global(.brand-wordmark) {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .languagePicker {
+    margin-left: 0.2rem;
   }
 
   .links {
@@ -179,9 +258,13 @@
   }
 
   .language {
-    margin-left: auto;
     max-width: 7rem;
     font-size: 0.8rem;
+  }
+
+  .languageOptions {
+    right: 0;
+    left: auto;
   }
 
   .profileButton {
