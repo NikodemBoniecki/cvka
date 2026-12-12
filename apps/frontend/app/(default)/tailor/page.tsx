@@ -59,6 +59,15 @@ const isVisiblePromptId = (id: string): id is (typeof VISIBLE_PROMPT_IDS)[number
 const isHeavyPromptId = (id: string) =>
   id === 'heavy' || id === 'heavy_plus' || id === 'ronaldinho';
 
+const isValidHttpUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) && url.hostname.includes('.');
+  } catch {
+    return false;
+  }
+};
+
 const masterLabel = (m: ResumeListItem) => m.title || m.filename || m.resume_id;
 
 type RonaldinhoAnswer = {
@@ -76,6 +85,7 @@ export default function TailorPage() {
   const [isImportingOffer, setIsImportingOffer] = useState(false);
   const [offerImported, setOfferImported] = useState(false);
   const offerImportInFlightRef = useRef(false);
+  const lastAttemptedOfferUrlRef = useRef('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [masterResumeId, setMasterResumeId] = useState<string | null>(null);
@@ -333,13 +343,16 @@ export default function TailorPage() {
     if (e.key === 'Enter') e.stopPropagation();
   };
 
-  const getGenerateValidationError = (trimmedDescription: string) => {
-    if (!trimmedDescription) return null;
-    if (trimmedDescription.length < 50) {
-      return t('tailor.errors.jobDescriptionTooShort');
-    }
-    return null;
-  };
+  const getGenerateValidationError = useCallback(
+    (trimmedDescription: string) => {
+      if (!trimmedDescription) return null;
+      if (trimmedDescription.length < 50) {
+        return t('tailor.errors.jobDescriptionTooShort');
+      }
+      return null;
+    },
+    [t]
+  );
 
   const buildPreparedAnswers = (preparation: HeavyPreparation, skipAnswers = false) => {
     if (selectedPromptId === 'ronaldinho') {
@@ -596,31 +609,59 @@ export default function TailorPage() {
     }
   };
 
-  const handleImportOfferUrl = async (): Promise<string | null> => {
-    const url = jobOfferUrl.trim();
-    if (!url || offerImportInFlightRef.current || isLoading) return null;
-    offerImportInFlightRef.current = true;
-    setIsImportingOffer(true);
-    setError(null);
-    setOfferImported(false);
-    try {
-      const imported = await importJobOfferUrl(url);
-      if (!imported.job_description.trim()) {
-        throw new Error(t('queue.errors.importFailed'));
+  const handleImportOfferUrl = useCallback(
+    async (rawUrl: string): Promise<string | null> => {
+      const url = rawUrl.trim();
+      if (!url || offerImportInFlightRef.current || isLoading) return null;
+      lastAttemptedOfferUrlRef.current = url;
+      if (!isValidHttpUrl(url)) {
+        setError(t('queue.errors.importFailed'));
+        setOfferImported(false);
+        return null;
       }
-      setJobDescription(imported.job_description);
-      setHeavyPreparation(null);
-      setOfferImported(true);
-      return imported.job_description;
-    } catch (err) {
-      console.error('Failed to import job offer URL', err);
-      setError(err instanceof Error && err.message ? err.message : t('queue.errors.importFailed'));
-      return null;
-    } finally {
-      offerImportInFlightRef.current = false;
-      setIsImportingOffer(false);
-    }
-  };
+      offerImportInFlightRef.current = true;
+      setIsImportingOffer(true);
+      setError(null);
+      setOfferImported(false);
+      try {
+        const imported = await importJobOfferUrl(url);
+        const description = imported.job_description.trim();
+        if (!description) throw new Error(t('queue.errors.importFailed'));
+        const validationError = getGenerateValidationError(description);
+        if (validationError) throw new Error(validationError);
+        setJobDescription(imported.job_description);
+        setHeavyPreparation(null);
+        setOfferImported(true);
+        return imported.job_description;
+      } catch (err) {
+        console.error('Failed to import job offer URL', err);
+        setError(
+          err instanceof Error && err.message ? err.message : t('queue.errors.importFailed')
+        );
+        return null;
+      } finally {
+        offerImportInFlightRef.current = false;
+        setIsImportingOffer(false);
+      }
+    },
+    [getGenerateValidationError, isLoading, t]
+  );
+
+  useEffect(() => {
+    const url = jobOfferUrl.trim();
+    if (
+      step !== 2 ||
+      !url ||
+      offerImported ||
+      isImportingOffer ||
+      lastAttemptedOfferUrlRef.current === url
+    )
+      return;
+    const timer = window.setTimeout(() => {
+      void handleImportOfferUrl(url);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [handleImportOfferUrl, isImportingOffer, jobOfferUrl, offerImported, step]);
 
   const allHeavyQuestionsAnswered = heavyPreparation
     ? selectedPromptId === 'ronaldinho'
@@ -686,7 +727,7 @@ export default function TailorPage() {
     if (step === 2) {
       let description = jobDescription.trim();
       if (jobOfferUrl.trim() && !offerImported) {
-        const importedDescription = await handleImportOfferUrl();
+        const importedDescription = await handleImportOfferUrl(jobOfferUrl);
         if (!importedDescription) return;
         description = importedDescription.trim();
       }
@@ -819,6 +860,8 @@ export default function TailorPage() {
                         value={jobOfferUrl}
                         onChange={(event) => {
                           setJobOfferUrl(event.target.value);
+                          lastAttemptedOfferUrlRef.current = '';
+                          setError(null);
                           setJobDescription('');
                           setOfferImported(false);
                           setHeavyPreparation(null);
@@ -850,6 +893,8 @@ export default function TailorPage() {
                           disabled={isLoading || isImportingOffer}
                           onClick={() => {
                             setJobOfferUrl('');
+                            lastAttemptedOfferUrlRef.current = '';
+                            setError(null);
                             setJobDescription('');
                             setOfferImported(false);
                             setHeavyPreparation(null);
@@ -866,7 +911,7 @@ export default function TailorPage() {
                     </div>
                   </div>
                   {offerImported && (
-                    <p role="status" className="text-sm text-primary">
+                    <p role="status" className="sr-only">
                       {t('tailor.offerImported')}
                     </p>
                   )}
