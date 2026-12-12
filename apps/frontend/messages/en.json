@@ -1874,7 +1874,10 @@
       "deleteFailed": "Couldn't remove the job. Please try again.",
       "deleteInProgress": "This job is being tailored. Remove it once it finishes.",
       "clearFailed": "Couldn't clear the queue. Please try again.",
-      "importFailed": "Could not read this offer. Check that the offer link is public and current, or paste the job description below."
+      "importFailed": "Could not download this offer. Make sure the page is public, then try again.",
+      "invalidOfferLink": "This link is incomplete or invalid. Paste the full HTTPS address of a job offer.",
+      "unsupportedOfferLink": "Paste a public HTTPS link to a specific offer from Pracuj.pl, OLX Praca, No Fluff Jobs, Just Join IT or RocketJobs.",
+      "offerUnavailable": "This offer is unavailable or has expired. Check the link or use another offer."
     },
     "wizard": {
       "label": "Matching queue steps",

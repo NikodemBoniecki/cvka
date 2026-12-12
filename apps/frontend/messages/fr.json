@@ -1874,7 +1874,10 @@
       "deleteFailed": "Impossible de retirer l'offre. Veuillez réessayer.",
       "deleteInProgress": "Cette offre est en cours d'adaptation. Retirez-la une fois terminée.",
       "clearFailed": "Impossible de vider la file. Veuillez réessayer.",
-      "importFailed": "Impossible de lire cette offre. Vérifiez que le lien est public et valide, ou collez la description ci-dessous."
+      "importFailed": "Impossible de télécharger cette offre. Vérifiez que la page est publique, puis réessayez.",
+      "invalidOfferLink": "Ce lien est incomplet ou invalide. Collez l’adresse HTTPS complète d’une offre.",
+      "unsupportedOfferLink": "Collez un lien HTTPS public vers une offre de Pracuj.pl, OLX Praca, No Fluff Jobs, Just Join IT ou RocketJobs.",
+      "offerUnavailable": "Cette offre est indisponible ou a expiré. Vérifiez le lien ou choisissez une autre offre."
     },
     "wizard": {
       "label": "Étapes de la file d’adaptation",

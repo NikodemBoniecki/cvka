@@ -1874,7 +1874,10 @@
       "deleteFailed": "Não foi possível remover a vaga. Tente novamente.",
       "deleteInProgress": "Esta vaga está sendo personalizada. Remova-a quando terminar.",
       "clearFailed": "Não foi possível limpar a fila. Tente novamente.",
-      "importFailed": "Não foi possível ler esta vaga. Confira se o link é público e válido ou cole a descrição abaixo."
+      "importFailed": "Não foi possível baixar a vaga. Confirme se a página é pública e tente novamente.",
+      "invalidOfferLink": "O link está incompleto ou inválido. Cole o endereço HTTPS completo da vaga.",
+      "unsupportedOfferLink": "Cole um link HTTPS público de uma vaga do Pracuj.pl, OLX Praca, No Fluff Jobs, Just Join IT ou RocketJobs.",
+      "offerUnavailable": "Esta vaga está indisponível ou expirou. Verifique o link ou escolha outra vaga."
     },
     "wizard": {
       "label": "Etapas da fila de adaptação",

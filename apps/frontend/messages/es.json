@@ -1874,7 +1874,10 @@
       "deleteFailed": "No se pudo quitar la oferta. Inténtalo de nuevo.",
       "deleteInProgress": "Esta oferta se está adaptando. Quítala cuando termine.",
       "clearFailed": "No se pudo vaciar la cola. Inténtalo de nuevo.",
-      "importFailed": "No se pudo leer la oferta. Comprueba que el enlace sea público y válido, o pega la descripción abajo."
+      "importFailed": "No se pudo descargar la oferta. Comprueba que la página sea pública e inténtalo de nuevo.",
+      "invalidOfferLink": "El enlace está incompleto o no es válido. Pega la dirección HTTPS completa de una oferta.",
+      "unsupportedOfferLink": "Pega un enlace HTTPS público a una oferta de Pracuj.pl, OLX Praca, No Fluff Jobs, Just Join IT o RocketJobs.",
+      "offerUnavailable": "La oferta no está disponible o ha caducado. Comprueba el enlace o usa otra oferta."
     },
     "wizard": {
       "label": "Pasos de la cola de adaptación",

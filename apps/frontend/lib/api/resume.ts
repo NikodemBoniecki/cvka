@@ -861,9 +861,27 @@ export interface ImportedJobOffer extends JobMetadata {
   job_description: string;
 }
 
+export type JobOfferImportErrorCode =
+  | 'invalidOfferLink'
+  | 'unsupportedOfferLink'
+  | 'offerUnavailable'
+  | 'importFailed';
+
+export class JobOfferImportError extends Error {
+  constructor(readonly code: JobOfferImportErrorCode) {
+    super(code);
+    this.name = 'JobOfferImportError';
+  }
+}
+
 /** Import a public job offer from a supported portal for the queue form. */
 export async function importJobOfferUrl(url: string): Promise<ImportedJobOffer> {
-  const res = await apiPost('/jobs/import-url', { url });
+  let res: Response;
+  try {
+    res = await apiPost('/jobs/import-url', { url });
+  } catch {
+    throw new JobOfferImportError('importFailed');
+  }
   if (!res.ok) {
     let detail = '';
     try {
@@ -872,7 +890,15 @@ export async function importJobOfferUrl(url: string): Promise<ImportedJobOffer> 
     } catch {
       // Keep the status fallback when the server response is not JSON.
     }
-    throw new Error(detail || `Failed to import job offer (${res.status})`);
+    const normalizedDetail = detail.toLowerCase();
+    const code: JobOfferImportErrorCode = normalizedDetail.includes('use a public https offer link')
+      ? 'unsupportedOfferLink'
+      : normalizedDetail.includes('offer url is invalid')
+        ? 'invalidOfferLink'
+        : normalizedDetail.includes('unavailable or has expired')
+          ? 'offerUnavailable'
+          : 'importFailed';
+    throw new JobOfferImportError(code);
   }
   return res.json();
 }

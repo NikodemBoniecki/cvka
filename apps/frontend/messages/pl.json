@@ -1874,7 +1874,10 @@
       "deleteFailed": "Nie udało się usunąć oferty. Spróbuj ponownie.",
       "deleteInProgress": "Oferta jest właśnie przetwarzana. Usuń ją po zakończeniu.",
       "clearFailed": "Nie udało się wyczyścić kolejki. Spróbuj ponownie.",
-      "importFailed": "Nie udało się odczytać oferty. Sprawdź, czy link do ogłoszenia jest publiczny i aktualny, albo wklej opis poniżej."
+      "importFailed": "Nie udało się pobrać oferty. Sprawdź, czy strona jest publiczna, i spróbuj ponownie.",
+      "invalidOfferLink": "Link jest niepełny lub nieprawidłowy. Wklej pełny adres HTTPS do ogłoszenia.",
+      "unsupportedOfferLink": "Wklej publiczny link HTTPS do ogłoszenia z Pracuj.pl, OLX Praca, No Fluff Jobs, Just Join IT lub RocketJobs.",
+      "offerUnavailable": "To ogłoszenie jest niedostępne lub wygasło. Sprawdź link albo wybierz inną ofertę."
     },
     "wizard": {
       "label": "Kroki kolejki dopasowania",

@@ -17,6 +17,7 @@ import {
   fetchTailoringOperation,
   fetchResumeCreationQuota,
   importJobOfferUrl,
+  JobOfferImportError,
   prepareQueueHeavy,
   startTailoringOperation,
   ResumeCreationQuotaError,
@@ -636,7 +637,11 @@ export default function TailorPage() {
       } catch (err) {
         console.error('Failed to import job offer URL', err);
         setError(
-          err instanceof Error && err.message ? err.message : t('queue.errors.importFailed')
+          err instanceof JobOfferImportError
+            ? t(`queue.errors.${err.code}`)
+            : err instanceof Error && err.message
+              ? err.message
+              : t('queue.errors.importFailed')
         );
         return null;
       } finally {

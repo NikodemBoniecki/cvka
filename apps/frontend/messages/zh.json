@@ -1874,7 +1874,10 @@
       "deleteFailed": "无法移除该职位，请重试。",
       "deleteInProgress": "该职位正在定制中，请在完成后再移除。",
       "clearFailed": "无法清空队列，请重试。",
-      "importFailed": "无法读取此职位。请确认链接公开且有效，或在下方粘贴职位描述。"
+      "importFailed": "无法下载该职位。请确认页面公开后重试。",
+      "invalidOfferLink": "链接不完整或无效。请粘贴职位页面的完整 HTTPS 地址。",
+      "unsupportedOfferLink": "请粘贴 Pracuj.pl、OLX Praca、No Fluff Jobs、Just Join IT 或 RocketJobs 上公开职位的 HTTPS 链接。",
+      "offerUnavailable": "该职位已失效或无法访问。请检查链接或选择其他职位。"
     },
     "wizard": {
       "label": "简历匹配队列步骤",
