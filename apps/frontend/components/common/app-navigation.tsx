@@ -17,7 +17,7 @@ import { CvkaWordmark } from '@/components/common/cvka-wordmark';
 import { apiFetch } from '@/lib/api/client';
 import { useLanguage } from '@/lib/context/language-context';
 import { useTranslations } from '@/lib/i18n';
-import type { Locale } from '@/i18n/config';
+import { localeFlags, type Locale } from '@/i18n/config';
 import styles from './app-navigation.module.css';
 
 type AccountProfile = {
@@ -56,7 +56,9 @@ export function AppNavigation() {
   const { uiLanguage, setUiLanguage, supportedLanguages, languageNames } = useLanguage();
   const [account, setAccount] = useState<AccountProfile | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
+  const languageRef = useRef<HTMLDivElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -82,14 +84,18 @@ export function AppNavigation() {
   }, []);
 
   useEffect(() => {
-    if (!profileOpen) return;
+    if (!profileOpen && !languageOpen) return;
     const closeOnOutsideClick = (event: PointerEvent) => {
-      if (event.target instanceof Node && !profileRef.current?.contains(event.target)) {
-        setProfileOpen(false);
+      if (event.target instanceof Node) {
+        if (!profileRef.current?.contains(event.target)) setProfileOpen(false);
+        if (!languageRef.current?.contains(event.target)) setLanguageOpen(false);
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setProfileOpen(false);
+      if (event.key === 'Escape') {
+        setProfileOpen(false);
+        setLanguageOpen(false);
+      }
     };
     document.addEventListener('pointerdown', closeOnOutsideClick);
     document.addEventListener('keydown', closeOnEscape);
@@ -97,7 +103,7 @@ export function AppNavigation() {
       document.removeEventListener('pointerdown', closeOnOutsideClick);
       document.removeEventListener('keydown', closeOnEscape);
     };
-  }, [profileOpen]);
+  }, [profileOpen, languageOpen]);
 
   if (pathname === '/') return null;
 
@@ -161,21 +167,44 @@ export function AppNavigation() {
           <CvkaWordmark className="brand-wordmark" />
         </Link>
 
-        <label className="sr-only" htmlFor="app-language-select">
-          {t('settings.uiLanguage')}
-        </label>
-        <select
-          id="app-language-select"
-          className={styles.language}
-          value={uiLanguage}
-          onChange={(event) => setUiLanguage(event.target.value as Locale)}
-        >
-          {supportedLanguages.map((language) => (
-            <option key={language} value={language}>
-              {languageNames[language]}
-            </option>
-          ))}
-        </select>
+        <div className={styles.languagePicker} ref={languageRef}>
+          <button
+            type="button"
+            className={styles.language}
+            aria-haspopup="listbox"
+            aria-expanded={languageOpen}
+            aria-label={t('settings.uiLanguage')}
+            onClick={() => setLanguageOpen((open) => !open)}
+          >
+            <span aria-hidden="true">{localeFlags[uiLanguage]}</span>
+            <span>{languageNames[uiLanguage]}</span>
+            <CaretDown aria-hidden="true" size={14} />
+          </button>
+          {languageOpen && (
+            <div
+              className={styles.languageOptions}
+              role="listbox"
+              aria-label={t('settings.uiLanguage')}
+            >
+              {supportedLanguages.map((language) => (
+                <button
+                  key={language}
+                  type="button"
+                  role="option"
+                  aria-selected={uiLanguage === language}
+                  className={styles.languageOption}
+                  onClick={() => {
+                    setUiLanguage(language as Locale);
+                    setLanguageOpen(false);
+                  }}
+                >
+                  <span aria-hidden="true">{localeFlags[language]}</span>
+                  <span>{languageNames[language]}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         <nav className={styles.links} aria-label={t('nav.dashboard')}>
           {desktopItems.map(({ href, label }) => (
