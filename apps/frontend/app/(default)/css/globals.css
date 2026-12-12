@@ -19,6 +19,8 @@
   --sw-primary-hover: #f2ede6;
   --sw-success: #b3a798;
   --sw-success-hover: #998f82;
+  --sw-import-success: #63a875;
+  --sw-import-success-tint: rgb(99 168 117 / 0.14);
   --sw-danger: #b42318;
   --sw-danger-hover: #8f1b13;
   --sw-destructive: #ccc8c2;
@@ -59,6 +61,8 @@
   --color-primary-hover: var(--sw-primary-hover);
   --color-success: var(--sw-success);
   --color-success-hover: var(--sw-success-hover);
+  --color-import-success: var(--sw-import-success);
+  --color-import-success-tint: var(--sw-import-success-tint);
   --color-danger: var(--sw-danger);
   --color-danger-hover: var(--sw-danger-hover);
   --color-destructive: var(--sw-destructive);

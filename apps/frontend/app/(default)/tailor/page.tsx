@@ -38,7 +38,14 @@ import {
 import { fetchPromptConfig, type PromptOption } from '@/lib/api/config';
 import { Dropdown } from '@/components/ui/dropdown';
 import { useStatusCache } from '@/lib/context/status-cache';
-import { ArrowLeft, ArrowRight, CaretDown, SpinnerGap, X } from '@phosphor-icons/react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CaretDown,
+  CheckCircle,
+  SpinnerGap,
+  X,
+} from '@phosphor-icons/react';
 import { useTranslations } from '@/lib/i18n';
 import { TailorProgress } from '@/components/tailor/tailor-progress';
 import { HeavyPlusAnalysisView } from '@/components/tailor/heavy-plus-analysis';
@@ -819,8 +826,18 @@ export default function TailorPage() {
                           }
                         }}
                         disabled={isLoading || isImportingOffer}
-                        className="pr-12"
+                        className={cn(
+                          'pr-12',
+                          offerImported &&
+                            'border-import-success bg-import-success-tint pl-11 focus-visible:border-import-success focus-visible:ring-import-success'
+                        )}
                       />
+                      {offerImported && (
+                        <CheckCircle
+                          aria-hidden="true"
+                          className="absolute left-3 top-1/2 size-5 -translate-y-1/2 text-import-success"
+                        />
+                      )}
                       {jobOfferUrl && (
                         <button
                           type="button"
