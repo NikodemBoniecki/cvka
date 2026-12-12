@@ -68,6 +68,7 @@ export default function TailorPage() {
   const [jobOfferUrl, setJobOfferUrl] = useState('');
   const [isImportingOffer, setIsImportingOffer] = useState(false);
   const [offerImported, setOfferImported] = useState(false);
+  const offerImportInFlightRef = useRef(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [masterResumeId, setMasterResumeId] = useState<string | null>(null);
@@ -588,9 +589,10 @@ export default function TailorPage() {
     }
   };
 
-  const handleImportOfferUrl = async () => {
+  const handleImportOfferUrl = async (): Promise<string | null> => {
     const url = jobOfferUrl.trim();
-    if (!url || isImportingOffer || isLoading) return;
+    if (!url || offerImportInFlightRef.current || isLoading) return null;
+    offerImportInFlightRef.current = true;
     setIsImportingOffer(true);
     setError(null);
     setOfferImported(false);
@@ -602,10 +604,13 @@ export default function TailorPage() {
       setJobDescription(imported.job_description);
       setHeavyPreparation(null);
       setOfferImported(true);
+      return imported.job_description;
     } catch (err) {
       console.error('Failed to import job offer URL', err);
       setError(err instanceof Error && err.message ? err.message : t('queue.errors.importFailed'));
+      return null;
     } finally {
+      offerImportInFlightRef.current = false;
       setIsImportingOffer(false);
     }
   };
@@ -667,12 +672,18 @@ export default function TailorPage() {
     step === 1
       ? mastersLoaded && Boolean(masterResumeId)
       : step === 2
-        ? jobDescription.trim().length >= 50
+        ? Boolean(jobOfferUrl.trim()) || jobDescription.trim().length >= 50
         : true;
 
-  const advanceStep = () => {
+  const advanceStep = async () => {
     if (step === 2) {
-      const validationError = getGenerateValidationError(jobDescription.trim());
+      let description = jobDescription.trim();
+      if (jobOfferUrl.trim() && !offerImported) {
+        const importedDescription = await handleImportOfferUrl();
+        if (!importedDescription) return;
+        description = importedDescription.trim();
+      }
+      const validationError = getGenerateValidationError(description);
       if (validationError) {
         setError(validationError);
         return;
@@ -797,12 +808,14 @@ export default function TailorPage() {
                         value={jobOfferUrl}
                         onChange={(event) => {
                           setJobOfferUrl(event.target.value);
+                          setJobDescription('');
                           setOfferImported(false);
+                          setHeavyPreparation(null);
                         }}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') {
                             event.preventDefault();
-                            void handleImportOfferUrl();
+                            void advanceStep();
                           }
                         }}
                         disabled={isLoading || isImportingOffer}
@@ -816,6 +829,7 @@ export default function TailorPage() {
                           disabled={isLoading || isImportingOffer}
                           onClick={() => {
                             setJobOfferUrl('');
+                            setJobDescription('');
                             setOfferImported(false);
                             setHeavyPreparation(null);
                           }}
@@ -829,22 +843,6 @@ export default function TailorPage() {
                         </button>
                       )}
                     </div>
-                    <Button
-                      type="button"
-                      variant={jobOfferUrl.trim() ? 'default' : 'outline'}
-                      onClick={() => void handleImportOfferUrl()}
-                      disabled={isLoading || isImportingOffer || !jobOfferUrl.trim()}
-                      className={cn(jobOfferUrl.trim() && 'button-ready')}
-                    >
-                      {isImportingOffer ? (
-                        <>
-                          <SpinnerGap className="animate-spin" aria-hidden="true" />
-                          {t('queue.form.importingUrl')}
-                        </>
-                      ) : (
-                        t('queue.form.importUrl')
-                      )}
-                    </Button>
                   </div>
                   {offerImported && (
                     <p role="status" className="text-sm text-primary">
@@ -938,7 +936,7 @@ export default function TailorPage() {
                     setError(null);
                     setStep((current) => Math.max(1, current - 1));
                   }}
-                  disabled={isLoading || operationRunning}
+                  disabled={isLoading || operationRunning || isImportingOffer}
                 >
                   <ArrowLeft aria-hidden="true" />
                   {t('common.back')}
@@ -948,11 +946,21 @@ export default function TailorPage() {
               )}
               <Button
                 type="button"
-                onClick={advanceStep}
+                onClick={() => void advanceStep()}
                 disabled={!canAdvance || isLoading || operationRunning || isImportingOffer}
+                aria-busy={isImportingOffer}
               >
-                {t('common.next')}
-                <ArrowRight aria-hidden="true" />
+                {isImportingOffer && step === 2 ? (
+                  <>
+                    <SpinnerGap className="animate-spin" aria-hidden="true" />
+                    {t('queue.form.importingUrl')}
+                  </>
+                ) : (
+                  <>
+                    {t('common.next')}
+                    <ArrowRight aria-hidden="true" />
+                  </>
+                )}
               </Button>
             </div>
           )}
