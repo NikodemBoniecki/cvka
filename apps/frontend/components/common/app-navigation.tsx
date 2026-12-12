@@ -163,8 +163,8 @@ export function AppNavigation() {
     <>
       <header className={styles.header}>
         <Link href="/dashboard" className={styles.brand} aria-label="CVKA — panel główny">
-          <Image src="/logo.svg" alt="221 Studio" width={42} height={20} className="h-5 w-auto" />
-          <CvkaWordmark className="brand-wordmark" />
+          <Image src="/logo.svg" alt="221 Studio" width={68} height={32} className="h-8 w-auto" />
+          <CvkaWordmark className="brand-wordmark size-8" />
         </Link>
 
         <div className={styles.languagePicker} ref={languageRef}>

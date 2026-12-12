@@ -24,6 +24,7 @@
 .languagePicker {
   position: relative;
   flex: 0 0 auto;
+  margin-left: 0.75rem;
 }
 
 .language {
@@ -220,8 +221,17 @@
     padding: 0 0.75rem;
   }
 
-  .header :global(.brand-wordmark) {
-    display: none;
+  .brand > img:first-child {
+    height: 1.5rem;
+  }
+
+  .brand :global(.brand-wordmark) {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .languagePicker {
+    margin-left: 0.2rem;
   }
 
   .links {
