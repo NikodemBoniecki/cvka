@@ -70,6 +70,7 @@
     "applicationTracker": "Acompanhamento de candidaturas",
     "queue": "Fila de personalização",
     "mobileDashboard": "Início",
+    "mobileMyCv": "Meu CV",
     "mobileTailor": "Ajustar",
     "mobileBuilder": "Criar",
     "mobileQueue": "Fila",
@@ -994,17 +995,19 @@
     "title": "Personalizar Currículo",
     "subtitle": "Otimize seu currículo para uma vaga específica",
     "heroTitle": "Personalize Seu Currículo",
-    "freeUsesRemaining": "Usos gratuitos restantes do OpenRouter: {remaining}/{limit}",
+    "freeUsesRemaining": "Usos gratuitos: {remaining}/{limit}",
     "selectResume": "Selecionar Currículo",
     "pasteJobDescription": "Descrição da vaga",
     "pasteJobDescriptionBelow": "Cole a Descrição da Vaga Abaixo",
     "jobDescriptionPlaceholder": "A descrição completa da vaga aparecerá aqui...",
     "promptLabel": "Intensidade de personalização",
     "heavyQuestionsTitle": "Confirm missing details",
-    "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
-    "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyQuestionsHelp": "Responda usando as opções exibidas. Os fatos confirmados serão usados apenas neste currículo adaptado.",
+    "heavyQuestionsRequiredHelp": "Responda a todas as perguntas. Os fatos confirmados serão usados apenas neste currículo adaptado.",
+    "answerYes": "Sim",
+    "answerNo": "Não",
     "ronaldinho": {
-      "help": "Selecione as atividades que realizou e associe-as ao cargo ou projeto correspondente.",
+      "help": "Responda a cada pergunta. Escolha uma seção do currículo apenas quando a pergunta tratar de atividades de um trabalho ou projeto.",
       "selectActivities": "Selecione todas as atividades que se aplicam.",
       "noneOfThese": "Nenhuma dessas atividades",
       "contextQuestion": "Quais entradas do currículo?",
@@ -1141,7 +1144,7 @@
       "resume": "Escolha um currículo principal",
       "offer": "Cole um link e importe a vaga",
       "settings": "Defina a intensidade e o limite de páginas",
-      "review": "Revise suas escolhas e a vaga",
+      "review": "Revise o resumo",
       "descriptionReview": "Descrição da vaga para revisão"
     },
     "selectionSummary": "{kept} de {total} marcadores mantidos (até {max} por cargo ou projeto)",
@@ -1697,7 +1700,8 @@
       },
       "wizard": {
         "title": "Criador com IA",
-        "action": "Começar"
+        "action": "Começar",
+        "inProgress": "Recurso em desenvolvimento"
       }
     },
     "created": {

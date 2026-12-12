@@ -67,7 +67,7 @@ export const SwissGrid = ({
   return (
     <PageFrame width="wide">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="flex-1 overflow-y-auto overflow-x-hidden">
+        <div className="flex-1 overflow-x-clip">
           {banner && <div className="space-y-4 px-4 pt-4 md:px-8">{banner}</div>}
           <main className="w-full p-4 md:p-8">
             <header className="mb-8 flex items-start justify-between gap-4">
@@ -83,7 +83,7 @@ export const SwissGrid = ({
               aria-label={t('dashboard.selectModule')}
               className="mb-6 grid gap-4 lg:grid-cols-[1.55fr_1fr]"
             >
-              <section className="flex min-h-44 flex-col justify-between gap-4 rounded-none border border-primary bg-primary p-6 text-on-accent shadow-sw-nested sm:flex-row sm:items-center">
+              <section className="flex min-h-44 flex-col justify-between gap-4 rounded-xl border border-primary bg-primary p-6 text-on-accent shadow-sw-nested sm:flex-row sm:items-center">
                 <div>
                   <h2 className="max-w-sm font-serif text-2xl font-bold leading-tight">
                     {t('dashboard.masterResume')}
@@ -94,7 +94,7 @@ export const SwissGrid = ({
                       type="button"
                       className={buttonClass({
                         variant: 'outline',
-                        size: 'sm',
+                        size: 'default',
                         className:
                           'border-primary bg-canvas text-primary hover:bg-panel max-sm:min-h-12 max-sm:min-w-32 max-sm:px-4 max-sm:text-sm',
                       })}
@@ -107,7 +107,7 @@ export const SwissGrid = ({
                       type="button"
                       className={buttonClass({
                         variant: 'outline',
-                        size: 'sm',
+                        size: 'default',
                         className:
                           'border-primary bg-canvas text-primary hover:bg-panel max-sm:min-h-12 max-sm:min-w-32 max-sm:px-4 max-sm:text-sm',
                       })}
@@ -123,7 +123,7 @@ export const SwissGrid = ({
 
               <Link
                 href="/tailor"
-                className="group flex min-h-44 flex-col justify-between rounded-none border border-primary bg-primary p-6 text-on-accent shadow-sw-nested transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="group flex min-h-44 flex-col justify-between rounded-xl border border-primary bg-primary p-6 text-on-accent shadow-sw-nested transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <span className="flex size-11 items-center justify-center rounded-none border border-on-accent text-on-accent">
                   <PencilSimpleLine aria-hidden="true" size={22} />
@@ -138,7 +138,7 @@ export const SwissGrid = ({
             </section>
 
             <section aria-label={t('dashboard.myResumes')} className="mb-6 grid gap-4">
-              <article className="flex min-h-64 flex-col rounded-none border border-line bg-panel p-6 shadow-sw-nested md:p-6 max-sm:-mx-1 max-sm:p-2">
+              <article className="flex min-h-64 flex-col rounded-xl border border-line bg-panel p-6 shadow-sw-nested md:min-h-[32rem] md:p-6 max-sm:-mx-1 max-sm:p-2">
                 <div className="flex flex-wrap items-center justify-between gap-3 md:block">
                   <h2 className="font-serif text-xl font-bold max-sm:text-3xl">
                     {t('dashboard.myResumes')}
@@ -148,7 +148,7 @@ export const SwissGrid = ({
                       href={`/resumes/${masterResumeId}`}
                       className={buttonClass({
                         variant: 'default',
-                        size: 'sm',
+                        size: 'default',
                         className:
                           'max-sm:min-h-12 max-sm:min-w-32 max-sm:px-4 max-sm:text-sm md:hidden',
                       })}
@@ -159,7 +159,7 @@ export const SwissGrid = ({
                     </Link>
                   )}
                 </div>
-                <div className="grid flex-1 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4 py-4 max-sm:grid-cols-1">
+                <div className="grid flex-1 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4 py-4 max-sm:grid-cols-1 md:min-h-0">
                   {masterResumeId ? (
                     <div className="group relative flex h-full w-full min-w-0 flex-col items-center justify-center gap-4 rounded-none">
                       {masterResumeData ? (
@@ -195,7 +195,7 @@ export const SwissGrid = ({
                         href={`/resumes/${masterResumeId}`}
                         className={buttonClass({
                           variant: 'default',
-                          size: 'sm',
+                          size: 'default',
                           className: 'hidden md:inline-flex static after:absolute after:inset-0',
                         })}
                         aria-label={t('dashboard.viewResume')}
@@ -215,7 +215,7 @@ export const SwissGrid = ({
                       </div>
                       <button
                         type="button"
-                        className={buttonClass({ variant: 'default', size: 'sm' })}
+                        className={buttonClass({ variant: 'default', size: 'default' })}
                         onClick={onCreateResume}
                       >
                         {t('dashboard.createNew')}
@@ -225,16 +225,19 @@ export const SwissGrid = ({
                   )}
 
                   <div
-                    className="flex min-w-0 flex-col gap-2"
+                    className="flex min-w-0 flex-col gap-2 md:h-full"
                     role="group"
                     aria-label={t('dashboard.myResumes')}
                   >
-                    <div className="flex min-w-0 flex-col gap-2 max-sm:flex-row max-sm:justify-center max-sm:gap-2">
+                    <div className="flex min-w-0 flex-col gap-2 max-sm:flex-row max-sm:justify-center max-sm:gap-2 md:min-h-0 md:flex-1">
                       {Array.from({ length: 5 }, (_, index) => {
                         const option = masterResumeOptions[index];
                         const selected = option?.resumeId === masterResumeId;
                         return (
-                          <div key={index} className="flex min-w-0 gap-1 max-sm:flex-none">
+                          <div
+                            key={index}
+                            className="flex min-w-0 gap-1 max-sm:flex-none md:flex-1"
+                          >
                             <button
                               type="button"
                               disabled={!option || switchingMasterId !== null || !onSelectMaster}
@@ -243,7 +246,7 @@ export const SwissGrid = ({
                               title={option?.title}
                               onClick={() => option && onSelectMaster?.(option.resumeId)}
                               className={cn(
-                                'flex min-h-9 min-w-0 flex-1 items-center gap-3 rounded-none border px-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 max-sm:size-10 max-sm:min-h-10 max-sm:min-w-10 max-sm:flex-none max-sm:justify-center max-sm:gap-0 max-sm:p-0',
+                                'flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-none border px-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 max-sm:size-10 max-sm:min-h-10 max-sm:min-w-10 max-sm:flex-none max-sm:justify-center max-sm:gap-0 max-sm:p-0',
                                 selected
                                   ? 'border-primary bg-primary text-on-accent'
                                   : 'border-line bg-canvas text-ink hover:bg-panel-hover'
@@ -315,7 +318,7 @@ export const SwissGrid = ({
                   type="button"
                   className={buttonClass({
                     variant: 'warning',
-                    size: 'sm',
+                    size: 'default',
                     className: 'max-sm:min-h-12 max-sm:w-fit max-sm:px-4 max-sm:text-sm',
                   })}
                   onClick={onTailorNewOffer}

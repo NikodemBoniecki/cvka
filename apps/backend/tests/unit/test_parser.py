@@ -14,6 +14,7 @@ import app.services.parser as parser
 from app.services.parser import (
     _MAX_RESUME_CONTENT_RECURSION,
     _extract_markdown_dates,
+    _validate_parsed_resume,
     has_meaningful_resume_content,
     parse_resume_to_json,
     restore_dates_from_markdown,
@@ -40,6 +41,29 @@ def _wrap(value: object, levels: int) -> object:
     for _ in range(levels):
         value = {"value": value}
     return value
+
+
+def test_import_prompt_maps_languages_and_certifications_to_standard_fields() -> None:
+    prompt = parser.PARSE_RESUME_PROMPT.casefold()
+    assert "additional.languages" in prompt
+    assert "additional.certificationstraining" in prompt
+    assert "not customsections" in prompt
+
+    parsed = _validate_parsed_resume(
+        {
+            "additional": {
+                "languages": ["Angielski — B2+; swobodna komunikacja"],
+                "certificationsTraining": ["AWS Solutions Architect"],
+            },
+            "customSections": {},
+        }
+    )
+
+    assert parsed["additional"]["languages"] == [
+        "Angielski — B2+; swobodna komunikacja"
+    ]
+    assert parsed["additional"]["certificationsTraining"] == ["AWS Solutions Architect"]
+    assert parsed["customSections"] == {}
 
 
 class TestExtractMarkdownDates:

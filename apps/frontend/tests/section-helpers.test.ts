@@ -7,6 +7,7 @@ import {
   getAllSections,
   getSectionMeta,
   getSortedSections,
+  isCustomSection,
   localizeDefaultSectionMeta,
   withLocalizedDefaultSections,
 } from '@/lib/utils/section-helpers';
@@ -85,6 +86,56 @@ describe('createCustomSection', () => {
     expect(created.isDefault).toBe(false);
     expect(created.isVisible).toBe(true);
     expect(created.order).toBe(6); // maxOrder + 1
+  });
+});
+
+describe('isCustomSection', () => {
+  it('does not label optional catalog presets as custom', () => {
+    expect(
+      isCustomSection(
+        meta({
+          id: 'preset_languages',
+          key: 'preset:languages',
+          displayName: 'Languages',
+          isDefault: false,
+        })
+      )
+    ).toBe(false);
+  });
+
+  it('labels user-created sections as custom', () => {
+    expect(isCustomSection(meta({ id: 'custom_1', key: 'custom_1' }))).toBe(true);
+  });
+});
+
+describe('imported additional sections', () => {
+  it('uses localized catalog titles for imported languages and certifications', () => {
+    const imported = {
+      sectionMeta: [],
+      additional: {
+        languages: ['Angielski — B2+'],
+        certificationsTraining: ['AWS Solutions Architect'],
+      },
+    } as unknown as ResumeData;
+    const sections = getSectionMeta(imported);
+    const localized = localizeDefaultSectionMeta(sections, (key) => {
+      if (key === 'builder.customSections.catalog.sections.languages') return 'Języki obce';
+      if (key === 'builder.customSections.catalog.sections.certificates')
+        return 'Certyfikaty i uprawnienia';
+      return key;
+    });
+
+    expect(localized.find((section) => section.key === 'preset:languages')?.displayName).toBe(
+      'Języki obce'
+    );
+    expect(localized.find((section) => section.key === 'preset:certificates')?.displayName).toBe(
+      'Certyfikaty i uprawnienia'
+    );
+    expect(
+      localized
+        .filter((section) => section.key.startsWith('preset:'))
+        .every((section) => !isCustomSection(section))
+    ).toBe(true);
   });
 });
 

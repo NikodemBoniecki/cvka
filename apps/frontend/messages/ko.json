@@ -70,6 +70,7 @@
     "applicationTracker": "지원 현황 트래커",
     "queue": "맞춤화 대기열",
     "mobileDashboard": "홈",
+    "mobileMyCv": "내 이력서",
     "mobileTailor": "맞춤",
     "mobileBuilder": "작성",
     "mobileQueue": "대기열",
@@ -994,17 +995,19 @@
     "title": "이력서 맞춤화",
     "subtitle": "특정 채용 공고에 맞게 이력서를 최적화하세요",
     "heroTitle": "이력서 맞춤화",
-    "freeUsesRemaining": "남은 OpenRouter 무료 사용 횟수: {remaining}/{limit}",
+    "freeUsesRemaining": "무료 사용: {remaining}/{limit}",
     "selectResume": "이력서 선택",
     "pasteJobDescription": "직무 설명",
     "pasteJobDescriptionBelow": "아래에 채용 공고를 붙여넣으세요",
     "jobDescriptionPlaceholder": "여기에 전체 직무 설명이 표시됩니다...",
     "promptLabel": "맞춤화 강도",
     "heavyQuestionsTitle": "Confirm missing details",
-    "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
-    "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyQuestionsHelp": "표시된 선택지로 답변하세요. 확인된 사실은 이번 맞춤 이력서에만 사용됩니다.",
+    "heavyQuestionsRequiredHelp": "모든 질문에 답변하세요. 확인된 사실은 이번 맞춤 이력서에만 사용됩니다.",
+    "answerYes": "예",
+    "answerNo": "아니요",
     "ronaldinho": {
-      "help": "실제로 수행한 활동을 선택하고 해당 직무나 프로젝트에 연결하세요.",
+      "help": "각 질문에 답변하세요. 특정 업무나 프로젝트 활동을 묻는 경우에만 이력서 항목을 선택합니다.",
       "selectActivities": "해당하는 활동을 모두 선택하세요.",
       "noneOfThese": "해당하는 활동이 없습니다",
       "contextQuestion": "어떤 이력서 항목인가요?",
@@ -1141,7 +1144,7 @@
       "resume": "기본 이력서를 선택하세요",
       "offer": "링크를 붙여넣고 공고를 가져오세요",
       "settings": "맞춤 강도와 페이지 제한 설정",
-      "review": "선택 내용과 공고 확인",
+      "review": "요약 확인",
       "descriptionReview": "확인할 직무 설명"
     },
     "selectionSummary": "글머리 기호 {total}개 중 {kept}개 유지 (직무 또는 프로젝트당 최대 {max}개)",
@@ -1697,7 +1700,8 @@
       },
       "wizard": {
         "title": "AI 작성 도우미",
-        "action": "시작"
+        "action": "시작",
+        "inProgress": "기능 개발 중입니다"
       }
     },
     "created": {

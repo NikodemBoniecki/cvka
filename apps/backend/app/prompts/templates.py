@@ -170,6 +170,7 @@ PARSE_RESUME_PROMPT = """Parse this resume into JSON. Output ONLY the JSON objec
 Extract only facts explicitly present in the resume. Never infer or invent a tool, role, employer, project domain, duty, date, metric or qualification. Preserve uncertainty when the source is unclear.
 
 Map content to standard sections when possible. For non-standard sections (like Publications, Volunteer Work, Research, Hobbies), add them to customSections with an appropriate type.
+Map spoken-language proficiency to additional.languages and credentials, certifications, licenses, and training to additional.certificationsTraining. These are standard fields, not customSections, even when the source CV uses a localized or unusual heading. Preserve each item's wording and level.
 
 Example output format:
 {schema}

@@ -70,6 +70,7 @@
     "applicationTracker": "Application Tracker",
     "queue": "Tailoring Queue",
     "mobileDashboard": "Start",
+    "mobileMyCv": "My CV",
     "mobileTailor": "Tailor",
     "mobileBuilder": "Create",
     "mobileQueue": "Queue",
@@ -994,17 +995,19 @@
     "title": "Tailor Resume",
     "subtitle": "Optimize your resume for a specific job",
     "heroTitle": "Tailor Your Resume",
-    "freeUsesRemaining": "OpenRouter free uses remaining: {remaining}/{limit}",
+    "freeUsesRemaining": "Free uses: {remaining}/{limit}",
     "selectResume": "Select Resume",
     "pasteJobDescription": "Job Description",
     "pasteJobDescriptionBelow": "Paste Job Description Below",
     "jobDescriptionPlaceholder": "The full job description will appear here...",
     "promptLabel": "Tailoring intensity",
     "heavyQuestionsTitle": "Confirm missing details",
-    "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
-    "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyQuestionsHelp": "Answer using the choices shown. Confirmed facts are used only for this tailored resume.",
+    "heavyQuestionsRequiredHelp": "Answer every question. Confirmed facts are used only for this tailored resume.",
+    "answerYes": "Yes",
+    "answerNo": "No",
     "ronaldinho": {
-      "help": "Select the activities you have done and attach them to the work or project entry where they belong.",
+      "help": "Answer each question. Choose a resume entry only when the question asks about specific work or project activities.",
       "selectActivities": "Select every activity that applies.",
       "noneOfThese": "None of these",
       "contextQuestion": "Which CV entries?",
@@ -1141,7 +1144,7 @@
       "resume": "Choose a master resume",
       "offer": "Paste a link and fetch the offer",
       "settings": "Set intensity and page limit",
-      "review": "Review your choices and the offer",
+      "review": "Review summary",
       "descriptionReview": "Job description to review"
     },
     "selectionSummary": "Kept {kept} of {total} bullets (up to {max} per job or project)",
@@ -1697,7 +1700,8 @@
       },
       "wizard": {
         "title": "AI builder",
-        "action": "Start"
+        "action": "Start",
+        "inProgress": "Feature in development"
       }
     },
     "created": {

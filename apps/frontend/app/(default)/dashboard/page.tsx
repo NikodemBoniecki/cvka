@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { consumeManualCreateSavedNotice } from '@/lib/utils/manual-create-storage';
 
 // Optimized Imports for Performance (No Barrel Imports)
-import { ArrowsClockwise, FileText, Plus, Trash } from '@phosphor-icons/react';
+import { ArrowsClockwise, FileText, Plus, TrashSimple } from '@phosphor-icons/react';
 
 import {
   fetchResume,
@@ -469,11 +469,6 @@ export default function DashboardPage() {
     }
   };
 
-  const handleChooseWizard = () => {
-    setIsMasterChoiceDialogOpen(false);
-    router.push('/resume-wizard');
-  };
-
   const handleChooseManual = () => {
     setIsMasterChoiceDialogOpen(false);
     router.push('/builder?mode=create');
@@ -756,9 +751,9 @@ export default function DashboardPage() {
                   event.stopPropagation();
                   setResumeToDelete(resume);
                 }}
-                className="absolute bottom-4 right-4 z-10 grid size-9 place-items-center border border-line bg-canvas text-ink transition-colors hover:bg-primary hover:text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="absolute bottom-3 right-3 z-10 grid size-11 place-items-center rounded-full text-steel transition-colors hover:bg-black/10 hover:text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary group-hover:text-on-accent group-hover:hover:bg-black/10 group-hover:hover:text-on-accent group-has-[:focus-visible]:text-on-accent"
               >
-                <Trash aria-hidden="true" size={18} />
+                <TrashSimple aria-hidden="true" size={20} />
               </button>
             </Card>
           );
@@ -798,7 +793,6 @@ export default function DashboardPage() {
       <MasterResumeChoiceDialog
         open={isMasterChoiceDialogOpen}
         onOpenChange={setIsMasterChoiceDialogOpen}
-        onChooseWizard={handleChooseWizard}
         onChooseManual={handleChooseManual}
       />
       <ResumeUploadDialog

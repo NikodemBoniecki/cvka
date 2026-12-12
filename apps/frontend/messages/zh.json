@@ -70,6 +70,7 @@
     "applicationTracker": "申请追踪",
     "queue": "定制队列",
     "mobileDashboard": "首页",
+    "mobileMyCv": "我的简历",
     "mobileTailor": "定制",
     "mobileBuilder": "创建",
     "mobileQueue": "队列",
@@ -994,17 +995,19 @@
     "title": "定制简历",
     "subtitle": "为特定职位优化您的简历",
     "heroTitle": "定制您的简历",
-    "freeUsesRemaining": "OpenRouter剩余免费次数：{remaining}/{limit}",
+    "freeUsesRemaining": "免费使用次数：{remaining}/{limit}",
     "selectResume": "选择简历",
     "pasteJobDescription": "职位描述",
     "pasteJobDescriptionBelow": "在下方粘贴职位描述",
     "jobDescriptionPlaceholder": "完整的职位描述将在此显示...",
     "promptLabel": "匹配强度",
     "heavyQuestionsTitle": "Confirm missing details",
-    "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
-    "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyQuestionsHelp": "请使用显示的选项作答。已确认的信息仅用于本次定制简历。",
+    "heavyQuestionsRequiredHelp": "请回答所有问题。已确认的信息仅用于本次定制简历。",
+    "answerYes": "是",
+    "answerNo": "否",
     "ronaldinho": {
-      "help": "选择你实际做过的工作内容，并将其关联到对应的工作经历或项目。",
+      "help": "请回答每个问题。只有在问题询问具体工作或项目活动时，才选择简历条目。",
       "selectActivities": "请选择所有符合的活动。",
       "noneOfThese": "以上都不是",
       "contextQuestion": "对应简历中的哪些条目？",
@@ -1141,7 +1144,7 @@
       "resume": "选择主简历",
       "offer": "粘贴链接并导入职位",
       "settings": "设置匹配强度和页数上限",
-      "review": "检查选择和职位",
+      "review": "查看摘要",
       "descriptionReview": "待核对的职位描述"
     },
     "selectionSummary": "已保留 {total} 条要点中的 {kept} 条（每个职位或项目最多 {max} 条）",
@@ -1697,7 +1700,8 @@
       },
       "wizard": {
         "title": "AI 创建助手",
-        "action": "开始"
+        "action": "开始",
+        "inProgress": "功能正在开发中"
       }
     },
     "created": {

@@ -17,6 +17,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { CvkaWordmark } from '@/components/common/cvka-wordmark';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { apiFetch } from '@/lib/api/client';
+import { fetchResume } from '@/lib/api/resume';
 import { useLanguage } from '@/lib/context/language-context';
 import { useTranslations } from '@/lib/i18n';
 import { clearAttachmentDraft } from '@/lib/utils/attachment-draft-storage';
@@ -70,6 +71,8 @@ export function AppNavigation() {
   const { t } = useTranslations();
   const { uiLanguage, setUiLanguage, supportedLanguages, languageNames } = useLanguage();
   const [account, setAccount] = useState<AccountProfile | null>(null);
+  const [masterResumeId, setMasterResumeId] = useState<string | null>(null);
+  const [masterResumeName, setMasterResumeName] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
   const [pendingExitHref, setPendingExitHref] = useState<string | null>(null);
   const [languageOpen, setLanguageOpen] = useState(false);
@@ -98,6 +101,47 @@ export function AppNavigation() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    const syncMasterResume = () => {
+      try {
+        setMasterResumeId(localStorage.getItem('master_resume_id'));
+      } catch {
+        setMasterResumeId(null);
+      }
+    };
+    syncMasterResume();
+    window.addEventListener('storage', syncMasterResume);
+    window.addEventListener('focus', syncMasterResume);
+    return () => {
+      window.removeEventListener('storage', syncMasterResume);
+      window.removeEventListener('focus', syncMasterResume);
+    };
+  }, []);
+
+  useEffect(() => {
+    const accountName = account?.display_name?.trim();
+    const nameIsEmail =
+      accountName &&
+      account?.email &&
+      accountName.toLocaleLowerCase() === account.email.toLocaleLowerCase();
+    if (!masterResumeId || (accountName && !nameIsEmail)) {
+      setMasterResumeName('');
+      return;
+    }
+
+    let active = true;
+    void fetchResume(masterResumeId)
+      .then((resume) => {
+        if (active) setMasterResumeName(resume.processed_resume?.personalInfo?.name?.trim() ?? '');
+      })
+      .catch(() => {
+        if (active) setMasterResumeName('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [account?.display_name, account?.email, masterResumeId]);
 
   useEffect(() => {
     if (!profileOpen && !languageOpen) return;
@@ -130,9 +174,19 @@ export function AppNavigation() {
     { href: '/settings', label: t('nav.settings') },
   ];
   const mobileItems = [
-    { href: '/dashboard', label: t('nav.mobileDashboard'), Icon: House },
+    {
+      href: '/dashboard',
+      label: t('nav.mobileDashboard'),
+      Icon: House,
+      active: pathname === '/dashboard',
+    },
+    {
+      href: masterResumeId ? `/resumes/${encodeURIComponent(masterResumeId)}` : '/dashboard',
+      label: t('nav.mobileMyCv'),
+      Icon: FileText,
+      active: pathname.startsWith('/resumes/'),
+    },
     { href: '/tailor', label: t('nav.mobileTailor'), Icon: PencilSimpleLine },
-    { href: '/resume-wizard', label: t('nav.mobileBuilder'), Icon: FileText },
     { href: '/queue', label: t('nav.mobileQueue'), Icon: ListNumbers },
     { href: '/settings', label: t('nav.mobileSettings'), Icon: UserCircle },
   ];
@@ -144,8 +198,16 @@ export function AppNavigation() {
     return pathname === href;
   };
   const photo = account?.profile_photo_data_url || account?.profile_picture_url;
+  const accountName = account?.display_name?.trim();
+  const accountNameIsEmail =
+    accountName &&
+    account?.email &&
+    accountName.toLocaleLowerCase() === account.email.toLocaleLowerCase();
   const displayName =
-    account?.display_name || account?.email || t('dashboard.profileNamePlaceholder');
+    (accountName && !accountNameIsEmail ? accountName : '') ||
+    masterResumeName ||
+    account?.email ||
+    t('dashboard.profileNamePlaceholder');
   const isManualCreateMode =
     pathname === '/builder' && searchParams.get('mode') === 'create' && !searchParams.get('id');
 
@@ -339,13 +401,13 @@ export function AppNavigation() {
       </header>
 
       <nav className={styles.bottomBar} aria-label={t('nav.dashboard')}>
-        {mobileItems.map(({ href, label, Icon }) => (
+        {mobileItems.map(({ href, label, Icon, active }) => (
           <Link
-            key={href}
+            key={label}
             href={href}
             onClick={(event) => handleNavigation(event, href)}
-            aria-current={isActive(href) ? 'page' : undefined}
-            className={`${styles.bottomLink}${isActive(href) ? ` ${styles.bottomSelected}` : ''}`}
+            aria-current={(active ?? isActive(href)) ? 'page' : undefined}
+            className={`${styles.bottomLink}${(active ?? isActive(href)) ? ` ${styles.bottomSelected}` : ''}`}
           >
             <Icon aria-hidden="true" size={19} />
             <span>{label}</span>

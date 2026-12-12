@@ -70,6 +70,7 @@
     "applicationTracker": "Śledzenie aplikacji",
     "queue": "Kolejka dopasowywania",
     "mobileDashboard": "Start",
+    "mobileMyCv": "Moje CV",
     "mobileTailor": "Dopasuj",
     "mobileBuilder": "Kreator",
     "mobileQueue": "Kolejka",
@@ -994,17 +995,19 @@
     "title": "Dopasuj CV",
     "subtitle": "Dopasuj CV do konkretnej oferty pracy",
     "heroTitle": "Dopasuj CV do oferty",
-    "freeUsesRemaining": "Pozostałe bezpłatne użycia OpenRouter: {remaining}/{limit}",
+    "freeUsesRemaining": "Bezpłatne użycia: {remaining}/{limit}",
     "selectResume": "Wybierz CV",
     "pasteJobDescription": "Opis Stanowiska",
     "pasteJobDescriptionBelow": "Wklej opis stanowiska poniżej",
     "jobDescriptionPlaceholder": "Tutaj pojawi się pełny opis stanowiska…",
     "promptLabel": "Intensywność dopasowania",
     "heavyQuestionsTitle": "Potwierdź brakujące informacje",
-    "heavyQuestionsHelp": "Pytania są opcjonalne. Potwierdzone umiejętności zapiszemy przy bazowym CV na kolejne oferty.",
-    "heavyQuestionsRequiredHelp": "Odpowiedz na każde pytanie. Potwierdzone umiejętności zapiszemy przy bazowym CV na kolejne oferty.",
+    "heavyQuestionsHelp": "Odpowiedz na pytania wyświetlonymi opcjami. Potwierdzone fakty wykorzystamy tylko przy tej dopasowanej wersji CV.",
+    "heavyQuestionsRequiredHelp": "Odpowiedz na każde pytanie. Potwierdzone fakty wykorzystamy tylko przy tej dopasowanej wersji CV.",
+    "answerYes": "Tak",
+    "answerNo": "Nie",
     "ronaldinho": {
-      "help": "Zaznacz wykonywane czynności i przypisz je do stanowiska lub projektu, którego dotyczą.",
+      "help": "Odpowiedz na każde pytanie. Wpis CV wybieraj tylko wtedy, gdy pytanie dotyczy konkretnych czynności z pracy lub projektu.",
       "selectActivities": "Zaznacz wszystkie pasujące czynności.",
       "noneOfThese": "Żadna z tych czynności",
       "contextQuestion": "Których wpisów CV dotyczy ta czynność?",
@@ -1141,7 +1144,7 @@
       "resume": "Wybierz główne CV",
       "offer": "Wklej link i pobierz ofertę",
       "settings": "Ustaw intensywność i limit stron",
-      "review": "Sprawdź podsumowanie i ofertę",
+      "review": "Sprawdź podsumowanie",
       "descriptionReview": "Opis stanowiska do weryfikacji"
     },
     "selectionSummary": "Zachowano {kept} z {total} punktów (maks. {max} na stanowisko lub projekt)",
@@ -1697,7 +1700,8 @@
       },
       "wizard": {
         "title": "Kreator AI",
-        "action": "Rozpocznij"
+        "action": "Rozpocznij",
+        "inProgress": "Funkcja w trakcie tworzenia"
       }
     },
     "created": {

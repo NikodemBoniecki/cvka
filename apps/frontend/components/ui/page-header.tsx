@@ -18,7 +18,11 @@ function Back({ href, children, className }: Children & { href: string; classNam
   return (
     <Link
       href={href}
-      className={buttonClass({ variant: 'outline', size: 'sm', className: cn('mb-8', className) })}
+      className={buttonClass({
+        variant: 'secondary',
+        size: 'sm',
+        className: cn('mb-8', className),
+      })}
     >
       <ArrowLeft aria-hidden="true" />
       {children}

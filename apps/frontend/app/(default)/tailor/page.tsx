@@ -74,6 +74,7 @@ type RonaldinhoAnswer = {
   activities: string[];
   contextIds: string[];
   none: boolean;
+  answer?: 'yes' | 'no';
 };
 
 export default function TailorPage() {
@@ -354,15 +355,41 @@ export default function TailorPage() {
   );
 
   const buildPreparedAnswers = (preparation: HeavyPreparation, skipAnswers = false) => {
-    if (selectedPromptId === 'ronaldinho') {
+    if (isHeavyPromptId(selectedPromptId)) {
       return preparation.questions.map((question) => {
-        const answer = ronaldinhoAnswers[question.id];
+        if (question.answer_mode === 'yes_no') {
+          return {
+            id: question.id,
+            keyword: question.keyword,
+            answer_mode: question.answer_mode,
+            fact_kind: question.fact_kind,
+            answer: ronaldinhoAnswers[question.id]?.answer,
+            cv_label: question.cv_label,
+          };
+        }
+        if (
+          question.answer_mode === 'activities' ||
+          (!question.answer_mode && selectedPromptId === 'ronaldinho')
+        ) {
+          const answer = ronaldinhoAnswers[question.id];
+          return {
+            id: question.id,
+            keyword: question.keyword,
+            answer_mode: question.answer_mode ?? 'activities',
+            fact_kind: question.fact_kind ?? 'experience',
+            activities: answer?.none ? [] : (answer?.activities ?? []),
+            context_ids: answer?.none ? [] : (answer?.contextIds ?? []),
+            none: answer?.none ?? false,
+          };
+        }
+        const answer = heavyAnswers[question.id];
         return {
           id: question.id,
           keyword: question.keyword,
-          activities: answer?.none ? [] : (answer?.activities ?? []),
-          context_ids: answer?.none ? [] : (answer?.contextIds ?? []),
-          none: answer?.none ?? false,
+          answer_mode: question.answer_mode ?? 'options',
+          fact_kind: question.fact_kind ?? 'technical_skill',
+          level: answer?.level,
+          context: answer?.context.trim() ?? '',
         };
       });
     }
@@ -594,8 +621,15 @@ export default function TailorPage() {
   }, [handleImportOfferUrl, isImportingOffer, jobOfferUrl, offerImported, step]);
 
   const allHeavyQuestionsAnswered = heavyPreparation
-    ? selectedPromptId === 'ronaldinho'
-      ? heavyPreparation.questions.every((question) => {
+    ? heavyPreparation.questions.every((question) => {
+        if (question.answer_mode === 'yes_no') {
+          const answer = ronaldinhoAnswers[question.id]?.answer;
+          return answer === 'yes' || answer === 'no';
+        }
+        if (
+          question.answer_mode === 'activities' ||
+          (!question.answer_mode && selectedPromptId === 'ronaldinho')
+        ) {
           const answer = ronaldinhoAnswers[question.id];
           return Boolean(
             answer &&
@@ -603,8 +637,9 @@ export default function TailorPage() {
               (answer.activities.length > 0 &&
                 (!heavyPreparation.contexts?.length || answer.contextIds.length > 0)))
           );
-        })
-      : heavyPreparation.questions.every((question) => Boolean(heavyAnswers[question.id]?.level))
+        }
+        return Boolean(heavyAnswers[question.id]?.level);
+      })
     : true;
 
   const fallbackPromptOptions = [
@@ -673,19 +708,19 @@ export default function TailorPage() {
 
   return (
     <PageFrame width="narrow" className="min-w-0 max-w-full overflow-x-clip">
-      <PageHeader className="flex flex-row items-center gap-2 p-4 sm:gap-3 sm:p-6 md:p-12">
-        <PageHeader.Title className="min-w-0 flex-1 whitespace-nowrap text-center text-sm sm:text-2xl md:absolute md:left-1/2 md:w-max md:-translate-x-1/2 md:text-4xl lg:text-5xl">
+      <PageHeader className="grid grid-cols-1 items-center gap-4 px-4 py-6 sm:px-6 md:px-12 md:py-12 xl:grid-cols-[1fr_auto_1fr]">
+        <PageHeader.Title className="min-w-0 text-center text-2xl sm:text-3xl md:text-4xl xl:col-start-2 xl:row-start-1 xl:w-max xl:whitespace-nowrap xl:text-5xl">
           {t('tailor.heroTitle')}
         </PageHeader.Title>
         {resumeQuota && (
-          <PageHeader.Actions>
-            <span className="border border-line px-3 py-2 font-mono text-xs font-bold uppercase text-ink">
+          <div className="justify-self-center xl:col-start-3 xl:row-start-1 xl:justify-self-end">
+            <span className="inline-flex whitespace-nowrap rounded-full border border-line bg-panel px-4 py-2 font-mono text-xs font-bold text-ink">
               {t('tailor.freeUsesRemaining', {
                 remaining: resumeQuota.remaining,
                 limit: resumeQuota.limit,
               })}
             </span>
-          </PageHeader.Actions>
+          </div>
         )}
       </PageHeader>
 
@@ -972,13 +1007,47 @@ export default function TailorPage() {
             >
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
               {['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
-                heavyPreparation.analysis && (
+                heavyPreparation.analysis?.hard_must_have && (
                   <HeavyPlusAnalysisView analysis={heavyPreparation.analysis} />
                 )}
               {heavyPreparation.questions.map((question) => (
                 <div key={question.id} className="space-y-2 border border-line p-3">
                   <p className="text-sm font-medium">{question.question}</p>
-                  {selectedPromptId === 'ronaldinho' ? (
+                  {question.answer_mode === 'yes_no' ? (
+                    <div
+                      className="flex flex-wrap gap-3"
+                      role="group"
+                      aria-label={question.question}
+                    >
+                      {(['yes', 'no'] as const).map((answer) => (
+                        <Button
+                          key={answer}
+                          type="button"
+                          variant={
+                            ronaldinhoAnswers[question.id]?.answer === answer
+                              ? 'default'
+                              : 'outline'
+                          }
+                          aria-pressed={ronaldinhoAnswers[question.id]?.answer === answer}
+                          onClick={() =>
+                            setRonaldinhoAnswers((current) => ({
+                              ...current,
+                              [question.id]: {
+                                activities: [],
+                                contextIds: [],
+                                none: false,
+                                answer,
+                              },
+                            }))
+                          }
+                          disabled={isLoading}
+                        >
+                          {t(`tailor.answer${answer === 'yes' ? 'Yes' : 'No'}`)}
+                        </Button>
+                      ))}
+                    </div>
+                  ) : question.answer_mode === 'activities' ||
+                    (!question.answer_mode && selectedPromptId === 'ronaldinho') ? (
                     question.activities ? (
                       <div className="space-y-3">
                         <div className="grid gap-2" role="group" aria-label={question.question}>
@@ -1097,7 +1166,7 @@ export default function TailorPage() {
                     ) : (
                       <Alert tone="error">{t('tailor.ronaldinho.invalidQuestions')}</Alert>
                     )
-                  ) : ['heavy_plus'].includes(selectedPromptId) && question.options ? (
+                  ) : question.answer_mode === 'options' && question.options ? (
                     <div className="grid gap-2" role="group" aria-label={question.question}>
                       {(['a', 'b', 'c'] as const).map((choice) => {
                         const level = choice === 'a' ? 'used' : choice === 'b' ? 'basic' : 'none';

@@ -70,6 +70,7 @@
     "applicationTracker": "Seguimiento de candidaturas",
     "queue": "Cola de adaptación",
     "mobileDashboard": "Inicio",
+    "mobileMyCv": "Mi CV",
     "mobileTailor": "Adaptar",
     "mobileBuilder": "Crear",
     "mobileQueue": "Cola",
@@ -994,17 +995,19 @@
     "title": "Personalizar CV",
     "subtitle": "Optimiza tu currículum para un trabajo específico",
     "heroTitle": "Personaliza tu currículum",
-    "freeUsesRemaining": "Usos gratuitos restantes de OpenRouter: {remaining}/{limit}",
+    "freeUsesRemaining": "Usos gratuitos: {remaining}/{limit}",
     "selectResume": "Seleccionar Currículum",
     "pasteJobDescription": "Descripción del puesto",
     "pasteJobDescriptionBelow": "Pega la descripción del trabajo abajo",
     "jobDescriptionPlaceholder": "Aquí aparecerá la descripción completa del puesto...",
     "promptLabel": "Intensidad de ajuste",
     "heavyQuestionsTitle": "Confirm missing details",
-    "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
-    "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyQuestionsHelp": "Responde con las opciones disponibles. Los datos confirmados se usarán solo en este currículum adaptado.",
+    "heavyQuestionsRequiredHelp": "Responde a todas las preguntas. Los datos confirmados se usarán solo en este currículum adaptado.",
+    "answerYes": "Sí",
+    "answerNo": "No",
     "ronaldinho": {
-      "help": "Selecciona las actividades que has realizado y asígnalas al puesto o proyecto correspondiente.",
+      "help": "Responde a cada pregunta. Elige una sección del currículum solo si preguntamos por tareas concretas de un trabajo o proyecto.",
       "selectActivities": "Selecciona todas las actividades que correspondan.",
       "noneOfThese": "Ninguna de estas opciones",
       "contextQuestion": "¿Qué entradas del CV?",
@@ -1141,7 +1144,7 @@
       "resume": "Elige un CV principal",
       "offer": "Pega un enlace e importa la oferta",
       "settings": "Define el nivel y el límite de páginas",
-      "review": "Revisa las opciones y la oferta",
+      "review": "Revisa el resumen",
       "descriptionReview": "Descripción del puesto para revisar"
     },
     "selectionSummary": "Viñetas conservadas: {kept} de {total} (hasta {max} por puesto o proyecto)",
@@ -1697,7 +1700,8 @@
       },
       "wizard": {
         "title": "Creador con IA",
-        "action": "Empezar"
+        "action": "Empezar",
+        "inProgress": "Función en desarrollo"
       }
     },
     "created": {

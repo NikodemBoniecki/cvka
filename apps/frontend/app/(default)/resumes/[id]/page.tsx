@@ -683,8 +683,13 @@ export default function ResumeViewerPage() {
 
   return (
     <PageFrame>
-      <PageHeader className="no-print">
-        <PageHeader.Back href="/dashboard">{t('nav.backToDashboard')}</PageHeader.Back>
+      <PageHeader className="no-print p-4 sm:p-8 md:p-12">
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <PageHeader.Back href="/dashboard" className="mb-0">
+            {t('nav.backToDashboard')}
+          </PageHeader.Back>
+          {isDefaultMaster && <DefaultBadge>{t('resumeViewer.defaultBadge')}</DefaultBadge>}
+        </div>
 
         {/* Editable title (the track name for a master) */}
         <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
@@ -722,7 +727,6 @@ export default function ResumeViewerPage() {
                 </Button>
               </>
             )}
-            {isDefaultMaster && <DefaultBadge>{t('resumeViewer.defaultBadge')}</DefaultBadge>}
             {isMasterResume && !isDefaultMaster && (
               <Button
                 type="button"
@@ -782,37 +786,60 @@ export default function ResumeViewerPage() {
         </div>
 
         <PageHeader.Actions>
-          {isMasterResume && (
-            <Button type="button" onClick={() => setShowEnrichmentModal(true)}>
-              {t('resumeViewer.enhanceResume')}
-            </Button>
-          )}
-          <Button type="button" variant="outline" onClick={handleEdit}>
-            <NotePencil aria-hidden="true" />
-            {t('dashboard.editResume')}
-          </Button>
-          <Button type="button" variant="outline" onClick={handleDownload} disabled={isDownloading}>
-            <DownloadSimple aria-hidden="true" />
-            {isDownloading ? t('common.generating') : t('resumeViewer.downloadResume')}
-          </Button>
-          {isTailoredResume && (
-            <Button type="button" variant="outline" onClick={handleInterviewPrep}>
-              <Chats aria-hidden="true" />
-              {t('interviewPrep.title')}
-            </Button>
-          )}
-          {isTailoredResume && (
+          <div className="grid w-full grid-cols-3 gap-1 sm:flex sm:w-auto sm:flex-wrap sm:gap-3">
+            {isMasterResume && (
+              <Button
+                type="button"
+                className="max-sm:w-full max-sm:min-w-0 max-sm:gap-1 max-sm:px-1 max-sm:text-[0.7rem]"
+                onClick={() => setShowEnrichmentModal(true)}
+              >
+                {t('resumeViewer.enhanceResume')}
+              </Button>
+            )}
             <Button
               type="button"
-              variant={showAtsScore ? 'default' : 'outline'}
-              aria-expanded={showAtsScore}
-              aria-controls="resume-ats-score"
-              onClick={() => setShowAtsScore((visible) => !visible)}
+              variant="outline"
+              className="max-sm:w-full max-sm:min-w-0 max-sm:gap-1 max-sm:px-1 max-sm:text-[0.7rem]"
+              onClick={handleEdit}
             >
-              <ChartBar aria-hidden="true" />
-              {t('tailor.atsScore.title')}
+              <NotePencil aria-hidden="true" />
+              {t('dashboard.editResume')}
             </Button>
-          )}
+            <Button
+              type="button"
+              variant="outline"
+              className="max-sm:w-full max-sm:min-w-0 max-sm:gap-1 max-sm:px-1 max-sm:text-[0.7rem]"
+              onClick={handleDownload}
+              disabled={isDownloading}
+            >
+              <DownloadSimple aria-hidden="true" />
+              {isDownloading ? t('common.generating') : t('resumeViewer.downloadResume')}
+            </Button>
+            {isTailoredResume && (
+              <Button
+                type="button"
+                variant="outline"
+                className="max-sm:w-full max-sm:min-w-0 max-sm:gap-1 max-sm:px-1 max-sm:text-[0.7rem]"
+                onClick={handleInterviewPrep}
+              >
+                <Chats aria-hidden="true" />
+                {t('interviewPrep.title')}
+              </Button>
+            )}
+            {isTailoredResume && (
+              <Button
+                type="button"
+                variant={showAtsScore ? 'default' : 'outline'}
+                className="max-sm:w-full max-sm:min-w-0 max-sm:gap-1 max-sm:px-1 max-sm:text-[0.7rem]"
+                aria-expanded={showAtsScore}
+                aria-controls="resume-ats-score"
+                onClick={() => setShowAtsScore((visible) => !visible)}
+              >
+                <ChartBar aria-hidden="true" />
+                {t('tailor.atsScore.title')}
+              </Button>
+            )}
+          </div>
         </PageHeader.Actions>
       </PageHeader>
 

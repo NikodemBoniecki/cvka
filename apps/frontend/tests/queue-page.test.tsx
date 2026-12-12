@@ -150,6 +150,34 @@ beforeEach(() => {
 });
 
 describe('queue page', () => {
+  it('opens the processing step when a queue is already active', async () => {
+    fetchQueue.mockResolvedValue([item('running', 'processing')]);
+
+    render(<QueuePage />);
+
+    const processingStep = await screen.findByRole('button', {
+      name: /queue\.wizard\.steps\.processing/,
+    });
+    await waitFor(() => expect(fetchQueue).toHaveBeenCalledWith('m1'));
+    await waitFor(() => expect(processingStep).toHaveAttribute('aria-current', 'step'));
+    expect(screen.getByText('queue.monitor.title')).toBeTruthy();
+    expect(screen.getByText('running role')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /queue\.wizard\.steps\.resume/ })).toBeDisabled();
+  });
+
+  it('reopens the queue monitor when the latest queue item has finished', async () => {
+    fetchQueue.mockResolvedValue([item('finished', 'completed')]);
+
+    render(<QueuePage />);
+
+    const processingStep = screen.getByRole('button', {
+      name: /queue\.wizard\.steps\.processing/,
+    });
+    await waitFor(() => expect(processingStep).toHaveAttribute('aria-current', 'step'));
+    expect(screen.getByText('finished role')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /queue\.wizard\.steps\.resume/ })).not.toBeDisabled();
+  });
+
   it('prepares and submits each imported offer in order through completion', async () => {
     const firstOffer = {
       role: 'Backend Engineer',
@@ -732,6 +760,22 @@ describe('switching master resumes', () => {
       masterRow('m1', 'Backend track', true),
       masterRow('m2', 'Design track'),
     ]);
+  });
+
+  it('restores the master resume used for the last queue', async () => {
+    localStorage.setItem('queue_resume_id', 'm2');
+    fetchQueue.mockImplementation((id: string) =>
+      Promise.resolve(id === 'm2' ? [item('running', 'processing', { resume_id: 'm2' })] : [])
+    );
+
+    render(<QueuePage />);
+
+    const processingStep = screen.getByRole('button', {
+      name: /queue\.wizard\.steps\.processing/,
+    });
+    await waitFor(() => expect(fetchQueue).toHaveBeenCalledWith('m2'));
+    await waitFor(() => expect(processingStep).toHaveAttribute('aria-current', 'step'));
+    expect(screen.getByText('running role')).toBeTruthy();
   });
 
   it('drops the previous master rows at once instead of leaving them actionable', async () => {

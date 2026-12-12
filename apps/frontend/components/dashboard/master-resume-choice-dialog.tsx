@@ -14,14 +14,13 @@ import { PencilSimple, Robot } from '@phosphor-icons/react';
 interface MasterResumeChoiceDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onChooseWizard: () => void;
+  onChooseWizard?: () => void;
   onChooseManual?: () => void;
 }
 
 export function MasterResumeChoiceDialog({
   open,
   onOpenChange,
-  onChooseWizard,
   onChooseManual = () => {},
 }: MasterResumeChoiceDialogProps) {
   const { t } = useTranslations();
@@ -58,8 +57,8 @@ export function MasterResumeChoiceDialog({
             <h3 className="font-serif text-xl font-bold leading-tight text-balance">
               {t('resumeWizard.entry.wizard.title')}
             </h3>
-            <Button type="button" className="mt-auto w-full" onClick={onChooseWizard}>
-              {t('resumeWizard.entry.wizard.action')}
+            <Button type="button" className="mt-auto w-full" disabled>
+              {t('resumeWizard.entry.wizard.inProgress')}
             </Button>
           </section>
         </DialogBody>

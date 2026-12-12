@@ -4,7 +4,7 @@ import { CaretDown } from '@phosphor-icons/react';
 import { useTranslations } from '@/lib/i18n';
 import type { HeavyPlusAnalysis } from '@/lib/api/resume';
 
-type AnalysisListKey = Exclude<keyof HeavyPlusAnalysis, 'company_sources'>;
+type AnalysisListKey = Exclude<keyof HeavyPlusAnalysis, 'company_sources' | 'interview_questions'>;
 
 const SECTIONS: Array<[AnalysisListKey, string]> = [
   ['hard_must_have', 'hardMustHave'],

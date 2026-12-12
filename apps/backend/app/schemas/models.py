@@ -1354,20 +1354,27 @@ class HeavyPlusSource(BaseModel):
 class HeavyPlusAnalysis(BaseModel):
     """The review shown before a Heavy+ candidate interview."""
 
-    hard_must_have: list[str] = Field(max_length=50)
-    hard_nice_to_have: list[str] = Field(max_length=50)
-    soft_skills: list[str] = Field(max_length=50)
-    responsibilities_and_business_goal: list[str] = Field(max_length=50)
-    ats_keywords: list[str] = Field(max_length=80)
-    company_profile: list[str] = Field(max_length=30)
-    company_culture_and_tone: list[str] = Field(max_length=30)
-    company_relevant_challenges: list[str] = Field(max_length=30)
-    resume_strengths: list[str] = Field(max_length=50)
-    generic_or_weak_copy: list[str] = Field(max_length=50)
-    irrelevant_or_outdated_content: list[str] = Field(max_length=50)
-    overlap_points: list[str] = Field(max_length=50)
-    gaps: list[str] = Field(max_length=50)
-    company_sources: list[HeavyPlusSource] = Field(max_length=20)
+    hard_must_have: list[str] = Field(default_factory=list, max_length=50)
+    hard_nice_to_have: list[str] = Field(default_factory=list, max_length=50)
+    soft_skills: list[str] = Field(default_factory=list, max_length=50)
+    responsibilities_and_business_goal: list[str] = Field(
+        default_factory=list, max_length=50
+    )
+    ats_keywords: list[str] = Field(default_factory=list, max_length=80)
+    company_profile: list[str] = Field(default_factory=list, max_length=30)
+    company_culture_and_tone: list[str] = Field(default_factory=list, max_length=30)
+    company_relevant_challenges: list[str] = Field(default_factory=list, max_length=30)
+    resume_strengths: list[str] = Field(default_factory=list, max_length=50)
+    generic_or_weak_copy: list[str] = Field(default_factory=list, max_length=50)
+    irrelevant_or_outdated_content: list[str] = Field(
+        default_factory=list, max_length=50
+    )
+    overlap_points: list[str] = Field(default_factory=list, max_length=50)
+    gaps: list[str] = Field(default_factory=list, max_length=50)
+    company_sources: list[HeavyPlusSource] = Field(default_factory=list, max_length=20)
+    interview_questions: list[dict[str, Any]] = Field(
+        default_factory=list, max_length=8
+    )
 
 
 class JobQueueAddRequest(BaseModel):

@@ -16,6 +16,7 @@ from app.prompts.ronaldinho import RONALDINHO_REWRITE_PROMPT
 from app.prompts.templates import LANGUAGE_NAMES
 from app.schemas.models import ResumeData
 from app.services.heavy_grounding import (
+    apply_confirmed_candidate_facts,
     ronaldinho_writer_answers,
     writer_interview_answers,
 )
@@ -231,6 +232,7 @@ async def _rewrite_interview_resume(
         ),
         operation_name=operation_name,
     )
+    generated = apply_confirmed_candidate_facts(generated, answers, language)
     if prompt_template is RONALDINHO_REWRITE_PROMPT:
         generated = localize_ronaldinho_section_labels(generated, language)
         generated = _preserve_condensed_experience(source, generated)

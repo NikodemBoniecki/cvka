@@ -88,7 +88,7 @@ Analyze the job offer and the complete structured candidate resume. Do not write
 
 Return keys:
 - "analysis": an object with concise string arrays "hard_must_have", "hard_nice_to_have", "soft_skills", "responsibilities_and_business_goal", "ats_keywords", "company_profile", "company_culture_and_tone", "company_relevant_challenges", "resume_strengths", "generic_or_weak_copy", "irrelevant_or_outdated_content", "overlap_points", and "gaps", plus "company_sources" as an array of objects with "title" and "url" copied from COMPANY_RESEARCH.
-- "questions": 5 to 8 concise, role-specific questions. Each has "keyword", "question", "a", "b", and "c". Each answer option must be one complete first-person sentence that the candidate can select as an honest attestation. A means substantial practical use and may ask for concrete scale/context; B means basic, indirect, study, or project exposure; C clearly says the candidate has no experience. Do not assert an answer on the candidate's behalf.
+- "questions": 5 to 8 concise, role-specific questions. Every question has "keyword", "question", "answer_mode", "fact_kind", and "evidence_scope". Use answer_mode "yes_no" for candidate-level qualifications, licenses, languages, availability, and other factual conditions; use evidence_scope "candidate" and one of fact_kind "credential", "technical_skill", "soft_skill", "language", "logistics", or "other". For credential, skill, or language facts that belong in the CV, include "cv_label": a concise natural label for its CV category, not a copied job sentence. Do not include cv_label for logistics or unmapped facts. Use answer_mode "options" for graded familiarity with a skill; include "a", "b", and "c" as concise first-person attestations, use evidence_scope "candidate", and fact_kind "technical_skill" or "soft_skill". Use answer_mode "activities" only when asking which concrete work or project actions the candidate performed; include 2 to 4 short selectable actions, use evidence_scope "cv_entry", and fact_kind "experience". Never bundle unrelated requirements in one question. Do not ask for a CV entry for candidate-level facts.
 
 Analysis instructions:
 1. Categorize named tools, technologies, languages, certifications, permissions and experience requirements into must-have or nice-to-have based on the offer's wording.
@@ -96,7 +96,7 @@ Analysis instructions:
 3. Extract exact ATS terms and role terminology.
 4. Use COMPANY_RESEARCH to describe the company's business model, industry, stated values/culture, products and relevant challenges. Keep claims within that research and the job offer, and preserve its source URLs in company_sources. If it says reliable evidence is unavailable, state that rather than guessing.
 5. Audit every resume section. Compare offer requirements and company context with explicit resume evidence; highlight strengths, vague wording, irrelevant material, overlap and gaps. Do not invent candidate experience, metrics, company facts or conclusions.
-6. Ask 5–8 questions about high-priority gaps, missing experience that may exist outside the CV, or vague claims whose scale/context matters. Avoid asking about facts already clear in the resume. Make questions short and each about one subject. Tailor them to this offer and candidate.
+6. Ask 5–8 questions about high-priority gaps, missing experience that may exist outside the CV, vague claims whose scale/context matters, or candidate-level requirements in the offer. Avoid asking about facts already clear in the resume. Make questions short and each about one subject. Tailor them to this offer and candidate. Phrase questions naturally; do not copy requirement sentences from the offer.
 7. Write all analysis, questions and answer options in TARGET_LANGUAGE. Keep each analysis item short and useful to the candidate.
 
 TARGET_LANGUAGE: {target_language}
@@ -114,16 +114,24 @@ RONALDINHO_INTERVIEW_PROMPT = """Prepare the offer analysis and a short set of q
 
 Return keys "analysis" and "questions". The analysis must contain concise string arrays "hard_must_have", "hard_nice_to_have", "soft_skills", "responsibilities_and_business_goal", "ats_keywords", "company_profile", "company_culture_and_tone", "company_relevant_challenges", "resume_strengths", "generic_or_weak_copy", "irrelevant_or_outdated_content", "overlap_points", and "gaps", plus "company_sources" as an array of objects with "title" and "url" copied from COMPANY_RESEARCH.
 
-Return 1 to 5 questions. Always ask about the most important responsibilities or requirements in the offer, even when the resume shows related experience: the candidate must confirm which concrete actions they actually performed. Prioritize material gaps, but do not return zero questions. Each question must have:
+Return 1 to 5 questions. Always ask about the most important responsibilities or requirements in the offer, even when the resume shows related experience. Prioritize material gaps, but do not return zero questions. Every question must have "keyword", "question", "answer_mode", "fact_kind", and "evidence_scope". Choose one answer mode:
+{activity_mode_rule}
+- "activities" for a single work or project requirement where the candidate selects 2 to 4 concrete actions and links them to a CV entry. Set evidence_scope to "cv_entry" and fact_kind to "experience"; include "activities".
+- "yes_no" for one candidate-level requirement such as a credential, license, language, or logistical condition. Set evidence_scope to "candidate" and fact_kind to "credential", "technical_skill", "soft_skill", "language", "logistics", or "other". For CV-mapped facts include a concise, natural "cv_label"; omit it for logistics or unmapped facts. Do not include activities or ask for a CV entry.
+- "options" for graded familiarity when yes/no would lose an important distinction. Set evidence_scope to "candidate", choose fact_kind "technical_skill" or "soft_skill", and include concise first-person options "a", "b", and "c".
+
+Each question must have:
 - "keyword": one concise offer requirement or tool.
-- "question": one short, natural question about the candidate's experience with it.
-- "activities": 2 to 4 short, concrete actions relevant to that requirement, phrased as selectable facts (not first-person sentences).
+- "question": one short, natural question about exactly one requirement.
+- For "activities", include "activities": 2 to 4 short, concrete actions relevant to that requirement, phrased as selectable facts (not first-person sentences).
+- For "options", include concise first-person statements in "a", "b", and "c".
+- For "yes_no", include no answer choices; the interface supplies yes and no.
 
 Question rules:
 1. Prioritize requirements that materially affect the match. Ground the question and its activity choices in the offer and the candidate's resume; do not invent generic filler. At least one useful question is required.
 2. Derive each activity from a concrete responsibility or requirement in the offer. Keep choices distinct, specific, concise, and easy to recognize. Do not phrase them as claims about the candidate: the candidate confirms a choice by selecting it.
-3. Keep each question about one requirement. Do not ask for free text, years, metrics, employers, or outcomes. The application lets the candidate select the activity and attach it to an existing work or project entry from the resume.
-4. Do not create an activity option that simply restates the requirement, implies a result or seniority, or combines several unrelated tasks. The application supplies a separate "none of these" choice.
+3. Keep each question about one requirement. Do not combine qualifications with logistics or experience. Do not ask for free text, years, metrics, employers, or outcomes. Only activities questions attach to an existing work or project entry from the resume.
+4. Do not create an activity option that simply restates the requirement, implies a result or seniority, or combines several unrelated tasks. The interface supplies the appropriate response controls for each answer mode.
 5. Write the analysis, questions, and activity choices in TARGET_LANGUAGE. Do not include answer letters or A/B/C labels.
 
 TARGET_LANGUAGE: {target_language}

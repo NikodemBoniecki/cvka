@@ -90,6 +90,7 @@ type RonaldinhoAnswer = {
   activities: string[];
   contextIds: string[];
   none: boolean;
+  answer?: 'yes' | 'no';
 };
 
 export default function QueuePage() {
@@ -156,7 +157,9 @@ export default function QueuePage() {
         const ready = list.filter((r) => r.is_master && r.processing_status === 'ready');
         setMasters(ready);
         const storedId = localStorage.getItem('master_resume_id');
+        const storedQueueResumeId = localStorage.getItem('queue_resume_id');
         const initial =
+          ready.find((r) => r.resume_id === storedQueueResumeId) ??
           ready.find((r) => r.is_default_master) ??
           ready.find((r) => r.resume_id === storedId) ??
           ready[0];
@@ -343,6 +346,10 @@ export default function QueuePage() {
   );
   const pollingPaused = queueLoad === 'error';
 
+  useEffect(() => {
+    if (queueLoad === 'ready' && queueItems.length > 0) setWizardStep(5);
+  }, [queueItems.length, queueLoad]);
+
   // Poll while an item is waiting or being tailored. One interval per active
   // stretch; a failed read pauses polling until the user retries.
   useEffect(() => {
@@ -388,15 +395,41 @@ export default function QueuePage() {
     const offer = plannedOffers[index];
     if (!offer) return;
     const answers = preparation
-      ? selectedPromptId === 'ronaldinho'
+      ? isHeavyPromptId(selectedPromptId)
         ? preparation.questions.map((question) => {
-            const answer = ronaldinhoAnswers[question.id];
+            if (question.answer_mode === 'yes_no') {
+              return {
+                id: question.id,
+                keyword: question.keyword,
+                answer_mode: question.answer_mode,
+                fact_kind: question.fact_kind,
+                answer: ronaldinhoAnswers[question.id]?.answer,
+                cv_label: question.cv_label,
+              };
+            }
+            if (
+              question.answer_mode === 'activities' ||
+              (!question.answer_mode && selectedPromptId === 'ronaldinho')
+            ) {
+              const answer = ronaldinhoAnswers[question.id];
+              return {
+                id: question.id,
+                keyword: question.keyword,
+                answer_mode: question.answer_mode ?? 'activities',
+                fact_kind: question.fact_kind ?? 'experience',
+                activities: answer?.none ? [] : (answer?.activities ?? []),
+                context_ids: answer?.none ? [] : (answer?.contextIds ?? []),
+                none: answer?.none ?? false,
+              };
+            }
+            const answer = heavyAnswers[question.id];
             return {
               id: question.id,
               keyword: question.keyword,
-              activities: answer?.none ? [] : (answer?.activities ?? []),
-              context_ids: answer?.none ? [] : (answer?.contextIds ?? []),
-              none: answer?.none ?? false,
+              answer_mode: question.answer_mode ?? 'options',
+              fact_kind: question.fact_kind ?? 'technical_skill',
+              level: answer?.level,
+              context: answer?.context.trim() ?? '',
             };
           })
         : skipAnswers
@@ -424,6 +457,7 @@ export default function QueuePage() {
       maxPages,
       preparation?.analysis ?? undefined
     );
+    localStorage.setItem('queue_resume_id', selectedResumeId);
     queueRequest.current++;
     setQueueItems((current) => [
       newItem,
@@ -522,18 +556,25 @@ export default function QueuePage() {
     if (!preparation) return;
     if (isHeavyPromptId(selectedPromptId)) {
       if (skipAnswers) return;
-      const answersComplete =
-        selectedPromptId === 'ronaldinho'
-          ? preparation.questions.every((question) => {
-              const answer = ronaldinhoAnswers[question.id];
-              return Boolean(
-                answer &&
-                (answer.none ||
-                  (answer.activities.length > 0 &&
-                    (!preparation.contexts?.length || answer.contextIds.length > 0)))
-              );
-            })
-          : preparation.questions.every((question) => Boolean(heavyAnswers[question.id]?.level));
+      const answersComplete = preparation.questions.every((question) => {
+        if (question.answer_mode === 'yes_no') {
+          const answer = ronaldinhoAnswers[question.id]?.answer;
+          return answer === 'yes' || answer === 'no';
+        }
+        if (
+          question.answer_mode === 'activities' ||
+          (!question.answer_mode && selectedPromptId === 'ronaldinho')
+        ) {
+          const answer = ronaldinhoAnswers[question.id];
+          return Boolean(
+            answer &&
+            (answer.none ||
+              (answer.activities.length > 0 &&
+                (!preparation.contexts?.length || answer.contextIds.length > 0)))
+          );
+        }
+        return Boolean(heavyAnswers[question.id]?.level);
+      });
       if (!answersComplete) return;
     }
     const trimmed = trimPracujApplicationTail(jobDescriptionInput.trim());
@@ -565,8 +606,15 @@ export default function QueuePage() {
       ? queueHeavyPreparation
       : null;
   const allHeavyQuestionsAnswered = activeQueueHeavyPreparation
-    ? selectedPromptId === 'ronaldinho'
-      ? activeQueueHeavyPreparation.questions.every((question) => {
+    ? activeQueueHeavyPreparation.questions.every((question) => {
+        if (question.answer_mode === 'yes_no') {
+          const answer = ronaldinhoAnswers[question.id]?.answer;
+          return answer === 'yes' || answer === 'no';
+        }
+        if (
+          question.answer_mode === 'activities' ||
+          (!question.answer_mode && selectedPromptId === 'ronaldinho')
+        ) {
           const answer = ronaldinhoAnswers[question.id];
           return Boolean(
             answer &&
@@ -574,10 +622,9 @@ export default function QueuePage() {
               (answer.activities.length > 0 &&
                 (!activeQueueHeavyPreparation.contexts?.length || answer.contextIds.length > 0)))
           );
-        })
-      : activeQueueHeavyPreparation.questions.every((question) =>
-          Boolean(heavyAnswers[question.id]?.level)
-        )
+        }
+        return Boolean(heavyAnswers[question.id]?.level);
+      })
     : true;
 
   const handleDeleteItem = async (itemId: string) => {
@@ -663,7 +710,9 @@ export default function QueuePage() {
                   <button
                     type="button"
                     aria-current={current ? 'step' : undefined}
-                    disabled={stepNumber > wizardStep || batchActive}
+                    disabled={
+                      stepNumber !== 5 && (stepNumber > wizardStep || batchActive || hasActiveItems)
+                    }
                     onClick={() => setWizardStep(stepNumber)}
                     className={cn(
                       'flex min-h-14 min-w-0 w-full items-center gap-2 rounded-md border border-line px-2 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 sm:gap-3 sm:px-3',
@@ -758,7 +807,10 @@ export default function QueuePage() {
                     className="min-w-0 w-full max-w-3xl"
                     options={masters.map((m) => ({ id: m.resume_id, label: masterLabel(m) }))}
                     value={selectedResumeId}
-                    onChange={setSelectedResumeId}
+                    onChange={(resumeId) => {
+                      localStorage.setItem('queue_resume_id', resumeId);
+                      setSelectedResumeId(resumeId);
+                    }}
                     disabled={isAddingToQueue}
                   />
                 ) : (
@@ -955,7 +1007,7 @@ export default function QueuePage() {
                 )}
               </p>
               {['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
-                activeQueueHeavyPreparation.analysis && (
+                activeQueueHeavyPreparation.analysis?.hard_must_have && (
                   <HeavyPlusAnalysisView
                     analysis={activeQueueHeavyPreparation.analysis}
                     collapsible
@@ -964,7 +1016,41 @@ export default function QueuePage() {
               {activeQueueHeavyPreparation.questions.map((question) => (
                 <div key={question.id} className="space-y-2 border border-line p-3">
                   <p className="text-sm font-medium">{question.question}</p>
-                  {selectedPromptId === 'ronaldinho' ? (
+                  {question.answer_mode === 'yes_no' ? (
+                    <div
+                      className="flex flex-wrap gap-3"
+                      role="group"
+                      aria-label={question.question}
+                    >
+                      {(['yes', 'no'] as const).map((answer) => (
+                        <Button
+                          key={answer}
+                          type="button"
+                          variant={
+                            ronaldinhoAnswers[question.id]?.answer === answer
+                              ? 'default'
+                              : 'outline'
+                          }
+                          aria-pressed={ronaldinhoAnswers[question.id]?.answer === answer}
+                          onClick={() =>
+                            setRonaldinhoAnswers((current) => ({
+                              ...current,
+                              [question.id]: {
+                                activities: [],
+                                contextIds: [],
+                                none: false,
+                                answer,
+                              },
+                            }))
+                          }
+                          disabled={isAddingToQueue}
+                        >
+                          {t(`tailor.answer${answer === 'yes' ? 'Yes' : 'No'}`)}
+                        </Button>
+                      ))}
+                    </div>
+                  ) : question.answer_mode === 'activities' ||
+                    (!question.answer_mode && selectedPromptId === 'ronaldinho') ? (
                     question.activities ? (
                       <div className="space-y-3">
                         <p className="text-sm text-ink-soft">
@@ -1089,7 +1175,7 @@ export default function QueuePage() {
                     ) : (
                       <Alert tone="error">{t('tailor.ronaldinho.invalidQuestions')}</Alert>
                     )
-                  ) : selectedPromptId === 'heavy_plus' && question.options ? (
+                  ) : question.answer_mode === 'options' && question.options ? (
                     <div className="grid gap-2" role="group" aria-label={question.question}>
                       {(['a', 'b', 'c'] as const).map((choice) => {
                         const level = choice === 'a' ? 'used' : choice === 'b' ? 'basic' : 'none';

@@ -307,6 +307,17 @@ export interface HeavyQuestion {
   id: string;
   keyword: string;
   question: string;
+  answer_mode?: 'yes_no' | 'activities' | 'options' | 'skill_level';
+  fact_kind?:
+    | 'credential'
+    | 'technical_skill'
+    | 'soft_skill'
+    | 'language'
+    | 'experience'
+    | 'logistics'
+    | 'other';
+  evidence_scope?: 'candidate' | 'cv_entry';
+  cv_label?: string;
   activities?: string[];
   options?: { a: string; b: string; c: string };
 }
@@ -333,6 +344,7 @@ export interface HeavyPlusAnalysis {
   overlap_points: string[];
   gaps: string[];
   company_sources: Array<{ title: string; url: string }>;
+  interview_questions?: HeavyQuestion[];
 }
 
 export interface HeavyPreparation {

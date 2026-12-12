@@ -18,6 +18,7 @@ import {
 import type { SectionMeta } from '@/components/dashboard/resume-component';
 import { useTranslations } from '@/lib/i18n';
 import { SectionCollapseToggle } from './section-collapse-toggle';
+import { isCustomSection } from '@/lib/utils/section-helpers';
 
 interface SectionHeaderProps {
   section: SectionMeta;
@@ -188,7 +189,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
                   <PencilSimple aria-hidden="true" size={16} />
                 </Button>
               )}
-              {!section.isDefault && (
+              {isCustomSection(section) && (
                 <span className="font-mono text-xs uppercase tracking-wider text-steel bg-paper px-2 py-1 border border-paper">
                   {t('builder.sectionHeader.customTag')}
                 </span>

@@ -1,9 +1,11 @@
 from app.prompts.ronaldinho import RONALDINHO_REWRITE_PROMPT
 from app.prompts.templates import IMPROVE_PROMPT_OPTIONS
 from app.services.heavy_grounding import (
+    apply_confirmed_candidate_facts,
     requires_interview,
     ronaldinho_writer_answers,
     uses_direct_writer,
+    valid_interview_answers,
     valid_ronaldinho_answers,
     writer_interview_answers,
 )
@@ -112,3 +114,83 @@ def test_ronaldinho_actions_are_bound_to_a_selected_resume_entry() -> None:
     answers[0]["context_id"] = "workExperience:8"
     assert not valid_ronaldinho_answers(source, answers)
     assert valid_ronaldinho_answers(source, [])
+
+
+def test_candidate_facts_use_category_mapping_without_editing_the_source() -> None:
+    source = {
+        "additional": {"technicalSkills": [], "certificationsTraining": []},
+        "sectionMeta": [
+            {
+                "id": "additional",
+                "key": "additional",
+                "displayName": "Skills",
+                "sectionType": "stringList",
+                "isDefault": True,
+                "isVisible": True,
+                "order": 1,
+            }
+        ],
+    }
+    answers = [
+        {
+            "answer_mode": "yes_no",
+            "fact_kind": "credential",
+            "answer": "yes",
+            "cv_label": "Prawo jazdy kat. B",
+        },
+        {
+            "answer_mode": "yes_no",
+            "fact_kind": "logistics",
+            "answer": "yes",
+        },
+    ]
+
+    tailored = apply_confirmed_candidate_facts(source, answers, "pl")
+
+    assert source["additional"]["certificationsTraining"] == []
+    assert tailored["additional"]["certificationsTraining"] == ["Prawo jazdy kat. B"]
+    section = next(
+        item for item in tailored["sectionMeta"] if item["key"] == "preset:certificates"
+    )
+    assert section["isVisible"] is True
+    assert section["displayName"] == "Certyfikaty i licencje"
+
+
+def test_interview_contract_accepts_candidate_yes_no_without_cv_context() -> None:
+    source = {"workExperience": [], "education": [], "personalProjects": []}
+    questions = [
+        {
+            "id": "q1",
+            "keyword": "prawo jazdy B",
+            "answer_mode": "yes_no",
+            "fact_kind": "credential",
+            "evidence_scope": "candidate",
+            "cv_label": "Prawo jazdy kat. B",
+        },
+        {
+            "id": "q2",
+            "keyword": "wyjazdy do klientów",
+            "answer_mode": "yes_no",
+            "fact_kind": "logistics",
+            "evidence_scope": "candidate",
+        },
+    ]
+    answers = [
+        {
+            "id": "q1",
+            "keyword": "prawo jazdy B",
+            "answer_mode": "yes_no",
+            "fact_kind": "credential",
+            "cv_label": "Prawo jazdy kat. B",
+            "answer": "yes",
+        },
+        {
+            "id": "q2",
+            "keyword": "wyjazdy do klientów",
+            "answer_mode": "yes_no",
+            "fact_kind": "logistics",
+            "answer": "no",
+        },
+    ]
+
+    assert valid_interview_answers(source, questions, answers)

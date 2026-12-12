@@ -27,6 +27,7 @@ from app.services.heavy_grounding import (
     requires_interview,
     source_fingerprint,
     uses_direct_writer,
+    valid_interview_answers,
     valid_ronaldinho_answers,
 )
 from app.services.job_import import (
@@ -226,7 +227,22 @@ async def _create_tailoring_item(
                 status_code=409,
                 detail="Resume or offer changed after questions were prepared",
             )
-        if request.prompt_id == "ronaldinho":
+        analysis_data = (
+            request.heavy_plus_analysis.model_dump(mode="json")
+            if request.heavy_plus_analysis
+            else {}
+        )
+        prepared_questions = analysis_data.get("interview_questions")
+        if isinstance(prepared_questions, list) and prepared_questions:
+            if not valid_interview_answers(
+                source, prepared_questions, request.heavy_answers
+            ):
+                raise HTTPException(
+                    status_code=409,
+                    detail="Interview answers do not match the prepared questions",
+                )
+            heavy_answers = [dict(answer) for answer in request.heavy_answers]
+        elif request.prompt_id == "ronaldinho":
             if not valid_ronaldinho_answers(source, request.heavy_answers):
                 raise HTTPException(
                     status_code=409, detail="Unknown RONALDINHO activity selection"
@@ -361,7 +377,7 @@ async def _create_tailoring_item(
         ),
         heavy_answers=heavy_answers,
         heavy_plus_analysis=(
-            request.heavy_plus_analysis.model_dump(mode="json")
+            request.heavy_plus_analysis.model_dump(mode="json", exclude_unset=True)
             if request.prompt_id in {"heavy_plus", "ronaldinho"}
             and request.heavy_plus_analysis
             else None

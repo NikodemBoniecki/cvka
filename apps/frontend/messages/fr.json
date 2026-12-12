@@ -70,6 +70,7 @@
     "applicationTracker": "Suivi des candidatures",
     "queue": "File d'adaptation",
     "mobileDashboard": "Accueil",
+    "mobileMyCv": "Mon CV",
     "mobileTailor": "Adapter",
     "mobileBuilder": "Créer",
     "mobileQueue": "File",
@@ -994,17 +995,19 @@
     "title": "Personnaliser le CV",
     "subtitle": "Optimisez votre CV pour un poste spécifique",
     "heroTitle": "Personnalisez votre CV",
-    "freeUsesRemaining": "Utilisations gratuites OpenRouter restantes : {remaining}/{limit}",
+    "freeUsesRemaining": "Utilisations gratuites : {remaining}/{limit}",
     "selectResume": "Sélectionner un CV",
     "pasteJobDescription": "Description du poste",
     "pasteJobDescriptionBelow": "Collez la fiche de poste ci-dessous",
     "jobDescriptionPlaceholder": "La description complète du poste apparaîtra ici...",
     "promptLabel": "Intensité de personnalisation",
     "heavyQuestionsTitle": "Confirm missing details",
-    "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
-    "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
+    "heavyQuestionsHelp": "Répondez avec les choix proposés. Les faits confirmés ne seront utilisés que dans ce CV adapté.",
+    "heavyQuestionsRequiredHelp": "Répondez à chaque question. Les faits confirmés ne seront utilisés que dans ce CV adapté.",
+    "answerYes": "Oui",
+    "answerNo": "Non",
     "ronaldinho": {
-      "help": "Sélectionnez les activités réalisées et associez-les au poste ou au projet concerné.",
+      "help": "Répondez à chaque question. Choisissez une rubrique du CV uniquement pour les tâches liées à un emploi ou un projet.",
       "selectActivities": "Sélectionnez toutes les activités qui correspondent.",
       "noneOfThese": "Aucune de ces activités",
       "contextQuestion": "Quelles entrées du CV ?",
@@ -1141,7 +1144,7 @@
       "resume": "Choisissez un CV principal",
       "offer": "Collez un lien et importez l’offre",
       "settings": "Définissez l’intensité et la limite de pages",
-      "review": "Vérifiez vos choix et l’offre",
+      "review": "Vérifiez le résumé",
       "descriptionReview": "Description du poste à vérifier"
     },
     "selectionSummary": "Puces conservées : {kept} sur {total} (jusqu'à {max} par poste ou projet)",
@@ -1697,7 +1700,8 @@
       },
       "wizard": {
         "title": "Créateur IA",
-        "action": "Commencer"
+        "action": "Commencer",
+        "inProgress": "Fonction en cours de développement"
       }
     },
     "created": {

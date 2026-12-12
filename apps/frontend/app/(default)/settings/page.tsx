@@ -431,7 +431,7 @@ export default function SettingsPage() {
   return (
     <>
       <PageFrame width="narrow">
-        <PageHeader>
+        <PageHeader className="p-4 sm:p-8 md:p-12">
           <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
             <div>
               <PageHeader.Title>{t('settings.title')}</PageHeader.Title>
@@ -440,7 +440,7 @@ export default function SettingsPage() {
           </div>
         </PageHeader>
 
-        <div className="px-8 py-8 md:px-12 space-y-8">
+        <div className="space-y-8 px-4 py-6 sm:px-6 md:px-8">
           {/* API Key Not Configured Warning */}
           {!statusLoading && systemStatus && !systemStatus.llm_configured && (
             <Alert tone="warning">
@@ -453,7 +453,7 @@ export default function SettingsPage() {
 
           {/* System Status Panel */}
           <section className="space-y-4">
-            <div className="flex items-center justify-between border-b border-panel-hover pb-2">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2">
                   <Pulse className="w-4 h-4" />
@@ -506,7 +506,7 @@ export default function SettingsPage() {
               <div className="@container">
                 <div className="grid grid-cols-2 @3xl:grid-cols-4 gap-4">
                   {/* LLM Status */}
-                  <div className="border border-line bg-white p-4 shadow-sw-nested">
+                  <div className="rounded-xl border border-line bg-panel p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <HardDrives className="w-4 h-4 text-steel" />
                       <span className="font-mono text-xs uppercase text-steel">
@@ -521,7 +521,7 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Database Status */}
-                  <div className="border border-line bg-white p-4 shadow-sw-nested">
+                  <div className="rounded-xl border border-line bg-panel p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <Database className="w-4 h-4 text-steel" />
                       <span className="font-mono text-xs uppercase text-steel">
@@ -534,7 +534,7 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Resumes Count */}
-                  <div className="border border-line bg-white p-4 shadow-sw-nested">
+                  <div className="rounded-xl border border-line bg-panel p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <FileText className="w-4 h-4 text-steel" />
                       <span className="font-mono text-xs uppercase text-steel">
@@ -547,7 +547,7 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Jobs Count */}
-                  <div className="border border-line bg-white p-4 shadow-sw-nested">
+                  <div className="rounded-xl border border-line bg-panel p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <Briefcase className="w-4 h-4 text-steel" />
                       <span className="font-mono text-xs uppercase text-steel">
@@ -565,7 +565,7 @@ export default function SettingsPage() {
             {/* Additional Stats Row */}
             {systemStatus && (
               <div className="grid grid-cols-2 gap-4">
-                <div className="border border-line bg-white p-4 shadow-sw-nested">
+                <div className="rounded-xl border border-line bg-panel p-4">
                   <div className="flex items-center gap-2 mb-2">
                     <span className="font-mono text-xs uppercase text-steel">
                       {t('settings.statusCards.jobMatches')}
@@ -575,7 +575,7 @@ export default function SettingsPage() {
                     {systemStatus.database_stats.total_improvements}
                   </span>
                 </div>
-                <div className="border border-line bg-white p-4 shadow-sw-nested">
+                <div className="rounded-xl border border-line bg-panel p-4">
                   <div className="flex items-center gap-2 mb-2">
                     <FileText className="w-4 h-4 text-steel" />
                     <span className="font-mono text-xs uppercase text-steel">
@@ -597,8 +597,8 @@ export default function SettingsPage() {
           </section>
 
           {/* LLM Configuration */}
-          <section className="space-y-6">
-            <div className="flex items-center gap-2 border-b border-panel-hover pb-2">
+          <section className="space-y-4">
+            <div className="flex items-center gap-2">
               <Key className="w-4 h-4" />
               <h2 className="font-serif text-xl font-bold text-ink text-balance">
                 {t('settings.llmConfigurationTitle')}
@@ -666,14 +666,14 @@ export default function SettingsPage() {
               )}
 
               {/* Action Buttons */}
-              <div className="flex gap-4">
+              <div className="grid gap-3 sm:flex sm:gap-4">
                 {!sharedLlmConfig && (
                   <Button
                     type="button"
                     onClick={handleSave}
                     disabled={status === 'saving' || status === 'loading' || chatGptSaveBlocked}
                     aria-describedby={chatGptSaveBlocked ? 'chatgpt-save-hint' : undefined}
-                    className="flex-1"
+                    className="w-full sm:flex-1"
                   >
                     <AnimatePresence mode="wait" initial={false}>
                       <m.span
@@ -708,7 +708,7 @@ export default function SettingsPage() {
                   variant="outline"
                   onClick={handleTestConnection}
                   disabled={status === 'testing' || status === 'saving'}
-                  className={sharedLlmConfig ? 'flex-1' : undefined}
+                  className={sharedLlmConfig ? 'w-full sm:flex-1' : 'w-full sm:w-auto'}
                 >
                   {status === 'testing' ? (
                     <>
@@ -771,7 +771,7 @@ export default function SettingsPage() {
                             <summary className="cursor-pointer font-mono text-xs uppercase tracking-wider text-ink-soft hover:text-ink">
                               {item.label}
                             </summary>
-                            <pre className="mt-1 whitespace-pre-wrap break-words rounded-lg border border-line bg-white p-3 font-mono text-xs text-ink-soft shadow-sw-nested">
+                            <pre className="mt-1 whitespace-pre-wrap break-words rounded-lg border border-line bg-panel p-3 font-mono text-xs text-ink-soft">
                               {item.value}
                             </pre>
                           </details>
@@ -780,7 +780,7 @@ export default function SettingsPage() {
                             <p className="font-mono text-xs uppercase tracking-wider text-ink-soft">
                               {item.label}
                             </p>
-                            <pre className="mt-1 whitespace-pre-wrap break-words rounded-lg border border-line bg-white p-3 font-mono text-xs text-ink-soft shadow-sw-nested">
+                            <pre className="mt-1 whitespace-pre-wrap break-words rounded-lg border border-line bg-panel p-3 font-mono text-xs text-ink-soft">
                               {item.value}
                             </pre>
                           </div>
@@ -794,8 +794,8 @@ export default function SettingsPage() {
           </section>
 
           {/* Tailoring prompt */}
-          <section className="space-y-6">
-            <div className="flex items-center gap-2 border-b border-panel-hover pb-2">
+          <section className="space-y-4">
+            <div className="flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4" />
               <h2 className="font-serif text-xl font-bold text-ink text-balance">
                 {t('settings.promptSettings.title')}
@@ -811,8 +811,8 @@ export default function SettingsPage() {
           </section>
 
           {/* Language Settings Section */}
-          <section className="space-y-6">
-            <div className="flex items-center gap-2 border-b border-panel-hover pb-2">
+          <section className="space-y-4">
+            <div className="flex items-center gap-2">
               <Globe className="w-4 h-4" />
               <h2 className="font-serif text-xl font-bold text-ink text-balance">
                 {t('settings.languageTitle')}
@@ -846,8 +846,8 @@ export default function SettingsPage() {
           </section>
 
           {/* Danger Zone */}
-          <section className="space-y-6">
-            <div className="flex items-center gap-2 border-b border-destructive pb-2">
+          <section className="space-y-4">
+            <div className="flex items-center gap-2">
               <Warning className="w-4 h-4 text-destructive" />
               <h2 className="font-serif text-xl font-bold text-ink text-balance">
                 {t('settings.dangerZone')}
@@ -856,7 +856,7 @@ export default function SettingsPage() {
 
             <div className="grid md:grid-cols-2 gap-6">
               {/* Reset Database */}
-              <div className="border border-destructive bg-destructive-tint p-6 space-y-4">
+              <div className="space-y-4 rounded-xl border border-destructive bg-destructive-tint p-6">
                 <div>
                   <h3 className="font-serif text-lg font-bold text-ink text-balance mb-1">
                     {t('settings.resetDatabase')}

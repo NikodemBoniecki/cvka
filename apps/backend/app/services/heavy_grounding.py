@@ -17,6 +17,7 @@ from app.prompts.heavy import (
     HEAVY_PLUS_INTERVIEW_PROMPT,
     RONALDINHO_INTERVIEW_PROMPT,
 )
+from app.schemas.models import DEFAULT_SECTION_META
 from app.services.ats_matching import ats_term_matches, skill_phrase_matches
 from app.services.improver import _validate_resume_result
 from app.services.resume_preservation import (
@@ -48,6 +49,44 @@ _NON_SKILL_OFFER_TEXT = re.compile(
 HEAVY_PROMPT_IDS = frozenset({"heavy", "heavy_plus"})
 INTERVIEW_PROMPT_IDS = frozenset({"heavy", "heavy_plus", "ronaldinho"})
 DIRECT_WRITER_PROMPT_IDS = frozenset({"heavy_plus", "ronaldinho"})
+INTERVIEW_FACT_KINDS = frozenset(
+    {
+        "credential",
+        "technical_skill",
+        "soft_skill",
+        "language",
+        "experience",
+        "logistics",
+        "other",
+    }
+)
+INTERVIEW_ANSWER_MODES = frozenset({"yes_no", "activities", "options"})
+INTERVIEW_FACT_DESTINATIONS = {
+    "credential": "certificationsTraining",
+    "technical_skill": "technicalSkills",
+    "soft_skill": "softSkills",
+    "language": "languages",
+}
+CERTIFICATE_SECTION_LABELS = {
+    "en": "Certificates and licenses",
+    "es": "Certificaciones y licencias",
+    "fr": "Certificats et licences",
+    "ja": "資格・免許",
+    "ko": "자격증 및 면허",
+    "pl": "Certyfikaty i licencje",
+    "pt": "Certificados e licenças",
+    "zh": "证书与执照",
+}
+LANGUAGE_SECTION_LABELS = {
+    "en": "Languages",
+    "es": "Idiomas",
+    "fr": "Langues",
+    "ja": "言語",
+    "ko": "언어",
+    "pl": "Języki",
+    "pt": "Idiomas",
+    "zh": "语言",
+}
 
 
 def is_heavy_prompt(prompt_id: str | None) -> bool:
@@ -106,6 +145,24 @@ def writer_interview_answers(
     """Prepare answer metadata without exposing raw B/C option text to the writer."""
     prepared: list[dict[str, str]] = []
     for answer in answers or []:
+        if answer.get("answer_mode") == "yes_no":
+            state = answer.get("answer")
+            fact_kind = str(answer.get("fact_kind") or "other")
+            prepared.append(
+                {
+                    "id": str(answer.get("id") or ""),
+                    "keyword": str(answer.get("keyword") or "").strip(),
+                    "fact_kind": fact_kind,
+                    "cv_category": INTERVIEW_FACT_DESTINATIONS.get(fact_kind, ""),
+                    "cv_label": (
+                        str(answer.get("cv_label") or "").strip()
+                        if state == "yes"
+                        else ""
+                    ),
+                    "status": "confirmed" if state == "yes" else "denied",
+                }
+            )
+            continue
         level = str(answer.get("level") or "")
         keyword = str(answer.get("keyword") or "").strip()
         selected_answer = (
@@ -179,6 +236,22 @@ def ronaldinho_writer_answers(
         return re.sub(r"\s+", " ", action).strip().rstrip(".,;:").casefold()
 
     for answer in answers or []:
+        if answer.get("answer_mode") == "yes_no":
+            state = answer.get("answer")
+            fact_kind = str(answer.get("fact_kind") or "other")
+            cv_label = str(answer.get("cv_label") or "").strip()
+            prepared.append(
+                {
+                    "id": str(answer.get("id") or ""),
+                    "keyword": str(answer.get("keyword") or "").strip(),
+                    "fact_kind": fact_kind,
+                    "cv_category": INTERVIEW_FACT_DESTINATIONS.get(fact_kind),
+                    "cv_label": cv_label if state == "yes" else "",
+                    "status": "confirmed" if state == "yes" else "denied",
+                    "cv_context": None,
+                }
+            )
+            continue
         actions = answer.get("activities")
         actions = (
             [
@@ -237,6 +310,192 @@ def ronaldinho_writer_answers(
             }:
                 grouped["keywords"].append(keyword)
     return prepared
+
+
+def valid_interview_answers(
+    source: dict[str, Any],
+    questions: list[dict[str, Any]],
+    answers: list[dict[str, Any]],
+) -> bool:
+    """Validate candidate responses against the prepared question contract."""
+    if len(questions) != len(answers) or len(answers) > 8:
+        return False
+    by_id = {str(question.get("id") or ""): question for question in questions}
+    if len(by_id) != len(questions):
+        return False
+    contexts = {item["id"] for item in ronaldinho_question_contexts(source)}
+    received: set[str] = set()
+    for answer in answers:
+        answer_id = str(answer.get("id") or "")
+        question = by_id.get(answer_id)
+        if question is None or answer_id in received:
+            return False
+        received.add(answer_id)
+        if (
+            str(answer.get("keyword") or "").strip().casefold()
+            != str(question.get("keyword") or "").strip().casefold()
+        ):
+            return False
+        mode = question.get("answer_mode")
+        if answer.get("answer_mode") != mode or answer.get("fact_kind") != question.get(
+            "fact_kind"
+        ):
+            return False
+        if answer.get("cv_label", "") != question.get("cv_label", ""):
+            return False
+        if mode == "yes_no":
+            if answer.get("answer") not in {"yes", "no"}:
+                return False
+            if answer.get("activities") or answer.get("context_ids"):
+                return False
+        elif mode == "activities":
+            actions = answer.get("activities")
+            context_ids = answer.get("context_ids")
+            none = answer.get("none")
+            if (
+                not isinstance(actions, list)
+                or not isinstance(context_ids, list)
+                or not isinstance(none, bool)
+                or none != (not actions)
+                or len(actions) > 4
+                or any(
+                    not isinstance(item, str)
+                    or item not in question.get("activities", [])
+                    for item in actions
+                )
+                or any(
+                    not isinstance(item, str) or item not in contexts
+                    for item in context_ids
+                )
+                or (actions and contexts and not context_ids)
+                or (not actions and context_ids)
+            ):
+                return False
+        elif mode == "options":
+            if answer.get("level") not in {"used", "basic", "none"}:
+                return False
+            if answer.get("context") is not None and (
+                not isinstance(answer.get("context"), str)
+                or len(answer["context"]) > 500
+            ):
+                return False
+        else:
+            return False
+    return received == set(by_id)
+
+
+def apply_confirmed_candidate_facts(
+    resume: dict[str, Any], answers: list[dict[str, Any]], language: str
+) -> dict[str, Any]:
+    """Place affirmed, mapped candidate facts into their structured CV fields."""
+    updated = copy.deepcopy(resume)
+    additional = updated.setdefault("additional", {})
+    custom_sections = updated.setdefault("customSections", {})
+    if not isinstance(additional, dict):
+        additional = {}
+        updated["additional"] = additional
+    if not isinstance(custom_sections, dict):
+        custom_sections = {}
+        updated["customSections"] = custom_sections
+    required_sections: set[str] = set()
+    for answer in answers:
+        if answer.get("answer_mode") != "yes_no" or answer.get("answer") != "yes":
+            continue
+        fact_kind = str(answer.get("fact_kind") or "")
+        destination = INTERVIEW_FACT_DESTINATIONS.get(fact_kind)
+        label = str(answer.get("cv_label") or "").strip()
+        if not destination or not label:
+            continue
+        if destination in {"certificationsTraining", "languages"}:
+            required_sections.add(destination)
+        preset_key = {
+            "certificationsTraining": "preset:certificates",
+            "languages": "preset:languages",
+        }.get(destination)
+        custom = custom_sections.get(preset_key) if preset_key else None
+        if isinstance(custom, dict) and custom.get("sectionType") == "stringList":
+            values = custom.get("strings")
+            if not isinstance(values, list):
+                values = []
+                custom["strings"] = values
+        elif isinstance(custom, dict) and custom.get("sectionType") == "itemList":
+            entries = custom.get("items")
+            if not isinstance(entries, list):
+                entries = []
+                custom["items"] = entries
+            if not any(
+                str(entry.get("title") or "").strip().casefold() == label.casefold()
+                for entry in entries
+                if isinstance(entry, dict)
+            ):
+                entries.append({"id": len(entries) + 1, "title": label})
+            values = None
+        else:
+            values = additional.setdefault(destination, [])
+        if values is None:
+            continue
+        if not any(
+            str(value).strip().casefold() == label.casefold() for value in values
+        ):
+            values.append(label)
+    if required_sections:
+        section_meta = updated.setdefault("sectionMeta", [])
+        if not isinstance(section_meta, list):
+            section_meta = []
+            updated["sectionMeta"] = section_meta
+        elif not section_meta:
+            section_meta = copy.deepcopy(DEFAULT_SECTION_META)
+            updated["sectionMeta"] = section_meta
+        base_language = language.split("-")[0].lower()
+        section_settings = {
+            "certificationsTraining": (
+                "preset_certificates",
+                "preset:certificates",
+                "itemList",
+                CERTIFICATE_SECTION_LABELS,
+                "Certificates and licenses",
+            ),
+            "languages": (
+                "preset_languages",
+                "preset:languages",
+                "stringList",
+                LANGUAGE_SECTION_LABELS,
+                "Languages",
+            ),
+        }
+        for destination in required_sections:
+            section_id, section_key, section_type, labels, default_label = (
+                section_settings[destination]
+            )
+            section = next(
+                (
+                    item
+                    for item in section_meta
+                    if item.get("key") == section_key or item.get("id") == section_id
+                ),
+                None,
+            )
+            if section is None:
+                section_meta.append(
+                    {
+                        "id": section_id,
+                        "key": section_key,
+                        "displayName": labels.get(base_language, default_label),
+                        "sectionType": section_type,
+                        "isDefault": False,
+                        "isVisible": True,
+                        "isDeleted": False,
+                        "order": max(
+                            (int(item.get("order", 0)) for item in section_meta),
+                            default=0,
+                        )
+                        + 1,
+                    }
+                )
+            else:
+                section["isVisible"] = True
+                section["isDeleted"] = False
+    return updated
 
 
 def valid_ronaldinho_answers(
@@ -574,8 +833,10 @@ async def prepare_heavy_plus_interview(
     company_metadata: dict[str, Any] | None = None,
     *,
     quick_actions: bool = False,
+    research_company: bool = True,
+    allow_activities: bool = True,
 ) -> dict[str, Any]:
-    """Prepare offer analysis and either A/B/C or quick-action questions."""
+    """Prepare a shared typed interview, optionally with company research."""
     config = get_llm_config()
 
     def validate_company_research(value: dict[str, Any]) -> dict[str, Any]:
@@ -645,10 +906,48 @@ async def prepare_heavy_plus_interview(
         for question in questions:
             if not isinstance(question, dict) or not all(
                 isinstance(question.get(key), str) and question[key].strip()
-                for key in ("keyword", "question")
+                for key in (
+                    "keyword",
+                    "question",
+                    "answer_mode",
+                    "fact_kind",
+                    "evidence_scope",
+                )
             ):
                 raise ValueError("Interview question requires a keyword and question")
-            if quick_actions:
+            mode = question["answer_mode"]
+            fact_kind = question["fact_kind"]
+            scope = question["evidence_scope"]
+            if (
+                mode not in INTERVIEW_ANSWER_MODES
+                or fact_kind not in INTERVIEW_FACT_KINDS
+            ):
+                raise ValueError(
+                    "Interview question has an unsupported answer or fact type"
+                )
+            if mode == "yes_no":
+                if scope != "candidate" or fact_kind == "experience":
+                    raise ValueError(
+                        "Yes/no questions must confirm candidate-level facts"
+                    )
+                cv_label = question.get("cv_label")
+                if fact_kind in INTERVIEW_FACT_DESTINATIONS and (
+                    not isinstance(cv_label, str)
+                    or not cv_label.strip()
+                    or len(cv_label) > 100
+                ):
+                    raise ValueError(
+                        "Mapped candidate facts require a concise CV label"
+                    )
+                if fact_kind not in INTERVIEW_FACT_DESTINATIONS and cv_label:
+                    raise ValueError("Unmapped candidate facts cannot have a CV label")
+            elif mode == "activities":
+                if (
+                    not allow_activities
+                    or scope != "cv_entry"
+                    or fact_kind != "experience"
+                ):
+                    raise ValueError("Activity questions must be tied to CV experience")
                 activities = question.get("activities")
                 if (
                     not isinstance(activities, list)
@@ -663,30 +962,44 @@ async def prepare_heavy_plus_interview(
                     raise ValueError(
                         "RONALDINHO questions require 2 to 4 short activities"
                     )
-            elif not all(
-                isinstance(question.get(key), str) and question[key].strip()
-                for key in ("a", "b", "c")
+            elif (
+                scope != "candidate"
+                or fact_kind not in {"technical_skill", "soft_skill"}
+                or not all(
+                    isinstance(question.get(key), str) and question[key].strip()
+                    for key in ("a", "b", "c")
+                )
             ):
-                raise ValueError("Heavy+ question requires A/B/C answer options")
+                raise ValueError(
+                    "Options questions require candidate skill attestations"
+                )
         return value
 
-    company_research = await complete_json(
-        prompt=HEAVY_PLUS_COMPANY_RESEARCH_PROMPT.format(
-            target_language=target_language,
-            company_metadata=json.dumps(company_metadata or {}, ensure_ascii=False),
-            job_description=job_description,
-        ),
-        system_prompt=(
-            "Research the hiring company using web search. Do not receive or search "
-            "candidate resume data. Return sourced JSON only."
-        ),
-        max_tokens=get_safe_max_tokens(get_model_name(config), config=config),
-        response_validator=validate_company_research,
-        schema_type="keywords",
-        operation_name="heavy_plus_company_research",
-        web_search=True,
-    )
-    company_research = validate_company_research(company_research)
+    if research_company:
+        company_research = await complete_json(
+            prompt=HEAVY_PLUS_COMPANY_RESEARCH_PROMPT.format(
+                target_language=target_language,
+                company_metadata=json.dumps(company_metadata or {}, ensure_ascii=False),
+                job_description=job_description,
+            ),
+            system_prompt=(
+                "Research the hiring company using web search. Do not receive or search "
+                "candidate resume data. Return sourced JSON only."
+            ),
+            max_tokens=get_safe_max_tokens(get_model_name(config), config=config),
+            response_validator=validate_company_research,
+            schema_type="keywords",
+            operation_name="heavy_plus_company_research",
+            web_search=True,
+        )
+        company_research = validate_company_research(company_research)
+    else:
+        company_research = {
+            "company_profile": [],
+            "company_culture_and_tone": [],
+            "company_relevant_challenges": [],
+            "company_sources": [],
+        }
 
     raw = await complete_json(
         prompt=(
@@ -695,6 +1008,11 @@ async def prepare_heavy_plus_interview(
             else HEAVY_PLUS_INTERVIEW_PROMPT
         ).format(
             target_language=target_language,
+            activity_mode_rule=(
+                "Activities questions are allowed when they describe one concrete work or project requirement."
+                if allow_activities
+                else "Do not use activities questions for this mode. Use yes_no for candidate facts and options for experience or skill attestation."
+            ),
             company_metadata=json.dumps(company_metadata or {}, ensure_ascii=False),
             company_research=json.dumps(company_research, ensure_ascii=False),
             job_description=job_description,

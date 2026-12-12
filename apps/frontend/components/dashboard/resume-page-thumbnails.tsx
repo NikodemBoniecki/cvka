@@ -81,7 +81,7 @@ export function ResumePageThumbnails({ resumeData, settings }: ResumePageThumbna
   }, [measure]);
 
   return (
-    <div className="relative h-[260px] w-full min-w-0">
+    <div className="relative h-[260px] w-full min-w-0 md:h-[400px]">
       <div
         ref={measurementRef}
         className="pointer-events-none absolute -left-[10000px] top-0 opacity-0"

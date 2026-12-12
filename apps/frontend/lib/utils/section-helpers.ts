@@ -127,6 +127,11 @@ const getPresetId = (section: SectionMeta): string | undefined => {
   return candidate && candidate in PRESET_SECTION_NAMES ? candidate : undefined;
 };
 
+/** Optional catalog presets are non-default sections, but they are not user-created. */
+export function isCustomSection(section: SectionMeta): boolean {
+  return !section.isDefault && !getPresetId(section);
+}
+
 /**
  * Localize recognized built-in section names without overwriting custom titles.
  *
