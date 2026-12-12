@@ -998,7 +998,6 @@
     "pasteJobDescriptionBelow": "Collez la fiche de poste ci-dessous",
     "jobDescriptionPlaceholder": "La description complète du poste apparaîtra ici...",
     "promptLabel": "Intensité de personnalisation",
-    "promptDescription": "Choisissez dans quelle mesure aligner votre CV sur la fiche de poste.",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
@@ -1040,8 +1039,6 @@
     },
     "length": {
       "pageLimitLabel": "Limite de pages",
-      "pageLimitDescription": "Supprime les puces les moins pertinentes pour tenir dans la limite quand c'est possible. Avec « Sans limite », l'ajustement des pages est désactivé.",
-      "pageLimitSimpleDescription": "Transmis au modèle comme objectif. Sans limite, le nombre de pages reste libre.",
       "pageLimitOptions": {
         "1": "1 page",
         "2": "2 pages",
@@ -1265,7 +1262,6 @@
       "scoreChange": "Score ATS {before} → {after}",
       "limitReached": "Vous pouvez ajouter jusqu'à {max} mots-clés à un CV."
     },
-    "offerUrlHint": "Collez un lien public d’un site pris en charge, puis cliquez sur Importer l’offre. Vérifiez la description récupérée à l’étape 4.",
     "offerImported": "L’offre a été chargée. Vérifiez-la à l’étape 4 avant de générer le CV adapté.",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",

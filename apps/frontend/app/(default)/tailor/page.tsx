@@ -806,7 +806,6 @@ export default function TailorPage() {
                           }
                         }}
                         disabled={isLoading || isImportingOffer}
-                        aria-describedby="tailor-job-url-hint"
                         className="pr-12"
                       />
                       {jobOfferUrl && (
@@ -847,9 +846,6 @@ export default function TailorPage() {
                       )}
                     </Button>
                   </div>
-                  <p id="tailor-job-url-hint" className="text-sm text-ink-soft">
-                    {t('tailor.offerUrlHint')}
-                  </p>
                   {offerImported && (
                     <p role="status" className="text-sm text-primary">
                       {t('tailor.offerImported')}
@@ -872,7 +868,6 @@ export default function TailorPage() {
                     setRonaldinhoAnswers({});
                   }}
                   label={t('tailor.promptLabel')}
-                  description={t('tailor.promptDescription')}
                   disabled={isLoading || operationRunning || promptLoading}
                 />
                 <Dropdown
@@ -891,11 +886,6 @@ export default function TailorPage() {
                         })
                   }
                   label={t('tailor.length.pageLimitLabel')}
-                  description={t(
-                    selectedPromptId === 'ronaldinho'
-                      ? 'tailor.length.pageLimitSimpleDescription'
-                      : 'tailor.length.pageLimitDescription'
-                  )}
                   disabled={isLoading || operationRunning}
                 />
               </div>
@@ -977,15 +967,6 @@ export default function TailorPage() {
               aria-label={t('tailor.heavyQuestionsTitle')}
             >
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
-              <p className="text-sm text-ink-soft">
-                {t(
-                  selectedPromptId === 'ronaldinho'
-                    ? 'tailor.ronaldinho.help'
-                    : isHeavyPromptId(selectedPromptId)
-                      ? 'tailor.heavyQuestionsRequiredHelp'
-                      : 'tailor.heavyQuestionsHelp'
-                )}
-              </p>
               {['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
                 heavyPreparation.analysis && (
                   <HeavyPlusAnalysisView analysis={heavyPreparation.analysis} />
@@ -996,9 +977,6 @@ export default function TailorPage() {
                   {selectedPromptId === 'ronaldinho' ? (
                     question.activities ? (
                       <div className="space-y-3">
-                        <p className="text-sm text-ink-soft">
-                          {t('tailor.ronaldinho.selectActivities')}
-                        </p>
                         <div className="grid gap-2" role="group" aria-label={question.question}>
                           {question.activities.map((activity) => {
                             const answer = ronaldinhoAnswers[question.id];
@@ -1062,9 +1040,6 @@ export default function TailorPage() {
                             <div className="space-y-2">
                               <p className="text-sm font-medium">
                                 {t('tailor.ronaldinho.contextQuestion')}
-                              </p>
-                              <p className="text-sm text-ink-soft">
-                                {t('tailor.ronaldinho.selectContexts')}
                               </p>
                               <div className="flex flex-wrap gap-2" role="group">
                                 {heavyPreparation?.contexts?.map(

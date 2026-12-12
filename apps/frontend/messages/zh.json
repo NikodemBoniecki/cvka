@@ -998,7 +998,6 @@
     "pasteJobDescriptionBelow": "在下方粘贴职位描述",
     "jobDescriptionPlaceholder": "完整的职位描述将在此显示...",
     "promptLabel": "匹配强度",
-    "promptDescription": "选择与职位描述对齐的程度。",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
@@ -1040,8 +1039,6 @@
     },
     "length": {
       "pageLimitLabel": "页数上限",
-      "pageLimitDescription": "尽可能从相关性最低的要点开始删减以符合页数。选择“不限”则不进行页数调整。",
-      "pageLimitSimpleDescription": "作为目标传递给模型。选择不限时，不指定页数。",
       "pageLimitOptions": {
         "1": "1 页",
         "2": "2 页",
@@ -1265,7 +1262,6 @@
       "scoreChange": "ATS 分数 {before} → {after}",
       "limitReached": "每份简历最多可添加 {max} 个关键词。"
     },
-    "offerUrlHint": "粘贴受支持招聘网站的公开链接并导入职位。请在第 4 步检查获取的职位描述。",
     "offerImported": "职位描述已获取。生成定制简历前，请在第 4 步检查。",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",

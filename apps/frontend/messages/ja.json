@@ -998,7 +998,6 @@
     "pasteJobDescriptionBelow": "下に求人内容を貼り付け",
     "jobDescriptionPlaceholder": "ここに求人内容の全文が表示されます...",
     "promptLabel": "調整の強さ",
-    "promptDescription": "求人情報にどの程度合わせるかを選択してください。",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
@@ -1040,8 +1039,6 @@
     },
     "length": {
       "pageLimitLabel": "ページ数の上限",
-      "pageLimitDescription": "可能な範囲で、関連性の低い箇条書きから削除してページ数に収めます。「上限なし」ではページ調整を行いません。",
-      "pageLimitSimpleDescription": "ページ数の目標としてモデルに渡します。上限なしの場合、ページ数は指定しません。",
       "pageLimitOptions": {
         "1": "1ページ",
         "2": "2ページ",
@@ -1265,7 +1262,6 @@
       "scoreChange": "ATSスコア {before} → {after}",
       "limitReached": "1つの履歴書に追加できるキーワードは最大{max}個です。"
     },
-    "offerUrlHint": "対応する求人サイトの公開リンクを貼り付けてから求人を取り込んでください。取得した内容は手順4で確認できます。",
     "offerImported": "求人内容を取得しました。履歴書を作成する前に手順4で確認してください。",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",

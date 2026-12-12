@@ -998,7 +998,6 @@
     "pasteJobDescriptionBelow": "Wklej opis stanowiska poniżej",
     "jobDescriptionPlaceholder": "Tutaj pojawi się pełny opis stanowiska…",
     "promptLabel": "Intensywność dopasowania",
-    "promptDescription": "Wybierz, jak mocno dopasować CV do treści oferty.",
     "heavyQuestionsTitle": "Potwierdź brakujące informacje",
     "heavyQuestionsHelp": "Pytania są opcjonalne. Potwierdzone umiejętności zapiszemy przy bazowym CV na kolejne oferty.",
     "heavyQuestionsRequiredHelp": "Odpowiedz na każde pytanie. Potwierdzone umiejętności zapiszemy przy bazowym CV na kolejne oferty.",
@@ -1040,8 +1039,6 @@
     },
     "length": {
       "pageLimitLabel": "Limit stron",
-      "pageLimitDescription": "W miarę możliwości usuwa najmniej istotne punkty, aby zmieścić CV. Bez limitu nie dopasowuje liczby stron.",
-      "pageLimitSimpleDescription": "Limit trafia do modelu jako cel. Bez limitu liczba stron nie jest określana.",
       "pageLimitOptions": {
         "1": "1 strona",
         "2": "2 strony",
@@ -1265,7 +1262,6 @@
       "scoreChange": "Wynik ATS: {before} → {after}",
       "limitReached": "Do jednego CV możesz dodać maksymalnie {max} słów kluczowych."
     },
-    "offerUrlHint": "Wklej publiczny link z obsługiwanego portalu, a następnie kliknij Pobierz ofertę.",
     "offerImported": "Treść oferty została pobrana. Sprawdź ją w kroku 4 przed wygenerowaniem dopasowanego CV.",
     "heavyPlus": {
       "analysisTitle": "Analiza oferty i CV",

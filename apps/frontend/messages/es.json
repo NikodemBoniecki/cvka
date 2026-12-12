@@ -998,7 +998,6 @@
     "pasteJobDescriptionBelow": "Pega la descripción del trabajo abajo",
     "jobDescriptionPlaceholder": "Aquí aparecerá la descripción completa del puesto...",
     "promptLabel": "Intensidad de ajuste",
-    "promptDescription": "Elige qué tanto alinear tu currículum con la descripción del puesto.",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
@@ -1040,8 +1039,6 @@
     },
     "length": {
       "pageLimitLabel": "Límite de páginas",
-      "pageLimitDescription": "Recorta los puntos menos relevantes para ajustarse cuando es posible. Sin límite desactiva el ajuste de páginas.",
-      "pageLimitSimpleDescription": "Se pasa al modelo como objetivo. Sin límite, no se especifica el número de páginas.",
       "pageLimitOptions": {
         "1": "1 página",
         "2": "2 páginas",
@@ -1265,7 +1262,6 @@
       "scoreChange": "Puntuación ATS {before} → {after}",
       "limitReached": "Puedes añadir hasta {max} palabras clave a un currículum."
     },
-    "offerUrlHint": "Pega un enlace público de un portal compatible y pulsa Importar oferta. Revisa la descripción obtenida en el paso 4.",
     "offerImported": "La oferta se ha cargado. Revísala en el paso 4 antes de generar el CV adaptado.",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",

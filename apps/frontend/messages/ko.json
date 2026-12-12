@@ -998,7 +998,6 @@
     "pasteJobDescriptionBelow": "아래에 채용 공고를 붙여넣으세요",
     "jobDescriptionPlaceholder": "여기에 전체 직무 설명이 표시됩니다...",
     "promptLabel": "맞춤화 강도",
-    "promptDescription": "이력서를 채용 공고에 얼마나 강하게 맞출지 선택하세요.",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
@@ -1040,8 +1039,6 @@
     },
     "length": {
       "pageLimitLabel": "페이지 제한",
-      "pageLimitDescription": "가능한 경우 관련성이 낮은 항목부터 줄여 페이지 수에 맞춥니다. 제한 없음을 선택하면 페이지 맞춤을 하지 않습니다.",
-      "pageLimitSimpleDescription": "페이지 수 목표로 모델에 전달합니다. 제한 없음이면 페이지 수를 지정하지 않습니다.",
       "pageLimitOptions": {
         "1": "1페이지",
         "2": "2페이지",
@@ -1265,7 +1262,6 @@
       "scoreChange": "ATS 점수 {before} → {after}",
       "limitReached": "이력서 하나에 키워드를 최대 {max}개까지 추가할 수 있습니다."
     },
-    "offerUrlHint": "지원되는 채용 사이트의 공개 링크를 붙여 넣고 공고를 가져오세요. 가져온 내용은 4단계에서 확인할 수 있습니다.",
     "offerImported": "공고 내용을 가져왔습니다. 맞춤 이력서를 만들기 전에 4단계에서 확인하세요.",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",

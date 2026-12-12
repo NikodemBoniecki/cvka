@@ -998,7 +998,6 @@
     "pasteJobDescriptionBelow": "Paste Job Description Below",
     "jobDescriptionPlaceholder": "The full job description will appear here...",
     "promptLabel": "Tailoring intensity",
-    "promptDescription": "Choose how strongly to align your resume to the job description.",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
@@ -1040,8 +1039,6 @@
     },
     "length": {
       "pageLimitLabel": "Page limit",
-      "pageLimitDescription": "Trims the least relevant bullets to fit where possible. No limit turns page fitting off.",
-      "pageLimitSimpleDescription": "Passed to the CV writer as a target. No limit leaves the page count unspecified.",
       "pageLimitOptions": {
         "1": "1 page",
         "2": "2 pages",
@@ -1265,7 +1262,6 @@
       "scoreChange": "ATS score {before} → {after}",
       "limitReached": "You can add up to {max} keywords to one resume."
     },
-    "offerUrlHint": "Paste a public link from a supported job site, then click Import offer. Review the fetched description in step 4.",
     "offerImported": "Offer text loaded. Review it in step 4 before generating your tailored resume.",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",

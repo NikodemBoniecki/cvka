@@ -998,7 +998,6 @@
     "pasteJobDescriptionBelow": "Cole a Descrição da Vaga Abaixo",
     "jobDescriptionPlaceholder": "A descrição completa da vaga aparecerá aqui...",
     "promptLabel": "Intensidade de personalização",
-    "promptDescription": "Escolha o quanto alinhar seu currículo à descrição da vaga.",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Questions are optional. Confirmed skills are saved with your master resume for future jobs.",
     "heavyQuestionsRequiredHelp": "Answer every question. Confirmed skills are saved with your master resume for future jobs.",
@@ -1040,8 +1039,6 @@
     },
     "length": {
       "pageLimitLabel": "Limite de páginas",
-      "pageLimitDescription": "Remove os tópicos menos relevantes para caber quando possível. Sem limite desativa o ajuste de páginas.",
-      "pageLimitSimpleDescription": "O limite é enviado ao modelo como uma meta. Sem limite, a quantidade de páginas fica livre.",
       "pageLimitOptions": {
         "1": "1 página",
         "2": "2 páginas",
@@ -1265,7 +1262,6 @@
       "scoreChange": "Pontuação ATS {before} → {after}",
       "limitReached": "Você pode adicionar até {max} palavras-chave a um currículo."
     },
-    "offerUrlHint": "Cole um link público de um portal compatível e importe a vaga. Revise a descrição obtida na etapa 4.",
     "offerImported": "O texto da vaga foi carregado. Revise-o na etapa 4 antes de gerar o currículo personalizado.",
     "heavyPlus": {
       "analysisTitle": "Offer and resume analysis",
