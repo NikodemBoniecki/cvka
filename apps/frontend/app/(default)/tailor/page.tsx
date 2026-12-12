@@ -13,7 +13,6 @@ import { LlmSetupAlert } from '@/components/common/llm-setup-alert';
 import { AgentPromptDialog } from '@/components/agent/agent-prompt-dialog';
 import { FadePresence } from '@/components/common/presence';
 import {
-  addJobToQueue,
   fetchTailoringOperation,
   fetchResumeCreationQuota,
   importJobOfferUrl,
@@ -114,7 +113,6 @@ export default function TailorPage() {
   const [progressStageComplete, setProgressStageComplete] = useState(false);
   const [withHeavyPreparation, setWithHeavyPreparation] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [isQueueing, setIsQueueing] = useState(false);
   const [tailoringOperation, setTailoringOperation] = useState<QueueItem | null>(null);
   const redirectedResumeIdRef = useRef<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -416,79 +414,6 @@ export default function TailorPage() {
     setHeavyAnswers({});
     setRonaldinhoAnswers({});
     localStorage.setItem('master_resume_id', resumeId);
-  };
-
-  const handleAddQuestionsToQueue = async () => {
-    if (!heavyPreparation || isQueueing || !masterResumeId) return;
-    if (isHeavyPromptId(selectedPromptId) && !allHeavyQuestionsAnswered) return;
-    setIsQueueing(true);
-    setError(null);
-    try {
-      const answers = buildPreparedAnswers(heavyPreparation);
-      await addJobToQueue(
-        masterResumeId,
-        heavyPreparation.jobDescription,
-        0,
-        undefined,
-        undefined,
-        undefined,
-        selectedPromptId,
-        offerImported ? jobOfferUrl.trim() : undefined,
-        answers,
-        heavyPreparation.fingerprint,
-        activeMaxPages,
-        heavyPreparation.analysis ?? undefined
-      );
-      incrementJobs();
-      router.push('/queue');
-    } catch (err) {
-      console.error('Failed to add tailoring to queue', err);
-      setError(getQueueErrorMessage(err));
-    } finally {
-      setIsQueueing(false);
-    }
-  };
-
-  const handleQueueCurrentOffer = async () => {
-    if (!masterResumeId || isQueueing || operationRunning) return;
-    if (isHeavyPromptId(selectedPromptId) && !heavyPreparation) {
-      await handleGenerate();
-      return;
-    }
-    if (heavyPreparation) {
-      await handleAddQuestionsToQueue();
-      return;
-    }
-    const description = jobDescription.trim();
-    const validationError = getGenerateValidationError(description);
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
-    setIsQueueing(true);
-    setError(null);
-    try {
-      await addJobToQueue(
-        masterResumeId,
-        description,
-        0,
-        undefined,
-        undefined,
-        undefined,
-        selectedPromptId,
-        offerImported ? jobOfferUrl.trim() : undefined,
-        undefined,
-        undefined,
-        activeMaxPages
-      );
-      incrementJobs();
-      router.push('/queue');
-    } catch (err) {
-      console.error('Failed to add tailoring to queue', err);
-      setError(getQueueErrorMessage(err));
-    } finally {
-      setIsQueueing(false);
-    }
   };
 
   const runGenerate = async (resumeId: string, description: string, token: number) => {
@@ -1278,15 +1203,6 @@ export default function TailorPage() {
                     {t('tailor.heavySkip')}
                   </Button>
                 )}
-                <Button
-                  variant="outline"
-                  onClick={handleAddQuestionsToQueue}
-                  disabled={
-                    isQueueing || (isHeavyPromptId(selectedPromptId) && !allHeavyQuestionsAnswered)
-                  }
-                >
-                  {isQueueing ? t('common.processing') : t('queue.form.submit')}
-                </Button>
               </div>
             </section>
           )}
@@ -1327,24 +1243,6 @@ export default function TailorPage() {
                     t('tailor.generateTailored')
                   )}
                 </Button>
-
-                {!heavyPreparation && (
-                  <Button
-                    variant="outline"
-                    onClick={handleQueueCurrentOffer}
-                    disabled={
-                      isQueueing ||
-                      operationRunning ||
-                      isLoading ||
-                      statusLoading ||
-                      !jobDescription.trim() ||
-                      !masterResumeId
-                    }
-                    className="w-full sm:flex-1"
-                  >
-                    {isQueueing ? t('common.processing') : t('queue.form.submit')}
-                  </Button>
-                )}
               </div>
               {step > 1 && !heavyPreparation && (
                 <Button
