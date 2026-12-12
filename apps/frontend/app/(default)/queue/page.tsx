@@ -634,7 +634,7 @@ export default function QueuePage() {
                     disabled={stepNumber > wizardStep || batchActive}
                     onClick={() => setWizardStep(stepNumber)}
                     className={cn(
-                      'flex min-h-14 min-w-0 w-full items-center gap-2 border border-line px-2 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 sm:gap-3 sm:px-3',
+                      'flex min-h-14 min-w-0 w-full items-center gap-2 rounded-md border border-line px-2 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 sm:gap-3 sm:px-3',
                       current
                         ? 'bg-primary text-on-accent'
                         : 'bg-panel text-ink hover:bg-panel-hover'

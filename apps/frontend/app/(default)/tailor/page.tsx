@@ -730,7 +730,7 @@ export default function TailorPage() {
                       disabled={stepNumber > step || isLoading || operationRunning}
                       onClick={() => setStep(stepNumber)}
                       className={cn(
-                        'flex min-h-14 w-full items-center gap-3 border border-line px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40',
+                        'flex min-h-14 w-full items-center gap-3 rounded-md border border-line px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40',
                         current
                           ? 'bg-primary text-on-accent'
                           : 'bg-panel text-ink hover:bg-panel-hover'
