@@ -927,7 +927,7 @@ export default function TailorPage() {
               {step > 1 ? (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => {
                     setError(null);
                     setStep((current) => Math.max(1, current - 1));
@@ -1247,7 +1247,7 @@ export default function TailorPage() {
               {step > 1 && !heavyPreparation && (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => {
                     setError(null);
                     setStep(3);

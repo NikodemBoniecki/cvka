@@ -1218,7 +1218,12 @@ export default function QueuePage() {
                 ))}
               </ol>
               <div className="flex justify-center gap-3">
-                <Button type="button" size="lg" variant="outline" onClick={() => setWizardStep(3)}>
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="secondary"
+                  onClick={() => setWizardStep(3)}
+                >
                   {t('common.back')}
                 </Button>
                 <Button
@@ -1242,7 +1247,7 @@ export default function QueuePage() {
               <Button
                 type="button"
                 size="lg"
-                variant="outline"
+                variant="secondary"
                 onClick={() => setWizardStep((step) => step - 1)}
                 disabled={isAddingToQueue || batchActive}
               >
