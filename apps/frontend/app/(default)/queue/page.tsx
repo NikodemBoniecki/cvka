@@ -863,7 +863,7 @@ export default function QueuePage() {
                       setQueueError(null);
                     }}
                     disabled={isAddingToQueue || !selectedResumeId}
-                    className="pr-12"
+                    className="job-offer-url-input pr-12"
                   />
                   {jobUrlInput && (
                     <button
