@@ -1136,11 +1136,9 @@
       "failedToConfirm": "No se pudieron aplicar los cambios. Inténtalo de nuevo.",
       "previewUnavailable": "La vista previa caducó o el currículum original cambió. Genera una nueva vista previa antes de guardar."
     },
-    "selectResumeDescription": "Usaremos los puntos de este currículum.",
     "tailoringLabel": "Personalizando:",
     "steps": {
       "label": "Pasos de personalización",
-      "progress": "Paso {current} de 4",
       "resume": "Elige un CV principal",
       "offer": "Pega un enlace e importa la oferta",
       "settings": "Define el nivel y el límite de páginas",

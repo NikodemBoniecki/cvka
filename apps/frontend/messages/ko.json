@@ -1136,11 +1136,9 @@
       "failedToConfirm": "변경 사항을 적용할 수 없습니다. 다시 시도해 주세요.",
       "previewUnavailable": "미리보기가 만료되었거나 원본 이력서가 변경되었습니다. 저장하기 전에 새 미리보기를 생성하세요."
     },
-    "selectResumeDescription": "이 이력서의 항목을 사용합니다.",
     "tailoringLabel": "맞춤화 대상:",
     "steps": {
       "label": "맞춤 단계",
-      "progress": "4단계 중 {current}단계",
       "resume": "기본 이력서를 선택하세요",
       "offer": "링크를 붙여넣고 공고를 가져오세요",
       "settings": "맞춤 강도와 페이지 제한 설정",

@@ -761,7 +761,7 @@ export default function TailorPage() {
                 {masters.length > 1 ? (
                   <Dropdown
                     label={t('tailor.selectResume')}
-                    description={t('tailor.selectResumeDescription')}
+                    labelVisuallyHidden
                     options={masters.map((m) => ({ id: m.resume_id, label: masterLabel(m) }))}
                     value={masterResumeId ?? ''}
                     onChange={(value) => {
@@ -773,9 +773,7 @@ export default function TailorPage() {
                     disabled={isLoading || operationRunning || promptLoading}
                   />
                 ) : (
-                  <div className="space-y-2">
-                    <span className={cn('block', labelClass)}>{t('tailor.tailoringLabel')}</span>
-                    <p className="text-sm text-ink-soft">{t('tailor.selectResumeDescription')}</p>
+                  <div>
                     <p className="flex min-h-12 items-center border border-line bg-panel px-4 font-mono text-sm font-bold break-words text-ink">
                       {mastersLoaded && masters.length === 1
                         ? masterLabel(masters[0])

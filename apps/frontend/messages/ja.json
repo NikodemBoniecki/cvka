@@ -1136,11 +1136,9 @@
       "failedToConfirm": "変更を適用できませんでした。もう一度お試しください。",
       "previewUnavailable": "プレビューの有効期限が切れたか、元の履歴書が変更されました。保存する前に新しいプレビューを生成してください。"
     },
-    "selectResumeDescription": "この履歴書の箇条書きを使います。",
     "tailoringLabel": "カスタマイズ対象：",
     "steps": {
       "label": "カスタマイズの手順",
-      "progress": "4段階中{current}段階目",
       "resume": "メインの履歴書を選択",
       "offer": "リンクを貼り付けて求人を取得",
       "settings": "調整レベルとページ数を設定",

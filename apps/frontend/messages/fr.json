@@ -1136,11 +1136,9 @@
       "failedToConfirm": "Impossible d'appliquer les modifications. Veuillez réessayer.",
       "previewUnavailable": "Cet aperçu a expiré ou le CV source a changé. Générez un nouvel aperçu avant de sauvegarder."
     },
-    "selectResumeDescription": "Les puces viendront de ce CV.",
     "tailoringLabel": "CV à personnaliser :",
     "steps": {
       "label": "Étapes de personnalisation",
-      "progress": "Étape {current} sur 4",
       "resume": "Choisissez un CV principal",
       "offer": "Collez un lien et importez l’offre",
       "settings": "Définissez l’intensité et la limite de pages",

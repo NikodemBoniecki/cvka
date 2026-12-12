@@ -1136,11 +1136,9 @@
       "failedToConfirm": "Não foi possível aplicar as alterações. Tente novamente.",
       "previewUnavailable": "Esta prévia expirou ou o currículo original mudou. Gere uma nova prévia antes de salvar."
     },
-    "selectResumeDescription": "Usaremos os tópicos deste currículo.",
     "tailoringLabel": "Personalizando:",
     "steps": {
       "label": "Etapas de personalização",
-      "progress": "Etapa {current} de 4",
       "resume": "Escolha um currículo principal",
       "offer": "Cole um link e importe a vaga",
       "settings": "Defina a intensidade e o limite de páginas",
