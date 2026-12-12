@@ -314,6 +314,14 @@ export const viewport: Viewport = { themeColor: THEME_COLOR };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pl-PL" className="h-full" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{document.documentElement.dataset.theme=localStorage.getItem('cvka.theme')==='light'?'light':'dark'}catch{document.documentElement.dataset.theme='dark'}",
+          }}
+        />
+      </head>
       <body
         className={`${manrope.variable} ${dmMono.variable} ${lato.variable} ${raleway.variable} ${notoSansSC.variable} ${notoSansKR.variable} ${notoSansJP.variable} ${resumeFonts.map((font) => font.variable).join(' ')} antialiased bg-canvas text-ink-soft min-h-full`}
       >

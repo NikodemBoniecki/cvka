@@ -5,6 +5,7 @@
 /* Terrene palette copied into CVKA as local tokens. These values intentionally
    live here so the app has no runtime or build-time dependency on Terrene. */
 :root {
+  color-scheme: dark;
   --sw-canvas: #0d0c0c;
   --sw-white: #f2ede6;
   --resume-page: #ffffff;
@@ -42,6 +43,49 @@
   --app-nav-hover: var(--sw-warning);
   --app-nav-hover-bg: var(--sw-panel-hover);
   --app-nav-line: var(--sw-line);
+}
+
+/* Light app theme. Resume pages remain white, while the surrounding app uses
+   cool pale-blue surfaces and high-contrast ink/blue accents. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --sw-canvas: #f0f6fc;
+  --sw-white: #111827;
+  --resume-page: #ffffff;
+  --sw-ink: #111827;
+  --sw-line: #cbd9e8;
+  --sw-ink-soft: #334155;
+  --sw-steel: #64748b;
+  --sw-paper: #ffffff;
+  --sw-panel: #e7f1fb;
+  --sw-panel-hover: #dcecfb;
+  --sw-primary: #1677d2;
+  --sw-primary-hover: #075fb4;
+  --sw-success: #15803d;
+  --sw-success-hover: #166534;
+  --sw-import-success: #15803d;
+  --sw-import-success-tint: #e0f3e7;
+  --sw-danger: #b42318;
+  --sw-danger-hover: #8f1b13;
+  --sw-destructive: #b42318;
+  --sw-destructive-hover: #8f1b13;
+  --sw-warning: #a16207;
+  --sw-warning-hover: #854d0e;
+  --sw-warning-text: #854d0e;
+  --sw-on-accent: #ffffff;
+  --sw-info-tint: #e8f3fc;
+  --sw-success-tint: #e4f4e9;
+  --sw-warning-tint: #fff5d9;
+  --sw-destructive-tint: #fff0ee;
+  --sw-highlight: #1677d2;
+  --sw-diff-highlight: #bfdbfe;
+  --sw-overlay: rgb(15 23 42 / 0.56);
+  --app-nav-bg: #ffffff;
+  --app-nav-text: #111827;
+  --app-nav-muted: #64748b;
+  --app-nav-hover: #1677d2;
+  --app-nav-hover-bg: #e8f3fc;
+  --app-nav-line: #cbd9e8;
 }
 
 @theme inline {

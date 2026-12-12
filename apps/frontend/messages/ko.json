@@ -74,7 +74,10 @@
     "mobileTailor": "맞춤",
     "mobileBuilder": "작성",
     "mobileQueue": "대기열",
-    "mobileSettings": "계정"
+    "mobileSettings": "계정",
+    "theme": "테마",
+    "lightTheme": "라이트",
+    "darkTheme": "다크"
   },
   "dashboard": {
     "title": "대시보드",

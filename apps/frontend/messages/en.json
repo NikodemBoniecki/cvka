@@ -74,7 +74,10 @@
     "mobileTailor": "Tailor",
     "mobileBuilder": "Create",
     "mobileQueue": "Queue",
-    "mobileSettings": "Account"
+    "mobileSettings": "Account",
+    "theme": "Theme",
+    "lightTheme": "Light",
+    "darkTheme": "Dark"
   },
   "dashboard": {
     "title": "Dashboard",

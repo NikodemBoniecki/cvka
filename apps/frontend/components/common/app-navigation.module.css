@@ -26,6 +26,12 @@
   margin-left: 0.75rem;
 }
 
+.themePicker {
+  position: relative;
+  flex: 0 0 auto;
+  margin-left: -1.65rem;
+}
+
 .language {
   display: inline-flex;
   max-width: 9.5rem;
@@ -45,6 +51,67 @@
 
 .language:hover,
 .language:focus-visible {
+  color: var(--app-nav-hover);
+}
+
+.theme {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  padding: 0.5rem 0.3rem;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.theme:hover,
+.theme:focus-visible {
+  color: var(--app-nav-hover);
+}
+
+.themeOptions {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 0.4rem);
+  z-index: 50;
+  display: grid;
+  min-width: 9.5rem;
+  gap: 0.15rem;
+  border: 1px solid var(--app-nav-line);
+  border-radius: 0.65rem;
+  background: var(--app-nav-bg);
+  padding: 0.35rem;
+  color: var(--app-nav-text);
+  box-shadow: 0 0.7rem 2rem rgb(0 0 0 / 0.25);
+}
+
+.themeOption {
+  display: flex;
+  min-height: 2.4rem;
+  align-items: center;
+  gap: 0.55rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  padding: 0.45rem 0.65rem;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.themeOption[aria-selected='true'],
+.themeOption:hover,
+.themeOption:focus-visible {
+  background: var(--app-nav-hover-bg);
   color: var(--app-nav-hover);
 }
 
@@ -253,6 +320,10 @@
     margin-left: 0.2rem;
   }
 
+  .themePicker {
+    margin-left: -0.5rem;
+  }
+
   .links {
     display: none;
   }
@@ -267,6 +338,17 @@
   }
 
   .languageOptions {
+    right: 0;
+    left: auto;
+  }
+
+  .theme {
+    gap: 0.25rem;
+    font-size: 0.75rem;
+  }
+
+  .themeOptions {
+    top: calc(100% + 0.35rem);
     right: 0;
     left: auto;
   }

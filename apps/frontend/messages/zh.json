@@ -74,7 +74,10 @@
     "mobileTailor": "定制",
     "mobileBuilder": "创建",
     "mobileQueue": "队列",
-    "mobileSettings": "账户"
+    "mobileSettings": "账户",
+    "theme": "主题",
+    "lightTheme": "浅色",
+    "darkTheme": "深色"
   },
   "dashboard": {
     "title": "仪表板",

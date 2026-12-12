@@ -74,7 +74,10 @@
     "mobileTailor": "調整",
     "mobileBuilder": "作成",
     "mobileQueue": "キュー",
-    "mobileSettings": "アカウント"
+    "mobileSettings": "アカウント",
+    "theme": "テーマ",
+    "lightTheme": "ライト",
+    "darkTheme": "ダーク"
   },
   "dashboard": {
     "title": "ダッシュボード",

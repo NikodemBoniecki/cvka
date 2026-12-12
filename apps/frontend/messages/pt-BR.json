@@ -74,7 +74,10 @@
     "mobileTailor": "Ajustar",
     "mobileBuilder": "Criar",
     "mobileQueue": "Fila",
-    "mobileSettings": "Conta"
+    "mobileSettings": "Conta",
+    "theme": "Tema",
+    "lightTheme": "Claro",
+    "darkTheme": "Escuro"
   },
   "dashboard": {
     "title": "Painel",

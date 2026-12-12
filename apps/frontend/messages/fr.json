@@ -74,7 +74,10 @@
     "mobileTailor": "Adapter",
     "mobileBuilder": "Créer",
     "mobileQueue": "File",
-    "mobileSettings": "Compte"
+    "mobileSettings": "Compte",
+    "theme": "Thème",
+    "lightTheme": "Clair",
+    "darkTheme": "Sombre"
   },
   "dashboard": {
     "title": "Tableau de bord",

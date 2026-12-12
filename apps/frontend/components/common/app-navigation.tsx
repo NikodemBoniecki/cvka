@@ -11,6 +11,8 @@ import {
   ListNumbers,
   PencilSimpleLine,
   SignOut,
+  Moon,
+  Sun,
   UserCircle,
 } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
@@ -75,8 +77,12 @@ export function AppNavigation() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [pendingExitHref, setPendingExitHref] = useState<string | null>(null);
   const [languageOpen, setLanguageOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [themeReady, setThemeReady] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const languageRef = useRef<HTMLDivElement>(null);
+  const themeRef = useRef<HTMLDivElement>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -143,17 +149,40 @@ export function AppNavigation() {
   }, [account?.display_name, account?.email, masterResumeId]);
 
   useEffect(() => {
-    if (!profileOpen && !languageOpen) return;
+    try {
+      const savedTheme = localStorage.getItem('cvka.theme');
+      const initialTheme = savedTheme === 'light' ? 'light' : 'dark';
+      setTheme(initialTheme);
+    } catch {
+      setTheme('dark');
+    }
+    setThemeReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!themeReady) return;
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('cvka.theme', theme);
+    } catch {
+      // The selected theme still applies for this session when storage is unavailable.
+    }
+  }, [theme, themeReady]);
+
+  useEffect(() => {
+    if (!profileOpen && !languageOpen && !themeOpen) return;
     const closeOnOutsideClick = (event: PointerEvent) => {
       if (event.target instanceof Node) {
         if (!profileRef.current?.contains(event.target)) setProfileOpen(false);
         if (!languageRef.current?.contains(event.target)) setLanguageOpen(false);
+        if (!themeRef.current?.contains(event.target)) setThemeOpen(false);
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setProfileOpen(false);
         setLanguageOpen(false);
+        setThemeOpen(false);
       }
     };
     document.addEventListener('pointerdown', closeOnOutsideClick);
@@ -162,7 +191,7 @@ export function AppNavigation() {
       document.removeEventListener('pointerdown', closeOnOutsideClick);
       document.removeEventListener('keydown', closeOnEscape);
     };
-  }, [profileOpen, languageOpen]);
+  }, [profileOpen, languageOpen, themeOpen]);
 
   if (pathname === '/') return null;
 
@@ -197,6 +226,10 @@ export function AppNavigation() {
     return pathname === href;
   };
   const photo = account?.profile_photo_data_url || account?.profile_picture_url;
+  const selectTheme = (nextTheme: 'dark' | 'light') => {
+    setTheme(nextTheme);
+    setThemeOpen(false);
+  };
   const accountName = account?.display_name?.trim();
   const accountNameIsEmail =
     accountName &&
@@ -325,6 +358,45 @@ export function AppNavigation() {
                   <span>{languageNames[language]}</span>
                 </button>
               ))}
+            </div>
+          )}
+        </div>
+
+        <div className={styles.themePicker} ref={themeRef}>
+          <button
+            type="button"
+            className={styles.theme}
+            aria-haspopup="listbox"
+            aria-expanded={themeOpen}
+            aria-label={t('nav.theme')}
+            onClick={() => setThemeOpen((open) => !open)}
+          >
+            {theme === 'dark' ? (
+              <Moon aria-hidden="true" size={17} />
+            ) : (
+              <Sun aria-hidden="true" size={17} />
+            )}
+            <span>{t('nav.theme')}</span>
+            <CaretDown aria-hidden="true" size={14} />
+          </button>
+          {themeOpen && (
+            <div className={styles.themeOptions} role="listbox" aria-label={t('nav.theme')}>
+              {(['light', 'dark'] as const).map((option) => {
+                const Icon = option === 'light' ? Sun : Moon;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    role="option"
+                    aria-selected={theme === option}
+                    className={styles.themeOption}
+                    onClick={() => selectTheme(option)}
+                  >
+                    <Icon aria-hidden="true" size={17} />
+                    {t(option === 'light' ? 'nav.lightTheme' : 'nav.darkTheme')}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
