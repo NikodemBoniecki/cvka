@@ -9,7 +9,6 @@
   padding: 0 1.25rem;
   color: var(--app-nav-text);
   background: var(--app-nav-bg);
-  border-bottom: 1px solid var(--app-nav-line);
 }
 
 .brand {
