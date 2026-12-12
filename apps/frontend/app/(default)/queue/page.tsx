@@ -49,6 +49,7 @@ import { withLocalizedDefaultSections } from '@/lib/utils/section-helpers';
 
 const MIN_JOB_DESCRIPTION_LENGTH = 50;
 const POLL_INTERVAL_MS = 2500;
+const OFFER_URL_IMPORT_DEBOUNCE_MS = 500;
 const trimPracujApplicationTail = (content: string) => {
   const markers = [
     /^\s*(?:#{1,6}\s*)?(?:[-*]\s*)?\*{0,2}\s*\[?(?:Aplikuj na ofertę|Aplikuj szybko|Apply quickly|Apply for (?:the )?(?:job|offer))(?=\s|$|\]|\*)/im,
@@ -141,7 +142,9 @@ export default function QueuePage() {
   // Form inputs
   const [jobDescriptionInput, setJobDescriptionInput] = useState('');
   const [jobUrlInput, setJobUrlInput] = useState('');
-  const [isImportingUrl, setIsImportingUrl] = useState(false);
+  const [pendingUrlImports, setPendingUrlImports] = useState(0);
+  const isImportingUrl = pendingUrlImports > 0;
+  const urlImportQueue = useRef(Promise.resolve());
 
   useEffect(() => {
     let cancelled = false;
@@ -247,33 +250,57 @@ export default function QueuePage() {
     if (e.key === 'Enter') e.stopPropagation();
   };
 
-  const handleImportJobUrl = async () => {
-    if (!jobUrlInput.trim()) return;
-    setIsImportingUrl(true);
-    setQueueError(null);
-    try {
-      const imported = await importJobOfferUrl(jobUrlInput.trim());
-      if (imported.job_description.trim().length < MIN_JOB_DESCRIPTION_LENGTH) {
-        throw new Error(t('tailor.errors.jobDescriptionTooShort'));
+  const handleImportJobUrl = useCallback(
+    async (url: string) => {
+      setQueueError(null);
+      try {
+        const imported = await importJobOfferUrl(url);
+        if (imported.job_description.trim().length < MIN_JOB_DESCRIPTION_LENGTH) {
+          throw new Error(t('tailor.errors.jobDescriptionTooShort'));
+        }
+        setPlannedOffers((current) => [
+          ...current,
+          { ...imported, queueId: crypto.randomUUID(), status: 'pending' },
+        ]);
+      } catch (err) {
+        console.error('Failed to import job offer URL', err);
+        setQueueError(
+          err instanceof JobOfferImportError
+            ? t(`queue.errors.${err.code}`)
+            : err instanceof Error && err.message
+              ? err.message
+              : t('queue.errors.importFailed')
+        );
       }
-      setPlannedOffers((current) => [
-        ...current,
-        { ...imported, queueId: crypto.randomUUID(), status: 'pending' },
-      ]);
-      setJobUrlInput('');
-    } catch (err) {
-      console.error('Failed to import job offer URL', err);
-      setQueueError(
-        err instanceof JobOfferImportError
-          ? t(`queue.errors.${err.code}`)
-          : err instanceof Error && err.message
-            ? err.message
-            : t('queue.errors.importFailed')
-      );
-    } finally {
-      setIsImportingUrl(false);
-    }
-  };
+    },
+    [t]
+  );
+
+  const enqueueJobUrlImport = useCallback(
+    (url: string) => {
+      setPendingUrlImports((count) => count + 1);
+      urlImportQueue.current = urlImportQueue.current
+        .then(() => handleImportJobUrl(url))
+        .catch((err: unknown) => {
+          console.error('Unexpected error while importing job offer URL', err);
+          setQueueError(t('queue.errors.importFailed'));
+        })
+        .finally(() => setPendingUrlImports((count) => Math.max(0, count - 1)));
+    },
+    [handleImportJobUrl, t]
+  );
+
+  useEffect(() => {
+    const url = jobUrlInput.trim();
+    if (!url || !selectedResumeId || wizardStep !== 2) return;
+
+    const timeoutId = window.setTimeout(() => {
+      setJobUrlInput((current) => (current.trim() === url ? '' : current));
+      enqueueJobUrlImport(url);
+    }, OFFER_URL_IMPORT_DEBOUNCE_MS);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [enqueueJobUrlImport, jobUrlInput, selectedResumeId, wizardStep]);
 
   // Only the newest read may update the list; mutations also retire reads in flight.
   const queueRequest = useRef(0);
@@ -833,14 +860,9 @@ export default function QueuePage() {
                     value={jobUrlInput}
                     onChange={(e) => {
                       setJobUrlInput(e.target.value);
+                      setQueueError(null);
                     }}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        void handleImportJobUrl();
-                      }
-                    }}
-                    disabled={isImportingUrl || isAddingToQueue || !selectedResumeId}
+                    disabled={isAddingToQueue || !selectedResumeId}
                     className="pr-12"
                   />
                   {jobUrlInput && (
@@ -848,7 +870,7 @@ export default function QueuePage() {
                       type="button"
                       aria-label={t('common.clearInput')}
                       title={t('common.clearInput')}
-                      disabled={isImportingUrl || isAddingToQueue || !selectedResumeId}
+                      disabled={isAddingToQueue || !selectedResumeId}
                       onClick={() => {
                         setJobUrlInput('');
                         setQueueError(null);
@@ -863,27 +885,13 @@ export default function QueuePage() {
                     </button>
                   )}
                 </div>
-                <Button
-                  type="button"
-                  size="lg"
-                  variant={selectedResumeId && jobUrlInput.trim() ? 'default' : 'outline'}
-                  onClick={handleImportJobUrl}
-                  disabled={
-                    isImportingUrl || isAddingToQueue || !selectedResumeId || !jobUrlInput.trim()
-                  }
-                  className={cn(selectedResumeId && jobUrlInput.trim() && 'button-ready')}
-                >
-                  {isImportingUrl ? (
-                    <>
-                      <SpinnerGap className="animate-spin" aria-hidden="true" />
-                      {t('queue.form.importingUrl')}
-                    </>
-                  ) : (
-                    t('queue.form.importUrl')
-                  )}
-                </Button>
               </div>
-              <p className="text-sm text-ink-soft">{t('queue.form.jobUrlHint')}</p>
+              {isImportingUrl && (
+                <p role="status" className="flex items-center gap-2 text-sm text-ink-soft">
+                  <SpinnerGap className="animate-spin" aria-hidden="true" />
+                  {t('queue.form.importingUrl')}
+                </p>
+              )}
               <ol className="space-y-2" aria-label={t('queue.wizard.listLabel')}>
                 {plannedOffers.map((offer) => (
                   <li
