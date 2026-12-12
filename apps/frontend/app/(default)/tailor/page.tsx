@@ -443,14 +443,16 @@ export default function TailorPage() {
 
   const buildPreparedAnswers = (preparation: HeavyPreparation, skipAnswers = false) => {
     if (isHeavyPromptId(selectedPromptId)) {
-      return preparation.questions.map((question) => {
+      return preparation.questions.flatMap((question) => {
         if (question.answer_mode === 'yes_no') {
+          const answer = ronaldinhoAnswers[question.id]?.answer;
+          if (answer !== 'yes' && answer !== 'no') return [];
           return {
             id: question.id,
             keyword: question.keyword,
             answer_mode: question.answer_mode,
             fact_kind: question.fact_kind,
-            answer: ronaldinhoAnswers[question.id]?.answer,
+            answer,
             cv_label: question.cv_label,
           };
         }
@@ -459,6 +461,13 @@ export default function TailorPage() {
           (!question.answer_mode && selectedPromptId === 'ronaldinho')
         ) {
           const answer = ronaldinhoAnswers[question.id];
+          if (
+            !answer ||
+            (!answer.none &&
+              (!answer.activities.length ||
+                (Boolean(preparation.contexts?.length) && !answer.contextIds.length)))
+          )
+            return [];
           return {
             id: question.id,
             keyword: question.keyword,
@@ -470,6 +479,7 @@ export default function TailorPage() {
           };
         }
         const answer = heavyAnswers[question.id];
+        if (!answer?.level) return [];
         return {
           id: question.id,
           keyword: question.keyword,
@@ -594,9 +604,6 @@ export default function TailorPage() {
 
   const handleHeavyContinue = async (skipAnswers = false) => {
     if (!heavyPreparation || isLoading) return;
-    if (isHeavyPromptId(selectedPromptId) && (skipAnswers || !allHeavyQuestionsAnswered)) {
-      return;
-    }
     const token = begin();
     if (token === null) return;
     setIsLoading(true);
@@ -706,28 +713,6 @@ export default function TailorPage() {
     }, 500);
     return () => window.clearTimeout(timer);
   }, [handleImportOfferUrl, isImportingOffer, jobOfferUrl, offerImported, step]);
-
-  const allHeavyQuestionsAnswered = heavyPreparation
-    ? heavyPreparation.questions.every((question) => {
-        if (question.answer_mode === 'yes_no') {
-          const answer = ronaldinhoAnswers[question.id]?.answer;
-          return answer === 'yes' || answer === 'no';
-        }
-        if (
-          question.answer_mode === 'activities' ||
-          (!question.answer_mode && selectedPromptId === 'ronaldinho')
-        ) {
-          const answer = ronaldinhoAnswers[question.id];
-          return Boolean(
-            answer &&
-            (answer.none ||
-              (answer.activities.length > 0 &&
-                (!heavyPreparation.contexts?.length || answer.contextIds.length > 0)))
-          );
-        }
-        return Boolean(heavyAnswers[question.id]?.level);
-      })
-    : true;
 
   const fallbackPromptOptions = [
     {
@@ -1342,12 +1327,7 @@ export default function TailorPage() {
                 </div>
               ))}
               <div className="flex flex-wrap gap-3">
-                <Button
-                  onClick={() => handleHeavyContinue(false)}
-                  disabled={
-                    isLoading || (isHeavyPromptId(selectedPromptId) && !allHeavyQuestionsAnswered)
-                  }
-                >
+                <Button onClick={() => handleHeavyContinue(false)} disabled={isLoading}>
                   {t('tailor.heavyContinue')}
                 </Button>
                 {!isHeavyPromptId(selectedPromptId) && (

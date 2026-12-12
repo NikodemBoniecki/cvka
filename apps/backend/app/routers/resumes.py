@@ -216,6 +216,41 @@ def _hash_job_content(content: str) -> str:
     return hashlib.sha256(content.encode("utf-8")).hexdigest()
 
 
+def _interview_requirement_categories(keywords: dict[str, Any]) -> dict[str, list[str]]:
+    """Use the canonical inventory, with legacy extractor fields as a fallback."""
+    categories = keywords.get("requirement_categories")
+    if isinstance(categories, dict):
+        return {
+            key: [item for item in (categories.get(key) or []) if isinstance(item, str)]
+            for key in (
+                "hard_skills_and_tools",
+                "responsibilities_and_processes",
+                "behavioral_traits",
+                "logistics_and_conditions",
+            )
+        }
+    return {
+        "hard_skills_and_tools": [
+            item
+            for item in [
+                *(keywords.get("required_skills") or []),
+                *(keywords.get("preferred_skills") or []),
+            ]
+            if isinstance(item, str)
+        ],
+        "responsibilities_and_processes": [
+            item
+            for item in [
+                *(keywords.get("key_responsibilities") or []),
+                *(keywords.get("keywords") or []),
+            ]
+            if isinstance(item, str)
+        ],
+        "behavioral_traits": [],
+        "logistics_and_conditions": [],
+    }
+
+
 async def _cache_job_keywords(
     job_id: str, content_hash: str, job_keywords: dict[str, Any]
 ) -> dict[str, Any] | None:
@@ -400,12 +435,12 @@ def _get_original_resume_data(resume: dict[str, Any]) -> dict[str, Any] | None:
 def _heavy_answers_cover_questions(
     questions: list[dict[str, str]], answers: list[dict[str, str]]
 ) -> bool:
-    """Require one matching answer for each prepared Heavy question."""
+    """Validate submitted answers while leaving unanswered items unknown."""
     expected = {
         question["id"]: question["keyword"].casefold() for question in questions
     }
     received = {str(answer.get("id") or ""): answer for answer in answers}
-    if len(received) != len(answers) or set(received) != set(expected):
+    if len(received) != len(answers) or not set(received) <= set(expected):
         return False
     return all(
         isinstance(answer.get("keyword"), str)
@@ -1725,14 +1760,18 @@ async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
             keywords = await extract_job_keywords(job["content"])
             target_language = _offer_content_language(keywords, get_content_language())
             direct_writer = uses_direct_writer(request.prompt_id)
+            interview_source = source_with_confirmed_skills(
+                source, resume.get("confirmed_skills"), target_language
+            )
             interview = await prepare_heavy_plus_interview(
-                source,
+                interview_source,
                 job["content"],
                 target_language,
                 {"company": job.get("company"), "role": job.get("role")},
                 quick_actions=request.prompt_id in {"heavy", "ronaldinho"},
                 research_company=direct_writer,
                 allow_activities=request.prompt_id == "ronaldinho",
+                requirement_categories=_interview_requirement_categories(keywords),
             )
             questions = []
             for index, question in enumerate(interview["questions"], start=1):
@@ -1827,13 +1866,14 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
         direct_writer = uses_direct_writer(request.prompt_id)
         if requires_interview(request.prompt_id):
             interview = await prepare_heavy_plus_interview(
-                source,
+                grounded_source,
                 description,
                 language,
                 {"company": request.company, "role": request.role},
                 quick_actions=request.prompt_id in {"heavy", "ronaldinho"},
                 research_company=direct_writer,
                 allow_activities=request.prompt_id == "ronaldinho",
+                requirement_categories=_interview_requirement_categories(keywords),
             )
             questions = []
             for index, question in enumerate(interview["questions"], start=1):
@@ -3035,11 +3075,6 @@ async def _execute_tailoring_pipeline_inner(
             raise HTTPException(
                 status_code=409,
                 detail="Heavy tailoring requires a structured master CV",
-            )
-        if not heavy_answers and effective_prompt_id != "ronaldinho":
-            raise HTTPException(
-                status_code=409,
-                detail="Heavy tailoring requires answers to its clarification questions",
             )
         if uses_direct_writer(effective_prompt_id) and not heavy_plus_analysis:
             raise HTTPException(

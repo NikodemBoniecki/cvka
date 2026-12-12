@@ -18,7 +18,7 @@ async def test_prepare_returns_missing_skill_question_and_fingerprint(
         "required_skills": ["SAP"],
         "preferred_skills": [],
     }
-    alignment_model_call = AsyncMock()
+    alignment_model_call = AsyncMock(return_value={})
     with (
         patch(
             "app.routers.resumes.extract_job_keywords",
@@ -39,7 +39,7 @@ async def test_prepare_returns_missing_skill_question_and_fingerprint(
     assert len(result["fingerprint"]) == 64
     assert any(question["keyword"] == "SAP" for question in result["questions"])
     assert all(len(question["id"]) > 0 for question in result["questions"])
-    alignment_model_call.assert_not_awaited()
+    alignment_model_call.assert_awaited_once()
 
 
 async def test_keywords_mode_asks_three_questions_without_heavy_planning(
@@ -101,6 +101,20 @@ async def test_prepare_endpoints_return_all_missing_requirements(
             new_callable=AsyncMock,
             return_value=keywords,
         ),
+        patch(
+            "app.services.heavy_grounding.complete_json",
+            new_callable=AsyncMock,
+            side_effect=[
+                {},
+                {
+                    "company_profile": [],
+                    "company_culture_and_tone": [],
+                    "company_relevant_challenges": [],
+                    "company_sources": [],
+                },
+                {},
+            ],
+        ),
     ):
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
@@ -119,8 +133,10 @@ async def test_prepare_endpoints_return_all_missing_requirements(
     assert prepared.status_code == 200, prepared.text
     assert queued.status_code == 200, queued.text
     for response in (prepared, queued):
-        assert [row["keyword"] for row in response.json()["questions"]] == requirements
-        assert response.json()["questions"][-1]["id"] == "q7"
+        assert [row["keyword"] for row in response.json()["questions"]] == requirements[
+            :5
+        ]
+        assert response.json()["questions"][-1]["id"] == "q5"
 
 
 async def test_prepare_text_returns_queue_questions_without_saving_a_job(
@@ -133,6 +149,19 @@ async def test_prepare_text_returns_queue_questions_without_saving_a_job(
             "app.routers.resumes.extract_job_keywords",
             new_callable=AsyncMock,
             return_value={"required_skills": ["SAP"], "preferred_skills": []},
+        ),
+        patch(
+            "app.services.heavy_grounding.complete_json",
+            new_callable=AsyncMock,
+            side_effect=[
+                {
+                    "company_profile": [],
+                    "company_culture_and_tone": [],
+                    "company_relevant_challenges": [],
+                    "company_sources": [],
+                },
+                {"analysis": {}, "questions": []},
+            ],
         ),
     ):
         async with AsyncClient(
@@ -147,11 +176,101 @@ async def test_prepare_text_returns_queue_questions_without_saving_a_job(
     assert len(response.json()["fingerprint"]) == 64
 
 
+async def test_heavy_interview_falls_back_to_typed_atomic_questions(
+    isolated_db: object, sample_resume: dict
+) -> None:
+    resume_id, _ = await _seed(isolated_db, sample_resume)
+    categories = {
+        "hard_skills_and_tools": ["Prawo jazdy kat. B", "systemy diagnostyczne"],
+        "responsibilities_and_processes": ["wdrażanie systemów klinicznych"],
+        "behavioral_traits": ["współpraca z klientem"],
+        "logistics_and_conditions": ["częste podróże do klientów"],
+    }
+    keywords = {
+        "required_skills": ["Prawo jazdy kat. B", "systemy diagnostyczne"],
+        "preferred_skills": [],
+        "requirement_categories": categories,
+        "target_language": "pl",
+    }
+    with (
+        patch(
+            "app.routers.resumes.extract_job_keywords",
+            new_callable=AsyncMock,
+            return_value=keywords,
+        ),
+        patch(
+            "app.services.heavy_grounding.complete_json",
+            new_callable=AsyncMock,
+            return_value={
+                "analysis": {
+                    key: []
+                    for key in (
+                        "hard_must_have",
+                        "hard_nice_to_have",
+                        "soft_skills",
+                        "responsibilities_and_business_goal",
+                        "ats_keywords",
+                        "company_profile",
+                        "company_culture_and_tone",
+                        "company_relevant_challenges",
+                        "resume_strengths",
+                        "generic_or_weak_copy",
+                        "irrelevant_or_outdated_content",
+                        "overlap_points",
+                        "gaps",
+                        "company_sources",
+                    )
+                },
+                "questions": [
+                    {
+                        "keyword": "prawo jazdy kat. B",
+                        "question": "Które z tych czynności wykonywałeś/aś?",
+                        "answer_mode": "activities",
+                        "fact_kind": "experience",
+                        "evidence_scope": "cv_entry",
+                        "activities": ["prowadzenie samochodu", "dojazd do klienta"],
+                    }
+                ],
+            },
+        ),
+    ):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            response = await client.post(
+                "/api/v1/resumes/improve/heavy/prepare-text",
+                json={
+                    "resume_id": resume_id,
+                    "job_description": "Konsultant wdraża systemy diagnostyczne. Wymagane prawo jazdy kat. B i częste podróże do klientów.",
+                    "prompt_id": "heavy",
+                },
+            )
+
+    assert response.status_code == 200, response.text
+    questions = response.json()["questions"]
+    assert all(question["answer_mode"] != "activities" for question in questions)
+    assert any(
+        question["fact_kind"] == "credential"
+        and question["answer_mode"] == "yes_no"
+        and "prawo jazdy" in question["keyword"].casefold()
+        for question in questions
+    )
+    assert any(
+        question["fact_kind"] == "logistics" and question["answer_mode"] == "yes_no"
+        for question in questions
+    )
+    assert any(
+        question["fact_kind"] == "technical_skill"
+        and question["answer_mode"] == "options"
+        for question in questions
+    )
+
+
 @pytest.mark.parametrize(
     ("level", "expected_label"),
     [("used", "SAP"), ("basic", "SAP (")],
 )
-async def test_confirmed_skill_is_saved_and_missing_questions_still_reach_three(
+async def test_confirmed_skill_is_saved_and_not_asked_again(
     isolated_db: object, sample_resume: dict, level: str, expected_label: str
 ) -> None:
     import copy
@@ -177,6 +296,11 @@ async def test_confirmed_skill_is_saved_and_missing_questions_still_reach_three(
             "app.routers.resumes.extract_job_keywords",
             new_callable=AsyncMock,
             return_value=keywords,
+        ),
+        patch(
+            "app.services.heavy_grounding.complete_json",
+            new_callable=AsyncMock,
+            return_value={},
         ),
         patch("app.routers.resumes.rewrite_heavy", side_effect=grounded),
         patch(
@@ -245,7 +369,7 @@ async def test_confirmed_skill_is_saved_and_missing_questions_still_reach_three(
                 json={"resume_id": resume_id, "job_id": job_id, "prompt_id": "heavy"},
             )
             assert again.status_code == 200, again.text
-            assert len(again.json()["questions"]) == 3
+            assert len(again.json()["questions"]) == 2
             assert "SAP" not in {row["keyword"] for row in again.json()["questions"]}
 
 
@@ -279,6 +403,11 @@ async def test_heavy_preview_and_confirm_keep_natural_headline(
             new_callable=AsyncMock,
             return_value=keywords,
         ),
+        patch(
+            "app.services.heavy_grounding.complete_json",
+            new_callable=AsyncMock,
+            return_value={},
+        ),
         patch("app.routers.resumes.rewrite_heavy", side_effect=grounded),
         patch(
             "app.routers.resumes.generate_resume_title",
@@ -301,16 +430,7 @@ async def test_heavy_preview_and_confirm_keep_natural_headline(
                     "job_id": job_id,
                     "prompt_id": "heavy",
                     "heavy_source_fingerprint": prepare.json()["fingerprint"],
-                    "heavy_answers": [
-                        {
-                            "id": question["id"],
-                            "keyword": question["keyword"],
-                            "level": "none",
-                            "context": "",
-                            "answer": "I do not have this experience.",
-                        }
-                        for question in prepare.json()["questions"]
-                    ],
+                    "heavy_answers": [],
                 },
             )
             assert preview.status_code == 200, preview.text
@@ -376,6 +496,11 @@ async def test_direct_heavy_saves_the_plan_used_for_its_ats_score(
             new_callable=AsyncMock,
             return_value=keywords,
         ),
+        patch(
+            "app.services.heavy_grounding.complete_json",
+            new_callable=AsyncMock,
+            return_value={},
+        ),
         patch("app.routers.resumes.rewrite_heavy", side_effect=grounded),
         patch(
             "app.routers.resumes.generate_resume_title",
@@ -397,16 +522,6 @@ async def test_direct_heavy_saves_the_plan_used_for_its_ats_score(
                     "resume_id": resume_id,
                     "job_id": job_id,
                     "prompt_id": "heavy",
-                    "heavy_answers": [
-                        {
-                            "id": question["id"],
-                            "keyword": question["keyword"],
-                            "level": "none",
-                            "context": "",
-                            "answer": "I do not have this experience.",
-                        }
-                        for question in prepare.json()["questions"]
-                    ],
                 },
             )
     assert response.status_code == 200, response.text

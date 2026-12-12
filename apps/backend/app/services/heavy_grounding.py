@@ -46,6 +46,12 @@ _NON_SKILL_OFFER_TEXT = re.compile(
     r"pełn\w+\s+etat|full[- ]time|salary|wynagrodzeni\w*|premi\w*)\b",
     re.IGNORECASE,
 )
+_LANGUAGE_REQUIREMENT = re.compile(
+    r"\b(?:language|język\w*|english|german|french|spanish|italian|polish|"
+    r"chinese|mandarin|russian|ukrainian|portuguese|dutch|swedish|norwegian|"
+    r"angielski|niemiecki|francuski|hiszpański|włoski|polski|chiński|rosyjski)\b",
+    re.I,
+)
 HEAVY_PROMPT_IDS = frozenset({"heavy", "heavy_plus"})
 INTERVIEW_PROMPT_IDS = frozenset({"heavy", "heavy_plus", "ronaldinho"})
 DIRECT_WRITER_PROMPT_IDS = frozenset({"heavy_plus", "ronaldinho"})
@@ -318,7 +324,7 @@ def valid_interview_answers(
     answers: list[dict[str, Any]],
 ) -> bool:
     """Validate candidate responses against the prepared question contract."""
-    if len(questions) != len(answers) or len(answers) > 8:
+    if len(answers) > len(questions) or len(answers) > 8:
         return False
     by_id = {str(question.get("id") or ""): question for question in questions}
     if len(by_id) != len(questions):
@@ -381,7 +387,7 @@ def valid_interview_answers(
                 return False
         else:
             return False
-    return received == set(by_id)
+    return received <= set(by_id)
 
 
 def apply_confirmed_candidate_facts(
@@ -501,7 +507,7 @@ def apply_confirmed_candidate_facts(
 def valid_ronaldinho_answers(
     source: dict[str, Any], answers: list[dict[str, Any]]
 ) -> bool:
-    """Validate complete quick selections and ensure their CV context exists."""
+    """Validate submitted quick selections and ensure their CV context exists."""
     if len(answers) > 5:
         return False
     contexts = {context["id"] for context in ronaldinho_question_contexts(source)}
@@ -553,7 +559,7 @@ def valid_ronaldinho_answers(
             return False
         if ((actions and not contexts) or not actions) and context_ids:
             return False
-    return answer_ids == {f"q{index}" for index in range(1, len(answers) + 1)}
+    return all(re.fullmatch(r"q[1-5]", answer_id) for answer_id in answer_ids)
 
 
 def source_with_confirmed_skills(
@@ -835,6 +841,7 @@ async def prepare_heavy_plus_interview(
     quick_actions: bool = False,
     research_company: bool = True,
     allow_activities: bool = True,
+    requirement_categories: dict[str, list[str]] | None = None,
 ) -> dict[str, Any]:
     """Prepare a shared typed interview, optionally with company research."""
     config = get_llm_config()
@@ -885,8 +892,8 @@ async def prepare_heavy_plus_interview(
         if quick_actions:
             if not 1 <= len(questions) <= 5:
                 raise ValueError("RONALDINHO interview must contain 1 to 5 questions")
-        elif not 5 <= len(questions) <= 8:
-            raise ValueError("Heavy+ interview must contain 5 to 8 questions")
+        elif not 1 <= len(questions) <= 8:
+            raise ValueError("Heavy+ interview must contain 1 to 8 questions")
         for key in analysis_keys:
             items = analysis.get(key)
             if not isinstance(items, list) or not all(
@@ -1001,33 +1008,186 @@ async def prepare_heavy_plus_interview(
             "company_sources": [],
         }
 
-    raw = await complete_json(
-        prompt=(
-            RONALDINHO_INTERVIEW_PROMPT
-            if quick_actions
-            else HEAVY_PLUS_INTERVIEW_PROMPT
-        ).format(
-            target_language=target_language,
-            activity_mode_rule=(
-                "Activities questions are allowed when they describe one concrete work or project requirement."
-                if allow_activities
-                else "Do not use activities questions for this mode. Use yes_no for candidate facts and options for experience or skill attestation."
+    try:
+        raw = await complete_json(
+            prompt=(
+                RONALDINHO_INTERVIEW_PROMPT
+                if quick_actions
+                else HEAVY_PLUS_INTERVIEW_PROMPT
+            ).format(
+                target_language=target_language,
+                activity_mode_rule=(
+                    "Activities questions are allowed when they describe one concrete work or project requirement."
+                    if allow_activities
+                    else "Do not use activities questions for this mode. Use yes_no for candidate facts and options for skills. Never ask for a CV-entry link."
+                ),
+                company_metadata=json.dumps(company_metadata or {}, ensure_ascii=False),
+                company_research=json.dumps(company_research, ensure_ascii=False),
+                job_description=job_description,
+                resume_data=json.dumps(source, ensure_ascii=False),
             ),
-            company_metadata=json.dumps(company_metadata or {}, ensure_ascii=False),
-            company_research=json.dumps(company_research, ensure_ascii=False),
-            job_description=job_description,
-            resume_data=json.dumps(source, ensure_ascii=False),
-        ),
-        system_prompt=(
-            "You are a senior recruiter and ATS resume advisor. Prepare the analysis "
-            "and interview only; never invent facts. Return JSON only."
-        ),
-        max_tokens=get_safe_max_tokens(get_model_name(config), config=config),
-        response_validator=validate_interview,
-        schema_type="keywords",
-        operation_name="heavy_plus_interview",
-    )
-    return validate_interview(raw)
+            system_prompt=(
+                "You are a senior recruiter and ATS resume advisor. Prepare the analysis "
+                "and interview only; never invent facts. Return JSON only."
+            ),
+            max_tokens=get_safe_max_tokens(get_model_name(config), config=config),
+            schema_type="keywords",
+            operation_name="heavy_plus_interview",
+        )
+        return validate_interview(raw)
+    except ValueError:
+        # A model can ignore answer-mode instructions. Do not retry the same
+        # malformed contract several times or turn a recoverable interview
+        # into a failed offer import; use the structured requirement inventory.
+        fallback = _typed_requirement_interview(
+            requirement_categories or {},
+            target_language,
+            company_research,
+            source,
+            quick_actions=quick_actions,
+        )
+        return validate_interview(fallback)
+
+
+def _typed_requirement_interview(
+    categories: dict[str, list[str]],
+    language: str,
+    company_research: dict[str, Any],
+    source: dict[str, Any],
+    *,
+    quick_actions: bool,
+) -> dict[str, Any]:
+    """Build safe, atomic questions when generated questions break the contract."""
+    is_polish = language.casefold().startswith("pl")
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    def add(term: str, kind: str, mode: str, question: str) -> None:
+        keyword = term.strip()
+        key = keyword.casefold()
+        if (
+            not keyword
+            or key in seen
+            or len(rows) >= (5 if quick_actions else 8)
+            or any(
+                ats_term_matches(keyword, text, source)
+                for text in _source_texts(source)
+            )
+        ):
+            return
+        seen.add(key)
+        row: dict[str, Any] = {
+            "keyword": keyword,
+            "question": question,
+            "answer_mode": mode,
+            "fact_kind": kind,
+            "evidence_scope": "candidate",
+        }
+        if kind in INTERVIEW_FACT_DESTINATIONS:
+            row["cv_label"] = keyword
+        if mode == "options":
+            row.update(
+                {
+                    "a": "Używałem/am tego samodzielnie."
+                    if is_polish
+                    else "I have used this independently.",
+                    "b": "Znam podstawy lub używałem/am tego z pomocą."
+                    if is_polish
+                    else "I know the basics or have used this with support.",
+                    "c": "Nie mam jeszcze praktycznego doświadczenia."
+                    if is_polish
+                    else "I have no practical experience with this yet.",
+                }
+            )
+        rows.append(row)
+
+    logistics = categories.get("logistics_and_conditions", [])
+    for term in logistics:
+        if isinstance(term, str):
+            add(
+                term,
+                "logistics",
+                "yes_no",
+                f"Czy {term.rstrip('.')}?"
+                if is_polish
+                else f"Are you able to meet this condition: {term.rstrip('.')}?",
+            )
+
+    hard_skills = categories.get("hard_skills_and_tools", [])
+    for term in hard_skills:
+        if not isinstance(term, str):
+            continue
+        if re.search(
+            r"\b(prawo jazdy|licenc\w*|certyfikat\w*|uprawn\w*|license|licen[cs]e|certification|permit)\b",
+            term,
+            re.I,
+        ):
+            kind = "credential"
+            question = (
+                f"Czy posiadasz: {term}?" if is_polish else f"Do you hold: {term}?"
+            )
+            mode = "yes_no"
+        elif _LANGUAGE_REQUIREMENT.search(term):
+            kind = "language"
+            question = (
+                f"Czy znasz {term}?" if is_polish else f"Do you speak or use {term}?"
+            )
+            mode = "yes_no"
+        else:
+            kind = "technical_skill"
+            question = (
+                f"Jak oceniasz swoją znajomość: {term}?"
+                if is_polish
+                else f"How would you rate your familiarity with {term}?"
+            )
+            mode = "options"
+        add(term, kind, mode, question)
+
+    for term in categories.get("behavioral_traits", []):
+        if isinstance(term, str):
+            add(
+                term,
+                "soft_skill",
+                "options",
+                f"Jak oceniasz swoje doświadczenie w obszarze: {term}?"
+                if is_polish
+                else f"How would you rate your experience with {term}?",
+            )
+
+    for term in categories.get("responsibilities_and_processes", []):
+        if isinstance(term, str):
+            add(
+                term,
+                "other",
+                "yes_no",
+                f"Czy masz doświadczenie w: {term}?"
+                if is_polish
+                else f"Do you have experience with: {term}?",
+            )
+
+    analysis: dict[str, Any] = {
+        key: []
+        for key in (
+            "hard_must_have",
+            "hard_nice_to_have",
+            "soft_skills",
+            "responsibilities_and_business_goal",
+            "ats_keywords",
+            "resume_strengths",
+            "generic_or_weak_copy",
+            "irrelevant_or_outdated_content",
+            "overlap_points",
+            "gaps",
+        )
+    }
+    for key in (
+        "company_profile",
+        "company_culture_and_tone",
+        "company_relevant_challenges",
+        "company_sources",
+    ):
+        analysis[key] = company_research.get(key, [])
+    return {"analysis": analysis, "questions": rows}
 
 
 def get_original_resume_data(resume: dict[str, Any]) -> dict[str, Any] | None:

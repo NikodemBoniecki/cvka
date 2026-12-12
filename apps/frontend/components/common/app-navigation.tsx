@@ -193,7 +193,7 @@ export function AppNavigation() {
     };
   }, [profileOpen, languageOpen, themeOpen]);
 
-  if (pathname === '/') return null;
+  if (pathname === '/' || pathname === '/login') return null;
 
   const desktopItems = [
     { href: '/dashboard', label: t('nav.dashboard') },
