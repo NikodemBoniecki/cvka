@@ -59,7 +59,13 @@ const copy = {
     ],
     featurePreview: 'Podgląd funkcji',
     pricingEyebrow: 'Cennik',
-    pricingTitle: 'Zacznij za darmo. Płać tylko za kolejne dopasowania.',
+    pricingTitle: (
+      <>
+        Zacznij za darmo.
+        <br />
+        Płać tylko za kolejne dopasowania.
+      </>
+    ),
     uses: 'dopasowań',
     perUse: 'za jedno dopasowanie',
     bestValue: 'Bestseller',
