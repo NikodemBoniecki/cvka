@@ -1,0 +1,24 @@
+.blinding-light {
+  position: relative;
+  width: 100%;
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  background: #0b0b0b;
+}
+
+.blinding-light-stage {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  z-index: 1;
+}
+
+.blinding-light-stage canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}

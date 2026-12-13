@@ -98,13 +98,17 @@
   border-radius: 0.35rem;
 }
 
-.cvkaLanding .hero .btn {
+.cvkaLanding .hero .btn,
+.cvkaLanding .final-cta .btn {
   position: relative;
-  display: inline-block;
-  width: 12rem;
+  display: inline-flex;
+  width: auto;
+  min-width: 0;
   height: 3.3rem;
-  margin: 1rem 0;
-  padding: 0.15rem;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 1rem;
   overflow: hidden;
   color: var(--base-500);
   background: rgb(242 237 230 / 75%);
@@ -114,65 +118,31 @@
   font-size: 0.9rem;
   cursor: pointer;
   backdrop-filter: blur(10px);
+  transition: background-color 0.25s ease;
 }
 
-.cvkaLanding .hero .btn .circle {
+.cvkaLanding .hero .btn .button-text,
+.cvkaLanding .final-cta .btn .button-text {
   position: relative;
-  display: block;
-  width: 3rem;
-  height: 3rem;
-  margin: 0;
-  overflow: hidden;
-  background: var(--base-450);
-  border-radius: 4rem;
-  transform: scale(0);
-  transition: width 0.5s cubic-bezier(0.65, 0, 0.076, 1);
-}
-
-.cvkaLanding .hero .btn .icon {
-  position: absolute;
-  top: 0.8rem;
-  left: 0.95rem;
-  color: var(--base-100);
-  font-size: 1.5rem;
-  transform: translateX(0);
-  transition: all 0.5s cubic-bezier(0.65, 0, 0.076, 1);
-  will-change: transform;
-}
-
-.cvkaLanding .hero .btn .icon svg {
-  display: block;
-  width: 1.5rem;
-  height: 1.5rem;
-}
-
-.cvkaLanding .hero .btn .button-text {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  margin-left: 1.25rem;
   color: var(--base-500);
   font-family: Manrope, sans-serif;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
-  transform: translate(-50%, -50%);
-  transition: color 0.5s cubic-bezier(0.65, 0, 0.076, 1);
+  will-change: transform, opacity;
 }
 
-.cvkaLanding .hero .btn:hover .circle,
-.cvkaLanding .hero .btn:focus-visible .circle {
-  width: 100%;
+.cvkaLanding .hero .btn:hover,
+.cvkaLanding .hero .btn:focus-visible,
+.cvkaLanding .final-cta .btn:hover,
+.cvkaLanding .final-cta .btn:focus-visible {
+  background: rgb(253 246 246 / 92%);
 }
 
-.cvkaLanding .hero .btn:hover .icon,
-.cvkaLanding .hero .btn:focus-visible .icon {
-  transform: translateX(0.75rem);
-}
-
-.cvkaLanding .hero .btn:hover .button-text,
-.cvkaLanding .hero .btn:focus-visible .button-text {
-  color: var(--base-100);
+.cvkaLanding .hero .btn:focus-visible,
+.cvkaLanding .final-cta .btn:focus-visible {
+  outline: 2px solid var(--base-100);
+  outline-offset: 3px;
 }
 .cvkaLanding .container {
   width: 100%;
@@ -210,35 +180,15 @@
 .cvkaLanding .hero {
   position: relative;
   width: 100vw;
-  height: 135svh;
+  height: 104svh;
   overflow: hidden;
   background-color: var(--base-500);
 }
 
-.cvkaLanding .hero .hero-bg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.cvkaLanding .hero .hero-bg img {
-  transform: scale(1.05);
-  filter: brightness(0.42) saturate(0.72);
-}
-
-.cvkaLanding .hero .hero-gradient {
-  position: absolute;
-  z-index: 1;
-  inset: auto 0 0;
-  height: 50svh;
-  background: linear-gradient(360deg, rgba(20, 19, 19, 1) 0%, rgba(20, 19, 19, 0) 100%);
-}
-
 .cvkaLanding .hero .hero-logo {
   position: absolute;
-  z-index: 3;
-  top: 12svh;
+  z-index: 4;
+  top: 10svh;
   left: 50%;
   width: clamp(5rem, 8vw, 7rem);
   aspect-ratio: 1;
@@ -252,10 +202,17 @@
   object-fit: contain;
 }
 
+.cvkaLanding .hero .hero-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .cvkaLanding .hero .hero-content {
   position: absolute;
-  top: 35svh;
+  top: 45svh;
   left: 50%;
+  z-index: 2;
   transform: translate(-50%, -50%);
   color: var(--base-100);
   text-align: center;
@@ -264,7 +221,7 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 2rem;
+  gap: 1.5rem;
   padding: 1rem;
 }
 
@@ -273,177 +230,157 @@
 }
 
 .cvkaLanding .hero .hero-header h1 {
-  font-size: clamp(3.2rem, 5vw, 5rem);
+  margin: 0;
+  font-size: clamp(3rem, 4.7vw, 4.7rem);
   letter-spacing: -0.055em;
+  line-height: 1.05;
 }
 
-.cvkaLanding .hero .hero-header h1 span {
-  display: block;
+.cvkaLanding .hero .hero-description {
+  max-width: 760px;
+  margin: 1rem auto 0;
+  color: var(--base-200);
+  font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+  line-height: 1.45;
 }
 
-.cvkaLanding .hero .hero-stats {
+.cvkaLanding .hero .hero-note {
+  margin: 0;
+  color: var(--base-200);
+  font-size: 0.9rem;
+}
+
+.cvkaLanding .hero-how {
   position: absolute;
   bottom: 1.5rem;
+  left: 0;
   width: 100%;
   z-index: 2;
 }
 
-.cvkaLanding .hero .hero-stats .container {
-  display: flex;
-  gap: 1rem;
-  width: 100%;
+.cvkaLanding .hero-how .container {
+  height: auto;
+  padding: 0 2rem;
 }
 
-.cvkaLanding .hero .hero-stats .stat {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1.25rem;
-  padding: 1.25rem;
-  min-height: clamp(12rem, 24svh, 14rem);
+.cvkaLanding .hero-how-header {
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.cvkaLanding .hero-how-header h2 {
+  margin: 0;
+  color: var(--base-100);
+  font-size: clamp(1.6rem, 2.4vw, 2.2rem);
+  letter-spacing: -0.05em;
+}
+
+.cvkaLanding .hero-how-header p {
+  margin: 0.25rem 0 0;
   color: var(--base-200);
-  background-color: rgba(242, 237, 230, 0.1);
-  backdrop-filter: blur(1rem);
+  font-size: clamp(0.95rem, 1.3vw, 1.1rem);
+}
+
+.cvkaLanding .hero-how .how-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.cvkaLanding .hero-how .how-step {
+  min-width: 0;
+  padding: 0.8rem 1.2rem;
+  color: var(--base-100);
+  background-color: rgb(242 237 230 / 10%);
   border-radius: 1rem;
-  overflow: hidden;
+  backdrop-filter: blur(1rem);
+}
+
+.cvkaLanding .hero-how .how-step-number {
+  color: #ff751f;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.cvkaLanding .hero-how .how-step h3 {
+  margin: 0.25rem 0;
+  font-size: clamp(1.15rem, 1.6vw, 1.4rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+
+.cvkaLanding .hero-how .how-step p {
+  margin: 0;
+  color: var(--base-200);
+  font-size: 0.9rem;
+  line-height: 1.4;
 }
 
 @media (min-width: 1001px) {
   .cvkaLanding .hero {
-    height: 100svh;
+    height: 104svh;
   }
-}
 
-.cvkaLanding .hero .hero-stats .stat-count h2 {
-  font-size: clamp(4rem, 5vw, 5rem);
-  line-height: 1;
-}
+  .cvkaLanding .hero .hero-content {
+    width: min(96%, 1440px);
+  }
 
-.cvkaLanding .hero .hero-stats .stat-info {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  text-align: center;
-}
+  .cvkaLanding .hero .hero-logo {
+    top: 10svh;
+    width: clamp(5rem, 22vw, 7rem);
+  }
 
-.cvkaLanding .hero .hero-stats .stat-info p {
-  width: 100%;
-}
+  .cvkaLanding .hero .hero-logo {
+    top: 18svh;
+    width: clamp(7rem, 42vw, 10rem);
+  }
 
-.cvkaLanding .hero .hero-stats .stat-info p:first-child {
-  font-size: clamp(1.3rem, 1.7vw, 1.7rem);
-  font-weight: 550;
-  line-height: 1.2;
-}
+  .cvkaLanding .hero .hero-header {
+    max-width: none;
+    width: 100%;
+  }
 
-.cvkaLanding .hero .hero-stats .stat-info .stat-benefit {
-  color: var(--base-300);
-  font-size: clamp(1.05rem, 1.2vw, 1.25rem);
-  line-height: 1.3;
-  font-weight: 400;
+  .cvkaLanding .hero .hero-header h1 {
+    white-space: nowrap;
+  }
 }
 
 @media (max-width: 1000px) {
   .cvkaLanding .hero {
-    height: 175svh;
+    height: 112svh;
   }
+
   .cvkaLanding .hero .hero-content {
     width: 100%;
-    top: 38svh;
+    top: 34svh;
   }
 
   .cvkaLanding .hero .hero-header h1 {
-    font-size: clamp(3rem, 8vw, 5rem);
+    font-size: clamp(2.6rem, 7.5vw, 4.3rem);
   }
 
-  .cvkaLanding .hero .hero-stats .container {
-    flex-direction: column;
+  .cvkaLanding .hero-how {
+    bottom: 1rem;
   }
 
-  .cvkaLanding .hero .hero-stats .stat {
-    aspect-ratio: 16/6;
-    min-height: 12rem;
-  }
-}
-
-.cvkaLanding .what-we-do {
-  width: 100vw;
-  height: max-content;
-  color: var(--base-100);
-}
-
-.cvkaLanding .what-we-do .container h1 {
-  margin-bottom: 10rem;
-  color: var(--base-100);
-}
-
-.cvkaLanding .what-we-do .what-we-do-content {
-  width: 100%;
-  display: flex;
-  gap: 2rem;
-}
-
-.cvkaLanding .what-we-do .what-we-do-col {
-  flex: 1;
-}
-
-.cvkaLanding .what-we-do .what-we-do-col:nth-child(1) {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.cvkaLanding .what-we-do .what-we-do-col:nth-child(1) p.lg {
-  color: var(--base-300);
-  width: 50%;
-  font-size: clamp(1.4rem, 1.8vw, 1.75rem);
-  line-height: 1.35;
-}
-
-.cvkaLanding .what-we-do .what-we-do-col:nth-child(1) p {
-  color: var(--base-100);
-}
-
-.cvkaLanding .what-we-do .what-we-do-col:nth-child(2) p {
-  width: 35%;
-}
-
-.cvkaLanding .what-we-do .what-we-do-col .what-we-do-tags {
-  width: 100%;
-}
-
-.cvkaLanding .what-we-do .what-we-do-tag {
-  display: inline-block;
-  padding: 1rem 2rem;
-  margin: 0 0.5rem 0.5rem 0;
-  border: 1px solid var(--base-400);
-  border-radius: 4rem;
-}
-
-@media (max-width: 1000px) {
-  .cvkaLanding .what-we-do .container h1 {
-    margin-bottom: 8rem;
+  .cvkaLanding .hero-how .container {
+    padding: 0 1rem;
   }
 
-  .cvkaLanding .what-we-do-content {
-    flex-direction: column;
+  .cvkaLanding .hero-how .how-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
   }
 
-  .cvkaLanding .what-we-do .what-we-do-col:nth-child(1) p.lg {
-    width: 100%;
+  .cvkaLanding .hero-how .how-step {
+    padding: 0.75rem 1rem;
   }
 
-  .cvkaLanding .what-we-do .what-we-do-tag {
-    padding: 0.75rem 1.5rem;
-    margin: 0 0.25rem 0.25rem 0;
+  .cvkaLanding .hero-how .how-step h3 {
+    margin: 0.35rem 0;
   }
-}
-
-@media (max-width: 1000px) {
 }
 
 .cvkaLanding .client-reviews-container {
@@ -599,24 +536,45 @@
 }
 
 .cvkaLanding .more-facts .more-facts-items {
+  position: relative;
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   background-color: var(--base-450);
-  padding: 5rem 2rem;
+  padding: 2.5rem 2rem;
   border-radius: 1rem;
+  transition: background-color 0.25s ease;
 }
 
 .cvkaLanding .more-facts .fact {
+  appearance: none;
   display: grid;
+  position: relative;
+  width: 100%;
   min-width: 0;
   min-height: 7rem;
+  border: 0;
   place-items: center;
   padding: 1rem 1.25rem;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: center;
 }
 
 .cvkaLanding .more-facts .fact + .fact {
-  border-left: 1px solid rgb(242 237 230 / 12%);
+  border-left: 0;
+}
+
+.cvkaLanding .more-facts .fact + .fact::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: rgb(242 237 230 / 12%);
+  content: '';
 }
 
 .cvkaLanding .more-facts .fact h2 {
@@ -629,6 +587,61 @@
   line-height: 1.15;
   text-align: center;
   text-wrap: balance;
+  transition: color 0.2s ease;
+}
+
+.cvkaLanding .more-facts .fact:hover h2,
+.cvkaLanding .more-facts .fact.is-active h2 {
+  color: #ff751f;
+}
+
+.cvkaLanding .more-facts .fact p {
+  max-width: 24ch;
+  margin: 0.75rem auto 0;
+  color: var(--base-300);
+  font-size: 0.95rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.cvkaLanding .more-facts .feature-video-slot {
+  grid-column: 1 / -1;
+  max-height: 0;
+  margin-top: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-height 0.45s ease,
+    margin-top 0.45s ease,
+    opacity 0.25s ease;
+}
+
+.cvkaLanding .more-facts-items.is-expanded .feature-video-slot {
+  max-height: min(56.25vw, 40rem);
+  margin-top: 2rem;
+  opacity: 1;
+}
+
+.cvkaLanding .more-facts .feature-video-screen {
+  width: min(100%, 64rem);
+  aspect-ratio: 16 / 9;
+  margin: 0 auto;
+  background: #0d0c0c;
+  border-radius: 1rem;
+}
+
+.cvkaLanding .more-facts .feature-video-screen video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cvkaLanding .more-facts .fact,
+  .cvkaLanding .more-facts .feature-video-slot {
+    transition: none;
+  }
 }
 
 .cvkaLanding .cvka-pricing {
@@ -686,7 +699,8 @@
 }
 
 .cvkaLanding .cvka-price-card-featured {
-  background: #211b17;
+  position: relative;
+  overflow: hidden;
   border-color: rgb(255 117 31 / 65%);
 }
 
@@ -705,15 +719,21 @@
   line-height: 1.15;
 }
 
-.cvkaLanding .cvka-price-card-top span {
-  max-width: 9rem;
-  padding: 0.4rem 0.6rem;
-  color: #ffb27b;
-  background: rgb(255 117 31 / 12%);
-  border-radius: 999px;
-  font-size: 0.7rem;
+.cvkaLanding .cvka-price-card-ribbon {
+  position: absolute;
+  top: 1.4rem;
+  right: -2.8rem;
+  z-index: 1;
+  width: 10rem;
+  padding: 0.45rem 0;
+  color: #17110c;
+  background: #ff751f;
+  font-size: 0.75rem;
+  font-weight: 700;
   line-height: 1.2;
   text-align: center;
+  transform: rotate(45deg);
+  pointer-events: none;
 }
 
 .cvkaLanding .cvka-price-card-price {
@@ -737,31 +757,57 @@
 .cvkaLanding .cvka-price-card .btn {
   display: flex;
   width: 100%;
-  min-height: 3.25rem;
+  min-height: 3.75rem;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.7rem 1rem;
+  justify-content: center;
+  padding: 0.9rem 1rem;
   color: #17110c;
   background: #ff751f;
   border: 0;
-  border-radius: 0.65rem;
+  border-radius: 1rem;
   font: inherit;
   font-weight: 700;
+  transition:
+    filter 0.2s ease,
+    transform 0.2s ease;
+}
+
+.cvkaLanding .cvka-price-card .btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(1px);
 }
 
 .cvkaLanding .cvka-price-card .btn:disabled {
   cursor: not-allowed;
-  opacity: 0.72;
 }
 
-.cvkaLanding .cvka-price-card .btn .circle {
-  display: none;
+.cvkaLanding .final-cta {
+  padding: 4rem 0 7rem;
+  color: var(--base-100);
+  text-align: center;
 }
 
-.cvkaLanding .cvka-price-card .btn .icon {
-  display: inline-flex;
+.cvkaLanding .final-cta .container {
+  display: flex;
+  flex-direction: column;
   align-items: center;
+  gap: 1rem;
+}
+
+.cvkaLanding .final-cta h2 {
+  max-width: 18ch;
+  margin: 0 auto;
+  font-size: clamp(2.2rem, 5vw, 4rem);
+  letter-spacing: -0.07em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.cvkaLanding .final-cta p {
+  max-width: 60ch;
+  margin: 0 auto 1rem;
+  color: var(--base-300);
+  font-size: clamp(1.05rem, 1.5vw, 1.3rem);
 }
 
 @media (max-width: 760px) {
@@ -791,24 +837,27 @@
 @media (max-width: 1000px) {
   .cvkaLanding .more-facts .more-facts-items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 3rem 1rem;
+    padding: 1.5rem 1rem;
   }
 
   .cvkaLanding .more-facts .fact + .fact {
     border-left: 0;
   }
 
+  .cvkaLanding .more-facts .fact + .fact::before {
+    display: none;
+  }
+
   .cvkaLanding .more-facts .fact:nth-child(even) {
-    border-left: 1px solid rgb(242 237 230 / 12%);
+    border-left: 0;
+  }
+
+  .cvkaLanding .more-facts .fact:nth-child(even)::before {
+    display: block;
   }
 
   .cvkaLanding .more-facts .fact:nth-child(n + 3) {
     border-top: 1px solid rgb(242 237 230 / 12%);
-  }
-
-  .cvkaLanding .more-facts .fact:last-child {
-    grid-column: 1 / -1;
-    border-left: 0;
   }
 
   .cvkaLanding .more-facts .fact h2 {

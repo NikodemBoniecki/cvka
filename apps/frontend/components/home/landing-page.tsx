@@ -2,13 +2,13 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ArrowRight } from '@phosphor-icons/react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import gsap from 'gsap';
 import { CustomEase } from 'gsap/CustomEase';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useReducedMotion } from 'motion/react';
 import { useLanguage } from '@/lib/context/language-context';
+import BlindingLight from './blinding-light/BlindingLight';
 import './landing-page.css';
 
 gsap.registerPlugin(ScrollTrigger, CustomEase);
@@ -17,67 +17,87 @@ CustomEase.create('hop', '0.9, 0, 0.1, 1');
 const copy = {
   pl: {
     language: 'Język strony',
-    headline: ['CV dopasowane do oferty.', 'Zwiększ swoje szanse.'],
-    action: 'Otwórz',
-    stats: [
-      ['01', 'Wybierz swoje CV', 'Zacznij od dokumentu, który już masz.'],
-      ['02', 'Wklej link do oferty pracy', 'CVKA pobierze opis stanowiska z ogłoszenia.'],
-      ['03', 'Sprawdź swoje dopasowane CV', 'Przejrzyj gotowy dokument i pobierz go jako PDF.'],
+    headline: 'Jedno CV nie pasuje do każdej oferty.',
+    heroDescription:
+      'Dopasuj swoje CV do konkretnego stanowiska z pomocą AI. Dodaj dokument, wklej ofertę i otrzymaj wersję gotową do sprawdzenia.',
+    action: 'Dopasuj CV za darmo',
+    heroNote: '3 darmowe dopasowania. Bez abonamentu.',
+    stepsTitle: 'Jak to działa?',
+    stepsIntro: 'Twoje CV. Konkretna oferta. Dopasowany dokument.',
+    steps: [
+      ['01', 'Dodaj CV', 'Prześlij PDF lub DOCX. Nie musisz tworzyć dokumentu od zera.'],
+      [
+        '02',
+        'Wklej ofertę pracy',
+        'CVKA przeanalizuje wymagania stanowiska i porówna je z Twoim doświadczeniem.',
+      ],
+      [
+        '03',
+        'Pobierz dopasowane CV',
+        'Sprawdź zaproponowane zmiany, edytuj dokument i pobierz PDF.',
+      ],
     ],
-    statement:
-      'Dobre CV pokazuje, dlaczego pasujesz do konkretnej roli. CVKA pomaga dopasować dokument do wymagań oferty, a decyzje zostawia Tobie.',
-    how: 'Jak działa CVKA',
-    body: 'Zaczynasz od swojej oferty. Wybierasz CV, ustawiasz zakres zmian i sprawdzasz gotowy dokument.',
-    tags: ['Twoje CV', 'Oferta pracy', 'Twoje decyzje', 'Gotowy dokument', 'PDF', 'Bez abonamentu'],
-    factsTitle: ['Co dostajesz ', 'bezpłatnie'],
-    facts: [
-      'Kreator CV',
-      'Analiza ATS',
-      '3 Darmowe dopasowania',
-      'Audyt CV',
-      'Wszystko w jednym miejscu',
+    featuresTitle: 'Wszystko, czego potrzebujesz do pracy nad CV.',
+    features: [
+      ['Dopasowanie AI', 'Przygotuj CV pod wymagania konkretnej oferty.'],
+      ['Analiza ATS', 'Sprawdź słowa kluczowe i dopasowanie dokumentu.'],
+      ['Edytor CV', 'Poprawiaj treść i wygląd w jednym miejscu.'],
+      ['Audyt CV', 'Sprawdź jakość i czytelność swojego dokumentu.'],
     ],
-    pricingEyebrow: 'Pakiety jednorazowe',
-    pricingTitle: 'Zacznij za darmo. Dokup użycia, kiedy ich potrzebujesz.',
-    pricingIntro: 'Każde konto zaczyna od trzech bezpłatnych dopasowań na używanym urządzeniu.',
-    uses: 'dopasowań CV',
+    videoPreview: 'Podgląd wideo',
+    pricingEyebrow: 'Cennik',
+    pricingTitle: 'Zacznij za darmo. Płać tylko za kolejne dopasowania.',
+    pricingIntro: '3 darmowe dopasowania na start.',
+    uses: 'dopasowań',
     perUse: 'za jedno dopasowanie',
-    bestValue: 'Najniższy koszt użycia',
-    oneTime: 'Jednorazowy zakup. Bez abonamentu.',
+    bestValue: 'Bestseller',
+    oneTime: 'Jednorazowe pakiety. Bez abonamentu.',
     buy: 'Kup teraz',
-    buySoon: 'Zakup pakietów będzie dostępny wkrótce.',
+    finalTitle: 'Nie wysyłaj wszędzie tego samego CV.',
+    finalDescription:
+      'Dopasuj dokument do kolejnej oferty i pokaż pracodawcy doświadczenie, którego szuka.',
   },
   en: {
     language: 'Page language',
-    headline: ['A CV tailored to the job.', 'Improve your chances.'],
-    action: 'Open',
-    stats: [
-      ['01', 'Choose your CV', 'Start with a document you already have.'],
-      ['02', 'Paste a job link', 'CVKA imports the job description for you.'],
-      ['03', 'Review your tailored CV', 'Check the finished document and download it as a PDF.'],
+    headline: 'One CV does not fit every job.',
+    heroDescription:
+      'Tailor your CV to a specific role with AI. Add your document, paste a job listing, and get a version ready for review.',
+    action: 'Tailor your CV for free',
+    heroNote: '3 free tailorings. No subscription.',
+    stepsTitle: 'How does it work?',
+    stepsIntro: 'Your CV. A specific job. A tailored document.',
+    steps: [
+      ['01', 'Add your CV', 'Upload a PDF or DOCX. You do not need to start from scratch.'],
+      [
+        '02',
+        'Paste the job listing',
+        'CVKA analyzes the role requirements and compares them with your experience.',
+      ],
+      [
+        '03',
+        'Download your tailored CV',
+        'Review suggested changes, edit your document, and download the PDF.',
+      ],
     ],
-    statement:
-      'A good CV shows why you fit a specific role. CVKA helps tailor your document to the job requirements and leaves every decision to you.',
-    how: 'How CVKA works',
-    body: 'Start with a job listing. Choose a CV, set the scope of changes, and review the finished document.',
-    tags: ['Your CV', 'Job listing', 'Your decisions', 'Ready document', 'PDF', 'No subscription'],
-    factsTitle: ['What you get ', 'for free'],
-    facts: [
-      'CV Builder',
-      'ATS Analysis',
-      '3 Free Tailorings',
-      'CV Audit',
-      'Everything in One Place',
+    featuresTitle: 'Everything you need to work on your CV.',
+    features: [
+      ['AI tailoring', 'Prepare your CV for the requirements of a specific job.'],
+      ['ATS analysis', 'Check keywords and how well your document matches.'],
+      ['CV editor', 'Improve your content and layout in one place.'],
+      ['CV audit', 'Check the quality and readability of your document.'],
     ],
-    pricingEyebrow: 'One-time packs',
-    pricingTitle: 'Start for free. Add uses when you need them.',
-    pricingIntro: 'Every account starts with three free tailorings on the device you use.',
-    uses: 'CV tailorings',
+    videoPreview: 'Video preview',
+    pricingEyebrow: 'Pricing',
+    pricingTitle: 'Start for free. Pay only for additional tailorings.',
+    pricingIntro: '3 free tailorings to get started.',
+    uses: 'tailorings',
     perUse: 'per tailoring',
-    bestValue: 'Lowest cost per use',
-    oneTime: 'One-time purchase. No subscription.',
+    bestValue: 'Bestseller',
+    oneTime: 'One-time packs. No subscription.',
     buy: 'Buy now',
-    buySoon: 'Pack purchases will be available soon.',
+    finalTitle: 'Do not send the same CV everywhere.',
+    finalDescription:
+      'Tailor your document to your next job and show the employer the experience they are looking for.',
   },
 } as const;
 
@@ -140,24 +160,16 @@ function AnimatedLink({ label, delay = 0 }: { label: string; delay?: number }) {
   useLayoutEffect(() => {
     const button = buttonRef.current;
     if (!button) return;
-    const circle = button.querySelector<HTMLElement>('.circle');
-    const icon = button.querySelector<HTMLElement>('.icon');
     const text = button.querySelector<HTMLElement>('.button-text');
-    if (!circle || !icon || !text) return;
+    if (!text) return;
     if (reduceMotion) {
-      gsap.set([button, circle, icon, text], { clearProps: 'all' });
-      gsap.set(circle, { scale: 1, opacity: 1 });
-      gsap.set(icon, { x: 0, opacity: 1 });
+      gsap.set([button, text], { clearProps: 'all' });
       return;
     }
     gsap.set(button, { scale: 0, transformOrigin: 'center' });
-    gsap.set(circle, { scale: 0, transformOrigin: 'center', opacity: 0 });
-    gsap.set(icon, { opacity: 0, x: -20 });
     gsap.set(text, { y: '100%', opacity: 0 });
     const timeline = gsap.timeline({ delay });
     timeline.to(button, { scale: 1, duration: 0.45, ease: 'back.out(1.7)' });
-    timeline.to(circle, { scale: 1, opacity: 1, duration: 0.35, ease: 'power3.out' }, '<0.05');
-    timeline.to(icon, { opacity: 1, x: 0, duration: 0.35, ease: 'power3.out' }, '<0.05');
     timeline.to(text, { y: '0%', opacity: 1, duration: 0.55, ease: 'power4.out' }, '<0.05');
     return () => {
       timeline.kill();
@@ -165,11 +177,7 @@ function AnimatedLink({ label, delay = 0 }: { label: string; delay?: number }) {
   }, [delay, label, reduceMotion]);
 
   return (
-    <Link className="btn" href="/login" ref={buttonRef}>
-      <span className="circle" aria-hidden="true" />
-      <span className="icon" aria-hidden="true">
-        <ArrowRight />
-      </span>
+    <Link className="btn landing-action" href="/login" ref={buttonRef}>
       <span className="button-text">{label}</span>
     </Link>
   );
@@ -177,12 +185,83 @@ function AnimatedLink({ label, delay = 0 }: { label: string; delay?: number }) {
 
 export default function LandingPage() {
   const { uiLanguage, setUiLanguage } = useLanguage();
+  const [hoveredFeature, setHoveredFeature] = useState<number | null>(null);
+  const hoverIntentTimerRef = useRef<number | null>(null);
+  const lastPointerPositionRef = useRef<{ x: number; y: number } | null>(null);
+  const lastPointerTypeRef = useRef<string | null>(null);
+  const featurePanelRef = useRef<HTMLDivElement>(null);
+  const featureVideoSlotRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion() ?? false;
   const language = uiLanguage === 'en' ? 'en' : 'pl';
   const text = copy[language];
   const formatter = new Intl.NumberFormat(language === 'pl' ? 'pl-PL' : 'en-GB', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+
+  useEffect(() => {
+    if (hoveredFeature === null) return;
+
+    const scrollTimer = window.setTimeout(
+      () => {
+        const videoSlot = featureVideoSlotRef.current;
+        if (!videoSlot) return;
+
+        const rect = videoSlot.getBoundingClientRect();
+        if (rect.height === 0) return;
+
+        const offsetFromCenter = rect.top + rect.height / 2 - window.innerHeight / 2;
+        if (Math.abs(offsetFromCenter) < 72) return;
+
+        const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+        const top = Math.max(0, Math.min(window.scrollY + offsetFromCenter, maxScroll));
+        window.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
+      },
+      reduceMotion ? 0 : 520
+    );
+
+    return () => window.clearTimeout(scrollTimer);
+  }, [hoveredFeature, reduceMotion]);
+
+  useEffect(() => {
+    if (hoveredFeature === null) return;
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+
+      const previousPosition = lastPointerPositionRef.current;
+      const pointerMoved =
+        previousPosition === null ||
+        Math.abs(event.clientX - previousPosition.x) > 0.5 ||
+        Math.abs(event.clientY - previousPosition.y) > 0.5;
+      lastPointerPositionRef.current = { x: event.clientX, y: event.clientY };
+      if (!pointerMoved) return;
+
+      const target = event.target instanceof Element ? event.target.closest('.fact') : null;
+      if (!target) {
+        setHoveredFeature(null);
+        return;
+      }
+
+      const features = featurePanelRef.current?.querySelectorAll('.fact');
+      const targetIndex = features ? Array.from(features).indexOf(target) : -1;
+      setHoveredFeature(targetIndex < 0 ? null : targetIndex);
+    };
+
+    const handleTouchStart = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return;
+      const target = event.target instanceof Element ? event.target.closest('.fact') : null;
+      if (!target) setHoveredFeature(null);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerdown', handleTouchStart);
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerdown', handleTouchStart);
+    };
+  }, [hoveredFeature]);
 
   return (
     <div className="cvkaLanding">
@@ -207,103 +286,140 @@ export default function LandingPage() {
       </div>
       <main>
         <section className="hero">
-          <div className="hero-bg">
-            <Image src="/cvka-landing/hero-workspace.webp" alt="" fill priority sizes="100vw" />
-          </div>
-          <div className="hero-gradient" />
           <div className="hero-logo">
-            <Image src="/icon.svg" alt="CVKA" width={160} height={160} priority />
+            <Image src="/icon.svg" alt="CVKA" width={1430} height={1430} priority />
           </div>
           <div className="container">
             <div className="hero-content">
               <div className="hero-header">
                 <Reveal animateOnScroll={false} delay={0.1} fromY="-100%">
-                  <h1>
-                    {text.headline.map((line) => (
-                      <span data-reveal-item key={line}>
-                        {line}
-                      </span>
-                    ))}
-                  </h1>
+                  <h1>{text.headline}</h1>
                 </Reveal>
+                <p className="hero-description">{text.heroDescription}</p>
               </div>
               <AnimatedLink label={text.action} delay={0.55} />
+              <p className="hero-note">{text.heroNote}</p>
             </div>
           </div>
-          <div className="hero-stats">
+          <div className="hero-how" id="jak-to-dziala">
             <div className="container">
-              {text.stats.map(([value, label, benefit], index) => (
-                <article className="stat" key={value}>
-                  <div className="stat-count">
-                    <Reveal animateOnScroll={false} delay={0.95 + index * 0.25} fromY="-100%">
-                      <h2>{value}</h2>
+              <div className="hero-how-header">
+                <h2>{text.stepsTitle}</h2>
+                <p>{text.stepsIntro}</p>
+              </div>
+              <div className="how-steps">
+                {text.steps.map(([number, title, description], index) => (
+                  <article className="how-step" key={number}>
+                    <Reveal delay={index * 0.1}>
+                      <span className="how-step-number">{number}</span>
+                      <h3>{title}</h3>
+                      <p>{description}</p>
                     </Reveal>
-                  </div>
-                  <div className="stat-info">
-                    <Reveal animateOnScroll={false} delay={1.08 + index * 0.25} fromY="-100%">
-                      <p>{label}</p>
-                      <p className="stat-benefit">{benefit}</p>
-                    </Reveal>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                ))}
+              </div>
             </div>
           </div>
         </section>
 
-        <section className="what-we-do">
-          <div className="container">
-            <div className="what-we-do-header">
-              <Reveal delay={0.1}>
-                <h1>
-                  <span className="spacer">&nbsp;</span>
-                  {text.statement}
-                </h1>
-              </Reveal>
-            </div>
-            <div className="what-we-do-content">
-              <div className="what-we-do-col">
-                <Reveal delay={0.1}>
-                  <p>{text.how}</p>
-                </Reveal>
-                <Reveal delay={0.15}>
-                  <p className="lg">{text.body}</p>
-                </Reveal>
-              </div>
-              <div className="what-we-do-col">
-                <div className="what-we-do-tags">
-                  {text.tags.map((tag) => (
-                    <div className="what-we-do-tag" key={tag}>
-                      <h3>{tag}</h3>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        <BlindingLight />
 
         <section className="more-facts">
           <div className="container">
             <Reveal>
-              <h2 className="more-facts-title">
-                {text.factsTitle[0]}
-                <strong>{text.factsTitle[1]}</strong>
-              </h2>
+              <h2 className="more-facts-title">{text.featuresTitle}</h2>
             </Reveal>
-            <div className="more-facts-items">
-              {text.facts.map((fact, index) => (
-                <div className="fact" key={fact}>
+            <div
+              className={`more-facts-items${hoveredFeature === null ? '' : ' is-expanded'}`}
+              ref={featurePanelRef}
+            >
+              {text.features.map(([title, description], index) => (
+                <button
+                  type="button"
+                  className={`fact${hoveredFeature === index ? ' is-active' : ''}`}
+                  key={title}
+                  aria-expanded={hoveredFeature === index}
+                  aria-controls="feature-video-slot"
+                  onPointerEnter={(event) => {
+                    lastPointerTypeRef.current = event.pointerType;
+                    if (event.pointerType === 'touch') return;
+                    lastPointerPositionRef.current = {
+                      x: event.clientX,
+                      y: event.clientY,
+                    };
+                    if (hoverIntentTimerRef.current !== null) {
+                      window.clearTimeout(hoverIntentTimerRef.current);
+                    }
+                    if (hoveredFeature !== null) {
+                      setHoveredFeature(index);
+                      return;
+                    }
+                    hoverIntentTimerRef.current = window.setTimeout(() => {
+                      hoverIntentTimerRef.current = null;
+                      setHoveredFeature(index);
+                    }, 150);
+                  }}
+                  onPointerMove={(event) => {
+                    lastPointerTypeRef.current = event.pointerType;
+                    lastPointerPositionRef.current = {
+                      x: event.clientX,
+                      y: event.clientY,
+                    };
+                  }}
+                  onPointerLeave={() => {
+                    if (hoverIntentTimerRef.current !== null) {
+                      window.clearTimeout(hoverIntentTimerRef.current);
+                      hoverIntentTimerRef.current = null;
+                    }
+                  }}
+                  onFocus={() => {
+                    if (lastPointerTypeRef.current !== 'touch') setHoveredFeature(index);
+                  }}
+                  onBlur={(event) => {
+                    const nextTarget = event.relatedTarget;
+                    if (!(nextTarget instanceof Element) || !nextTarget.closest('.fact')) {
+                      setHoveredFeature(null);
+                    }
+                  }}
+                  onClick={() => {
+                    if (
+                      lastPointerTypeRef.current !== 'touch' &&
+                      !window.matchMedia('(hover: none), (pointer: coarse)').matches
+                    ) {
+                      return;
+                    }
+                    if (hoverIntentTimerRef.current !== null) {
+                      window.clearTimeout(hoverIntentTimerRef.current);
+                      hoverIntentTimerRef.current = null;
+                    }
+                    setHoveredFeature((current) => (current === index ? null : index));
+                  }}
+                >
                   <Reveal delay={index * 0.1}>
-                    <h2>{fact}</h2>
+                    <h2>{title}</h2>
+                    <p>{description}</p>
                   </Reveal>
-                </div>
+                </button>
               ))}
+              <div
+                className="feature-video-slot"
+                id="feature-video-slot"
+                ref={featureVideoSlotRef}
+                role="region"
+                aria-hidden={hoveredFeature === null}
+                aria-label={
+                  hoveredFeature === null
+                    ? undefined
+                    : `${text.videoPreview}: ${text.features[hoveredFeature][0]}`
+                }
+              >
+                <div className="feature-video-screen" />
+              </div>
             </div>
           </div>
         </section>
 
-        <section className="cvka-pricing" id="pakiety">
+        <section className="cvka-pricing" id="cennik">
           <div className="cvka-pricing-heading">
             <p>{text.pricingEyebrow}</p>
             <Reveal delay={0.1}>
@@ -327,8 +443,10 @@ export default function LandingPage() {
                       <h3>
                         {option.count} {text.uses}
                       </h3>
-                      {option.featured && <span>{text.bestValue}</span>}
                     </div>
+                    {option.featured && (
+                      <span className="cvka-price-card-ribbon">{text.bestValue}</span>
+                    )}
                     <div className="cvka-price-card-price">{price} zł</div>
                     <p className="cvka-price-card-note">
                       {unit} zł {text.perUse}
@@ -337,10 +455,6 @@ export default function LandingPage() {
                   <div>
                     <p>{text.oneTime}</p>
                     <button className="btn" type="button" disabled>
-                      <span className="circle" />
-                      <span className="icon">
-                        <ArrowRight aria-hidden="true" />
-                      </span>
                       <span className="button-text">{text.buy}</span>
                     </button>
                   </div>
@@ -348,9 +462,16 @@ export default function LandingPage() {
               );
             })}
           </div>
-          <p className="cvka-price-card-note" style={{ textAlign: 'center', marginTop: '1.5rem' }}>
-            {text.buySoon}
-          </p>
+        </section>
+
+        <section className="final-cta">
+          <div className="container">
+            <Reveal>
+              <h2>{text.finalTitle}</h2>
+              <p>{text.finalDescription}</p>
+              <AnimatedLink label={text.action} delay={0.55} />
+            </Reveal>
+          </div>
         </section>
       </main>
     </div>
