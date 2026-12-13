@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import gsap from 'gsap';
 import { CustomEase } from 'gsap/CustomEase';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -30,7 +30,7 @@ const copy = {
       </>,
       <>Dodaj dokument, wklej ofertę i otrzymaj wersję gotową do sprawdzenia.</>,
     ],
-    action: 'Dopasuj CV za darmo',
+    action: 'Dopasuj CV bezpłatnie',
     heroNote: (
       <>
         <span className="hero-keyword">3 darmowe</span> dopasowania. Bez abonamentu.
@@ -229,6 +229,11 @@ function AnimatedLink({ label, delay = 0 }: { label: string; delay?: number }) {
 export default function LandingPage() {
   const { uiLanguage, setUiLanguage } = useLanguage();
   const [hoveredFeature, setHoveredFeature] = useState<number | null>(null);
+  const [previewFeature, setPreviewFeature] = useState<number | null>(null);
+  const updateFeature = useCallback((index: number | null) => {
+    if (index !== null) setPreviewFeature(index);
+    setHoveredFeature(index);
+  }, []);
   const hoverIntentTimerRef = useRef<number | null>(null);
   const lastPointerPositionRef = useRef<{ x: number; y: number } | null>(null);
   const lastPointerTypeRef = useRef<string | null>(null);
@@ -284,19 +289,19 @@ export default function LandingPage() {
 
       const target = event.target instanceof Element ? event.target.closest('.fact') : null;
       if (!target) {
-        setHoveredFeature(null);
+        updateFeature(null);
         return;
       }
 
       const features = featurePanelRef.current?.querySelectorAll('.fact');
       const targetIndex = features ? Array.from(features).indexOf(target) : -1;
-      setHoveredFeature(targetIndex < 0 ? null : targetIndex);
+      updateFeature(targetIndex < 0 ? null : targetIndex);
     };
 
     const handleTouchStart = (event: PointerEvent) => {
       if (event.pointerType !== 'touch') return;
       const target = event.target instanceof Element ? event.target.closest('.fact') : null;
-      if (!target) setHoveredFeature(null);
+      if (!target) updateFeature(null);
     };
 
     window.addEventListener('pointermove', handlePointerMove);
@@ -306,7 +311,7 @@ export default function LandingPage() {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerdown', handleTouchStart);
     };
-  }, [hoveredFeature]);
+  }, [hoveredFeature, updateFeature]);
 
   return (
     <div className="cvkaLanding">
@@ -404,12 +409,12 @@ export default function LandingPage() {
                       window.clearTimeout(hoverIntentTimerRef.current);
                     }
                     if (hoveredFeature !== null) {
-                      setHoveredFeature(index);
+                      updateFeature(index);
                       return;
                     }
                     hoverIntentTimerRef.current = window.setTimeout(() => {
                       hoverIntentTimerRef.current = null;
-                      setHoveredFeature(index);
+                      updateFeature(index);
                     }, 150);
                   }}
                   onPointerMove={(event) => {
@@ -426,12 +431,12 @@ export default function LandingPage() {
                     }
                   }}
                   onFocus={() => {
-                    if (lastPointerTypeRef.current !== 'touch') setHoveredFeature(index);
+                    if (lastPointerTypeRef.current !== 'touch') updateFeature(index);
                   }}
                   onBlur={(event) => {
                     const nextTarget = event.relatedTarget;
                     if (!(nextTarget instanceof Element) || !nextTarget.closest('.fact')) {
-                      setHoveredFeature(null);
+                      updateFeature(null);
                     }
                   }}
                   onClick={() => {
@@ -445,7 +450,7 @@ export default function LandingPage() {
                       window.clearTimeout(hoverIntentTimerRef.current);
                       hoverIntentTimerRef.current = null;
                     }
-                    setHoveredFeature((current) => (current === index ? null : index));
+                    updateFeature(hoveredFeature === index ? null : index);
                   }}
                 >
                   <Reveal delay={index * 0.1}>
@@ -465,13 +470,13 @@ export default function LandingPage() {
                     : `${text.featurePreview}: ${text.features[hoveredFeature][0]}`
                 }
               >
-                {hoveredFeature !== null && (
+                {previewFeature !== null && (
                   <Image
                     className="feature-video-screen"
-                    src={featureScreenshots[hoveredFeature]}
+                    src={featureScreenshots[previewFeature]}
                     width={1600}
                     height={900}
-                    alt={`${text.featurePreview}: ${text.features[hoveredFeature][0]}`}
+                    alt={`${text.featurePreview}: ${text.features[previewFeature][0]}`}
                   />
                 )}
               </div>
