@@ -345,24 +345,47 @@
 
 @media (max-width: 1000px) {
   .cvkaLanding .hero {
-    height: 112svh;
+    display: flex;
+    height: auto;
+    min-height: 100svh;
+    flex-direction: column;
+    padding: clamp(2rem, 6svh, 3rem) 0 2rem;
+  }
+
+  .cvkaLanding .hero > .container {
+    height: auto;
   }
 
   .cvkaLanding .hero .hero-content {
+    position: relative;
+    top: auto;
+    left: auto;
     width: 100%;
-    top: 8svh;
+    padding: 0;
+    transform: none;
   }
 
   .cvkaLanding .hero .hero-actions {
-    top: 38svh;
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    margin-top: clamp(4rem, 14svh, 6rem);
+    transform: none;
+  }
+
+  .cvkaLanding .hero-how {
+    position: relative;
+    bottom: auto;
+    margin-top: clamp(1.25rem, 4svh, 2rem);
+  }
+
+  .cvkaLanding .hero-how .container {
+    height: auto;
   }
 
   .cvkaLanding .hero .hero-header h1 {
     font-size: clamp(2.2rem, 6vw, 3.5rem);
-  }
-
-  .cvkaLanding .hero-how {
-    bottom: calc(1rem + 4svh);
   }
 
   .cvkaLanding .hero-how .container {
