@@ -347,12 +347,11 @@ const BlindingLight = ({ placement = 'section' }) => {
 
     let scrollProgress = 0;
     const getEffectProgress = (scrollTriggerProgress) => {
-      const initialEffectProgress = window.matchMedia('(max-width: 767px)').matches
-        ? 0.6
-        : CONFIG.initialEffectProgress;
+      const isMobile = window.matchMedia('(max-width: 767px)').matches;
+      const initialEffectProgress = isMobile ? 0.6 : CONFIG.initialEffectProgress;
+      const maxEffectProgress = isMobile ? 1 : CONFIG.maxEffectProgress;
       return (
-        initialEffectProgress +
-        scrollTriggerProgress * (CONFIG.maxEffectProgress - initialEffectProgress)
+        initialEffectProgress + scrollTriggerProgress * (maxEffectProgress - initialEffectProgress)
       );
     };
 
