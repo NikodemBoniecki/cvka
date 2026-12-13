@@ -1,14 +1,17 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { CaretLeft } from '@phosphor-icons/react';
 import { BrandIcon } from '@/components/ui/brand-icon';
 import { CvkaWordmark } from '@/components/common/cvka-wordmark';
 import { buttonClass } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api/client';
 import { useTranslations } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import './hero.css';
 
 type Providers = { auth_required: boolean; google: boolean; linkedin: boolean };
 
@@ -63,27 +66,33 @@ export default function Hero() {
   };
 
   return (
-    <section className="relative flex min-h-screen w-full items-center justify-center bg-canvas px-6 py-12">
-      <div className="w-full max-w-md border border-ink bg-paper p-8 text-ink shadow-sw-lg md:p-12">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <CvkaWordmark size="small" className="mb-6 size-16" />
-          <div className="mb-3 flex items-center gap-1" role="img" aria-label="221Studio">
-            <Image src="/logo.svg" alt="" width={42} height={20} className="h-5 w-auto" />
-            <span className="font-sans text-sm font-semibold text-primary">Studio</span>
+    <section className="login-screen">
+      <div className="login-card">
+        <Link
+          className="login-back"
+          href="/"
+          aria-label={t('home.backToHome')}
+          title={t('home.backToHome')}
+        >
+          <CaretLeft size={20} weight="regular" aria-hidden="true" />
+        </Link>
+        <div className="login-card-header">
+          <CvkaWordmark size="small" className="size-16" />
+          <div className="login-studio-mark" role="img" aria-label="221Studio">
+            <Image src="/logo.svg" alt="" width={42} height={20} />
+            <span>Studio</span>
           </div>
-          <h1 className="text-3xl font-bold uppercase tracking-tight md:text-4xl">
-            {t('home.loginTitle')}
-          </h1>
+          <h1>{t('home.loginTitle')}</h1>
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="login-providers">
           <button
             type="button"
             onClick={() => startLogin('google')}
             disabled={!ready || !providers.google}
             className={cn(
               buttonClass({ variant: 'outline', size: 'lg' }),
-              'w-full justify-center gap-3'
+              'login-provider w-full justify-center gap-3'
             )}
             aria-label={t('home.googleLogin')}
           >
@@ -96,7 +105,7 @@ export default function Hero() {
             disabled={!ready || !providers.linkedin}
             className={cn(
               buttonClass({ variant: 'outline', size: 'lg' }),
-              'w-full justify-center gap-3'
+              'login-provider w-full justify-center gap-3'
             )}
             aria-label={t('home.linkedinLogin')}
           >

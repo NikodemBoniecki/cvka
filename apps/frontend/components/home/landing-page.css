@@ -7,7 +7,7 @@
   --base-400: #665f56;
   --base-450: #1f1d1d;
   --base-500: #0d0c0c;
-  background: #0d0c0c;
+  background: var(--base-500);
   color: var(--base-100);
   font-family: Manrope, Arial, sans-serif;
   overflow: hidden;
@@ -179,41 +179,18 @@
 /* Ported from Terrene src/app/index.css */
 .cvkaLanding .hero {
   position: relative;
-  width: 100vw;
+  width: 100%;
   height: 104svh;
   overflow: hidden;
   background-color: var(--base-500);
 }
 
-.cvkaLanding .hero .hero-logo {
-  position: absolute;
-  z-index: 4;
-  top: 10svh;
-  left: 50%;
-  width: clamp(5rem, 8vw, 7rem);
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  overflow: hidden;
-}
-
-.cvkaLanding .hero .hero-logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.cvkaLanding .hero .hero-logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
 .cvkaLanding .hero .hero-content {
   position: absolute;
-  top: 45svh;
+  top: 8svh;
   left: 50%;
   z-index: 2;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   color: var(--base-100);
   text-align: center;
   width: min(85%, 1080px);
@@ -225,20 +202,38 @@
   padding: 1rem;
 }
 
+.cvkaLanding .hero .hero-actions {
+  position: absolute;
+  top: 43svh;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
 .cvkaLanding .hero .hero-header {
   max-width: 1080px;
 }
 
 .cvkaLanding .hero .hero-header h1 {
   margin: 0;
-  font-size: clamp(3rem, 4.7vw, 4.7rem);
+  font-size: clamp(2.5rem, 3.8vw, 3.8rem);
   letter-spacing: -0.055em;
   line-height: 1.05;
 }
 
+.cvkaLanding .hero-keyword {
+  color: #ff751f;
+}
+
 .cvkaLanding .hero .hero-description {
-  max-width: 760px;
-  margin: 1rem auto 0;
+  width: min(85vw, 760px);
+  max-width: 100%;
+  margin: 0;
   color: var(--base-200);
   font-size: clamp(1.05rem, 1.5vw, 1.3rem);
   line-height: 1.45;
@@ -248,11 +243,12 @@
   margin: 0;
   color: var(--base-200);
   font-size: 0.9rem;
+  white-space: nowrap;
 }
 
 .cvkaLanding .hero-how {
   position: absolute;
-  bottom: 1.5rem;
+  bottom: calc(1.5rem + 6svh);
   left: 0;
   width: 100%;
   z-index: 2;
@@ -327,14 +323,8 @@
     width: min(96%, 1440px);
   }
 
-  .cvkaLanding .hero .hero-logo {
-    top: 10svh;
-    width: clamp(5rem, 22vw, 7rem);
-  }
-
-  .cvkaLanding .hero .hero-logo {
-    top: 18svh;
-    width: clamp(7rem, 42vw, 10rem);
+  .cvkaLanding .hero .hero-actions {
+    top: 43svh;
   }
 
   .cvkaLanding .hero .hero-header {
@@ -354,15 +344,19 @@
 
   .cvkaLanding .hero .hero-content {
     width: 100%;
-    top: 34svh;
+    top: 8svh;
+  }
+
+  .cvkaLanding .hero .hero-actions {
+    top: 38svh;
   }
 
   .cvkaLanding .hero .hero-header h1 {
-    font-size: clamp(2.6rem, 7.5vw, 4.3rem);
+    font-size: clamp(2.2rem, 6vw, 3.5rem);
   }
 
   .cvkaLanding .hero-how {
-    bottom: 1rem;
+    bottom: calc(1rem + 4svh);
   }
 
   .cvkaLanding .hero-how .container {
@@ -385,7 +379,7 @@
 
 .cvkaLanding .client-reviews-container {
   position: relative;
-  width: 100vw;
+  width: 100%;
   height: 120svh;
   color: var(--base-100);
   padding: 4rem 0 2rem 0;
@@ -412,7 +406,7 @@
 
 .cvkaLanding .gallery-callout {
   position: relative;
-  width: 100vw;
+  width: 100%;
   height: 100%;
   min-height: 100svh;
   display: flex;
@@ -512,21 +506,22 @@
 
 .cvkaLanding .more-facts {
   position: relative;
-  width: 100vw;
+  width: 100%;
   height: 100%;
   color: var(--base-100);
-  padding: 2rem 0;
+  padding: 1.5rem 0;
 }
 
 .cvkaLanding .more-facts .container {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  gap: 1.5rem;
   align-items: center;
 }
 
 .cvkaLanding .more-facts .more-facts-title {
-  font-size: clamp(2rem, 3.5vw, 3rem);
+  margin: 0;
+  font-size: clamp(1.8rem, 3.2vw, 2.65rem);
   text-align: center;
 }
 
@@ -541,7 +536,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   background-color: var(--base-450);
-  padding: 2.5rem 2rem;
+  padding: 1.75rem 1.5rem;
   border-radius: 1rem;
   transition: background-color 0.25s ease;
 }
@@ -552,10 +547,10 @@
   position: relative;
   width: 100%;
   min-width: 0;
-  min-height: 7rem;
+  min-height: 6.25rem;
   border: 0;
   place-items: center;
-  padding: 1rem 1.25rem;
+  padding: 0.75rem 1rem;
   color: inherit;
   background: transparent;
   cursor: pointer;
@@ -581,7 +576,7 @@
   width: 100%;
   max-width: 15ch;
   margin: 0 auto;
-  font-size: clamp(1.5rem, 2.2vw, 2.25rem);
+  font-size: clamp(1.35rem, 1.9vw, 2rem);
   font-weight: 500;
   letter-spacing: -0.06em;
   line-height: 1.15;
@@ -597,9 +592,9 @@
 
 .cvkaLanding .more-facts .fact p {
   max-width: 24ch;
-  margin: 0.75rem auto 0;
+  margin: 0.5rem auto 0;
   color: var(--base-300);
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   line-height: 1.45;
   text-align: center;
 }
@@ -617,13 +612,13 @@
 }
 
 .cvkaLanding .more-facts-items.is-expanded .feature-video-slot {
-  max-height: min(56.25vw, 40rem);
-  margin-top: 2rem;
+  max-height: min(56.25vw, 42rem, 72svh);
+  margin-top: 1.5rem;
   opacity: 1;
 }
 
 .cvkaLanding .more-facts .feature-video-screen {
-  width: min(100%, 64rem);
+  width: min(100%, 74rem, 125svh);
   aspect-ratio: 16 / 9;
   margin: 0 auto;
   background: #0d0c0c;
@@ -680,7 +675,7 @@
 
 .cvkaLanding .cvka-pricing-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
   gap: 1rem;
 }
@@ -782,32 +777,58 @@
 }
 
 .cvkaLanding .final-cta {
-  padding: 4rem 0 7rem;
+  position: relative;
+  isolation: isolate;
+  padding: 5rem 0 7rem;
   color: var(--base-100);
   text-align: center;
+}
+
+.cvkaLanding .final-cta::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: 0;
+  z-index: -2;
+  width: 100%;
+  height: 200%;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse clamp(22rem, 92vw, 100rem) clamp(14rem, 34vw, 40rem) at center,
+    rgba(255, 117, 31, 0.125) 0%,
+    rgba(13, 12, 12, 0) 50%
+  );
 }
 
 .cvkaLanding .final-cta .container {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
+}
+
+.cvkaLanding .final-cta .container > [data-copy-wrapper] {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(1.25rem, 2.5vw, 2rem);
 }
 
 .cvkaLanding .final-cta h2 {
-  max-width: 18ch;
+  max-width: 19ch;
   margin: 0 auto;
-  font-size: clamp(2.2rem, 5vw, 4rem);
-  letter-spacing: -0.07em;
-  line-height: 1.05;
+  font-size: clamp(2.2rem, 4.8vw, 3.8rem);
+  letter-spacing: -0.06em;
+  line-height: 1.12;
   text-wrap: balance;
 }
 
 .cvkaLanding .final-cta p {
-  max-width: 60ch;
-  margin: 0 auto 1rem;
+  max-width: 56ch;
+  margin: 0 auto;
   color: var(--base-300);
   font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+  line-height: 1.55;
 }
 
 @media (max-width: 760px) {
@@ -831,6 +852,12 @@
 
   .cvkaLanding .cvka-price-card {
     min-height: 19rem;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1000px) {
+  .cvkaLanding .cvka-pricing-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

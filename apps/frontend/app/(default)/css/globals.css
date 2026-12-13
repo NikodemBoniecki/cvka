@@ -181,6 +181,10 @@
   }
 }
 
+main > .flex-1:has(> .cvkaLanding, > .login-screen) {
+  padding-bottom: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

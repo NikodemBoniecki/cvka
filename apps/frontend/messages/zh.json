@@ -40,6 +40,7 @@
     "brandLine1": "CV",
     "brandLine2": "KA",
     "loginTitle": "登录",
+    "backToHome": "返回主页",
     "googleLogin": "使用 Google 登录",
     "linkedinLogin": "使用 LinkedIn 登录",
     "loginError": "登录失败，请重试。"

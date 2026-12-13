@@ -16,9 +16,12 @@ gsap.registerPlugin(ScrollTrigger);
 const CONFIG = {
   logoScale: 10,
   logoYOffset: -2,
+  initialEffectProgress: 0.45,
+  maxEffectProgress: 0.8,
 };
 
 const BASE_SIZE = 900;
+const HERO_LOGO_SCALE = 0.5;
 const SVG_ASPECT = CVKA_LOGO_SVG_W / CVKA_LOGO_SVG_H;
 
 // scale logo mesh based on viewport size
@@ -27,11 +30,12 @@ function getLogoScaleMultiplier(w, h) {
 }
 
 // vertical range the light travels during scroll
-function getLightBounds(scaleMultiplier) {
+function getLightBounds(scaleMultiplier, layoutOffsetY = 0) {
   const halfH = (CONFIG.logoScale * scaleMultiplier) / 2;
+  const centerY = CONFIG.logoYOffset * scaleMultiplier + layoutOffsetY;
   return {
-    start: -halfH + CONFIG.logoYOffset * scaleMultiplier,
-    end: halfH + CONFIG.logoYOffset * scaleMultiplier,
+    start: -halfH + centerY,
+    end: halfH + centerY,
   };
 }
 
@@ -142,7 +146,7 @@ function buildLogoOccluder() {
 
   const geo = new THREE.ShapeGeometry(shape);
   const mat = new THREE.MeshBasicMaterial({
-    color: 0x0b0b0b,
+    color: 0x0d0c0c,
     side: THREE.FrontSide,
   });
   const occluderMesh = new THREE.Mesh(geo, mat);
@@ -218,7 +222,7 @@ function blindingLightCreateLight() {
   const timeUniform = { value: 0 };
   const geo = new THREE.CircleGeometry(50, 64);
   const mat = new THREE.MeshBasicMaterial({
-    color: 0xff751f,
+    color: 0xffffff,
     onBeforeCompile: (shader) => {
       shader.uniforms.time = timeUniform;
       shader.fragmentShader = `uniform float time;\n${shader.fragmentShader}`
@@ -245,7 +249,8 @@ function blindingLightCreateLight() {
   return mesh;
 }
 
-const BlindingLight = () => {
+const BlindingLight = ({ placement = 'section' }) => {
+  const isHero = placement === 'hero';
   const blindingLightContainerRef = useRef(null);
   const blindingLightSectionRef = useRef(null);
   const instanceRef = useRef(null);
@@ -253,13 +258,14 @@ const BlindingLight = () => {
   // init three.js scene, god rays, and scroll-driven light animation
   useEffect(() => {
     const container = blindingLightContainerRef.current;
-    const section = blindingLightSectionRef.current;
+    const section = isHero ? container?.closest('.hero') : blindingLightSectionRef.current;
     if (!container || !section) return;
 
     const width = container.clientWidth;
     const height = container.clientHeight;
 
     const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0d0c0c);
     const camera = new THREE.PerspectiveCamera(60, width / height, 1, 1000);
     camera.position.set(0, 0, 20);
 
@@ -275,13 +281,36 @@ const BlindingLight = () => {
     container.appendChild(renderer.domElement);
 
     const logoGroup = buildLogoOccluder();
-    let scaleMultiplier = getLogoScaleMultiplier(width, height);
+    let scaleMultiplier = getLogoScaleMultiplier(width, height) * (isHero ? HERO_LOGO_SCALE : 1);
+    let layoutOffsetY = 0;
+    const getHeroLayoutOffsetY = (currentScale, currentHeight) => {
+      if (!isHero) return 0;
+
+      const heroHeader = section.querySelector('.hero-header');
+      const heroActions = section.querySelector('.hero-actions');
+      if (!heroHeader || !heroActions || currentHeight < 1) return 0;
+
+      const stageTop = container.getBoundingClientRect().top;
+      const headerBottom = heroHeader.getBoundingClientRect().bottom - stageTop;
+      const actionsTop = heroActions.getBoundingClientRect().top - stageTop;
+      const targetScreenY =
+        actionsTop > headerBottom ? (headerBottom + actionsTop) / 2 : currentHeight * 0.3;
+      const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z;
+      const targetWorldY = (0.5 - targetScreenY / currentHeight) * viewHeight;
+
+      // Move the logo's visual center into the gap between the heading and actions.
+      // The light path receives the same offset below, preserving its motion relative to the logo.
+      return targetWorldY - CONFIG.logoYOffset * currentScale;
+    };
+    layoutOffsetY = getHeroLayoutOffsetY(scaleMultiplier, height);
+    logoGroup.position.y = layoutOffsetY;
     logoGroup.scale.setScalar(scaleMultiplier);
     scene.add(logoGroup);
 
-    let { start: lightYStart, end: lightYEnd } = getLightBounds(scaleMultiplier);
+    let { start: lightYStart, end: lightYEnd } = getLightBounds(scaleMultiplier, layoutOffsetY);
 
     const light = blindingLightCreateLight();
+    light.scale.setScalar(scaleMultiplier);
     light.position.set(0, lightYStart, -10);
     scene.add(light);
 
@@ -312,11 +341,14 @@ const BlindingLight = () => {
       timer.update(time);
       const t = timer.getElapsed();
       light.userData.time.value = t;
-      light.position.x = Math.cos(t * 0.7) * 0.8;
+      light.position.x = Math.cos(t * 0.7) * 0.8 * scaleMultiplier;
       composer.render();
     }
 
     let scrollProgress = 0;
+    const getEffectProgress = (scrollTriggerProgress) =>
+      CONFIG.initialEffectProgress +
+      scrollTriggerProgress * (CONFIG.maxEffectProgress - CONFIG.initialEffectProgress);
 
     // map scroll progress to light position and ray intensity
     function applyScrollProgress(p) {
@@ -339,9 +371,12 @@ const BlindingLight = () => {
       const h = container.clientHeight;
       if (w < 1 || h < 1) return;
 
-      scaleMultiplier = getLogoScaleMultiplier(w, h);
+      scaleMultiplier = getLogoScaleMultiplier(w, h) * (isHero ? HERO_LOGO_SCALE : 1);
+      layoutOffsetY = getHeroLayoutOffsetY(scaleMultiplier, h);
+      logoGroup.position.y = layoutOffsetY;
       logoGroup.scale.setScalar(scaleMultiplier);
-      ({ start: lightYStart, end: lightYEnd } = getLightBounds(scaleMultiplier));
+      light.scale.setScalar(scaleMultiplier);
+      ({ start: lightYStart, end: lightYEnd } = getLightBounds(scaleMultiplier, layoutOffsetY));
 
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -362,18 +397,23 @@ const BlindingLight = () => {
     window.addEventListener('resize', blindingLightScheduleResize);
     const blindingLightResizeObserver = new ResizeObserver(blindingLightScheduleResize);
     blindingLightResizeObserver.observe(container);
+    if (isHero) {
+      const heroHeader = section.querySelector('.hero-header');
+      const heroActions = section.querySelector('.hero-actions');
+      if (heroHeader) blindingLightResizeObserver.observe(heroHeader);
+      if (heroActions) blindingLightResizeObserver.observe(heroActions);
+    }
     renderer.setAnimationLoop(blindingLightLoop);
 
     const scrollTrigger = ScrollTrigger.create({
       trigger: section,
       start: 'top top',
-      end: '+=300%',
-      pin: true,
+      end: () => `+=${window.innerHeight * 0.3}`,
       scrub: 1.5,
-      onUpdate: (self) => applyScrollProgress(self.progress),
+      onUpdate: (self) => applyScrollProgress(getEffectProgress(self.progress)),
     });
 
-    applyScrollProgress(scrollTrigger.progress);
+    applyScrollProgress(getEffectProgress(scrollTrigger.progress));
 
     instanceRef.current = {
       renderer,
@@ -392,7 +432,7 @@ const BlindingLight = () => {
         instanceRef.current = null;
       }
     };
-  }, []);
+  }, [isHero]);
 
   // dispose three.js resources after react unmounts pinned content
   useLayoutEffect(() => {
@@ -411,6 +451,16 @@ const BlindingLight = () => {
       instanceRef.current = null;
     };
   }, []);
+
+  if (isHero) {
+    return (
+      <div
+        className="blinding-light-stage blinding-light-stage--hero"
+        ref={blindingLightContainerRef}
+        aria-hidden="true"
+      />
+    );
+  }
 
   return (
     <section className="blinding-light" ref={blindingLightSectionRef}>

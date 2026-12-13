@@ -40,6 +40,7 @@
     "brandLine1": "CV",
     "brandLine2": "KA",
     "loginTitle": "Sign in",
+    "backToHome": "Back to homepage",
     "googleLogin": "Sign in with Google",
     "linkedinLogin": "Sign in with LinkedIn",
     "loginError": "Sign-in failed. Please try again."

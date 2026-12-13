@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import gsap from 'gsap';
@@ -17,13 +16,30 @@ CustomEase.create('hop', '0.9, 0, 0.1, 1');
 const copy = {
   pl: {
     language: 'Język strony',
-    headline: 'Jedno CV nie pasuje do każdej oferty.',
-    heroDescription:
-      'Dopasuj swoje CV do konkretnego stanowiska z pomocą AI. Dodaj dokument, wklej ofertę i otrzymaj wersję gotową do sprawdzenia.',
+    headline: [
+      'Jedno ',
+      <span className="hero-keyword" key="cv">
+        CV
+      </span>,
+      ' nie pasuje do każdej ',
+      <span className="hero-keyword" key="offer">
+        oferty.
+      </span>,
+    ],
+    heroDescription: [
+      <>
+        Dopasuj swoje CV do <span className="hero-keyword">konkretnego stanowiska</span> z pomocą{' '}
+        <span className="hero-keyword">AI</span>.
+      </>,
+      <>Dodaj dokument, wklej ofertę i otrzymaj wersję gotową do sprawdzenia.</>,
+    ],
     action: 'Dopasuj CV za darmo',
-    heroNote: '3 darmowe dopasowania. Bez abonamentu.',
+    heroNote: (
+      <>
+        <span className="hero-keyword">3 darmowe</span> dopasowania. Bez abonamentu.
+      </>
+    ),
     stepsTitle: 'Jak to działa?',
-    stepsIntro: 'Twoje CV. Konkretna oferta. Dopasowany dokument.',
     steps: [
       ['01', 'Dodaj CV', 'Prześlij PDF lub DOCX. Nie musisz tworzyć dokumentu od zera.'],
       [
@@ -47,25 +63,44 @@ const copy = {
     videoPreview: 'Podgląd wideo',
     pricingEyebrow: 'Cennik',
     pricingTitle: 'Zacznij za darmo. Płać tylko za kolejne dopasowania.',
-    pricingIntro: '3 darmowe dopasowania na start.',
     uses: 'dopasowań',
     perUse: 'za jedno dopasowanie',
     bestValue: 'Bestseller',
     oneTime: 'Jednorazowe pakiety. Bez abonamentu.',
     buy: 'Kup teraz',
+    freeNote: 'Na start. Bez abonamentu.',
+    freeAction: 'Zacznij za darmo',
     finalTitle: 'Nie wysyłaj wszędzie tego samego CV.',
     finalDescription:
       'Dopasuj dokument do kolejnej oferty i pokaż pracodawcy doświadczenie, którego szuka.',
+    finalAction: 'Dopasuj swoje CV',
   },
   en: {
     language: 'Page language',
-    headline: 'One CV does not fit every job.',
-    heroDescription:
-      'Tailor your CV to a specific role with AI. Add your document, paste a job listing, and get a version ready for review.',
+    headline: [
+      'One ',
+      <span className="hero-keyword" key="cv">
+        CV
+      </span>,
+      ' does not fit every ',
+      <span className="hero-keyword" key="job">
+        job.
+      </span>,
+    ],
+    heroDescription: [
+      <>
+        Tailor your CV to a <span className="hero-keyword">specific role</span> with{' '}
+        <span className="hero-keyword">AI</span>.
+      </>,
+      <>Add your document, paste a job listing, and get a version ready for review.</>,
+    ],
     action: 'Tailor your CV for free',
-    heroNote: '3 free tailorings. No subscription.',
+    heroNote: (
+      <>
+        <span className="hero-keyword">3 free</span> tailorings. No subscription.
+      </>
+    ),
     stepsTitle: 'How does it work?',
-    stepsIntro: 'Your CV. A specific job. A tailored document.',
     steps: [
       ['01', 'Add your CV', 'Upload a PDF or DOCX. You do not need to start from scratch.'],
       [
@@ -89,19 +124,22 @@ const copy = {
     videoPreview: 'Video preview',
     pricingEyebrow: 'Pricing',
     pricingTitle: 'Start for free. Pay only for additional tailorings.',
-    pricingIntro: '3 free tailorings to get started.',
     uses: 'tailorings',
     perUse: 'per tailoring',
     bestValue: 'Bestseller',
     oneTime: 'One-time packs. No subscription.',
     buy: 'Buy now',
+    freeNote: 'A head start. No subscription.',
+    freeAction: 'Start for free',
     finalTitle: 'Do not send the same CV everywhere.',
     finalDescription:
       'Tailor your document to your next job and show the employer the experience they are looking for.',
+    finalAction: 'Tailor your CV',
   },
 } as const;
 
 const packageOptions = [
+  { count: 3, price: 0, featured: false, free: true },
   { count: 10, price: 4.99, featured: false },
   { count: 20, price: 8.99, featured: false },
   { count: 50, price: 19.99, featured: true },
@@ -190,7 +228,6 @@ export default function LandingPage() {
   const lastPointerPositionRef = useRef<{ x: number; y: number } | null>(null);
   const lastPointerTypeRef = useRef<string | null>(null);
   const featurePanelRef = useRef<HTMLDivElement>(null);
-  const featureVideoSlotRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion() ?? false;
   const language = uiLanguage === 'en' ? 'en' : 'pl';
   const text = copy[language];
@@ -204,17 +241,20 @@ export default function LandingPage() {
 
     const scrollTimer = window.setTimeout(
       () => {
-        const videoSlot = featureVideoSlotRef.current;
-        if (!videoSlot) return;
+        const featurePanel = featurePanelRef.current;
+        if (!featurePanel) return;
 
-        const rect = videoSlot.getBoundingClientRect();
+        const rect = featurePanel.getBoundingClientRect();
         if (rect.height === 0) return;
 
-        const offsetFromCenter = rect.top + rect.height / 2 - window.innerHeight / 2;
-        if (Math.abs(offsetFromCenter) < 72) return;
+        const fitsViewport = rect.height <= window.innerHeight - 48;
+        const scrollOffset = fitsViewport
+          ? rect.top + rect.height / 2 - window.innerHeight / 2
+          : rect.top - 24;
+        if (Math.abs(scrollOffset) < 72) return;
 
         const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-        const top = Math.max(0, Math.min(window.scrollY + offsetFromCenter, maxScroll));
+        const top = Math.max(0, Math.min(window.scrollY + scrollOffset, maxScroll));
         window.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
       },
       reduceMotion ? 0 : 520
@@ -286,26 +326,29 @@ export default function LandingPage() {
       </div>
       <main>
         <section className="hero">
-          <div className="hero-logo">
-            <Image src="/icon.svg" alt="CVKA" width={1430} height={1430} priority />
-          </div>
+          <BlindingLight placement="hero" />
           <div className="container">
             <div className="hero-content">
               <div className="hero-header">
                 <Reveal animateOnScroll={false} delay={0.1} fromY="-100%">
                   <h1>{text.headline}</h1>
                 </Reveal>
-                <p className="hero-description">{text.heroDescription}</p>
               </div>
-              <AnimatedLink label={text.action} delay={0.55} />
-              <p className="hero-note">{text.heroNote}</p>
             </div>
+          </div>
+          <div className="hero-actions">
+            <p className="hero-description">
+              {text.heroDescription[0]}
+              <br />
+              {text.heroDescription[1]}
+            </p>
+            <AnimatedLink label={text.action} delay={0.55} />
+            <p className="hero-note">{text.heroNote}</p>
           </div>
           <div className="hero-how" id="jak-to-dziala">
             <div className="container">
               <div className="hero-how-header">
                 <h2>{text.stepsTitle}</h2>
-                <p>{text.stepsIntro}</p>
               </div>
               <div className="how-steps">
                 {text.steps.map(([number, title, description], index) => (
@@ -321,8 +364,6 @@ export default function LandingPage() {
             </div>
           </div>
         </section>
-
-        <BlindingLight />
 
         <section className="more-facts">
           <div className="container">
@@ -404,7 +445,6 @@ export default function LandingPage() {
               <div
                 className="feature-video-slot"
                 id="feature-video-slot"
-                ref={featureVideoSlotRef}
                 role="region"
                 aria-hidden={hoveredFeature === null}
                 aria-label={
@@ -425,9 +465,6 @@ export default function LandingPage() {
             <Reveal delay={0.1}>
               <h2>{text.pricingTitle}</h2>
             </Reveal>
-            <Reveal delay={0.15}>
-              <p>{text.pricingIntro}</p>
-            </Reveal>
           </div>
           <div className="cvka-pricing-grid">
             {packageOptions.map((option) => {
@@ -435,7 +472,7 @@ export default function LandingPage() {
               const unit = formatter.format(option.price / option.count);
               return (
                 <article
-                  className={`cvka-price-card${option.featured ? ' cvka-price-card-featured' : ''}`}
+                  className={`cvka-price-card${option.featured ? ' cvka-price-card-featured' : ''}${'free' in option && option.free ? ' cvka-price-card-free' : ''}`}
                   key={option.count}
                 >
                   <div>
@@ -453,10 +490,16 @@ export default function LandingPage() {
                     </p>
                   </div>
                   <div>
-                    <p>{text.oneTime}</p>
-                    <button className="btn" type="button" disabled>
-                      <span className="button-text">{text.buy}</span>
-                    </button>
+                    <p>{'free' in option && option.free ? text.freeNote : text.oneTime}</p>
+                    {'free' in option && option.free ? (
+                      <Link className="btn" href="/login">
+                        <span className="button-text">{text.freeAction}</span>
+                      </Link>
+                    ) : (
+                      <button className="btn" type="button" disabled>
+                        <span className="button-text">{text.buy}</span>
+                      </button>
+                    )}
                   </div>
                 </article>
               );
@@ -469,7 +512,7 @@ export default function LandingPage() {
             <Reveal>
               <h2>{text.finalTitle}</h2>
               <p>{text.finalDescription}</p>
-              <AnimatedLink label={text.action} delay={0.55} />
+              <AnimatedLink label={text.finalAction} delay={0.55} />
             </Reveal>
           </div>
         </section>

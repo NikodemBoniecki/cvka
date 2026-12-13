@@ -40,6 +40,7 @@
     "brandLine1": "CV",
     "brandLine2": "KA",
     "loginTitle": "로그인",
+    "backToHome": "홈페이지로 돌아가기",
     "googleLogin": "Google로 로그인",
     "linkedinLogin": "LinkedIn으로 로그인",
     "loginError": "로그인하지 못했습니다. 다시 시도해 주세요."
