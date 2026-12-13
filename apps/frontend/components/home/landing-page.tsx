@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import gsap from 'gsap';
 import { CustomEase } from 'gsap/CustomEase';
@@ -16,16 +17,12 @@ CustomEase.create('hop', '0.9, 0, 0.1, 1');
 const copy = {
   pl: {
     language: 'Język strony',
-    headline: [
-      'Jedno ',
-      <span className="hero-keyword" key="cv">
-        CV
-      </span>,
-      ' nie pasuje do każdej ',
-      <span className="hero-keyword" key="offer">
-        oferty.
-      </span>,
-    ],
+    headline: (
+      <>
+        Jedno <span className="hero-keyword">CV</span> nie pasuje do każdej{' '}
+        <span className="hero-keyword">oferty.</span>
+      </>
+    ),
     heroDescription: [
       <>
         Dopasuj swoje CV do <span className="hero-keyword">konkretnego stanowiska</span> z pomocą{' '}
@@ -60,7 +57,7 @@ const copy = {
       ['Edytor CV', 'Poprawiaj treść i wygląd w jednym miejscu.'],
       ['Audyt CV', 'Sprawdź jakość i czytelność swojego dokumentu.'],
     ],
-    videoPreview: 'Podgląd wideo',
+    featurePreview: 'Podgląd funkcji',
     pricingEyebrow: 'Cennik',
     pricingTitle: 'Zacznij za darmo. Płać tylko za kolejne dopasowania.',
     uses: 'dopasowań',
@@ -77,16 +74,12 @@ const copy = {
   },
   en: {
     language: 'Page language',
-    headline: [
-      'One ',
-      <span className="hero-keyword" key="cv">
-        CV
-      </span>,
-      ' does not fit every ',
-      <span className="hero-keyword" key="job">
-        job.
-      </span>,
-    ],
+    headline: (
+      <>
+        One <span className="hero-keyword">CV</span> does not fit every{' '}
+        <span className="hero-keyword">job.</span>
+      </>
+    ),
     heroDescription: [
       <>
         Tailor your CV to a <span className="hero-keyword">specific role</span> with{' '}
@@ -121,7 +114,7 @@ const copy = {
       ['CV editor', 'Improve your content and layout in one place.'],
       ['CV audit', 'Check the quality and readability of your document.'],
     ],
-    videoPreview: 'Video preview',
+    featurePreview: 'Feature preview',
     pricingEyebrow: 'Pricing',
     pricingTitle: 'Start for free. Pay only for additional tailorings.',
     uses: 'tailorings',
@@ -145,6 +138,13 @@ const packageOptions = [
   { count: 50, price: 19.99, featured: true },
 ] as const;
 
+const featureScreenshots = [
+  '/features/ai-tailoring.webp',
+  '/features/ats-analysis.webp',
+  '/features/cv-editor.webp',
+  '/features/cv-audit.webp',
+] as const;
+
 function Reveal({
   children,
   delay = 0,
@@ -159,6 +159,7 @@ function Reveal({
   fromY?: string;
 }) {
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion() ?? false;
 
   useLayoutEffect(() => {
     const wrapper = wrapperRef.current;
@@ -167,6 +168,10 @@ function Reveal({
     const elements = markedElements.length
       ? Array.from(markedElements)
       : Array.from(wrapper.children);
+    if (reduceMotion) {
+      gsap.set(elements, { clearProps: 'all' });
+      return;
+    }
     const context = gsap.context(() => {
       gsap.set(elements, { y: fromY, opacity: 0 });
       gsap.to(elements, {
@@ -182,7 +187,7 @@ function Reveal({
       });
     }, wrapper);
     return () => context.revert();
-  }, [animateOnScroll, delay, fromY]);
+  }, [animateOnScroll, delay, fromY, reduceMotion]);
 
   return (
     <div ref={wrapperRef} className={className} data-copy-wrapper>
@@ -337,28 +342,35 @@ export default function LandingPage() {
             </div>
           </div>
           <div className="hero-actions">
-            <p className="hero-description">
-              {text.heroDescription[0]}
-              <br />
-              {text.heroDescription[1]}
-            </p>
-            <AnimatedLink label={text.action} delay={0.55} />
-            <p className="hero-note">{text.heroNote}</p>
+            <Reveal animateOnScroll={false} delay={0.8} fromY="-100%">
+              <p className="hero-description" data-reveal-item>
+                {text.heroDescription[0]}
+              </p>
+              <p className="hero-description" data-reveal-item>
+                {text.heroDescription[1]}
+              </p>
+            </Reveal>
+            <AnimatedLink label={text.action} delay={1.25} />
+            <Reveal animateOnScroll={false} delay={1.5} fromY="-100%">
+              <p className="hero-note">{text.heroNote}</p>
+            </Reveal>
           </div>
           <div className="hero-how" id="jak-to-dziala">
             <div className="container">
               <div className="hero-how-header">
-                <h2>{text.stepsTitle}</h2>
+                <Reveal delay={0.1}>
+                  <h2>{text.stepsTitle}</h2>
+                </Reveal>
               </div>
               <div className="how-steps">
                 {text.steps.map(([number, title, description], index) => (
-                  <article className="how-step" key={number}>
-                    <Reveal delay={index * 0.1}>
+                  <Reveal className="how-step-reveal" delay={index * 0.1} key={number}>
+                    <article className="how-step">
                       <span className="how-step-number">{number}</span>
                       <h3>{title}</h3>
                       <p>{description}</p>
-                    </Reveal>
-                  </article>
+                    </article>
+                  </Reveal>
                 ))}
               </div>
             </div>
@@ -450,10 +462,18 @@ export default function LandingPage() {
                 aria-label={
                   hoveredFeature === null
                     ? undefined
-                    : `${text.videoPreview}: ${text.features[hoveredFeature][0]}`
+                    : `${text.featurePreview}: ${text.features[hoveredFeature][0]}`
                 }
               >
-                <div className="feature-video-screen" />
+                {hoveredFeature !== null && (
+                  <Image
+                    className="feature-video-screen"
+                    src={featureScreenshots[hoveredFeature]}
+                    width={1600}
+                    height={900}
+                    alt={`${text.featurePreview}: ${text.features[hoveredFeature][0]}`}
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -467,41 +487,42 @@ export default function LandingPage() {
             </Reveal>
           </div>
           <div className="cvka-pricing-grid">
-            {packageOptions.map((option) => {
+            {packageOptions.map((option, index) => {
               const price = formatter.format(option.price);
               const unit = formatter.format(option.price / option.count);
               return (
-                <article
-                  className={`cvka-price-card${option.featured ? ' cvka-price-card-featured' : ''}${'free' in option && option.free ? ' cvka-price-card-free' : ''}`}
-                  key={option.count}
-                >
-                  <div>
-                    <div className="cvka-price-card-top">
-                      <h3>
-                        {option.count} {text.uses}
-                      </h3>
+                <Reveal className="cvka-price-card-reveal" delay={index * 0.1} key={option.count}>
+                  <article
+                    className={`cvka-price-card${option.featured ? ' cvka-price-card-featured' : ''}${'free' in option && option.free ? ' cvka-price-card-free' : ''}`}
+                  >
+                    <div>
+                      <div className="cvka-price-card-top">
+                        <h3>
+                          {option.count} {text.uses}
+                        </h3>
+                      </div>
+                      {option.featured && (
+                        <span className="cvka-price-card-ribbon">{text.bestValue}</span>
+                      )}
+                      <div className="cvka-price-card-price">{price} zł</div>
+                      <p className="cvka-price-card-note">
+                        {unit} zł {text.perUse}
+                      </p>
                     </div>
-                    {option.featured && (
-                      <span className="cvka-price-card-ribbon">{text.bestValue}</span>
-                    )}
-                    <div className="cvka-price-card-price">{price} zł</div>
-                    <p className="cvka-price-card-note">
-                      {unit} zł {text.perUse}
-                    </p>
-                  </div>
-                  <div>
-                    <p>{'free' in option && option.free ? text.freeNote : text.oneTime}</p>
-                    {'free' in option && option.free ? (
-                      <Link className="btn" href="/login">
-                        <span className="button-text">{text.freeAction}</span>
-                      </Link>
-                    ) : (
-                      <button className="btn" type="button" disabled>
-                        <span className="button-text">{text.buy}</span>
-                      </button>
-                    )}
-                  </div>
-                </article>
+                    <div>
+                      <p>{'free' in option && option.free ? text.freeNote : text.oneTime}</p>
+                      {'free' in option && option.free ? (
+                        <Link className="btn" href="/login">
+                          <span className="button-text">{text.freeAction}</span>
+                        </Link>
+                      ) : (
+                        <button className="btn" type="button" disabled>
+                          <span className="button-text">{text.buy}</span>
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                </Reveal>
               );
             })}
           </div>

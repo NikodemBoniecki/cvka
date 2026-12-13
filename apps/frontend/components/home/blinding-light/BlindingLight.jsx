@@ -346,9 +346,15 @@ const BlindingLight = ({ placement = 'section' }) => {
     }
 
     let scrollProgress = 0;
-    const getEffectProgress = (scrollTriggerProgress) =>
-      CONFIG.initialEffectProgress +
-      scrollTriggerProgress * (CONFIG.maxEffectProgress - CONFIG.initialEffectProgress);
+    const getEffectProgress = (scrollTriggerProgress) => {
+      const initialEffectProgress = window.matchMedia('(max-width: 767px)').matches
+        ? 0.6
+        : CONFIG.initialEffectProgress;
+      return (
+        initialEffectProgress +
+        scrollTriggerProgress * (CONFIG.maxEffectProgress - initialEffectProgress)
+      );
+    };
 
     // map scroll progress to light position and ray intensity
     function applyScrollProgress(p) {
@@ -408,7 +414,8 @@ const BlindingLight = ({ placement = 'section' }) => {
     const scrollTrigger = ScrollTrigger.create({
       trigger: section,
       start: 'top top',
-      end: () => `+=${window.innerHeight * 0.3}`,
+      end: () =>
+        `+=${window.innerHeight * (window.matchMedia('(max-width: 767px)').matches ? 0.2 : 0.3)}`,
       scrub: 1.5,
       onUpdate: (self) => applyScrollProgress(getEffectProgress(self.progress)),
     });
