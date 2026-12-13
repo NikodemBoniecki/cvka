@@ -349,11 +349,19 @@
     height: auto;
     min-height: 100svh;
     flex-direction: column;
-    padding: clamp(2rem, 6svh, 3rem) 0 2rem;
+    padding: 0 0 2rem;
   }
 
-  .cvkaLanding .hero > .container {
+  .cvkaLanding .hero-intro {
+    display: flex;
+    min-height: 80svh;
+    flex-direction: column;
+    padding-top: clamp(2rem, 6svh, 3rem);
+  }
+
+  .cvkaLanding .hero-intro > .container {
     height: auto;
+    padding: 0 1rem;
   }
 
   .cvkaLanding .hero .hero-content {
@@ -370,14 +378,14 @@
     top: auto;
     left: auto;
     width: 100%;
-    margin-top: clamp(4rem, 14svh, 6rem);
+    margin-top: auto;
     transform: none;
   }
 
   .cvkaLanding .hero-how {
     position: relative;
     bottom: auto;
-    margin-top: clamp(1.25rem, 4svh, 2rem);
+    margin-top: clamp(2rem, 6svh, 3rem);
   }
 
   .cvkaLanding .hero-how .container {

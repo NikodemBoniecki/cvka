@@ -343,28 +343,30 @@ export default function LandingPage() {
       <main>
         <section className="hero">
           <BlindingLight placement="hero" />
-          <div className="container">
-            <div className="hero-content">
-              <div className="hero-header">
-                <Reveal animateOnScroll={false} delay={0.1} fromY="-100%">
-                  <h1>{text.headline}</h1>
-                </Reveal>
+          <div className="hero-intro">
+            <div className="container">
+              <div className="hero-content">
+                <div className="hero-header">
+                  <Reveal animateOnScroll={false} delay={0.1} fromY="-100%">
+                    <h1>{text.headline}</h1>
+                  </Reveal>
+                </div>
               </div>
             </div>
-          </div>
-          <div className="hero-actions">
-            <Reveal animateOnScroll={false} delay={0.8} fromY="-100%">
-              <p className="hero-description" data-reveal-item>
-                {text.heroDescription[0]}
-              </p>
-              <p className="hero-description" data-reveal-item>
-                {text.heroDescription[1]}
-              </p>
-            </Reveal>
-            <AnimatedLink label={text.action} delay={1.25} />
-            <Reveal animateOnScroll={false} delay={1.5} fromY="-100%">
-              <p className="hero-note">{text.heroNote}</p>
-            </Reveal>
+            <div className="hero-actions">
+              <Reveal animateOnScroll={false} delay={0.8} fromY="-100%">
+                <p className="hero-description" data-reveal-item>
+                  {text.heroDescription[0]}
+                </p>
+                <p className="hero-description" data-reveal-item>
+                  {text.heroDescription[1]}
+                </p>
+              </Reveal>
+              <AnimatedLink label={text.action} delay={1.25} />
+              <Reveal animateOnScroll={false} delay={1.5} fromY="-100%">
+                <p className="hero-note">{text.heroNote}</p>
+              </Reveal>
+            </div>
           </div>
           <div className="hero-how" id="jak-to-dziala">
             <div className="container">
