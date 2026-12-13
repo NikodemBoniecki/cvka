@@ -378,8 +378,14 @@
     top: auto;
     left: auto;
     width: 100%;
+    gap: 1rem;
     margin-top: auto;
     transform: none;
+  }
+
+  .cvkaLanding .hero .hero-actions > [data-copy-wrapper]:first-child {
+    display: grid;
+    gap: 0.75rem;
   }
 
   .cvkaLanding .hero-how {
