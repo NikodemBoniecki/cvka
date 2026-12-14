@@ -3398,12 +3398,15 @@ async def _execute_tailoring_pipeline_inner(
             improved_data, effective_prompt_id, job_keywords
         )
 
-    # Apply page fitting only when the app supplied a page limit and this mode
-    # uses the content-fitting pipeline.
+    # Apply page fitting when a page limit was supplied. Ronaldinho is a direct
+    # writer, but its generated content still needs the same measured page cap.
     if (
         max_pages is not None
         and original_resume_data
-        and not uses_direct_writer(effective_prompt_id)
+        and (
+            not uses_direct_writer(effective_prompt_id)
+            or effective_prompt_id == "ronaldinho"
+        )
     ):
         _set_pipeline_stage(progress, "fit_resume_pages")
         saved_settings = resume.get("template_settings") or {}
@@ -3505,10 +3508,6 @@ async def _execute_tailoring_pipeline_inner(
     request_id = str(uuid4())
     _set_pipeline_stage(progress, "save_tailored_resume")
     tailored_template_settings = copy.deepcopy(resume.get("template_settings"))
-    if effective_prompt_id == "ronaldinho":
-        if not isinstance(tailored_template_settings, dict):
-            tailored_template_settings = {}
-        tailored_template_settings["gdprConsent"] = "none"
     tailored_resume = await db.create_tailored_resume(
         request_id=request_id,
         original_resume_id=resume_id,

@@ -66,6 +66,8 @@ def _preserve_condensed_experience(
         return generated
 
     matched_source_ids: set[int] = set()
+    matched_entries: dict[int, dict[str, Any]] = {}
+    unmatched_entries: list[dict[str, Any]] = []
     for generated_entry in generated_entries:
         if not isinstance(generated_entry, dict):
             continue
@@ -102,9 +104,17 @@ def _preserve_condensed_experience(
 
         if source_entry is None:
             generated_entry["condensed"] = False
+            unmatched_entries.append(generated_entry)
         else:
             matched_source_ids.add(id(source_entry))
             generated_entry["condensed"] = bool(source_entry.get("condensed", False))
+            matched_entries[id(source_entry)] = generated_entry
+
+    generated["workExperience"] = [
+        matched_entries[id(entry)]
+        for entry in source_entries
+        if id(entry) in matched_entries
+    ] + unmatched_entries
     return generated
 
 

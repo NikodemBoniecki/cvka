@@ -1022,7 +1022,7 @@
       "noneOfThese": "None of these",
       "contextQuestion": "Which CV entries?",
       "selectContexts": "Select every matching role, project, or education entry.",
-      "invalidQuestions": "RONALDINHO received an outdated question format. Restart the backend and try again."
+      "invalidQuestions": "RONALDINHO received unsupported question data. Refresh the page and try again."
     },
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
@@ -1882,7 +1882,7 @@
       "item": {
         "not_found": "The master resume or job was deleted.",
         "too_large": "The job description or resume is too long to tailor.",
-        "openrouter_resume_limit": "All 10 free OpenRouter uses have been used.",
+        "openrouter_resume_limit": "The limit of 10 resumes created with OpenRouter has been reached.",
         "timeout": "Tailoring timed out. Add the job again to retry.",
         "failed": "Tailoring failed. Check your AI provider in Settings, then add the job again."
       },

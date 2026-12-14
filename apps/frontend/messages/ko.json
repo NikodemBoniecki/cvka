@@ -1022,7 +1022,7 @@
       "noneOfThese": "해당하는 활동이 없습니다",
       "contextQuestion": "어떤 이력서 항목인가요?",
       "selectContexts": "해당하는 경력, 프로젝트 또는 학력을 모두 선택하세요.",
-      "invalidQuestions": "RONALDINHO이(가) 이전 질문 형식을 받았습니다. 백엔드를 다시 시작한 후 다시 시도하세요."
+      "invalidQuestions": "RONALDINHO에서 지원하지 않는 형식의 질문을 받았습니다. 페이지를 새로고침한 후 다시 시도하세요."
     },
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
@@ -1882,7 +1882,7 @@
       "item": {
         "not_found": "마스터 이력서 또는 공고가 삭제되었습니다.",
         "too_large": "채용 공고나 이력서가 너무 길어 맞춤화할 수 없습니다.",
-        "openrouter_resume_limit": "OpenRouter 무료 사용 10회를 모두 사용했습니다.",
+        "openrouter_resume_limit": "OpenRouter로 만들 수 있는 이력서 10개 한도에 도달했습니다.",
         "timeout": "맞춤화 시간이 초과되었습니다. 재시도하려면 공고를 다시 추가하세요.",
         "failed": "맞춤화에 실패했습니다. 설정에서 AI 제공업체를 확인한 뒤 공고를 다시 추가하세요."
       },

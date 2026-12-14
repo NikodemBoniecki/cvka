@@ -1022,7 +1022,7 @@
       "noneOfThese": "Aucune de ces activités",
       "contextQuestion": "Quelles entrées du CV ?",
       "selectContexts": "Sélectionnez tous les postes, projets ou études concernés.",
-      "invalidQuestions": "RONALDINHO a reçu un ancien format de questions. Redémarrez le backend et réessayez."
+      "invalidQuestions": "RONALDINHO a reçu des questions dans un format incompatible. Actualisez la page et réessayez."
     },
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
@@ -1882,7 +1882,7 @@
       "item": {
         "not_found": "Le CV principal ou l'offre a été supprimé.",
         "too_large": "La description du poste ou le CV est trop long pour être adapté.",
-        "openrouter_resume_limit": "Les 10 utilisations gratuites d’OpenRouter ont été épuisées.",
+        "openrouter_resume_limit": "La limite de 10 CV créés avec OpenRouter a été atteinte.",
         "timeout": "L'adaptation a expiré. Ajoutez de nouveau l'offre pour réessayer.",
         "failed": "L'adaptation a échoué. Vérifiez votre fournisseur d'IA dans les Paramètres, puis ajoutez de nouveau l'offre."
       },

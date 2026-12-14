@@ -1022,7 +1022,7 @@
       "noneOfThese": "以上都不是",
       "contextQuestion": "对应简历中的哪些条目？",
       "selectContexts": "请选择所有符合的工作经历、项目或教育经历。",
-      "invalidQuestions": "RONALDINHO 收到了旧版问题格式。请重启后端并重试。"
+      "invalidQuestions": "RONALDINHO 收到的问题格式不受支持。请刷新页面后重试。"
     },
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
@@ -1882,7 +1882,7 @@
       "item": {
         "not_found": "主简历或职位已被删除。",
         "too_large": "职位描述或简历过长，无法定制。",
-        "openrouter_resume_limit": "OpenRouter 的 10 次免费使用额度已用完。",
+        "openrouter_resume_limit": "已达到通过 OpenRouter 创建 10 份简历的上限。",
         "timeout": "定制超时。请重新添加该职位以重试。",
         "failed": "定制失败。请在设置中检查 AI 服务商，然后重新添加该职位。"
       },

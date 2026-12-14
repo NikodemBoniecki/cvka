@@ -40,6 +40,14 @@ const FIELD_ICONS: Partial<Record<OptionalField, React.ReactNode>> = {
   dateOfBirth: <CalendarBlank aria-hidden="true" className="size-3.5" />,
 };
 
+const cleanNameExamplePrefix = (name: string) =>
+  name.replace(/^\s*(?:np\.?|e\.g\.?|for example|na przykład)\s*[:,\-]?\s*/i, '').trim();
+
+const splitName = (name: string) => {
+  const [firstName = '', ...lastName] = cleanNameExamplePrefix(name).split(/\s+/).filter(Boolean);
+  return { firstName, lastName: lastName.join(' ') };
+};
+
 interface PersonalInfoFormProps {
   data: PersonalInfo;
   onChange: (data: PersonalInfo) => void;
@@ -53,10 +61,19 @@ export const PersonalInfoForm: React.FC<PersonalInfoFormProps> = ({
 }) => {
   const { t } = useTranslations();
   const [isCollapsed, setIsCollapsed] = React.useState(false);
-  const [manualNameParts, setManualNameParts] = React.useState(() => {
-    const [firstName = '', ...lastName] = (data.name ?? '').trim().split(/\s+/).filter(Boolean);
-    return { firstName, lastName: lastName.join(' ') };
-  });
+  const [manualNameParts, setManualNameParts] = React.useState(() => splitName(data.name ?? ''));
+
+  React.useEffect(() => {
+    const name = data.name ?? '';
+    const cleanName = cleanNameExamplePrefix(name);
+    setManualNameParts((current) => {
+      const next = splitName(cleanName);
+      return current.firstName === next.firstName && current.lastName === next.lastName
+        ? current
+        : next;
+    });
+    if (cleanName !== name) onChange({ ...data, name: cleanName });
+  }, [data, onChange]);
   const customFields = data.customFields ?? [];
   const completedBasicFields = [
     manualNameParts.firstName,

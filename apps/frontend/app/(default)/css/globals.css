@@ -214,8 +214,13 @@ main > .flex-1:has(> .cvkaLanding, > .login-screen) {
 }
 
 @media print {
+  @page {
+    background-color: #ffffff;
+  }
+
   html,
   body {
+    color-scheme: light !important;
     background: #ffffff !important;
     color: #000000 !important;
   }

@@ -568,13 +568,25 @@ export default function TailorPage() {
       if (!isCurrent(token)) return;
       if (
         selectedPromptId === 'ronaldinho' &&
-        preparation.questions.some(
-          (question) =>
-            !question.activities ||
-            question.activities.length < 2 ||
-            question.activities.length > 4 ||
-            question.activities.some((activity) => typeof activity !== 'string' || !activity.trim())
-        )
+        preparation.questions.some((question) => {
+          if (question.answer_mode === 'yes_no') return false;
+          if (question.answer_mode === 'options') {
+            return (
+              !question.options ||
+              Object.values(question.options).some(
+                (option) => typeof option !== 'string' || !option.trim()
+              )
+            );
+          }
+          if (question.answer_mode && question.answer_mode !== 'activities') return true;
+          const activities = question.activities;
+          return (
+            !activities ||
+            activities.length < 2 ||
+            activities.length > 4 ||
+            activities.some((activity) => typeof activity !== 'string' || !activity.trim())
+          );
+        })
       ) {
         setError(t('tailor.ronaldinho.invalidQuestions'));
         return false;

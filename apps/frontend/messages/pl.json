@@ -1022,7 +1022,7 @@
       "noneOfThese": "Żadna z tych czynności",
       "contextQuestion": "Których wpisów CV dotyczy ta czynność?",
       "selectContexts": "Zaznacz wszystkie pasujące stanowiska, projekty lub wpisy edukacji.",
-      "invalidQuestions": "RONALDINHO dostał pytania w starym formacie. Uruchom ponownie backend i spróbuj ponownie."
+      "invalidQuestions": "Pytania RONALDINHO mają nieobsługiwany format. Odśwież stronę i spróbuj ponownie."
     },
     "heavyChoiceUsed": "Używałem(-am) w praktyce",
     "heavyChoiceBasic": "Znam podstawy",
@@ -1882,7 +1882,7 @@
       "item": {
         "not_found": "Główne CV lub oferta pracy zostały usunięte.",
         "too_large": "Opis stanowiska lub CV jest za długi.",
-        "openrouter_resume_limit": "Wykorzystano wszystkie 10 bezpłatnych użyć OpenRouter.",
+        "openrouter_resume_limit": "Osiągnięto limit 10 CV utworzonych przez OpenRouter.",
         "timeout": "Dopasowywanie przekroczyło limit czasu. Dodaj ofertę ponownie, aby spróbować jeszcze raz.",
         "failed": "Dopasowywanie nie powiodło się. Sprawdź dostawcę AI w ustawieniach i ponownie dodaj ofertę."
       },

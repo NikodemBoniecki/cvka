@@ -1022,7 +1022,7 @@
       "noneOfThese": "Nenhuma dessas atividades",
       "contextQuestion": "Quais entradas do currículo?",
       "selectContexts": "Selecione todos os cargos, projetos ou estudos correspondentes.",
-      "invalidQuestions": "RONALDINHO recebeu um formato de perguntas antigo. Reinicie o backend e tente novamente."
+      "invalidQuestions": "O RONALDINHO recebeu perguntas em um formato incompatível. Atualize a página e tente novamente."
     },
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
@@ -1882,7 +1882,7 @@
       "item": {
         "not_found": "O currículo principal ou a vaga foi excluído.",
         "too_large": "A descrição da vaga ou o currículo é longo demais para personalizar.",
-        "openrouter_resume_limit": "Os 10 usos gratuitos do OpenRouter foram esgotados.",
+        "openrouter_resume_limit": "O limite de 10 currículos criados com o OpenRouter foi atingido.",
         "timeout": "A personalização excedeu o tempo limite. Adicione a vaga de novo para tentar outra vez.",
         "failed": "A personalização falhou. Verifique seu provedor de IA nas Configurações e adicione a vaga de novo."
       },

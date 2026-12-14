@@ -1073,6 +1073,14 @@ def _parse_document_sync(content: bytes, filename: str) -> str:
 def _validate_parsed_resume(result: dict[str, Any]) -> dict[str, Any]:
     """Validate that parsed output is a schema-valid, non-empty resume."""
     parsed_data = ResumeData.model_validate(result).model_dump()
+    personal_info = parsed_data.get("personalInfo")
+    if isinstance(personal_info, dict) and isinstance(personal_info.get("name"), str):
+        personal_info["name"] = re.sub(
+            r"^\s*(?:np\.?|e\.g\.?|for example|na przykład)\s*[:,\-]?\s*",
+            "",
+            personal_info["name"],
+            flags=re.IGNORECASE,
+        ).strip()
     if not has_meaningful_resume_content(parsed_data):
         raise ValueError("LLM returned an empty structured resume.")
     return parsed_data

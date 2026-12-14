@@ -182,6 +182,7 @@ Custom section types:
 
 Rules:
 - Use "" for missing text fields, [] for missing arrays, null for optional fields
+- In personalInfo.name, return only the candidate's actual name. Do not copy example markers such as "np.", "e.g." or "for example" from form labels or surrounding text into the name.
 - Number IDs starting from 1
 - For workExperience, personalProjects, and custom itemList items, include descriptionStyles with one value for each description row. Use "bullet" for normal bullet rows and "plain" for rows that should render without a bullet marker (for example subheadings or standalone labels).
 - Preserve every project link in the project it belongs to. Put GitHub repository/profile URLs in that project's "github" field and its live demo, product, or portfolio URL in "website". Keep the complete URL, including its path, and do not move project URLs into personalInfo, skills, or description. Use null only when that project has no link of that type. A link shown beside a project name or inside its project entry belongs to that project even if the PDF/DOCX renders it as linked text.

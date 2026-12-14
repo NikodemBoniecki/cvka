@@ -1022,7 +1022,7 @@
       "noneOfThese": "どれも当てはまらない",
       "contextQuestion": "どの履歴書の項目ですか？",
       "selectContexts": "該当する職務、プロジェクト、学歴をすべて選択してください。",
-      "invalidQuestions": "RONALDINHO が古い質問形式を受け取りました。バックエンドを再起動して、もう一度お試しください。"
+      "invalidQuestions": "RONALDINHO が未対応の形式の質問を受け取りました。ページを再読み込みして、もう一度お試しください。"
     },
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
@@ -1882,7 +1882,7 @@
       "item": {
         "not_found": "マスター履歴書または求人が削除されました。",
         "too_large": "求人内容または履歴書が長すぎるため、カスタマイズできません。",
-        "openrouter_resume_limit": "OpenRouterの無料利用10回を使い切りました。",
+        "openrouter_resume_limit": "OpenRouterで作成できる履歴書の上限（10件）に達しました。",
         "timeout": "カスタマイズがタイムアウトしました。再試行するには求人をもう一度追加してください。",
         "failed": "カスタマイズに失敗しました。設定でAIプロバイダーを確認してから、求人をもう一度追加してください。"
       },

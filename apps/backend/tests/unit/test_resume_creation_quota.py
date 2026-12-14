@@ -37,19 +37,21 @@ async def test_quota_is_shared_across_resume_creation_paths_and_survives_delete(
             resume_fields={"content": "tailored", "processing_status": "ready"},
             improvements=[],
         )
+        for i in range(7):
+            await database.create_resume(f"additional resume {i}")
 
         quota = await database.get_resume_creation_quota()
         assert quota == {
             "provider": "openrouter",
             "enabled": True,
-            "limit": 3,
-            "used": 3,
+            "limit": 10,
+            "used": 10,
             "remaining": 0,
         }
         await database.delete_resume(original["resume_id"])
         with pytest.raises(ResumeCreationLimitError):
             await database.create_resume("fourth")
-        assert (await database.get_resume_creation_quota())["used"] == 3
+        assert (await database.get_resume_creation_quota())["used"] == 10
     finally:
         await database.close()
 
@@ -59,7 +61,7 @@ async def test_quota_is_isolated_by_account(tmp_path, openrouter) -> None:
     database = Database(db_path=tmp_path / "quota-tenants.db")
     try:
         token_a = set_tenant_id("account-a")
-        for i in range(3):
+        for i in range(10):
             await database.create_resume(f"A resume {i}")
         reset_tenant_id(token_a)
 
@@ -107,15 +109,15 @@ async def test_chatgpt_provider_has_no_quota_and_does_not_consume_openrouter_usa
 
 
 @pytest.mark.asyncio
-async def test_concurrent_creations_cannot_exceed_three(tmp_path, openrouter) -> None:
+async def test_concurrent_creations_cannot_exceed_ten(tmp_path, openrouter) -> None:
     database = Database(db_path=tmp_path / "quota-race.db")
     try:
         outcomes = await asyncio.gather(
-            *(database.create_resume(f"resume {i}") for i in range(4)),
+            *(database.create_resume(f"resume {i}") for i in range(11)),
             return_exceptions=True,
         )
-        assert sum(not isinstance(item, Exception) for item in outcomes) == 3
+        assert sum(not isinstance(item, Exception) for item in outcomes) == 10
         assert sum(isinstance(item, ResumeCreationLimitError) for item in outcomes) == 1
-        assert (await database.get_resume_creation_quota())["used"] == 3
+        assert (await database.get_resume_creation_quota())["used"] == 10
     finally:
         await database.close()

@@ -1022,7 +1022,7 @@
       "noneOfThese": "Ninguna de estas opciones",
       "contextQuestion": "¿Qué entradas del CV?",
       "selectContexts": "Selecciona todos los puestos, proyectos o estudios que correspondan.",
-      "invalidQuestions": "RONALDINHO recibió un formato de preguntas antiguo. Reinicia el backend e inténtalo de nuevo."
+      "invalidQuestions": "RONALDINHO recibió preguntas con un formato no compatible. Actualiza la página e inténtalo de nuevo."
     },
     "heavyChoiceUsed": "Used in practice",
     "heavyChoiceBasic": "Know the basics",
@@ -1882,7 +1882,7 @@
       "item": {
         "not_found": "Se eliminó el currículum maestro o la oferta.",
         "too_large": "La descripción del puesto o el currículum es demasiado largo para adaptarlo.",
-        "openrouter_resume_limit": "Se agotaron los 10 usos gratuitos de OpenRouter.",
+        "openrouter_resume_limit": "Se alcanzó el límite de 10 currículos creados con OpenRouter.",
         "timeout": "Se agotó el tiempo de adaptación. Vuelve a añadir la oferta para reintentarlo.",
         "failed": "La adaptación falló. Revisa tu proveedor de IA en Ajustes y vuelve a añadir la oferta."
       },
