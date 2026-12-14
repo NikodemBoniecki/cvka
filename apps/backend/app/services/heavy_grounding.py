@@ -110,6 +110,31 @@ def uses_direct_writer(prompt_id: str | None) -> bool:
     return prompt_id in DIRECT_WRITER_PROMPT_IDS
 
 
+def credential_items_match(left: str, right: str) -> bool:
+    """Match equivalent credential labels despite punctuation or a parenthetical note."""
+
+    def normalized(value: str) -> str:
+        folded = unicodedata.normalize("NFKD", value.casefold())
+        plain = "".join(char for char in folded if not unicodedata.combining(char))
+        return " ".join(re.findall(r"[a-z0-9]+", plain))
+
+    def forms(value: str) -> set[str]:
+        result = {normalized(value)}
+        suffix = re.search(r"\s*\(([^()]*)\)\s*$", value)
+        if suffix:
+            note_tokens = re.findall(r"[\w]+", suffix.group(1), re.UNICODE)
+            # A parenthetical with a class, level, or other short code may be
+            # part of the credential's identity, so only treat prose notes as
+            # optional when comparing labels.
+            if note_tokens and all(
+                len(token) > 1 and not token.isdigit() for token in note_tokens
+            ):
+                result.add(normalized(value[: suffix.start()]))
+        return result
+
+    return bool(forms(left) & forms(right))
+
+
 def interview_answer_instruction(
     level: str, keyword: str, selected_answer: str = ""
 ) -> str:
@@ -430,9 +455,14 @@ def apply_confirmed_candidate_facts(
                 entries = []
                 custom["items"] = entries
             if not any(
-                str(entry.get("title") or "").strip().casefold() == label.casefold()
+                isinstance(entry, dict)
+                and (
+                    credential_items_match(str(entry.get("title") or "").strip(), label)
+                    if destination == "certificationsTraining"
+                    else str(entry.get("title") or "").strip().casefold()
+                    == label.casefold()
+                )
                 for entry in entries
-                if isinstance(entry, dict)
             ):
                 entries.append({"id": len(entries) + 1, "title": label})
             values = None
@@ -441,7 +471,13 @@ def apply_confirmed_candidate_facts(
         if values is None:
             continue
         if not any(
-            str(value).strip().casefold() == label.casefold() for value in values
+            isinstance(value, str)
+            and (
+                credential_items_match(value.strip(), label)
+                if destination == "certificationsTraining"
+                else value.strip().casefold() == label.casefold()
+            )
+            for value in values
         ):
             values.append(label)
     if required_sections:

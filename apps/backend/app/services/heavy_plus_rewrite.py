@@ -17,6 +17,7 @@ from app.prompts.templates import LANGUAGE_NAMES
 from app.schemas.models import ResumeData
 from app.services.heavy_grounding import (
     apply_confirmed_candidate_facts,
+    credential_items_match,
     ronaldinho_writer_answers,
     writer_interview_answers,
 )
@@ -115,6 +116,54 @@ def _preserve_condensed_experience(
         for entry in source_entries
         if id(entry) in matched_entries
     ] + unmatched_entries
+    return generated
+
+
+def _preserve_source_certifications(
+    source: dict[str, Any], generated: dict[str, Any]
+) -> dict[str, Any]:
+    """Keep source credential wording and collapse equivalent generated entries."""
+    source_additional = source.get("additional")
+    generated_additional = generated.get("additional")
+    if not isinstance(source_additional, dict) or not isinstance(
+        generated_additional, dict
+    ):
+        return generated
+
+    source_items = source_additional.get("certificationsTraining")
+    generated_items = generated_additional.get("certificationsTraining")
+    if not isinstance(source_items, list):
+        return generated
+    if not isinstance(generated_items, list):
+        generated_additional["certificationsTraining"] = copy.deepcopy(source_items)
+        return generated
+
+    source_labels = [
+        item.strip() for item in source_items if isinstance(item, str) and item.strip()
+    ]
+    preserved: list[str] = []
+    for item in generated_items:
+        if not isinstance(item, str) or not item.strip():
+            continue
+        source_match = next(
+            (
+                source_label
+                for source_label in source_labels
+                if credential_items_match(item.strip(), source_label)
+            ),
+            None,
+        )
+        label = source_match or item.strip()
+        if not any(credential_items_match(label, existing) for existing in preserved):
+            preserved.append(label)
+
+    for source_label in source_labels:
+        if not any(
+            credential_items_match(source_label, existing) for existing in preserved
+        ):
+            preserved.append(source_label)
+
+    generated_additional["certificationsTraining"] = preserved
     return generated
 
 
@@ -244,6 +293,7 @@ async def _rewrite_interview_resume(
     )
     generated = apply_confirmed_candidate_facts(generated, answers, language)
     if prompt_template is RONALDINHO_REWRITE_PROMPT:
+        generated = _preserve_source_certifications(source, generated)
         generated = localize_ronaldinho_section_labels(generated, language)
         generated = _preserve_condensed_experience(source, generated)
     return generated
