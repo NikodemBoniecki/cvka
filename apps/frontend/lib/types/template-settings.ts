@@ -152,67 +152,103 @@ export function normalizeTemplateType(value: unknown): TemplateType {
   return LEGACY_TEMPLATE_MIGRATIONS[value as TemplateType] ?? 'harvard-classic';
 }
 
-export const TEMPLATE_PHOTO_DEFAULTS: Partial<Record<TemplateType, ResumePhotoSize>> = {
-  'warsaw-corporate-navy': 'large',
-  'public-europass-modern': 'portrait',
-  'scandi-warm-minimal': 'large',
-  'tech-data-slate': 'medium',
-  'engineering-logistics': 'medium',
-  'startup-product': 'large',
-  'executive-c-level': 'portrait',
-  'studio-editorial': 'portrait',
-  'ux-ui-dark-accent': 'large',
-  'beauty-fashion-pastel': 'portrait',
-  'architect-mono': 'large',
-  'bold-creative-split': 'portrait',
-  'junior-student-fresh': 'large',
-  'career-switcher': 'medium',
-  'horeca-retail-friendly': 'large',
-  'fachowiec-techniczny': 'portrait',
-  'compact-1-page-express': 'compact',
+export type ResumePhotoCropKey = 'square' | 'portrait';
+export type ResumePhotoMask = 'square' | 'portrait' | 'circle' | 'rounded';
+
+export interface ResumePhotoLayout {
+  placement: 'header' | 'sidebar' | 'hidden';
+  position?: ResumePhotoPosition;
+  width: number;
+  height: number;
+  mask: ResumePhotoMask;
+  cropKey: ResumePhotoCropKey;
+}
+
+const headerPhoto = (
+  position: ResumePhotoPosition,
+  width: number,
+  height: number,
+  mask: ResumePhotoMask = 'portrait'
+): ResumePhotoLayout => ({
+  placement: 'header',
+  position,
+  width,
+  height,
+  mask,
+  cropKey: width === height ? 'square' : 'portrait',
+});
+
+const sidebarPhoto = (
+  width: number,
+  height: number,
+  mask: ResumePhotoMask = 'portrait'
+): ResumePhotoLayout => ({
+  placement: 'sidebar',
+  width,
+  height,
+  mask,
+  cropKey: width === height ? 'square' : 'portrait',
+});
+
+/** Fixed photo slots keep every template's header geometry predictable. */
+export const TEMPLATE_PHOTO_LAYOUTS: Record<TemplateType, ResumePhotoLayout> = {
+  'swiss-single': headerPhoto('right', 104, 130),
+  'swiss-two-column': sidebarPhoto(128, 160),
+  modern: sidebarPhoto(116, 145, 'rounded'),
+  'modern-two-column': sidebarPhoto(116, 145, 'rounded'),
+  latex: headerPhoto('right', 100, 125),
+  clean: {
+    placement: 'hidden',
+    width: 104,
+    height: 130,
+    mask: 'portrait',
+    cropKey: 'portrait',
+  },
+  vivid: headerPhoto('left', 116, 116, 'square'),
+  'vivid-single': headerPhoto('left', 96, 120),
+  'modern-deedy': headerPhoto('left', 88, 110),
+  deedy: sidebarPhoto(96, 120),
+  'harvard-classic': headerPhoto('right', 104, 130),
+  'ats-pure-minimal': {
+    placement: 'hidden',
+    width: 104,
+    height: 130,
+    mask: 'portrait',
+    cropKey: 'portrait',
+  },
+  'warsaw-corporate-navy': sidebarPhoto(128, 160),
+  'academic-medical': headerPhoto('right', 92, 115),
+  'public-europass-modern': sidebarPhoto(112, 140),
+  'scandi-warm-minimal': sidebarPhoto(112, 112, 'circle'),
+  'tech-data-slate': headerPhoto('right', 100, 100, 'square'),
+  'engineering-logistics': headerPhoto('right', 100, 125),
+  'startup-product': sidebarPhoto(116, 145, 'rounded'),
+  'executive-c-level': headerPhoto('right', 112, 140),
+  'studio-editorial': headerPhoto('left', 96, 120),
+  'ux-ui-dark-accent': sidebarPhoto(116, 116, 'square'),
+  'beauty-fashion-pastel': sidebarPhoto(116, 116, 'circle'),
+  'architect-mono': headerPhoto('right', 92, 115, 'square'),
+  'bold-creative-split': headerPhoto('left', 112, 112, 'square'),
+  'junior-student-fresh': sidebarPhoto(104, 104, 'square'),
+  'career-switcher': headerPhoto('right', 92, 115),
+  'horeca-retail-friendly': sidebarPhoto(100, 100, 'circle'),
+  'fachowiec-techniczny': headerPhoto('right', 100, 125),
+  'compact-1-page-express': headerPhoto('left', 80, 80, 'square'),
 };
 
-export const TEMPLATE_PHOTO_POSITIONS: Record<TemplateType, ResumePhotoPosition> = {
-  'swiss-single': 'right',
-  'swiss-two-column': 'right',
-  modern: 'right',
-  'modern-two-column': 'right',
-  latex: 'right',
-  clean: 'right',
-  vivid: 'right',
-  'vivid-single': 'right',
-  'modern-deedy': 'right',
-  deedy: 'right',
-  'harvard-classic': 'right',
-  'ats-pure-minimal': 'right',
-  'warsaw-corporate-navy': 'left',
-  'academic-medical': 'right',
-  'public-europass-modern': 'left',
-  'scandi-warm-minimal': 'left',
-  'tech-data-slate': 'left',
-  'engineering-logistics': 'right',
-  'startup-product': 'left',
-  'executive-c-level': 'right',
-  'studio-editorial': 'right',
-  'ux-ui-dark-accent': 'left',
-  'beauty-fashion-pastel': 'right',
-  'architect-mono': 'right',
-  'bold-creative-split': 'left',
-  'junior-student-fresh': 'left',
-  'career-switcher': 'right',
-  'horeca-retail-friendly': 'left',
-  'fachowiec-techniczny': 'right',
-  'compact-1-page-express': 'left',
-};
+export const TEMPLATE_PHOTO_POSITIONS: Record<TemplateType, ResumePhotoPosition> =
+  Object.fromEntries(
+    Object.entries(TEMPLATE_PHOTO_LAYOUTS).map(([template, layout]) => [
+      template,
+      layout.position ?? 'right',
+    ])
+  ) as Record<TemplateType, ResumePhotoPosition>;
 
-export const TEMPLATE_PHOTO_SIDEBAR_DESIGNS: ReadonlySet<TemplateType> = new Set([
-  'warsaw-corporate-navy',
-  'public-europass-modern',
-  'scandi-warm-minimal',
-  'startup-product',
-  'ux-ui-dark-accent',
-  'beauty-fashion-pastel',
-]);
+export const TEMPLATE_PHOTO_SIDEBAR_DESIGNS: ReadonlySet<TemplateType> = new Set(
+  Object.entries(TEMPLATE_PHOTO_LAYOUTS)
+    .filter(([, layout]) => layout.placement === 'sidebar')
+    .map(([template]) => template as TemplateType)
+);
 
 export const TEMPLATE_PHOTO_FULL_BLEED_DESIGNS: ReadonlySet<TemplateType> = new Set([
   'warsaw-corporate-navy',
@@ -222,7 +258,11 @@ export const TEMPLATE_PHOTO_FULL_BLEED_DESIGNS: ReadonlySet<TemplateType> = new 
   'beauty-fashion-pastel',
 ]);
 
-export const TEMPLATE_DEFAULT_HIDE_PHOTO: ReadonlySet<TemplateType> = new Set(['ats-pure-minimal']);
+export const TEMPLATE_DEFAULT_HIDE_PHOTO: ReadonlySet<TemplateType> = new Set(
+  Object.entries(TEMPLATE_PHOTO_LAYOUTS)
+    .filter(([, layout]) => layout.placement === 'hidden')
+    .map(([template]) => template as TemplateType)
+);
 
 export const TEMPLATE_THEMES = ['default', 'navy', 'sage', 'charcoal', 'blue', 'ochre'] as const;
 export type TemplateTheme = (typeof TEMPLATE_THEMES)[number];
@@ -266,9 +306,18 @@ export const RESUME_PHOTO_DIMENSIONS: Record<ResumePhotoSize, { width: number; h
 
 export interface ResumePhotoSettings {
   dataUrl: string;
+  /** Legacy sizing fields are retained when loading saved resumes. */
   size: ResumePhotoSize;
   /** Preserve an image's source shape instead of applying the template's photo mask. */
   shape?: 'original' | 'template';
+  zoom: number;
+  cropX: number;
+  cropY: number;
+  /** A crop is shared by templates with the same frame ratio. */
+  crops?: Partial<Record<ResumePhotoCropKey, ResumePhotoCrop>>;
+}
+
+export interface ResumePhotoCrop {
   zoom: number;
   cropX: number;
   cropY: number;
@@ -276,11 +325,49 @@ export interface ResumePhotoSettings {
 
 /** Use one consistent photo box for rendering and header space reservation. */
 export function getResumePhotoDimensions(
-  photo: Pick<ResumePhotoSettings, 'size' | 'shape'> | null | undefined
+  photo: Pick<ResumePhotoSettings, 'size' | 'shape'> | null | undefined,
+  template?: TemplateType
 ): { width: number; height: number } | undefined {
   if (!photo) return undefined;
+  if (template) {
+    const layout = TEMPLATE_PHOTO_LAYOUTS[template];
+    if (layout.placement === 'hidden') return undefined;
+    return { width: layout.width, height: layout.height };
+  }
   const size = photo.shape === 'original' ? 'portrait' : photo.size;
   return RESUME_PHOTO_DIMENSIONS[size];
+}
+
+export function getResumePhotoCrop(
+  photo: ResumePhotoSettings | null | undefined,
+  template: TemplateType
+): ResumePhotoCrop {
+  const layout = TEMPLATE_PHOTO_LAYOUTS[template];
+  return (
+    photo?.crops?.[layout.cropKey] ?? {
+      zoom: photo?.zoom ?? 1,
+      cropX: photo?.cropX ?? 0,
+      cropY: photo?.cropY ?? 0,
+    }
+  );
+}
+
+export function updateResumePhotoCrop(
+  photo: ResumePhotoSettings,
+  template: TemplateType,
+  crop: ResumePhotoCrop
+): ResumePhotoSettings {
+  const activeKey = TEMPLATE_PHOTO_LAYOUTS[template].cropKey;
+  const legacyCrop = { zoom: photo.zoom ?? 1, cropX: photo.cropX ?? 0, cropY: photo.cropY ?? 0 };
+  return {
+    ...photo,
+    ...crop,
+    crops: {
+      square: photo.crops?.square ?? legacyCrop,
+      portrait: photo.crops?.portrait ?? legacyCrop,
+      [activeKey]: crop,
+    },
+  };
 }
 
 export interface MarginSettings {

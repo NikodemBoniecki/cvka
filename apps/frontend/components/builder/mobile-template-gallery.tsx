@@ -15,6 +15,7 @@ import {
   LINE_HEIGHT_MAP,
   SECTION_HEADER_SCALE_MAP,
   TEMPLATE_OPTIONS,
+  TEMPLATE_PHOTO_LAYOUTS,
   TEMPLATE_THEMES,
   TEMPLATE_THEME_COLORS,
   type AccentColor,
@@ -80,7 +81,8 @@ const ResumePageMock = memo(function ResumePageMock({
   const accent = templateAccent(settings, template);
   const twoColumns = isTwoColumnTemplate(template);
   const photo = settings.photo?.dataUrl || '/manual-cv-preview-avatar.png';
-  const showPhoto = !settings.hidePhoto;
+  const photoLayout = TEMPLATE_PHOTO_LAYOUTS[template];
+  const showPhoto = photoLayout.placement !== 'hidden';
   const pageWidthMm = settings.pageSize === 'LETTER' ? 215.9 : 210;
   const sectionGap = (settings.spacing.section / 3) * 4 * (settings.compactMode ? 0.6 : 1);
   const itemGap = (settings.spacing.item / 3) * 3 * (settings.compactMode ? 0.6 : 1);
@@ -89,6 +91,32 @@ const ResumePageMock = memo(function ResumePageMock({
   const headerScale = HEADER_SCALE_MAP[settings.fontSize.headerScale] / HEADER_SCALE_MAP[3];
   const sectionHeaderScale =
     SECTION_HEADER_SCALE_MAP[settings.fontSize.headerScale] / SECTION_HEADER_SCALE_MAP[3];
+
+  const renderPhoto = (location: 'header' | 'sidebar') => (
+    <div
+      className={`relative shrink-0 overflow-hidden bg-[#e6e2de] ${
+        photoLayout.mask === 'circle'
+          ? 'rounded-full'
+          : photoLayout.mask === 'rounded'
+            ? 'rounded-sm'
+            : ''
+      } ${location === 'header' ? 'self-start' : 'mb-[var(--mock-item-gap)] w-full'}`}
+      style={{
+        width: location === 'header' ? `${(photoLayout.width / 595) * 100}%` : undefined,
+        aspectRatio: `${photoLayout.width} / ${photoLayout.height}`,
+      }}
+    >
+      <Image
+        src={photo}
+        alt=""
+        fill
+        sizes="(max-width: 767px) 25vw, 100px"
+        unoptimized
+        draggable={false}
+        className="object-cover"
+      />
+    </div>
+  );
 
   return (
     <div
@@ -113,6 +141,9 @@ const ResumePageMock = memo(function ResumePageMock({
       aria-hidden="true"
     >
       <header className="flex min-h-[15%] items-start justify-between gap-[4%] border-b border-[#d8d8d8] pb-[3%]">
+        {showPhoto && photoLayout.placement === 'header' && photoLayout.position === 'left'
+          ? renderPhoto('header')
+          : null}
         <div className="min-w-0 flex-1">
           <div
             className="truncate text-[calc(clamp(8px,2.7vw,15px)*var(--mock-base-scale)*var(--mock-header-scale))] font-bold leading-tight text-black"
@@ -138,19 +169,9 @@ const ResumePageMock = memo(function ResumePageMock({
             </div>
           </div>
         </div>
-        {showPhoto ? (
-          <div className="relative aspect-square w-[23%] shrink-0 overflow-hidden rounded-full bg-[#e6e2de]">
-            <Image
-              src={photo}
-              alt=""
-              fill
-              sizes="(max-width: 767px) 25vw, 100px"
-              unoptimized
-              draggable={false}
-              className="object-cover object-[center_30%]"
-            />
-          </div>
-        ) : null}
+        {showPhoto && photoLayout.placement === 'header' && photoLayout.position !== 'left'
+          ? renderPhoto('header')
+          : null}
       </header>
 
       <MockSection title={t('resume.sections.summary')} accent={accent} settings={settings}>
@@ -180,6 +201,7 @@ const ResumePageMock = memo(function ResumePageMock({
         <aside
           className={twoColumns ? 'min-w-0 flex-1 border-l border-[#dddddd] pl-[4%]' : 'w-full'}
         >
+          {showPhoto && photoLayout.placement === 'sidebar' ? renderPhoto('sidebar') : null}
           <MockSection title={t('resume.sections.skillsOnly')} accent={accent} settings={settings}>
             <MockBullets items={['Planowanie komunikacji', 'Social media', 'Analiza danych']} />
           </MockSection>

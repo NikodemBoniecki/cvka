@@ -363,6 +363,14 @@
   box-shadow: none;
 }
 
+.resume-body [data-resume-photo][data-photo-mask='circle'] {
+  border-radius: 50%;
+}
+
+.resume-body [data-resume-photo][data-photo-mask='rounded'] {
+  border-radius: 0.45rem;
+}
+
 .resume-body [data-resume-header] .text-muted {
   color: inherit;
 }

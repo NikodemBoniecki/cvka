@@ -7,8 +7,9 @@ import {
   normalizeTemplateType,
   DEFAULT_TEMPLATE_SETTINGS,
   getResumePhotoDimensions,
+  getResumePhotoCrop,
+  TEMPLATE_PHOTO_LAYOUTS,
   TEMPLATE_PHOTO_POSITIONS,
-  TEMPLATE_PHOTO_SIDEBAR_DESIGNS,
   settingsToCssVars,
 } from '@/lib/types/template-settings';
 import baseStyles from '@/components/resume/styles/_base.module.css';
@@ -249,10 +250,12 @@ const Resume: React.FC<ResumeProps> = ({
       : mergedSettings.gdprConsent === 'current_future'
         ? 'Wyrażam zgodę na przetwarzanie moich danych osobowych dla potrzeb niezbędnych do realizacji procesu tej oraz przyszłych rekrutacji (zgodnie z ustawą z dnia 10 maja 2018 roku o ochronie danych osobowych (Dz. Ustaw z 2018, poz. 1000) oraz zgodnie z Rozporządzeniem Parlamentu Europejskiego i Rady (UE) 2016/679 z dnia 27 kwietnia 2016 r. w sprawie ochrony osób fizycznych w związku z przetwarzaniem danych osobowych i w sprawie swobodnego przepływu takich danych oraz uchylenia dyrektywy 95/46/WE (RODO)).'
         : null;
-  const visiblePhoto = mergedSettings.hidePhoto ? null : mergedSettings.photo;
-  const photoInsideSidebar = TEMPLATE_PHOTO_SIDEBAR_DESIGNS.has(mergedSettings.template);
+  const photoLayout = TEMPLATE_PHOTO_LAYOUTS[mergedSettings.template];
+  const visiblePhoto = photoLayout.placement === 'hidden' ? null : mergedSettings.photo;
+  const photoInsideSidebar = photoLayout.placement === 'sidebar';
   const photoPosition = TEMPLATE_PHOTO_POSITIONS[mergedSettings.template];
-  const photoDimensions = getResumePhotoDimensions(visiblePhoto);
+  const photoDimensions = getResumePhotoDimensions(visiblePhoto, mergedSettings.template);
+  const photoCrop = getResumePhotoCrop(visiblePhoto, mergedSettings.template);
   const photoHeight = photoDimensions?.height;
   const photoWidth = photoDimensions?.width;
 
@@ -272,7 +275,7 @@ const Resume: React.FC<ResumeProps> = ({
         <div
           className="absolute z-10 overflow-hidden"
           data-resume-photo
-          data-photo-shape={visiblePhoto.shape ?? 'template'}
+          data-photo-mask={photoLayout.mask}
           style={{
             top: 'var(--margin-top)',
             [photoPosition]:
@@ -290,7 +293,8 @@ const Resume: React.FC<ResumeProps> = ({
             draggable={false}
             className="block h-full w-full object-contain"
             style={{
-              transform: `scale(${visiblePhoto.zoom ?? 1}) translate(${-(visiblePhoto.cropX ?? 0)}%, ${-(visiblePhoto.cropY ?? 0)}%)`,
+              objectFit: 'cover',
+              transform: `scale(${photoCrop.zoom}) translate(${-photoCrop.cropX}%, ${-photoCrop.cropY}%)`,
               transformOrigin: 'center',
             }}
           />
@@ -300,6 +304,7 @@ const Resume: React.FC<ResumeProps> = ({
         template={mergedSettings.template}
         theme={mergedSettings.theme}
         photo={visiblePhoto}
+        photoLayout={photoLayout}
         data={displayData}
         showContactIcons={mergedSettings.showContactIcons}
         additionalSectionLabels={additionalSectionLabels}

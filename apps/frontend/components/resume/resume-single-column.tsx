@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mail, Phone, MapPin, Globe, Linkedin, Github, ExternalLink } from 'lucide-react';
+import { Github, ExternalLink } from 'lucide-react';
 import type {
   ResumeData,
   SectionMeta,
@@ -14,6 +14,7 @@ import { DynamicResumeSection } from './dynamic-resume-section';
 import { DescriptionList } from './description-list';
 import { TagList } from './tag-list';
 import { EarlierExperience, splitCondensed } from './earlier-experience';
+import { ResumeContactDetails } from './resume-contact-details';
 import { RESUME_SECTION, RESUME_SECTION_TITLE, resumeItem } from './page-break-attrs';
 import baseStyles from './styles/_base.module.css';
 import styles from './styles/swiss-single.module.css';
@@ -63,102 +64,6 @@ export const ResumeSingleColumn: React.FC<ResumeSingleColumnProps> = ({
     ]
       .filter(Boolean)
       .join(' · ');
-
-  // Icon mapping for contact types
-  const contactIcons: Record<string, React.ReactNode> = {
-    Email: <Mail size={12} />,
-    Phone: <Phone size={12} />,
-    Location: <MapPin size={12} />,
-    Website: <Globe size={12} />,
-    LinkedIn: <Linkedin size={12} />,
-    GitHub: <Github size={12} />,
-  };
-
-  // Helper function to render contact details
-  const renderContactDetail = (label: string, value?: string, hrefPrefix: string = '') => {
-    if (!value) return null;
-
-    let finalHrefPrefix = hrefPrefix;
-    const looksLikeUrl = /^(https?:\/\/|\/\/|www\.)|^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(value);
-    if (
-      ([
-        'Website',
-        'LinkedIn',
-        'GitHub',
-        'Profile',
-        'GitLab',
-        'Behance',
-        'Dribbble',
-        'Instagram',
-        'TikTok',
-        'YouTube',
-        'X',
-        'ORCID',
-        'Google Scholar',
-        'ResearchGate',
-      ].includes(label) ||
-        looksLikeUrl) &&
-      !value.startsWith('http') &&
-      !value.startsWith('//')
-    ) {
-      finalHrefPrefix = 'https://';
-    }
-
-    const href = finalHrefPrefix + value;
-    const isLink =
-      finalHrefPrefix.startsWith('http') ||
-      value.startsWith('http://') ||
-      value.startsWith('https://') ||
-      value.startsWith('//') ||
-      finalHrefPrefix.startsWith('mailto:') ||
-      finalHrefPrefix.startsWith('tel:');
-
-    let displayText = value;
-    if (isLink && label !== 'Data urodzenia') {
-      displayText = value.replace(/^https?:\/\//, '').replace(/^www\./, '');
-    }
-    const knownLabels = [
-      'Email',
-      'Phone',
-      'Location',
-      'Website',
-      'LinkedIn',
-      'GitHub',
-      'GitLab',
-      'Behance',
-      'Dribbble',
-      'Instagram',
-      'TikTok',
-      'YouTube',
-      'X',
-      'ORCID',
-      'Google Scholar',
-      'ResearchGate',
-      'WhatsApp',
-      'Telegram',
-    ];
-    const showLabel =
-      label === 'Data urodzenia' || label === 'Profile' || !knownLabels.includes(label);
-
-    return (
-      <span className="inline-flex items-center gap-1">
-        {showContactIcons && contactIcons[label]}
-        {showLabel && <span>{label}: </span>}
-        {isLink ? (
-          <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${baseStyles['resume-link']} hover:underline`}
-          >
-            {displayText}
-          </a>
-        ) : (
-          <span>{displayText}</span>
-        )}
-      </span>
-    );
-  };
 
   // Render a section based on its key
   const renderSection = (section: SectionMeta) => {
@@ -401,70 +306,7 @@ export const ResumeSingleColumn: React.FC<ResumeSingleColumnProps> = ({
             </h2>
           )}
 
-          {/* Contact - Own line, centered */}
-          <div
-            className={`flex flex-wrap justify-center gap-x-1 gap-y-1 ${baseStyles['resume-meta']}`}
-          >
-            {renderContactDetail('Email', personalInfo.email, 'mailto:')}
-            {personalInfo.phone && (
-              <>
-                <span className={baseStyles['text-muted']}>,</span>
-                {renderContactDetail('Phone', personalInfo.phone, 'tel:')}
-              </>
-            )}
-            {personalInfo.location && (
-              <>
-                <span className={baseStyles['text-muted']}>,</span>
-                {renderContactDetail('Location', personalInfo.location)}
-              </>
-            )}
-            {personalInfo.website && (
-              <>
-                <span className={baseStyles['text-muted']}>,</span>
-                {renderContactDetail('Website', personalInfo.website)}
-              </>
-            )}
-            {personalInfo.linkedin && (
-              <>
-                <span className={baseStyles['text-muted']}>,</span>
-                {renderContactDetail('LinkedIn', personalInfo.linkedin)}
-              </>
-            )}
-            {personalInfo.github && (
-              <>
-                <span className={baseStyles['text-muted']}>,</span>
-                {renderContactDetail('GitHub', personalInfo.github)}
-              </>
-            )}
-            {[
-              ['Data urodzenia', personalInfo.dateOfBirth],
-              ['GitLab', personalInfo.gitlab],
-              ['Behance', personalInfo.behance],
-              ['Dribbble', personalInfo.dribbble],
-              ['Instagram', personalInfo.instagram],
-              ['TikTok', personalInfo.tiktok],
-              ['YouTube', personalInfo.youtube],
-              ['X', personalInfo.x],
-              ['ORCID', personalInfo.orcid],
-              ['Google Scholar', personalInfo.googleScholar],
-              ['ResearchGate', personalInfo.researchGate],
-              ['WhatsApp', personalInfo.whatsapp],
-              ['Telegram', personalInfo.telegram],
-              ...(personalInfo.customFields ?? []).map(
-                (field) => [field.label, field.value] as [string, string]
-              ),
-            ]
-              .filter(
-                (entry): entry is [string, string] =>
-                  typeof entry[1] === 'string' && entry[1].trim() !== ''
-              )
-              .map(([label, value], index) => (
-                <React.Fragment key={`${label}-${index}`}>
-                  <span className={baseStyles['text-muted']}>,</span>
-                  {renderContactDetail(label || 'Profile', value)}
-                </React.Fragment>
-              ))}
-          </div>
+          <ResumeContactDetails personalInfo={personalInfo} showIcons={showContactIcons} />
         </header>
       )}
 

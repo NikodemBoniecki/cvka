@@ -785,6 +785,14 @@ class TemplateFontSize(BaseModel):
     bodyFont: Literal["serif", "sans-serif", "mono"] = "sans-serif"
 
 
+class ResumePhotoCrop(BaseModel):
+    """Crop adjustments for one fixed aspect ratio used by resume templates."""
+
+    zoom: float = Field(1.0, ge=1.0, le=4.0)
+    cropX: float = Field(0.0, ge=-50.0, le=50.0)
+    cropY: float = Field(0.0, ge=-50.0, le=50.0)
+
+
 class ResumePhotoSettings(BaseModel):
     """A compressed, user-provided portrait stored with resume formatting."""
 
@@ -793,6 +801,9 @@ class ResumePhotoSettings(BaseModel):
     zoom: float = Field(1.0, ge=1.0, le=4.0)
     cropX: float = Field(0.0, ge=-50.0, le=50.0)
     cropY: float = Field(0.0, ge=-50.0, le=50.0)
+    crops: dict[Literal["square", "portrait"], ResumePhotoCrop] = Field(
+        default_factory=dict
+    )
 
     @field_validator("dataUrl")
     @classmethod

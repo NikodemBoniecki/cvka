@@ -1,8 +1,12 @@
 import React from 'react';
 import Image from 'next/image';
-import { Mail, Phone, MapPin, Globe, Linkedin, Github, ExternalLink } from 'lucide-react';
-import type { ResumePhotoSettings } from '@/lib/types/template-settings';
-import { getResumePhotoDimensions, RESUME_PHOTO_DIMENSIONS } from '@/lib/types/template-settings';
+import { Github, ExternalLink } from 'lucide-react';
+import type {
+  ResumePhotoLayout,
+  ResumePhotoSettings,
+  TemplateType,
+} from '@/lib/types/template-settings';
+import { getResumePhotoCrop, TEMPLATE_PHOTO_LAYOUTS } from '@/lib/types/template-settings';
 import type {
   Experience,
   ExperienceMetadataLabels,
@@ -17,18 +21,21 @@ import { DynamicResumeSection } from './dynamic-resume-section';
 import { DescriptionList } from './description-list';
 import { TagList } from './tag-list';
 import { EarlierExperience, splitCondensed } from './earlier-experience';
+import { ResumeContactDetails } from './resume-contact-details';
 import { RESUME_SECTION, RESUME_SECTION_TITLE, resumeItem } from './page-break-attrs';
 import baseStyles from './styles/_base.module.css';
 import styles from './styles/swiss-two-column.module.css';
 
 interface ResumeTwoColumnProps {
   earlierExperienceLabel?: string;
+  template?: TemplateType;
   data: ResumeData;
   showContactIcons?: boolean;
   additionalSectionLabels?: Partial<AdditionalSectionLabels>;
   sectionHeadings?: Partial<ResumeSectionHeadings>;
   experienceMetadataLabels?: ExperienceMetadataLabels;
   photo?: ResumePhotoSettings | null;
+  photoLayout?: ResumePhotoLayout;
 }
 
 /**
@@ -43,6 +50,7 @@ interface ResumeTwoColumnProps {
  * Best for technical roles with many projects, optimized for one-page resumes.
  */
 export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
+  template,
   data,
   showContactIcons = false,
   additionalSectionLabels,
@@ -50,9 +58,12 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
   experienceMetadataLabels,
   earlierExperienceLabel,
   photo,
+  photoLayout,
 }) => {
   const { personalInfo, summary, workExperience, education, personalProjects, additional } = data;
-  const photoDimensions = getResumePhotoDimensions(photo);
+  const activeTemplate = template ?? 'harvard-classic';
+  const activePhotoLayout = photoLayout ?? TEMPLATE_PHOTO_LAYOUTS[activeTemplate];
+  const photoCrop = getResumePhotoCrop(photo, activeTemplate);
 
   // Drop blank/whitespace-only entries so empty lines (e.g. from editing in the
   // builder) never render in the resume or PDF (issue #763).
@@ -105,103 +116,6 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
   // Get custom sections (non-default)
   const customSections = sortedSections.filter((s) => !s.isDefault);
 
-  // Icon mapping for contact types
-  const contactIcons: Record<string, React.ReactNode> = {
-    Email: <Mail size={12} />,
-    Phone: <Phone size={12} />,
-    Location: <MapPin size={12} />,
-    Website: <Globe size={12} />,
-    LinkedIn: <Linkedin size={12} />,
-    GitHub: <Github size={12} />,
-    Profile: <Globe size={12} />,
-  };
-
-  // Helper function to render contact details
-  const renderContactDetail = (label: string, value?: string, hrefPrefix: string = '') => {
-    if (!value) return null;
-
-    let finalHrefPrefix = hrefPrefix;
-    const looksLikeUrl = /^(https?:\/\/|\/\/|www\.)|^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(value);
-    if (
-      ([
-        'Website',
-        'LinkedIn',
-        'GitHub',
-        'Profile',
-        'GitLab',
-        'Behance',
-        'Dribbble',
-        'Instagram',
-        'TikTok',
-        'YouTube',
-        'X',
-        'ORCID',
-        'Google Scholar',
-        'ResearchGate',
-      ].includes(label) ||
-        looksLikeUrl) &&
-      !value.startsWith('http') &&
-      !value.startsWith('//')
-    ) {
-      finalHrefPrefix = 'https://';
-    }
-
-    const href = finalHrefPrefix + value;
-    const isLink =
-      finalHrefPrefix.startsWith('http') ||
-      value.startsWith('http://') ||
-      value.startsWith('https://') ||
-      value.startsWith('//') ||
-      finalHrefPrefix.startsWith('mailto:') ||
-      finalHrefPrefix.startsWith('tel:');
-
-    let displayText = value;
-    if (isLink && label !== 'Data urodzenia') {
-      displayText = value.replace(/^https?:\/\//, '').replace(/^www\./, '');
-    }
-    const knownLabels = [
-      'Email',
-      'Phone',
-      'Location',
-      'Website',
-      'LinkedIn',
-      'GitHub',
-      'GitLab',
-      'Behance',
-      'Dribbble',
-      'Instagram',
-      'TikTok',
-      'YouTube',
-      'X',
-      'ORCID',
-      'Google Scholar',
-      'ResearchGate',
-      'WhatsApp',
-      'Telegram',
-    ];
-    const showLabel =
-      label === 'Data urodzenia' || label === 'Profile' || !knownLabels.includes(label);
-
-    return (
-      <span className="inline-flex items-center gap-1">
-        {showContactIcons && contactIcons[label]}
-        {showLabel && <span>{label}: </span>}
-        {isLink ? (
-          <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${baseStyles['resume-link']} hover:underline`}
-          >
-            {displayText}
-          </a>
-        ) : (
-          <span>{displayText}</span>
-        )}
-      </span>
-    );
-  };
-
   return (
     <>
       {/* Header Section - Centered Layout */}
@@ -227,70 +141,7 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
             </h2>
           )}
 
-          {/* Contact - Own line, centered */}
-          <div
-            className={`flex flex-wrap justify-center gap-x-1 gap-y-1 ${baseStyles['resume-meta']}`}
-          >
-            {personalInfo.email && renderContactDetail('Email', personalInfo.email, 'mailto:')}
-            {personalInfo.phone && (
-              <>
-                <span className={baseStyles['text-muted']}>,</span>
-                {renderContactDetail('Phone', personalInfo.phone, 'tel:')}
-              </>
-            )}
-            {personalInfo.location && (
-              <>
-                <span className={baseStyles['text-muted']}>,</span>
-                {renderContactDetail('Location', personalInfo.location)}
-              </>
-            )}
-            {personalInfo.website && (
-              <>
-                <span className={baseStyles['text-muted']}>,</span>
-                {renderContactDetail('Website', personalInfo.website)}
-              </>
-            )}
-            {personalInfo.linkedin && (
-              <>
-                <span className={baseStyles['text-muted']}>,</span>
-                {renderContactDetail('LinkedIn', personalInfo.linkedin)}
-              </>
-            )}
-            {personalInfo.github && (
-              <>
-                <span className={baseStyles['text-muted']}>,</span>
-                {renderContactDetail('GitHub', personalInfo.github)}
-              </>
-            )}
-            {[
-              ['Data urodzenia', personalInfo.dateOfBirth],
-              ['GitLab', personalInfo.gitlab],
-              ['Behance', personalInfo.behance],
-              ['Dribbble', personalInfo.dribbble],
-              ['Instagram', personalInfo.instagram],
-              ['TikTok', personalInfo.tiktok],
-              ['YouTube', personalInfo.youtube],
-              ['X', personalInfo.x],
-              ['ORCID', personalInfo.orcid],
-              ['Google Scholar', personalInfo.googleScholar],
-              ['ResearchGate', personalInfo.researchGate],
-              ['WhatsApp', personalInfo.whatsapp],
-              ['Telegram', personalInfo.telegram],
-              ...(personalInfo.customFields ?? []).map(
-                (field) => [field.label, field.value] as [string, string]
-              ),
-            ]
-              .filter(
-                (entry): entry is [string, string] =>
-                  typeof entry[1] === 'string' && entry[1].trim() !== ''
-              )
-              .map(([label, value], index) => (
-                <React.Fragment key={`${label}-${index}`}>
-                  <span className={baseStyles['text-muted']}>,</span>
-                  {renderContactDetail(label || 'Profile', value)}
-                </React.Fragment>
-              ))}
-          </div>
+          <ResumeContactDetails personalInfo={personalInfo} showIcons={showContactIcons} />
         </header>
       )}
 
@@ -301,22 +152,24 @@ export const ResumeTwoColumn: React.FC<ResumeTwoColumnProps> = ({
           {photo?.dataUrl && (
             <div
               data-resume-photo
-              data-photo-shape={photo.shape ?? 'template'}
+              data-photo-mask={activePhotoLayout.mask}
               className="overflow-hidden"
               style={{
                 width: '100%',
+                maxWidth: activePhotoLayout.width,
+                aspectRatio: `${activePhotoLayout.width} / ${activePhotoLayout.height}`,
               }}
             >
               <Image
                 src={photo.dataUrl}
                 alt={data.personalInfo?.name || 'Zdjęcie'}
-                width={photoDimensions?.width ?? RESUME_PHOTO_DIMENSIONS[photo.size].width}
-                height={photoDimensions?.height ?? RESUME_PHOTO_DIMENSIONS[photo.size].height}
+                width={activePhotoLayout.width}
+                height={activePhotoLayout.height}
                 unoptimized
                 draggable={false}
-                className="block h-auto w-full object-contain"
+                className="block h-full w-full object-cover"
                 style={{
-                  transform: `scale(${photo.zoom ?? 1}) translate(${-(photo.cropX ?? 0)}%, ${-(photo.cropY ?? 0)}%)`,
+                  transform: `scale(${photoCrop.zoom}) translate(${-photoCrop.cropX}%, ${-photoCrop.cropY}%)`,
                 }}
               />
             </div>

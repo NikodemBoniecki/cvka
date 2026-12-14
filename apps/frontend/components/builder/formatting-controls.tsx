@@ -22,10 +22,10 @@ import {
   type SpacingLevel,
   type HeaderFontFamily,
   type BodyFontFamily,
-  type ResumePhotoSize,
   DEFAULT_TEMPLATE_SETTINGS,
-  RESUME_PHOTO_DIMENSIONS,
   applyTemplatePreset,
+  getResumePhotoCrop,
+  updateResumePhotoCrop,
   SECTION_SPACING_MAP,
   ITEM_SPACING_MAP,
   LINE_HEIGHT_MAP,
@@ -37,7 +37,7 @@ import {
   A4_COLLECTION_TEMPLATES,
   TEMPLATE_THEMES,
   TEMPLATE_THEME_COLORS,
-  TEMPLATE_PHOTO_DEFAULTS,
+  TEMPLATE_PHOTO_LAYOUTS,
   PAGE_SIZE_INFO,
 } from '@/lib/types/template-settings';
 import { TemplateThumbnail } from './template-selector';
@@ -125,11 +125,8 @@ export function createTemplateSelection(settings: TemplateSettings, template: Te
     backgroundTheme: 'plain' as const,
     theme: A4_COLLECTION_TEMPLATES.has(template) ? (settings.theme ?? 'default') : 'default',
     margins: DEFAULT_TEMPLATE_SETTINGS.margins,
-    photo:
-      settings.photo && TEMPLATE_PHOTO_DEFAULTS[template]
-        ? { ...settings.photo, size: TEMPLATE_PHOTO_DEFAULTS[template] }
-        : settings.photo,
-    hidePhoto: template === 'ats-pure-minimal',
+    photo: settings.photo,
+    hidePhoto: TEMPLATE_PHOTO_LAYOUTS[template].placement === 'hidden',
   };
 }
 
@@ -294,17 +291,17 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
       const dataUrl = await blobToDataUrl(webp);
       if (photoRequest.current !== request) return;
       const settings = latestSettings.current;
+      const cropKey = TEMPLATE_PHOTO_LAYOUTS[settings.template].cropKey;
+      const initialCrop = { zoom: 1, cropX: 0, cropY: 0 };
       onChange({
         ...settings,
         photo: {
           dataUrl,
-          size:
-            settings.photo?.size ??
-            TEMPLATE_PHOTO_DEFAULTS[latestSettings.current.template] ??
-            'medium',
-          zoom: settings.photo?.zoom ?? 1,
-          cropX: settings.photo?.cropX ?? 0,
-          cropY: settings.photo?.cropY ?? 0,
+          size: cropKey === 'portrait' ? 'portrait' : 'medium',
+          zoom: initialCrop.zoom,
+          cropX: initialCrop.cropX,
+          cropY: initialCrop.cropY,
+          crops: { square: initialCrop, portrait: initialCrop },
         },
       });
     } catch (error) {
@@ -320,10 +317,6 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
     }
   };
 
-  const updatePhoto = (patch: Partial<NonNullable<TemplateSettings['photo']>>) => {
-    if (settings.photo) onChange({ ...settings, photo: { ...settings.photo, ...patch } });
-  };
-
   const handleReset = () => {
     onChange(DEFAULT_TEMPLATE_SETTINGS);
   };
@@ -333,6 +326,9 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
     if (font === 'serif') return t('builder.formatting.fontNames.serif');
     return t('builder.formatting.fontNames.mono');
   };
+
+  const photoLayout = TEMPLATE_PHOTO_LAYOUTS[settings.template];
+  const photoCrop = getResumePhotoCrop(settings.photo, settings.template);
 
   const photoSection = (
     <section
@@ -380,17 +376,25 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
               aria-label={t('builder.formatting.photo.crop')}
               onClick={() => setCropOpen(true)}
               className="group relative w-[72px] shrink-0 overflow-hidden border border-line"
+              style={{
+                aspectRatio: `${photoLayout.width || 1} / ${photoLayout.height || 1}`,
+                borderRadius:
+                  photoLayout.mask === 'circle'
+                    ? '50%'
+                    : photoLayout.mask === 'rounded'
+                      ? '0.45rem'
+                      : undefined,
+              }}
             >
               <Image
                 src={settings.photo.dataUrl}
                 alt={t('builder.formatting.photo.previewAlt')}
-                width={72}
-                height={72}
+                fill
                 unoptimized
                 draggable={false}
-                className="pointer-events-none block h-auto w-full object-contain"
+                className="pointer-events-none object-cover"
                 style={{
-                  transform: `scale(${settings.photo.zoom ?? 1}) translate(${-(settings.photo.cropX ?? 0)}%, ${-(settings.photo.cropY ?? 0)}%)`,
+                  transform: `scale(${photoCrop.zoom}) translate(${-photoCrop.cropX}%, ${-photoCrop.cropY}%)`,
                 }}
               />
               <span className="absolute inset-x-0 bottom-0 bg-ink/80 px-1 py-0.5 text-center text-[10px] text-paper opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -429,41 +433,6 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
         </div>
         <p className="mt-2 text-xs text-ink-soft">{t('builder.formatting.photo.help')}</p>
         {photoError && <p className="mt-2 text-sm text-destructive">{photoError}</p>}
-        {settings.photo && (
-          <div className="mt-3">
-            <ToggleSwitch
-              variant="inline"
-              label={t('builder.formatting.photo.hide')}
-              checked={Boolean(settings.hidePhoto)}
-              onCheckedChange={(hidePhoto) => onChange({ ...settings, hidePhoto })}
-            />
-          </div>
-        )}
-        {settings.photo && (
-          <div className="mt-4 space-y-3">
-            <div>
-              <p
-                id={`${contentId}-photo-size`}
-                className="font-mono text-xs uppercase text-ink-soft"
-              >
-                {t('builder.formatting.photo.size')}
-              </p>
-              <SegmentedControl
-                size="sm"
-                className="mt-2 grid grid-cols-5"
-                aria-labelledby={`${contentId}-photo-size`}
-                value={settings.photo.size}
-                onChange={(size: ResumePhotoSize) => updatePhoto({ size })}
-                items={(
-                  ['compact', 'small', 'medium', 'large', 'portrait'] as ResumePhotoSize[]
-                ).map((size) => ({
-                  value: size,
-                  label: t(`builder.formatting.photo.sizes.${size}`),
-                }))}
-              />
-            </div>
-          </div>
-        )}
       </div>
     </section>
   );
@@ -472,15 +441,17 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
     <PhotoCropDialog
       open={cropOpen}
       dataUrl={settings.photo?.dataUrl ?? null}
-      size={settings.photo?.size ?? 'medium'}
-      initial={{
-        zoom: settings.photo?.zoom ?? 1,
-        cropX: settings.photo?.cropX ?? 0,
-        cropY: settings.photo?.cropY ?? 0,
-      }}
+      aspectRatio={photoLayout.width / photoLayout.height}
+      mask={photoLayout.mask}
+      initial={photoCrop}
       onClose={() => setCropOpen(false)}
       onSave={(crop) => {
-        updatePhoto(crop);
+        if (settings.photo) {
+          onChange({
+            ...settings,
+            photo: updateResumePhotoCrop(settings.photo, settings.template, crop),
+          });
+        }
         setCropOpen(false);
       }}
     />
@@ -917,20 +888,26 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({
 interface PhotoCropDialogProps {
   open: boolean;
   dataUrl: string | null;
-  size: ResumePhotoSize;
+  aspectRatio: number;
+  mask: 'square' | 'portrait' | 'circle' | 'rounded';
   initial: { zoom: number; cropX: number; cropY: number };
   onClose: () => void;
   onSave: (crop: { zoom: number; cropX: number; cropY: number }) => void;
 }
 
-function PhotoCropDialog({ open, dataUrl, size, initial, onClose, onSave }: PhotoCropDialogProps) {
+function PhotoCropDialog({
+  open,
+  dataUrl,
+  aspectRatio,
+  mask,
+  initial,
+  onClose,
+  onSave,
+}: PhotoCropDialogProps) {
   const { t } = useTranslations();
   const zoomId = useId();
   const { zoom: initialZoom, cropX: initialCropX, cropY: initialCropY } = initial;
-  const cropDimensions = RESUME_PHOTO_DIMENSIONS[size];
-  const [sourceAspectRatio, setSourceAspectRatio] = useState<number | null>(null);
-  const cropAspectRatio = sourceAspectRatio ?? cropDimensions.width / cropDimensions.height;
-  const cropFrameWidth = Math.round(350 * cropAspectRatio);
+  const cropFrameWidth = Math.min(350, Math.round(350 * aspectRatio));
   const [crop, setCrop] = useState(initial);
   const dragRef = useRef<{
     pointerId: number;
@@ -943,21 +920,6 @@ function PhotoCropDialog({ open, dataUrl, size, initial, onClose, onSave }: Phot
   useEffect(() => {
     if (open) setCrop({ zoom: initialZoom, cropX: initialCropX, cropY: initialCropY });
   }, [open, initialZoom, initialCropX, initialCropY]);
-
-  useEffect(() => {
-    setSourceAspectRatio(null);
-    if (!dataUrl) return;
-    const image = new window.Image();
-    image.onload = () => {
-      if (image.naturalWidth && image.naturalHeight) {
-        setSourceAspectRatio(image.naturalWidth / image.naturalHeight);
-      }
-    };
-    image.src = dataUrl;
-    return () => {
-      image.onload = null;
-    };
-  }, [dataUrl]);
 
   const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -1004,7 +966,9 @@ function PhotoCropDialog({ open, dataUrl, size, initial, onClose, onSave }: Phot
               className="relative max-w-full touch-none cursor-grab overflow-hidden border border-line active:cursor-grabbing"
               style={{
                 width: cropFrameWidth,
-                aspectRatio: `${cropAspectRatio}`,
+                aspectRatio: `${aspectRatio}`,
+                borderRadius:
+                  mask === 'circle' ? '50%' : mask === 'rounded' ? '0.45rem' : undefined,
               }}
               onPointerDown={startDrag}
               onPointerMove={moveDrag}

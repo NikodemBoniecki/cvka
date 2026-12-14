@@ -1,0 +1,34 @@
+.contactDetails {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.3rem 0.9rem;
+  width: 100%;
+  margin-top: 0.65rem;
+  text-align: left;
+}
+
+.contactItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.3rem;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.contactIcon {
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-top: 0.08rem;
+  flex: 0 0 auto;
+}
+
+.contactLabel {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.contactValue {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}

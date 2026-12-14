@@ -10,6 +10,7 @@ import {
   TEMPLATE_PHOTO_FULL_BLEED_DESIGNS,
   TEMPLATE_THEME_COLORS,
   TEMPLATE_TYPEFACES,
+  type ResumePhotoLayout,
   type ResumePhotoSettings,
   type TemplateTheme,
   type TemplateType,
@@ -46,6 +47,7 @@ interface ResumeA4CollectionProps {
   template: TemplateType;
   theme?: TemplateTheme;
   photo?: ResumePhotoSettings | null;
+  photoLayout: ResumePhotoLayout;
   data: ResumeData;
   showContactIcons?: boolean;
   additionalSectionLabels?: Partial<AdditionalSectionLabels>;
@@ -59,6 +61,7 @@ export const ResumeA4Collection: React.FC<ResumeA4CollectionProps> = ({
   template,
   theme = 'default',
   photo,
+  photoLayout,
   data,
   showContactIcons,
   additionalSectionLabels,
@@ -97,6 +100,7 @@ export const ResumeA4Collection: React.FC<ResumeA4CollectionProps> = ({
     >
       {TWO_COLUMN_DESIGNS.has(template) ? (
         <ResumeTwoColumn
+          template={template}
           data={data}
           showContactIcons={showContactIcons}
           additionalSectionLabels={additionalSectionLabels}
@@ -104,6 +108,7 @@ export const ResumeA4Collection: React.FC<ResumeA4CollectionProps> = ({
           experienceMetadataLabels={experienceMetadataLabels}
           earlierExperienceLabel={earlierExperienceLabel}
           photo={TEMPLATE_PHOTO_SIDEBAR_DESIGNS.has(template) ? photo : null}
+          photoLayout={photoLayout}
         />
       ) : (
         <ResumeSingleColumn
