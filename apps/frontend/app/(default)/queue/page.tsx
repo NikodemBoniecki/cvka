@@ -503,7 +503,11 @@ export default function QueuePage() {
         offer.company,
         offer.role
       );
-      if (isHeavyPromptId(selectedPromptId) && !prepared.questions.length) {
+      if (
+        isHeavyPromptId(selectedPromptId) &&
+        selectedPromptId !== 'ronaldinho' &&
+        !prepared.questions.length
+      ) {
         throw new Error(t('tailor.interviewNoQuestions'));
       }
       if (prepared.questions.length) {

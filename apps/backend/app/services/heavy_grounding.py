@@ -267,6 +267,26 @@ def ronaldinho_writer_answers(
         return re.sub(r"\s+", " ", action).strip().rstrip(".,;:").casefold()
 
     for answer in answers or []:
+        if answer.get("answer_mode") == "options":
+            level = answer.get("level")
+            if level in {"used", "basic", "none"}:
+                prepared.append(
+                    {
+                        "id": str(answer.get("id") or ""),
+                        "keyword": str(answer.get("keyword") or "").strip(),
+                        "fact_kind": str(answer.get("fact_kind") or "technical_skill"),
+                        "level": level,
+                        "context": str(answer.get("context") or "").strip()
+                        if level == "used"
+                        else "",
+                        "instruction": interview_answer_instruction(
+                            str(level),
+                            str(answer.get("keyword") or ""),
+                            str(answer.get("context") or "") if level == "used" else "",
+                        ),
+                    }
+                )
+            continue
         if answer.get("answer_mode") == "yes_no":
             state = answer.get("answer")
             fact_kind = str(answer.get("fact_kind") or "other")
@@ -926,8 +946,8 @@ async def prepare_heavy_plus_interview(
         if not isinstance(analysis, dict) or not isinstance(questions, list):
             raise ValueError("Heavy+ interview must contain analysis and questions")
         if quick_actions:
-            if not 1 <= len(questions) <= 5:
-                raise ValueError("RONALDINHO interview must contain 1 to 5 questions")
+            if not (0 if allow_activities else 1) <= len(questions) <= 5:
+                raise ValueError("Quick interview has an invalid number of questions")
         elif not 1 <= len(questions) <= 8:
             raise ValueError("Heavy+ interview must contain 1 to 8 questions")
         for key in analysis_keys:
@@ -1081,6 +1101,7 @@ async def prepare_heavy_plus_interview(
             company_research,
             source,
             quick_actions=quick_actions,
+            prefer_substantive=allow_activities,
         )
         return validate_interview(fallback)
 
@@ -1092,6 +1113,7 @@ def _typed_requirement_interview(
     source: dict[str, Any],
     *,
     quick_actions: bool,
+    prefer_substantive: bool = False,
 ) -> dict[str, Any]:
     """Build safe, atomic questions when generated questions break the contract."""
     is_polish = language.casefold().startswith("pl")
@@ -1137,17 +1159,20 @@ def _typed_requirement_interview(
             )
         rows.append(row)
 
-    logistics = categories.get("logistics_and_conditions", [])
-    for term in logistics:
-        if isinstance(term, str):
-            add(
-                term,
-                "logistics",
-                "yes_no",
-                f"Czy {term.rstrip('.')}?"
-                if is_polish
-                else f"Are you able to meet this condition: {term.rstrip('.')}?",
-            )
+    def add_logistics() -> None:
+        for term in categories.get("logistics_and_conditions", []):
+            if isinstance(term, str):
+                add(
+                    term,
+                    "logistics",
+                    "yes_no",
+                    f"Czy {term.rstrip('.')}?"
+                    if is_polish
+                    else f"Are you able to meet this condition: {term.rstrip('.')}?",
+                )
+
+    if not prefer_substantive:
+        add_logistics()
 
     hard_skills = categories.get("hard_skills_and_tools", [])
     for term in hard_skills:
@@ -1201,6 +1226,9 @@ def _typed_requirement_interview(
                 else f"Do you have experience with: {term}?",
             )
 
+    if prefer_substantive:
+        add_logistics()
+
     analysis: dict[str, Any] = {
         key: []
         for key in (
@@ -1223,6 +1251,22 @@ def _typed_requirement_interview(
         "company_sources",
     ):
         analysis[key] = company_research.get(key, [])
+    if prefer_substantive:
+        analysis["ats_keywords"] = [
+            term
+            for term in categories.get("hard_skills_and_tools", [])
+            if isinstance(term, str) and term.strip()
+        ][:80]
+        analysis["soft_skills"] = [
+            term
+            for term in categories.get("behavioral_traits", [])
+            if isinstance(term, str) and term.strip()
+        ][:50]
+        analysis["responsibilities_and_business_goal"] = [
+            term
+            for term in categories.get("responsibilities_and_processes", [])
+            if isinstance(term, str) and term.strip()
+        ][:50]
     return {"analysis": analysis, "questions": rows}
 
 

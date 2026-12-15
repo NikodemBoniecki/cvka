@@ -23,6 +23,8 @@ from app.services.heavy_grounding import (
 )
 from app.services.parser import has_meaningful_resume_content
 from app.services.resume_preservation import localize_ronaldinho_section_labels
+from app.services.ronaldinho_audit import audit_ronaldinho
+from app.services.writing_quality import detect_resume_language
 
 _REQUIRED_RESUME_FIELDS = {
     "personalInfo",
@@ -53,69 +55,122 @@ def _validate_ronaldinho_resume(value: dict[str, Any]) -> dict[str, Any]:
     return copy.deepcopy(value)
 
 
-def _preserve_condensed_experience(
-    source: dict[str, Any], generated: dict[str, Any]
-) -> dict[str, Any]:
-    """Keep experience display flags from the matching source entry."""
-    source_entries = [
-        entry
-        for entry in source.get("workExperience", []) or []
-        if isinstance(entry, dict)
+def _preserve_entries(
+    source_entries: list[dict[str, Any]],
+    generated_entries: list[dict[str, Any]],
+    identity_fields: tuple[str, ...],
+    translated_fields: tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
+    """Keep source identities and attach descriptions to matching entries."""
+    source_entries = [entry for entry in source_entries if isinstance(entry, dict)]
+    generated_entries = [
+        entry for entry in generated_entries if isinstance(entry, dict)
     ]
-    generated_entries = generated.get("workExperience")
-    if not isinstance(generated_entries, list):
-        return generated
-
-    matched_source_ids: set[int] = set()
-    matched_entries: dict[int, dict[str, Any]] = {}
-    unmatched_entries: list[dict[str, Any]] = []
-    for generated_entry in generated_entries:
-        if not isinstance(generated_entry, dict):
-            continue
-
-        source_entry = next(
-            (
-                entry
-                for entry in source_entries
-                if id(entry) not in matched_source_ids
-                and entry.get("id") is not None
-                and str(entry.get("id")) == str(generated_entry.get("id"))
-            ),
-            None,
-        )
-        if source_entry is None:
-            identity = tuple(
-                str(generated_entry.get(key) or "").strip().casefold()
-                for key in ("title", "company", "years")
+    if source_entries:
+        unused = list(range(len(generated_entries)))
+        preserved = []
+        for original in source_entries:
+            source_id = original.get("id")
+            same_id = [
+                i
+                for i in unused
+                if source_id is not None and generated_entries[i].get("id") == source_id
+            ]
+            unique_source_id = (
+                source_id is not None
+                and sum(entry.get("id") == source_id for entry in source_entries) == 1
             )
-            if any(identity):
-                source_entry = next(
-                    (
-                        entry
-                        for entry in source_entries
-                        if id(entry) not in matched_source_ids
-                        and tuple(
-                            str(entry.get(key) or "").strip().casefold()
-                            for key in ("title", "company", "years")
-                        )
-                        == identity
-                    ),
-                    None,
+            match = same_id[0] if unique_source_id and len(same_id) == 1 else None
+            if match is None:
+                identity = tuple(
+                    str(original.get(key) or "").strip().casefold()
+                    for key in identity_fields
                 )
+                matches = [
+                    i
+                    for i in unused
+                    if any(identity)
+                    and tuple(
+                        str(generated_entries[i].get(key) or "").strip().casefold()
+                        for key in identity_fields
+                    )
+                    == identity
+                ]
+                if len(matches) == 1:
+                    match = matches[0]
+            if match is None:
+                preserved.append(copy.deepcopy(original))
+                continue
+            unused.remove(match)
+            entry = copy.deepcopy(original)
+            # Only descriptions may be rewritten. Identity belongs to the source.
+            for key in ("description", "descriptionStyles", *translated_fields):
+                if key in generated_entries[match]:
+                    entry[key] = copy.deepcopy(generated_entries[match][key])
+            preserved.append(entry)
+        return preserved
+    return []
 
-        if source_entry is None:
-            generated_entry["condensed"] = False
-            unmatched_entries.append(generated_entry)
-        else:
-            matched_source_ids.add(id(source_entry))
-            generated_entry["condensed"] = bool(source_entry.get("condensed", False))
-            matched_entries[id(source_entry)] = generated_entry
 
-    generated["workExperience"] = [
-        matched_entries[id(entry)]
-        for entry in source_entries
-        if id(entry) in matched_entries
-    ] + unmatched_entries
+def _preserve_condensed_experience(
+    source: dict[str, Any],
+    generated: dict[str, Any],
+    target_language: str | None = None,
+) -> dict[str, Any]:
+    """Preserve source history, including entries in custom sections."""
+    translate_titles = bool(
+        target_language
+        and detect_resume_language(source, fallback=target_language).split("-")[0]
+        != target_language.split("-")[0]
+    )
+    for section, identity_fields in (
+        ("workExperience", ("title", "company", "years")),
+        ("education", ("institution", "degree", "years")),
+        ("personalProjects", ("name", "role", "years")),
+    ):
+        generated[section] = _preserve_entries(
+            source.get(section) or [],
+            generated.get(section) or [],
+            identity_fields,
+            ("title",) if translate_titles and section == "workExperience" else (),
+        )
+    source_custom = source.get("customSections")
+    generated_custom = generated.get("customSections")
+    if isinstance(source_custom, dict):
+        preserved_custom = {}
+        for key, original in source_custom.items():
+            if not isinstance(original, dict):
+                continue
+            rewritten = (
+                generated_custom.get(key, {})
+                if isinstance(generated_custom, dict)
+                else {}
+            )
+            if not isinstance(rewritten, dict):
+                rewritten = {}
+            section = copy.deepcopy(original)
+            for field in ("strings", "text"):
+                if field in rewritten and original.get(field) is not None:
+                    section[field] = copy.deepcopy(rewritten[field])
+            if isinstance(original.get("items"), list):
+                section["items"] = _preserve_entries(
+                    original["items"],
+                    rewritten.get("items") or [],
+                    ("title", "subtitle", "years"),
+                )
+            preserved_custom[key] = section
+        generated["customSections"] = preserved_custom
+    else:
+        generated["customSections"] = {}
+    rewritten_personal = generated.get("personalInfo")
+    personal = source.get("personalInfo")
+    generated["personalInfo"] = copy.deepcopy(
+        personal if isinstance(personal, dict) else {}
+    )
+    if isinstance(rewritten_personal, dict) and isinstance(
+        rewritten_personal.get("title"), str
+    ):
+        generated["personalInfo"]["title"] = rewritten_personal["title"]
     return generated
 
 
@@ -291,11 +346,17 @@ async def _rewrite_interview_resume(
         ),
         operation_name=operation_name,
     )
-    generated = apply_confirmed_candidate_facts(generated, answers, language)
     if prompt_template is RONALDINHO_REWRITE_PROMPT:
         generated = _preserve_source_certifications(source, generated)
         generated = localize_ronaldinho_section_labels(generated, language)
-        generated = _preserve_condensed_experience(source, generated)
+        generated = _preserve_condensed_experience(source, generated, language)
+        generated = apply_confirmed_candidate_facts(generated, answers, language)
+        if progress is not None:
+            progress["stage"] = "heavy_fact_check"
+        generated = await audit_ronaldinho(source, generated, prompt_answers)
+        _validate_ronaldinho_resume(generated)
+    else:
+        generated = apply_confirmed_candidate_facts(generated, answers, language)
     return generated
 
 
@@ -331,7 +392,7 @@ async def rewrite_ronaldinho(
     target_pages: int | None,
     progress: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Generate and persist a RONALDINHO CV using its requested one-shot prompt."""
+    """Generate a RONALDINHO CV and independently review its factual claims."""
     return await _rewrite_interview_resume(
         source,
         job_description,

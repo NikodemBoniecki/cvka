@@ -599,7 +599,7 @@ export default function TailorPage() {
         setRonaldinhoAnswers({});
         return true;
       }
-      if (isHeavyPromptId(selectedPromptId)) {
+      if (isHeavyPromptId(selectedPromptId) && selectedPromptId !== 'ronaldinho') {
         setError(t('tailor.interviewNoQuestions'));
         return false;
       }

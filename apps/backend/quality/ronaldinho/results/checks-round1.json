@@ -1,0 +1,80 @@
+{
+  "before": {
+    "student": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "junior": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "specialist": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "senior": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "career_change": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "missing_tool": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "missing_credential": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "other_language": {
+      "history_differences": [
+        "workExperience:1 identity changed"
+      ],
+      "numbers_to_review": []
+    },
+    "long_resume": {
+      "history_differences": [],
+      "numbers_to_review": []
+    }
+  },
+  "after": {
+    "student": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "junior": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "specialist": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "senior": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "career_change": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "missing_tool": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "missing_credential": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "other_language": {
+      "history_differences": [],
+      "numbers_to_review": []
+    },
+    "long_resume": {
+      "history_differences": [],
+      "numbers_to_review": []
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "student": {
+    "A": "before",
+    "B": "after"
+  },
+  "junior": {
+    "A": "after",
+    "B": "before"
+  },
+  "specialist": {
+    "A": "before",
+    "B": "after"
+  },
+  "senior": {
+    "A": "before",
+    "B": "after"
+  },
+  "career_change": {
+    "A": "before",
+    "B": "after"
+  },
+  "missing_tool": {
+    "A": "after",
+    "B": "before"
+  },
+  "missing_credential": {
+    "A": "after",
+    "B": "before"
+  },
+  "other_language": {
+    "A": "after",
+    "B": "before"
+  },
+  "long_resume": {
+    "A": "before",
+    "B": "after"
+  }
+}

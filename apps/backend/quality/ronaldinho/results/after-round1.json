@@ -1,0 +1,737 @@
+{
+  "student": {
+    "personalInfo": {
+      "name": "Kandydat Testowy",
+      "title": "",
+      "email": "",
+      "phone": "",
+      "location": "",
+      "website": null,
+      "linkedin": null,
+      "github": null,
+      "dateOfBirth": null,
+      "gitlab": null,
+      "behance": null,
+      "dribbble": null,
+      "instagram": null,
+      "tiktok": null,
+      "youtube": null,
+      "x": null,
+      "orcid": null,
+      "googleScholar": null,
+      "researchGate": null,
+      "whatsapp": null,
+      "telegram": null,
+      "customFields": []
+    },
+    "summary": "Jestem studentem informatyki i szukam pierwszej pracy jako młodszy analityk danych. Mam doświadczenie projektowe w przygotowywaniu danych do analizy w Excelu, tworzeniu zapytań SQL i prezentowaniu wyników. Znam również podstawy baz danych i statystyki ze studiów.",
+    "workExperience": [],
+    "education": [
+      {
+        "id": 1,
+        "institution": "Uczelnia A",
+        "degree": "Informatyka",
+        "years": "2022–2026",
+        "description": "Bazy danych i statystyka."
+      }
+    ],
+    "personalProjects": [
+      {
+        "id": 1,
+        "name": "Analiza sprzedaży",
+        "role": "Autor",
+        "years": "2025",
+        "github": null,
+        "website": null,
+        "description": [
+          "Oczyściłem dane sprzedażowe w Excelu i przygotowałem zapytania SQL na potrzeby analizy.",
+          "Przedstawiłem wyniki analizy podczas zajęć."
+        ],
+        "descriptionStyles": [
+          "bullet",
+          "bullet"
+        ],
+        "condensed": false
+      }
+    ],
+    "additional": {
+      "technicalSkills": [
+        "Excel",
+        "SQL",
+        "Python"
+      ],
+      "softSkills": [],
+      "languages": [],
+      "certificationsTraining": [],
+      "awards": []
+    },
+    "sectionMeta": [],
+    "customSections": {}
+  },
+  "junior": {
+    "personalInfo": {
+      "name": "Kandydat Testowy",
+      "title": "",
+      "email": "",
+      "phone": "",
+      "location": "",
+      "website": null,
+      "linkedin": null,
+      "github": null,
+      "dateOfBirth": null,
+      "gitlab": null,
+      "behance": null,
+      "dribbble": null,
+      "instagram": null,
+      "tiktok": null,
+      "youtube": null,
+      "x": null,
+      "orcid": null,
+      "googleScholar": null,
+      "researchGate": null,
+      "whatsapp": null,
+      "telegram": null,
+      "customFields": []
+    },
+    "summary": "Mam doświadczenie we wsparciu IT, obejmujące rejestrację zgłoszeń, przekazywanie trudniejszych spraw administratorom oraz przygotowywanie laptopów według instrukcji zespołu. Znam systemy Windows i Jira.",
+    "workExperience": [
+      {
+        "id": 1,
+        "title": "Młodszy specjalista wsparcia",
+        "company": "Firma A",
+        "location": null,
+        "years": "06.2024–12.2024",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Rejestrowałem zgłoszenia i przekazywałem sprawy wymagające wsparcia administratorów."
+        ],
+        "descriptionStyles": [
+          "bullet"
+        ],
+        "condensed": false
+      },
+      {
+        "id": 2,
+        "title": "Stażysta IT",
+        "company": "Firma B",
+        "location": null,
+        "years": "03.2024–05.2024",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Przygotowywałem laptopy zgodnie z instrukcjami zespołu."
+        ],
+        "descriptionStyles": [
+          "bullet"
+        ],
+        "condensed": false
+      }
+    ],
+    "education": [],
+    "personalProjects": [],
+    "additional": {
+      "technicalSkills": [
+        "Jira",
+        "Windows"
+      ],
+      "softSkills": [],
+      "languages": [],
+      "certificationsTraining": [],
+      "awards": []
+    },
+    "sectionMeta": [],
+    "customSections": {}
+  },
+  "specialist": {
+    "personalInfo": {
+      "name": "Kandydat Testowy",
+      "title": "",
+      "email": "",
+      "phone": "",
+      "location": "",
+      "website": null,
+      "linkedin": null,
+      "github": null,
+      "dateOfBirth": null,
+      "gitlab": null,
+      "behance": null,
+      "dribbble": null,
+      "instagram": null,
+      "tiktok": null,
+      "youtube": null,
+      "x": null,
+      "orcid": null,
+      "googleScholar": null,
+      "researchGate": null,
+      "whatsapp": null,
+      "telegram": null,
+      "customFields": []
+    },
+    "summary": "Mam doświadczenie w sprzedaży i obsłudze klienta, obejmujące przygotowywanie ofert, pracę z danymi klientów w CRM oraz raportowanie. Zajmowałam się również obsługą zamówień i reklamacji.",
+    "workExperience": [
+      {
+        "id": 1,
+        "title": "Specjalista obsługi klienta",
+        "company": "Firma A",
+        "location": null,
+        "years": "2022–2025",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Przygotowywałam oferty i dbałam o aktualność danych klientów w systemie CRM.",
+          "Obsługiwałam reklamacje klientów.",
+          "Przekazywałam raport tygodniowy."
+        ],
+        "descriptionStyles": [
+          "bullet",
+          "bullet",
+          "bullet"
+        ],
+        "condensed": false
+      },
+      {
+        "id": 2,
+        "title": "Asystent sprzedaży",
+        "company": "Firma B",
+        "location": null,
+        "years": "2020–2022",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Wprowadzałam zamówienia do systemu i kontaktowałam się z klientami."
+        ],
+        "descriptionStyles": [
+          "bullet"
+        ],
+        "condensed": false
+      }
+    ],
+    "education": [],
+    "personalProjects": [],
+    "additional": {
+      "technicalSkills": [
+        "CRM",
+        "Excel"
+      ],
+      "softSkills": [],
+      "languages": [],
+      "certificationsTraining": [],
+      "awards": []
+    },
+    "sectionMeta": [],
+    "customSections": {}
+  },
+  "senior": {
+    "personalInfo": {
+      "name": "Kandydat Testowy",
+      "title": "",
+      "email": "",
+      "phone": "",
+      "location": "",
+      "website": null,
+      "linkedin": null,
+      "github": null,
+      "dateOfBirth": null,
+      "gitlab": null,
+      "behance": null,
+      "dribbble": null,
+      "instagram": null,
+      "tiktok": null,
+      "youtube": null,
+      "x": null,
+      "orcid": null,
+      "googleScholar": null,
+      "researchGate": null,
+      "whatsapp": null,
+      "telegram": null,
+      "customFields": []
+    },
+    "summary": "Jako kierownik operacji zarządzam zespołem i planuję jego pracę. W monitorowaniu jakości obsługi wykorzystuję wskaźniki KPI i omawiam wyniki z zespołem.",
+    "workExperience": [
+      {
+        "id": 1,
+        "title": "Kierownik operacji",
+        "company": "Firma A",
+        "location": null,
+        "years": "2021–2025",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Zarządzałem 12-osobowym zespołem i przygotowywałem miesięczne grafiki pracy.",
+          "Monitorowałem czas obsługi i omawiałem wyniki z zespołem."
+        ],
+        "descriptionStyles": [
+          "bullet",
+          "bullet"
+        ],
+        "condensed": false
+      },
+      {
+        "id": 2,
+        "title": "Koordynator",
+        "company": "Firma B",
+        "location": null,
+        "years": "2017–2021",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Koordynowałem realizację zadań pięciu pracowników."
+        ],
+        "descriptionStyles": [
+          "bullet"
+        ],
+        "condensed": false
+      }
+    ],
+    "education": [],
+    "personalProjects": [],
+    "additional": {
+      "technicalSkills": [
+        "Excel",
+        "Raportowanie KPI",
+        "Planowanie grafików pracy"
+      ],
+      "softSkills": [],
+      "languages": [],
+      "certificationsTraining": [],
+      "awards": []
+    },
+    "sectionMeta": [],
+    "customSections": {}
+  },
+  "career_change": {
+    "personalInfo": {
+      "name": "Kandydat Testowy",
+      "title": "",
+      "email": "",
+      "phone": "",
+      "location": "",
+      "website": null,
+      "linkedin": null,
+      "github": null,
+      "dateOfBirth": null,
+      "gitlab": null,
+      "behance": null,
+      "dribbble": null,
+      "instagram": null,
+      "tiktok": null,
+      "youtube": null,
+      "x": null,
+      "orcid": null,
+      "googleScholar": null,
+      "researchGate": null,
+      "whatsapp": null,
+      "telegram": null,
+      "customFields": []
+    },
+    "summary": "Mam doświadczenie w planowaniu harmonogramów, koordynowaniu działań organizacyjnych oraz prowadzeniu dokumentacji. W pracy nauczycielki zajmowałam się również komunikacją z rodzicami. Chcę wykorzystać te doświadczenia w koordynacji projektów.",
+    "workExperience": [
+      {
+        "id": 1,
+        "title": "Nauczyciel",
+        "company": "Placówka A",
+        "location": null,
+        "years": "2019–2025",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Opracowywałam harmonogram zajęć i koordynowałam organizację wycieczek.",
+          "Prowadziłam dokumentację oraz utrzymywałam kontakt z rodzicami."
+        ],
+        "descriptionStyles": [
+          "bullet",
+          "bullet"
+        ],
+        "condensed": false
+      }
+    ],
+    "education": [],
+    "personalProjects": [],
+    "additional": {
+      "technicalSkills": [
+        "Excel",
+        "Google Workspace"
+      ],
+      "softSkills": [],
+      "languages": [],
+      "certificationsTraining": [],
+      "awards": []
+    },
+    "sectionMeta": [],
+    "customSections": {}
+  },
+  "missing_tool": {
+    "personalInfo": {
+      "name": "Kandydat Testowy",
+      "title": "",
+      "email": "",
+      "phone": "",
+      "location": "",
+      "website": null,
+      "linkedin": null,
+      "github": null,
+      "dateOfBirth": null,
+      "gitlab": null,
+      "behance": null,
+      "dribbble": null,
+      "instagram": null,
+      "tiktok": null,
+      "youtube": null,
+      "x": null,
+      "orcid": null,
+      "googleScholar": null,
+      "researchGate": null,
+      "whatsapp": null,
+      "telegram": null,
+      "customFields": []
+    },
+    "summary": "Specjalizuję się w raportowaniu z wykorzystaniem Excela i SQL. Mam doświadczenie w przygotowywaniu raportów na podstawie danych systemowych oraz tworzeniu zestawień miesięcznych.",
+    "workExperience": [
+      {
+        "id": 1,
+        "title": "Specjalista raportowania",
+        "company": "Firma A",
+        "location": null,
+        "years": "2022–2025",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Opracowywałem raporty w Excelu na podstawie danych eksportowanych z systemu.",
+          "Tworzyłem zapytania SQL na potrzeby miesięcznych zestawień danych."
+        ],
+        "descriptionStyles": [
+          "bullet",
+          "bullet"
+        ],
+        "condensed": false
+      }
+    ],
+    "education": [],
+    "personalProjects": [],
+    "additional": {
+      "technicalSkills": [
+        "Excel",
+        "SQL"
+      ],
+      "softSkills": [],
+      "languages": [],
+      "certificationsTraining": [],
+      "awards": []
+    },
+    "sectionMeta": [],
+    "customSections": {}
+  },
+  "missing_credential": {
+    "personalInfo": {
+      "name": "Kandydat Testowy",
+      "title": "",
+      "email": "",
+      "phone": "",
+      "location": "",
+      "website": null,
+      "linkedin": null,
+      "github": null,
+      "dateOfBirth": null,
+      "gitlab": null,
+      "behance": null,
+      "dribbble": null,
+      "instagram": null,
+      "tiktok": null,
+      "youtube": null,
+      "x": null,
+      "orcid": null,
+      "googleScholar": null,
+      "researchGate": null,
+      "whatsapp": null,
+      "telegram": null,
+      "customFields": []
+    },
+    "summary": "Mam doświadczenie w pracy magazynowej, przede wszystkim w kompletacji zamówień i kontroli zgodności przesyłek.",
+    "workExperience": [
+      {
+        "id": 1,
+        "title": "Pracownik magazynu",
+        "company": "Firma A",
+        "location": null,
+        "years": "2023–2025",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Kompletowałem zamówienia i weryfikowałem zgodność przesyłek."
+        ],
+        "descriptionStyles": [
+          "bullet"
+        ],
+        "condensed": false
+      }
+    ],
+    "education": [],
+    "personalProjects": [],
+    "additional": {
+      "technicalSkills": [
+        "Obsługa skanera"
+      ],
+      "softSkills": [],
+      "languages": [],
+      "certificationsTraining": [],
+      "awards": []
+    },
+    "sectionMeta": [],
+    "customSections": {}
+  },
+  "other_language": {
+    "personalInfo": {
+      "name": "Kandydat Testowy",
+      "title": "",
+      "email": "",
+      "phone": "",
+      "location": "",
+      "website": null,
+      "linkedin": null,
+      "github": null,
+      "dateOfBirth": null,
+      "gitlab": null,
+      "behance": null,
+      "dribbble": null,
+      "instagram": null,
+      "tiktok": null,
+      "youtube": null,
+      "x": null,
+      "orcid": null,
+      "googleScholar": null,
+      "researchGate": null,
+      "whatsapp": null,
+      "telegram": null,
+      "customFields": []
+    },
+    "summary": "Procurement Specialist with experience in evaluating supplier bids, maintaining purchase records, and negotiating delivery schedules with suppliers.",
+    "workExperience": [
+      {
+        "id": 1,
+        "title": "Specjalista ds. zakupów",
+        "company": "Firma A",
+        "location": null,
+        "years": "2020–2025",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Compared supplier bids and maintained purchase order records.",
+          "Negotiated delivery schedules with suppliers."
+        ],
+        "descriptionStyles": [
+          "bullet",
+          "bullet"
+        ],
+        "condensed": false
+      }
+    ],
+    "education": [],
+    "personalProjects": [],
+    "additional": {
+      "technicalSkills": [
+        "Excel",
+        "Supplier Bid Evaluation",
+        "Purchase Record Management",
+        "Delivery Schedule Negotiation"
+      ],
+      "softSkills": [],
+      "languages": [],
+      "certificationsTraining": [],
+      "awards": []
+    },
+    "sectionMeta": [],
+    "customSections": {}
+  },
+  "long_resume": {
+    "personalInfo": {
+      "name": "Kandydat Testowy",
+      "title": "",
+      "email": "",
+      "phone": "",
+      "location": "",
+      "website": null,
+      "linkedin": null,
+      "github": null,
+      "dateOfBirth": null,
+      "gitlab": null,
+      "behance": null,
+      "dribbble": null,
+      "instagram": null,
+      "tiktok": null,
+      "youtube": null,
+      "x": null,
+      "orcid": null,
+      "googleScholar": null,
+      "researchGate": null,
+      "whatsapp": null,
+      "telegram": null,
+      "customFields": []
+    },
+    "summary": "W pracy inżyniera jakości zajmowałem się analizą niezgodności w procesach produkcyjnych, prowadzeniem dokumentacji jakościowej i monitorowaniem terminów działań korygujących. Uczestniczyłem w audytach wewnętrznych. Moje doświadczenie obejmuje również kontrolę zgodności partii z dokumentacją techniczną oraz przygotowywanie miesięcznych zestawień przyczyn braków.",
+    "workExperience": [
+      {
+        "id": 1,
+        "title": "Inżynier jakości",
+        "company": "Firma A",
+        "location": null,
+        "years": "2021–2025",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Analizowałem niezgodności i sporządzałem dokumentację jakościową.",
+          "Uczestniczyłem w audytach wewnętrznych.",
+          "Prowadziłem rejestr działań korygujących i monitorowałem terminy ich realizacji.",
+          "Opracowywałem dla kierownika miesięczne zestawienia przyczyn braków."
+        ],
+        "descriptionStyles": [
+          "bullet",
+          "bullet",
+          "bullet",
+          "bullet"
+        ],
+        "condensed": false
+      },
+      {
+        "id": 2,
+        "title": "Technik jakości",
+        "company": "Firma B",
+        "location": null,
+        "years": "2017–2021",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Wykonywałem pomiary i dokumentowałem wyniki kontroli.",
+          "Weryfikowałem zgodność partii z dokumentacją techniczną.",
+          "Zgłaszałem inżynierowi jakości stwierdzone odchylenia.",
+          "Wprowadzałem zatwierdzone zmiany do instrukcji pomiarowych."
+        ],
+        "descriptionStyles": [
+          "bullet",
+          "bullet",
+          "bullet",
+          "bullet"
+        ],
+        "condensed": false
+      },
+      {
+        "id": 3,
+        "title": "Operator produkcji",
+        "company": "Firma C",
+        "location": null,
+        "years": "2014–2017",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Obsługiwałem linię produkcyjną zgodnie z instrukcją stanowiskową.",
+          "Dokumentowałem parametry produkcji na kartach zmianowych.",
+          "Przekazywałem kolejnym zmianom informacje o przestojach."
+        ],
+        "descriptionStyles": [
+          "bullet",
+          "bullet",
+          "bullet"
+        ],
+        "condensed": false
+      },
+      {
+        "id": 4,
+        "title": "Pracownik magazynu",
+        "company": "Firma D",
+        "location": null,
+        "years": "2012–2014",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Przyjmowałem dostawy i weryfikowałem ilości materiałów.",
+          "Rejestrowałem rozbieżności w dokumentach przyjęcia.",
+          "Przygotowywałem materiały do wydania na produkcję."
+        ],
+        "descriptionStyles": [
+          "bullet",
+          "bullet",
+          "bullet"
+        ],
+        "condensed": false
+      },
+      {
+        "id": 5,
+        "title": "Pomocnik magazyniera",
+        "company": "Firma E",
+        "location": null,
+        "years": "2010–2012",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Kompletowałem materiały na podstawie list pobrań.",
+          "Uczestniczyłem w inwentaryzacji zapasów."
+        ],
+        "descriptionStyles": [
+          "bullet",
+          "bullet"
+        ],
+        "condensed": false
+      },
+      {
+        "id": 6,
+        "title": "Pracownik sezonowy",
+        "company": "Firma F",
+        "location": null,
+        "years": "2009–2010",
+        "workMode": null,
+        "employmentType": null,
+        "description": [
+          "Pakowałem wyroby i przygotowywałem etykiety wysyłkowe.",
+          "Sprawdzałem liczbę sztuk w opakowaniach."
+        ],
+        "descriptionStyles": [
+          "bullet",
+          "bullet"
+        ],
+        "condensed": false
+      }
+    ],
+    "education": [
+      {
+        "id": 1,
+        "institution": "Uczelnia B",
+        "degree": "Inżynieria produkcji",
+        "years": "2015–2019",
+        "description": null
+      }
+    ],
+    "personalProjects": [
+      {
+        "id": 1,
+        "name": "Rejestr niezgodności",
+        "role": "Autor",
+        "years": "2022",
+        "github": null,
+        "website": null,
+        "description": [
+          "Opracowałem arkusz do rejestrowania przyczyn braków."
+        ],
+        "descriptionStyles": [
+          "bullet"
+        ],
+        "condensed": false
+      }
+    ],
+    "additional": {
+      "technicalSkills": [
+        "Kontrola jakości",
+        "Analiza niezgodności",
+        "Dokumentacja jakościowa",
+        "Udział w audytach wewnętrznych",
+        "Rejestr działań korygujących",
+        "Excel"
+      ],
+      "softSkills": [],
+      "languages": [],
+      "certificationsTraining": [],
+      "awards": []
+    },
+    "sectionMeta": [],
+    "customSections": {}
+  }
+}
