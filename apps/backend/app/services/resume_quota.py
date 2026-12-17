@@ -2,7 +2,7 @@
 
 from app.llm import get_llm_config
 
-OPENROUTER_RESUME_CREATION_LIMIT = 10
+OPENROUTER_RESUME_CREATION_LIMIT = 40
 
 
 class ResumeCreationLimitError(Exception):
