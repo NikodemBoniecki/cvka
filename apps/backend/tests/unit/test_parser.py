@@ -22,13 +22,13 @@ from app.services.parser import (
 
 
 def test_document_parser_does_not_expose_resume_photo_extraction() -> None:
-    """CV parsing handles text; photos are added separately in the builder."""
+    """CV parsing handles text; photos are extracted by a separate service."""
     assert not hasattr(parser, "extract_resume_photo")
     assert not hasattr(parser, "_extract_resume_photo_sync")
 
 
 def test_document_parser_does_not_expose_resume_photo_normalization() -> None:
-    """The upload parser no longer decodes or normalizes embedded images."""
+    """The upload parser does not decode or normalize embedded images."""
     assert not hasattr(parser, "_photo_data_url")
 
 

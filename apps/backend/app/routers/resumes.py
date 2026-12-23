@@ -149,6 +149,7 @@ from app.services.refiner import (
     job_keyword_terms,
     refine_resume,
 )
+from app.services.resume_photo import extract_resume_photo
 from app.services.resume_preservation import (
     finalize_ai_resume,
     grounding_review_warnings,
@@ -1277,6 +1278,7 @@ PASSWORD_PDF_DETAIL = (
 # mapping for the extension (e.g. .docx on Windows without Office).
 UNKNOWN_CONTENT_TYPES = {None, "", "application/octet-stream"}
 MAX_FILE_SIZE = 50 * 1024 * 1024  # 50MB
+MAX_RESUME_PDF_BYTES = 2_000_000  # PRACUJ.PL upload limit (decimal MB)
 UPLOAD_READ_CHUNK_SIZE = 64 * 1024
 MASTER_LIMIT_DETAIL = (
     "You can keep up to 5 master resumes. Delete one before adding another."
@@ -1545,6 +1547,9 @@ async def upload_resume(
     # original_markdown is preserved permanently for date reference even after
     # builder saves overwrite `content` with JSON.
     require_source_size(markdown_content)
+    photo_settings = await asyncio.to_thread(
+        extract_resume_photo, content, file.filename or "resume.pdf"
+    )
     try:
         resume = await db.create_resume_atomic_master(
             content=markdown_content,
@@ -1553,7 +1558,7 @@ async def upload_resume(
             processed_data=None,
             processing_status="processing",
             original_markdown=markdown_content,
-            template_settings=None,
+            template_settings={"photo": photo_settings} if photo_settings else None,
         )
     except MasterResumeLimitError as e:
         logger.info("Upload rejected: %s", e)
@@ -3793,6 +3798,20 @@ async def download_resume_pdf(
         )
     except PDFRenderError as e:
         raise HTTPException(status_code=503, detail=str(e))
+
+    if len(pdf_bytes) > MAX_RESUME_PDF_BYTES:
+        logger.info(
+            "Resume PDF exceeds the 2 MB upload limit for %s (%d bytes)",
+            resume_id,
+            len(pdf_bytes),
+        )
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                "The generated CV exceeds the 2 MB file limit. "
+                "Reduce its content or remove the photo, then try again."
+            ),
+        )
 
     headers = {"Content-Disposition": f'attachment; filename="resume_{resume_id}.pdf"'}
     if (resume.get("template_settings") or {}).get("photo"):

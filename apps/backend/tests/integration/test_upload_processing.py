@@ -288,7 +288,7 @@ async def test_upload_refuses_legacy_doc_with_a_clear_message(
 async def test_upload_accepts_valid_docx_container(
     client: AsyncClient, isolated_db: Database, sample_resume: dict[str, object]
 ) -> None:
-    """Embedded DOCX photos are ignored by the CV upload flow."""
+    """Embedded DOCX portraits become the resume's WebP photo setting."""
     with patch(
         "app.routers.resumes.parse_resume_to_json",
         new_callable=AsyncMock,
@@ -315,8 +315,10 @@ async def test_upload_accepts_valid_docx_container(
     assert response.json()["processing_status"] == "ready"
     parse_json.assert_awaited_once()
     stored = (await isolated_db.list_resumes())[0]
-    assert stored["template_settings"] is None
-    assert loaded.json()["data"]["template_settings"] is None
+    assert stored["template_settings"]["photo"]["dataUrl"].startswith(
+        "data:image/webp;base64,"
+    )
+    assert loaded.json()["data"]["template_settings"]["photo"]["size"] == "portrait"
 
 
 async def test_upload_accepts_valid_pdf_container(
@@ -346,10 +348,10 @@ async def test_upload_accepts_valid_pdf_container(
     assert len(await isolated_db.list_resumes()) == 1
 
 
-async def test_upload_ignores_embedded_pdf_photo(
+async def test_upload_extracts_embedded_pdf_photo(
     client: AsyncClient, isolated_db: Database, sample_resume: dict[str, object]
 ) -> None:
-    """An embedded PDF portrait is not added to resume template settings."""
+    """An embedded PDF portrait is rendered with PDF transforms and normalized."""
     portrait = io.BytesIO()
     Image.new("RGB", (320, 400), color=(230, 80, 40)).save(portrait, format="JPEG")
     with patch(
@@ -376,8 +378,9 @@ async def test_upload_ignores_embedded_pdf_photo(
 
     assert response.status_code == 200
     stored = (await isolated_db.list_resumes())[0]
-    assert stored["template_settings"] is None
-    assert loaded.json()["data"]["template_settings"] is None
+    photo = loaded.json()["data"]["template_settings"]["photo"]
+    assert photo["dataUrl"].startswith("data:image/webp;base64,")
+    assert stored["template_settings"]["photo"]["size"] == "portrait"
 
 
 @pytest.mark.parametrize(
@@ -390,7 +393,7 @@ async def test_upload_ignores_embedded_pdf_photo(
         ("DOCX_WEBP", "sample.docx", "WEBP"),
     ],
 )
-async def test_synthetic_cvs_extract_text_without_importing_embedded_images(
+async def test_synthetic_cvs_extract_text_and_import_embedded_images(
     client: AsyncClient,
     isolated_db: Database,
     sample_resume: dict[str, object],
@@ -398,7 +401,7 @@ async def test_synthetic_cvs_extract_text_without_importing_embedded_images(
     filename: str,
     photo_format: str,
 ) -> None:
-    """Text extraction works while embedded image formats remain unimported."""
+    """Text extraction and photo extraction both support the source formats."""
     lines = [f"{case_id}_TEXT_{index:03d}" for index in range(80)]
     source_text = "Synthetic CV " + " ".join(lines) + f" {case_id}_TEXT_END"
     portrait = Image.new("RGB", (320, 400), color=(26, 129, 212))
@@ -453,7 +456,9 @@ async def test_synthetic_cvs_extract_text_without_importing_embedded_images(
         structured_bullets
     )
 
-    assert stored["template_settings"] is None
+    assert stored["template_settings"]["photo"]["dataUrl"].startswith(
+        "data:image/webp;base64,"
+    )
 
 
 async def test_upload_rejects_valid_pdf_without_extractable_text(

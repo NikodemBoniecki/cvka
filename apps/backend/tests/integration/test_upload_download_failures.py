@@ -12,7 +12,11 @@ from app.database import Database
 from app.main import app
 from app.pdf import PRINT_ERROR_SELECTOR, PDFRenderError, _raise_playwright_error
 from app.routers import resumes as resumes_router
-from app.routers.resumes import PASSWORD_PDF_DETAIL, UNPARSED_RESUME_PDF_DETAIL
+from app.routers.resumes import (
+    MAX_RESUME_PDF_BYTES,
+    PASSWORD_PDF_DETAIL,
+    UNPARSED_RESUME_PDF_DETAIL,
+)
 from app.services.parser import DocumentPasswordError
 
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -114,6 +118,30 @@ async def test_pdf_renders_a_builder_saved_resume_without_processed_data(
     render.assert_awaited_once()
     # The default selector stops on the print page's error marker.
     assert "selector" not in render.await_args.kwargs
+
+
+async def test_resume_pdf_download_rejects_output_over_the_2mb_limit(
+    isolated_db: Database,
+    sample_resume: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    resume = await isolated_db.create_resume(
+        content=json.dumps(sample_resume), content_type="json"
+    )
+    monkeypatch.setattr(
+        resumes_router,
+        "render_resume_pdf",
+        AsyncMock(return_value=b"%PDF" + b"x" * MAX_RESUME_PDF_BYTES),
+    )
+
+    async with _client() as client:
+        response = await client.get(f"/api/v1/resumes/{resume['resume_id']}/pdf")
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == (
+        "The generated CV exceeds the 2 MB file limit. "
+        "Reduce its content or remove the photo, then try again."
+    )
 
 
 async def test_resume_render_waits_for_the_print_error_marker_by_default() -> None:
