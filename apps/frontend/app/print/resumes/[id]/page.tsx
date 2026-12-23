@@ -64,11 +64,14 @@ function parseBodyFont(value: string | undefined): BodyFontFamily {
 /**
  * Parse accent color
  */
-function parseAccentColor(value: string | undefined): AccentColor {
+function parseAccentColor(
+  value: string | undefined,
+  fallback: AccentColor = DEFAULT_TEMPLATE_SETTINGS.accentColor
+): AccentColor {
   if (value === 'blue' || value === 'green' || value === 'orange' || value === 'red') {
     return value;
   }
-  return DEFAULT_TEMPLATE_SETTINGS.accentColor;
+  return fallback;
 }
 
 /**
@@ -302,7 +305,10 @@ export default async function PrintResumePage({ params, searchParams }: PageProp
       resolvedSearchParams?.showContactIcons,
       DEFAULT_TEMPLATE_SETTINGS.showContactIcons
     ),
-    accentColor: parseAccentColor(resolvedSearchParams?.accentColor),
+    accentColor: parseAccentColor(
+      resolvedSearchParams?.accentColor,
+      parseAccentColor(savedTemplateSettings?.accentColor)
+    ),
     backgroundTheme: 'plain',
     photo: savedTemplateSettings?.photo ?? null,
     gdprConsent: savedTemplateSettings?.gdprConsent ?? 'current',

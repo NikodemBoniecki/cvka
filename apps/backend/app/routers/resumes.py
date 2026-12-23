@@ -3709,7 +3709,7 @@ async def download_resume_pdf(
     bodyFont: str = Query("sans-serif", pattern="^(serif|sans-serif|mono)$"),
     compactMode: bool = Query(False),
     showContactIcons: bool = Query(False),
-    accentColor: str = Query("blue", pattern="^(blue|green|orange|red)$"),
+    accentColor: str | None = Query(None, pattern="^(blue|green|orange|red)$"),
     backgroundTheme: BackgroundTheme | None = Query(None),
     lang: str | None = Query(None, pattern="^[a-z]{2}(-[A-Z]{2})?$"),
 ) -> Response:
@@ -3738,6 +3738,10 @@ async def download_resume_pdf(
         # run). Say so now instead of waiting out the render deadline.
         raise HTTPException(status_code=409, detail=UNPARSED_RESUME_PDF_DETAIL)
 
+    saved_accent_color = (resume.get("template_settings") or {}).get("accentColor")
+    if saved_accent_color not in {"blue", "green", "orange", "red"}:
+        saved_accent_color = "blue"
+
     # Validated and URL-encoded the same way as the page-fit and ATS renders.
     fit = PageFitSettings(
         template=template,
@@ -3755,7 +3759,7 @@ async def download_resume_pdf(
         bodyFont=bodyFont,
         compactMode=compactMode,
         showContactIcons=showContactIcons,
-        accentColor=accentColor,
+        accentColor=accentColor or saved_accent_color,
         backgroundTheme=backgroundTheme,
         lang=lang,
     )

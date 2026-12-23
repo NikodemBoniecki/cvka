@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addJobToQueue,
   generateInterviewPrep,
+  getResumePdfUrl,
   prepareQueueHeavy,
   ResumeCreationQuotaError,
 } from '@/lib/api/resume';
@@ -32,6 +33,21 @@ describe('resume API', () => {
   beforeEach(() => {
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
+  });
+
+  it('includes the selected accent color in the PDF export URL', () => {
+    const url = getResumePdfUrl('resume-1', {
+      template: 'vivid-single',
+      pageSize: 'A4',
+      margins: { top: 15, bottom: 15, left: 15, right: 15 },
+      spacing: { section: 3, item: 3, lineHeight: 3 },
+      fontSize: { base: 3, headerScale: 3, headerFont: 'serif', bodyFont: 'sans-serif' },
+      compactMode: false,
+      showContactIcons: false,
+      accentColor: 'green',
+    });
+
+    expect(new URL(url, 'http://localhost').searchParams.get('accentColor')).toBe('green');
   });
 
   afterEach(() => {

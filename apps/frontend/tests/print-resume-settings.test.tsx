@@ -50,4 +50,44 @@ describe('print route template settings from the query string', () => {
     // Margins go to Playwright, so the rendered sheet always gets zero.
     expect(received.settings?.margins).toEqual({ top: 0, bottom: 0, left: 0, right: 0 });
   });
+
+  it('uses the saved accent color when the print URL does not override it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            processed_resume: { personalInfo: { name: 'Jane' } },
+            template_settings: { accentColor: 'green' },
+          },
+        }),
+      })
+    );
+
+    await renderWith({});
+
+    expect(received.settings?.accentColor).toBe('green');
+  });
+
+  it('lets the print URL override the saved accent color', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: {
+            processed_resume: { personalInfo: { name: 'Jane' } },
+            template_settings: { accentColor: 'green' },
+          },
+        }),
+      })
+    );
+
+    await renderWith({ accentColor: 'red' });
+
+    expect(received.settings?.accentColor).toBe('red');
+  });
 });

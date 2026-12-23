@@ -32,12 +32,23 @@ vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t: (key: string) => key
 vi.mock('@/lib/context/language-context', () => ({
   useLanguage: () => ({ uiLanguage: 'en', contentLanguage: 'en' }),
 }));
+vi.mock('@/lib/context/status-cache', () => ({
+  useStatusCache: () => ({ incrementResumes: vi.fn(), setHasMasterResume: vi.fn() }),
+}));
 vi.mock('@/components/common/resume_previewer_context', () => ({
   useResumePreview: () => ({ improvedData: null }),
 }));
 vi.mock('@/components/preview', () => ({ PaginatedPreview: () => null }));
 vi.mock('@/components/builder/resume-form', () => ({ ResumeForm: () => null }));
-vi.mock('@/components/builder/formatting-controls', () => ({ FormattingControls: () => null }));
+vi.mock('@/components/builder/formatting-controls', () => ({
+  FormattingControls: ({
+    settings,
+    onChange,
+  }: {
+    settings: { accentColor: string };
+    onChange: (settings: { accentColor: string }) => void;
+  }) => <button onClick={() => onChange({ ...settings, accentColor: 'green' })}>set green</button>,
+}));
 vi.mock('@/components/builder/regenerate-wizard', () => ({ RegenerateWizard: () => null }));
 vi.mock('@/hooks/use-regenerate-wizard', () => ({
   useRegenerateWizard: () => ({ step: 'idle', reset: vi.fn(), startRegenerate: vi.fn() }),
@@ -74,8 +85,14 @@ describe('builder resume download', () => {
     await waitFor(() => expect(fetchResume).toHaveBeenCalledWith('a'));
     await act(async () => {});
 
-    await act(async () => screen.getByRole('button', { name: /common\.download/ }).click());
+    await act(async () => screen.getByRole('button', { name: 'set green' }).click());
+    await act(async () => screen.getAllByRole('button', { name: /common\.download/ })[0].click());
 
+    expect(downloadResumePdf).toHaveBeenCalledWith(
+      'a',
+      expect.objectContaining({ accentColor: 'green' }),
+      'en'
+    );
     expect(downloadBlobAsFile).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('builder.alerts.downloadSuccess')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
