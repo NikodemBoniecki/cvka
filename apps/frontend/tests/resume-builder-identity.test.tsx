@@ -155,6 +155,17 @@ const setDraft = (id: string, data: ResumeData) =>
   );
 
 describe('builder document ownership', () => {
+  it('starts a new builder session with blank data instead of translated examples', async () => {
+    currentSearch = '';
+    const Builder = await importBuilder();
+    render(<Builder />);
+    await tick();
+
+    expect(screen.getByTestId('name')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('summary')).toBeEmptyDOMElement();
+    expect(updateResume).not.toHaveBeenCalled();
+  });
+
   it('discards a new-resume draft without changing the fresh baseline', async () => {
     currentSearch = '';
     localStorage.setItem(

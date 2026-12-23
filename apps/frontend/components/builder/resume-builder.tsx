@@ -142,36 +142,10 @@ const RESUME_AUTOSAVE_MAX_WAIT_MS = 12000;
 // to honour it exactly is what produced one PATCH per keystroke.
 const RESUME_AUTOSAVE_MIN_DELAY_MS = 500;
 
-type Translate = (key: string, params?: Record<string, string | number>) => string;
-
 const getTabFromSearchParams = (searchParams: Pick<URLSearchParams, 'get'>): TabId => {
   const tab = searchParams.get('tab');
   return TAB_IDS.includes(tab as TabId) ? (tab as TabId) : 'resume';
 };
-
-const buildInitialData = (t: Translate): ResumeData => ({
-  personalInfo: {
-    name: t('builder.personalInfoForm.placeholders.name'),
-    title: t('builder.personalInfoForm.placeholders.title'),
-    email: t('builder.personalInfoForm.placeholders.email'),
-    phone: t('builder.personalInfoForm.placeholders.phone'),
-    location: t('builder.personalInfoForm.placeholders.location'),
-    website: t('builder.personalInfoForm.placeholders.website'),
-    linkedin: t('builder.personalInfoForm.placeholders.linkedin'),
-    github: t('builder.personalInfoForm.placeholders.github'),
-  },
-  summary: t('builder.placeholders.summary'),
-  workExperience: [],
-  education: [],
-  personalProjects: [],
-  additional: {
-    technicalSkills: [],
-    softSkills: [],
-    languages: [],
-    certificationsTraining: [],
-    awards: [],
-  },
-});
 
 const buildBlankResumeData = (): ResumeData => ({
   personalInfo: {
@@ -387,10 +361,10 @@ const ResumeBuilderContent = ({ agentMode = false }: ResumeBuilderProps) => {
     [t]
   );
 
-  const initialData = useMemo(
-    () => (isManualCreateMode ? buildBlankResumeData() : buildInitialData(t)),
-    [isManualCreateMode, t]
-  );
+  // Examples belong in field placeholders, never in the resume payload. Using
+  // translated placeholder copy here made a new builder session start with a
+  // real-looking sample person and summary that could be saved as user data.
+  const initialData = useMemo(() => buildBlankResumeData(), []);
   const [resumeData, setResumeData] = useState<ResumeData>(() => initialData);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [lastSavedData, setLastSavedData] = useState<ResumeData>(() => initialData);
