@@ -1043,6 +1043,8 @@
     "pasteJobDescription": "Job Description",
     "pasteJobDescriptionBelow": "Paste Job Description Below",
     "jobDescriptionPlaceholder": "The full job description will appear here...",
+    "manualOfferTitle": "Paste a job offer manually",
+    "manualOfferHint": "Paste the offer from any website. No link is needed. Include duties and requirements (at least 50 characters).",
     "promptLabel": "Tailoring intensity",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Answer using the choices shown. Confirmed facts are used only for this tailored resume.",

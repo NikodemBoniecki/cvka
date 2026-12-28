@@ -1043,6 +1043,8 @@
     "pasteJobDescription": "직무 설명",
     "pasteJobDescriptionBelow": "아래에 채용 공고를 붙여넣으세요",
     "jobDescriptionPlaceholder": "여기에 전체 직무 설명이 표시됩니다...",
+    "manualOfferTitle": "채용 공고 직접 붙여넣기",
+    "manualOfferHint": "어느 사이트에서든 공고를 붙여넣으세요. 링크는 필요하지 않습니다. 업무와 요구 사항을 포함하세요(최소 50자).",
     "promptLabel": "맞춤화 강도",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "표시된 선택지로 답변하세요. 확인된 사실은 이번 맞춤 이력서에만 사용됩니다.",

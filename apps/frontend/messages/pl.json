@@ -1043,6 +1043,8 @@
     "pasteJobDescription": "Opis Stanowiska",
     "pasteJobDescriptionBelow": "Wklej opis stanowiska poniżej",
     "jobDescriptionPlaceholder": "Tutaj pojawi się pełny opis stanowiska…",
+    "manualOfferTitle": "Wklej ofertę ręcznie",
+    "manualOfferHint": "Wklej treść oferty z dowolnej strony. Link nie jest potrzebny. Uwzględnij obowiązki i wymagania (minimum 50 znaków).",
     "promptLabel": "Intensywność dopasowania",
     "heavyQuestionsTitle": "Potwierdź brakujące informacje",
     "heavyQuestionsHelp": "Odpowiedz na pytania wyświetlonymi opcjami. Potwierdzone fakty wykorzystamy tylko przy tej dopasowanej wersji CV.",

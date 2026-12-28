@@ -1043,6 +1043,8 @@
     "pasteJobDescription": "职位描述",
     "pasteJobDescriptionBelow": "在下方粘贴职位描述",
     "jobDescriptionPlaceholder": "完整的职位描述将在此显示...",
+    "manualOfferTitle": "手动粘贴招聘信息",
+    "manualOfferHint": "从任何网站粘贴招聘信息，无需链接。请包含职责和要求（至少 50 个字符）。",
     "promptLabel": "匹配强度",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "请使用显示的选项作答。已确认的信息仅用于本次定制简历。",

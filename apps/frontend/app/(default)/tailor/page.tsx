@@ -61,6 +61,7 @@ type TailorDraft = {
   jobDescription?: string;
   jobOfferUrl?: string;
   offerImported?: boolean;
+  manualOffer?: { title: string; company: string; description: string };
   selectedPromptId?: string;
   heavyPreparation?: HeavyPreparation & { resumeId: string; jobDescription: string };
   heavyAnswers?: Record<string, { level: 'used' | 'basic' | 'none'; context: string }>;
@@ -84,6 +85,15 @@ const isValidHttpUrl = (value: string) => {
 
 const masterLabel = (m: ResumeListItem) => m.title || m.filename || m.resume_id;
 
+const formatManualOffer = (offer: { title: string; company: string; description: string }) =>
+  [
+    offer.title.trim() && `Stanowisko: ${offer.title.trim()}`,
+    offer.company.trim() && `Firma: ${offer.company.trim()}`,
+    offer.description.trim(),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
 type RonaldinhoAnswer = {
   activities: string[];
   contextIds: string[];
@@ -99,6 +109,9 @@ export default function TailorPage() {
   const [jobOfferUrl, setJobOfferUrl] = useState('');
   const [isImportingOffer, setIsImportingOffer] = useState(false);
   const [offerImported, setOfferImported] = useState(false);
+  const [manualOffer, setManualOffer] = useState({ title: '', company: '', description: '' });
+  const [manualMode, setManualMode] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
   const offerImportInFlightRef = useRef(false);
   const lastAttemptedOfferUrlRef = useRef('');
   const [isLoading, setIsLoading] = useState(false);
@@ -165,6 +178,11 @@ export default function TailorPage() {
         if (typeof draft.jobDescription === 'string') setJobDescription(draft.jobDescription);
         if (typeof draft.jobOfferUrl === 'string') setJobOfferUrl(draft.jobOfferUrl);
         if (typeof draft.offerImported === 'boolean') setOfferImported(draft.offerImported);
+        if (draft.manualOffer) {
+          setManualOffer(draft.manualOffer);
+          setManualMode(true);
+          setManualOpen(true);
+        }
         if (typeof draft.selectedPromptId === 'string') {
           setSelectedPromptId(draft.selectedPromptId);
           hasUserSelectedPrompt.current = true;
@@ -227,6 +245,7 @@ export default function TailorPage() {
       jobDescription,
       jobOfferUrl,
       offerImported,
+      manualOffer: manualMode ? manualOffer : undefined,
       selectedPromptId,
       heavyPreparation: heavyPreparation ?? undefined,
       heavyAnswers,
@@ -241,6 +260,8 @@ export default function TailorPage() {
     jobOfferUrl,
     masterResumeId,
     offerImported,
+    manualMode,
+    manualOffer,
     operationRunning,
     ronaldinhoAnswers,
     selectedPromptId,
@@ -765,17 +786,28 @@ export default function TailorPage() {
     visiblePromptOptions.find((option) => option.id === selectedPromptId)?.label ??
     selectedPromptId;
   const selectedMaster = masters.find((master) => master.resume_id === masterResumeId);
+  const updateManualOffer = (next: typeof manualOffer) => {
+    setManualOffer(next);
+    setManualMode(true);
+    setJobDescription(formatManualOffer(next));
+    setHeavyPreparation(null);
+    setHeavyAnswers({});
+    setRonaldinhoAnswers({});
+    setError(null);
+  };
   const canAdvance =
     step === 1
       ? mastersLoaded && Boolean(masterResumeId)
       : step === 2
-        ? Boolean(jobOfferUrl.trim()) || jobDescription.trim().length >= 50
+        ? manualMode
+          ? manualOffer.description.trim().length >= 50
+          : Boolean(jobOfferUrl.trim()) || jobDescription.trim().length >= 50
         : true;
 
   const advanceStep = async () => {
     if (step === 2) {
       let description = jobDescription.trim();
-      if (jobOfferUrl.trim() && !offerImported) {
+      if (!manualMode && jobOfferUrl.trim() && !offerImported) {
         const importedDescription = await handleImportOfferUrl(jobOfferUrl);
         if (!importedDescription) return;
         description = importedDescription.trim();
@@ -909,6 +941,8 @@ export default function TailorPage() {
                         value={jobOfferUrl}
                         onChange={(event) => {
                           setJobOfferUrl(event.target.value);
+                          setManualMode(false);
+                          setManualOpen(false);
                           lastAttemptedOfferUrlRef.current = '';
                           setError(null);
                           setJobDescription('');
@@ -942,6 +976,7 @@ export default function TailorPage() {
                           disabled={isLoading || isImportingOffer}
                           onClick={() => {
                             setJobOfferUrl('');
+                            setManualMode(false);
                             lastAttemptedOfferUrlRef.current = '';
                             setError(null);
                             setJobDescription('');
@@ -963,6 +998,88 @@ export default function TailorPage() {
                     <p role="status" className="sr-only">
                       {t('tailor.offerImported')}
                     </p>
+                  )}
+                </div>
+                <div className="border border-line bg-panel">
+                  <button
+                    type="button"
+                    aria-expanded={manualOpen}
+                    aria-controls="tailor-manual-offer"
+                    disabled={isLoading || isImportingOffer}
+                    onClick={() => {
+                      if (!manualOpen && !manualMode) {
+                        const next = {
+                          ...manualOffer,
+                          description:
+                            offerImported && jobDescription
+                              ? jobDescription
+                              : manualOffer.description,
+                        };
+                        setJobOfferUrl('');
+                        setOfferImported(false);
+                        lastAttemptedOfferUrlRef.current = '';
+                        updateManualOffer(next);
+                      }
+                      setManualOpen((open) => !open);
+                    }}
+                    className="flex min-h-14 w-full items-center justify-between gap-3 p-4 text-left font-bold text-ink hover:bg-panel-hover focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
+                  >
+                    <span>{t('tailor.manualOfferTitle')}</span>
+                    <CaretDown
+                      aria-hidden="true"
+                      className={cn('size-5 transition-transform', manualOpen && 'rotate-180')}
+                    />
+                  </button>
+                  {manualOpen && (
+                    <div id="tailor-manual-offer" className="space-y-4 border-t border-line p-4">
+                      <p className="text-sm text-ink-soft">{t('tailor.manualOfferHint')}</p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label htmlFor="tailor-manual-title">
+                            {t('queue.form.roleLabel')} ({t('queue.manualAdd.optional')})
+                          </Label>
+                          <Input
+                            id="tailor-manual-title"
+                            value={manualOffer.title}
+                            placeholder={t('queue.form.rolePlaceholder')}
+                            onChange={(event) =>
+                              updateManualOffer({ ...manualOffer, title: event.target.value })
+                            }
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="tailor-manual-company">
+                            {t('queue.form.companyLabel')} ({t('queue.manualAdd.optional')})
+                          </Label>
+                          <Input
+                            id="tailor-manual-company"
+                            value={manualOffer.company}
+                            placeholder={t('queue.form.companyPlaceholder')}
+                            onChange={(event) =>
+                              updateManualOffer({ ...manualOffer, company: event.target.value })
+                            }
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="tailor-manual-description">
+                          {t('queue.form.jobDescriptionLabel')}
+                        </Label>
+                        <Textarea
+                          id="tailor-manual-description"
+                          rows={10}
+                          value={manualOffer.description}
+                          placeholder={t('queue.manualAdd.jobDescriptionPlaceholder')}
+                          onKeyDown={handleTextareaKeyDown}
+                          onChange={(event) =>
+                            updateManualOffer({ ...manualOffer, description: event.target.value })
+                          }
+                        />
+                        <p className="text-right font-mono text-xs text-steel">
+                          {t('tailor.charactersCount', { count: manualOffer.description.length })}
+                        </p>
+                      </div>
+                    </div>
                   )}
                 </div>
               </div>

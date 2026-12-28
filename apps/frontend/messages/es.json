@@ -1043,6 +1043,8 @@
     "pasteJobDescription": "Descripción del puesto",
     "pasteJobDescriptionBelow": "Pega la descripción del trabajo abajo",
     "jobDescriptionPlaceholder": "Aquí aparecerá la descripción completa del puesto...",
+    "manualOfferTitle": "Pegar la oferta manualmente",
+    "manualOfferHint": "Pega la oferta de cualquier sitio sin enlace. Incluye funciones y requisitos (mínimo 50 caracteres).",
     "promptLabel": "Intensidad de ajuste",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Responde con las opciones disponibles. Los datos confirmados se usarán solo en este currículum adaptado.",

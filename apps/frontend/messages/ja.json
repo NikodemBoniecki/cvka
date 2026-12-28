@@ -1043,6 +1043,8 @@
     "pasteJobDescription": "職務内容",
     "pasteJobDescriptionBelow": "下に求人内容を貼り付け",
     "jobDescriptionPlaceholder": "ここに求人内容の全文が表示されます...",
+    "manualOfferTitle": "求人内容を手動で貼り付ける",
+    "manualOfferHint": "任意のサイトから求人内容を貼り付けてください。リンクは不要です。業務内容と要件を含めてください（50文字以上）。",
     "promptLabel": "調整の強さ",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "表示された選択肢で回答してください。確認した事実は今回の応募用履歴書にのみ使用します。",

@@ -1043,6 +1043,8 @@
     "pasteJobDescription": "Description du poste",
     "pasteJobDescriptionBelow": "Collez la fiche de poste ci-dessous",
     "jobDescriptionPlaceholder": "La description complète du poste apparaîtra ici...",
+    "manualOfferTitle": "Coller l’offre manuellement",
+    "manualOfferHint": "Collez l’offre de n’importe quel site sans lien. Incluez les missions et les exigences (50 caractères minimum).",
     "promptLabel": "Intensité de personnalisation",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Répondez avec les choix proposés. Les faits confirmés ne seront utilisés que dans ce CV adapté.",

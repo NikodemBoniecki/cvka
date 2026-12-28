@@ -1043,6 +1043,8 @@
     "pasteJobDescription": "Descrição da vaga",
     "pasteJobDescriptionBelow": "Cole a Descrição da Vaga Abaixo",
     "jobDescriptionPlaceholder": "A descrição completa da vaga aparecerá aqui...",
+    "manualOfferTitle": "Colar a vaga manualmente",
+    "manualOfferHint": "Cole a vaga de qualquer site sem link. Inclua atividades e requisitos (mínimo de 50 caracteres).",
     "promptLabel": "Intensidade de personalização",
     "heavyQuestionsTitle": "Confirm missing details",
     "heavyQuestionsHelp": "Responda usando as opções exibidas. Os fatos confirmados serão usados apenas neste currículo adaptado.",
