@@ -70,6 +70,8 @@
     "goToSettings": "Go to Settings",
     "applicationTracker": "Application Tracker",
     "queue": "Tailoring Queue",
+    "offers": "Job offers",
+    "mobileOffers": "Job offers",
     "mobileDashboard": "Start",
     "mobileMyCv": "My CV",
     "mobileTailor": "Tailor",
@@ -210,7 +212,7 @@
       "save": "Save",
       "saveAndFinish": "Save and finish"
     },
-    "saveChanges": "Save changes",
+    "saveChanges": "Save Changes",
     "leaveEditTitle": "Exit the Editor?",
     "manualCreate": {
       "button": "Create resume",
@@ -265,7 +267,6 @@
     "awards": "Awards",
     "addSection": "Add Section",
     "removeSection": "Remove Section",
-    "saveChanges": "Save Changes",
     "discardChanges": "Discard Changes",
     "placeholders": {
       "summary": "Briefly describe your professional background..."
@@ -304,6 +305,11 @@
         "stringListDescription": "Simple list of items (like Skills)"
       },
       "contentLabel": "Content",
+      "addToQueue": "Add to queue",
+      "addingToQueue": "Adding to queue…",
+      "queued": "Added to queue",
+      "removeFromList": "Remove from offers list",
+      "savedError": "Could not save this offer to the queue.",
       "contentPlaceholder": "Enter content for {name}...",
       "defaultTextPlaceholder": "Enter text content...",
       "entryLabel": "Entry",
@@ -999,6 +1005,33 @@
       "title": "Something went wrong",
       "unexpected": "An unexpected error occurred",
       "answerRequired": "Answer at least one question before generating improvements."
+    }
+  },
+  "jobSearch": {
+    "title": "Job offers",
+    "subtitle": "Import all offers from a filtered Pracuj.pl or OLX search.",
+    "inputLabel": "Search link",
+    "inputPlaceholder": "Paste a Pracuj.pl or OLX results link",
+    "loadOffers": "Load offers",
+    "loading": "Loading all offers…",
+    "resultCount": "offers found",
+    "empty": "Paste a filtered Pracuj.pl or OLX search link to see its offers.",
+    "summaryLabel": "Offer summary",
+    "fetchContent": "Fetch offer text",
+    "loadingContent": "Fetching offer text…",
+    "openOffer": "Open offer",
+    "importError": "Could not load these search results. Check the link and try again.",
+    "noResults": "No offers were found for this search.",
+    "contentLabel": "Offer text",
+    "contentError": "Could not fetch this offer text.",
+    "alreadyAdded": "Already in CVKA",
+    "previous": {
+      "saved": "Saved for the queue",
+      "pending": "Already in the queue",
+      "processing": "Tailoring in progress",
+      "completed": "CV tailored",
+      "failed": "Previous tailoring failed",
+      "used": "Previously used in CVKA"
     }
   },
   "tailor": {
@@ -1893,7 +1926,8 @@
       "importFailed": "Could not download this offer. Make sure the page is public, then try again.",
       "invalidOfferLink": "This link is incomplete or invalid. Paste the full HTTPS address of a job offer.",
       "unsupportedOfferLink": "Paste a public HTTPS link to a specific offer from Pracuj.pl, OLX Praca, No Fluff Jobs, Just Join IT or RocketJobs.",
-      "offerUnavailable": "This offer is unavailable or has expired. Check the link or use another offer."
+      "offerUnavailable": "This offer is unavailable or has expired. Check the link or use another offer.",
+      "retryFailed": "Couldn't retry the job. Please try again."
     },
     "wizard": {
       "label": "Matching queue steps",

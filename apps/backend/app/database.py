@@ -836,6 +836,22 @@ class Database:
             await session.commit()
         return [self._job_to_dict(row) for row in rows]
 
+    async def list_saved_offers(self) -> list[dict[str, Any]]:
+        """List persisted offer drafts that are waiting for tailoring setup."""
+        async with self._session() as session:
+            result = await session.scalars(
+                select(Job)
+                .where(Job.resume_id.is_(None))
+                .order_by(Job.created_at.desc())
+            )
+            rows = result.all()
+            return [
+                self._job_to_dict(row)
+                for row in rows
+                if isinstance(row.metadata_json, dict)
+                and row.metadata_json.get("cvka_saved_offer") is True
+            ]
+
     async def get_job(self, job_id: str) -> dict[str, Any] | None:
         """Get job by ID (dynamic fields flattened to top level)."""
         async with self._session() as session:
@@ -1681,6 +1697,39 @@ class Database:
         async with self._session() as session:
             result = await session.execute(stmt)
             return [self._queue_item_to_dict(row) for row in result.scalars().all()]
+
+    async def get_offer_history(self, source_urls: list[str]) -> dict[str, str]:
+        """Return this tenant's latest CVKA state for each matching offer URL."""
+        urls = set(source_urls)
+        if not urls:
+            return {}
+        async with self._session() as session:
+            queue_rows = await session.execute(
+                select(QueueItem.source_url, QueueItem.status, QueueItem.created_at)
+                .where(QueueItem.source_url.in_(urls), QueueItem.source_url != "")
+                .order_by(QueueItem.created_at.desc())
+            )
+            history: dict[str, str] = {}
+            for source_url, status, _created_at in queue_rows.all():
+                history.setdefault(source_url, status)
+
+            job_rows = await session.execute(
+                select(Job.metadata_json).order_by(Job.created_at.desc())
+            )
+            for (metadata,) in job_rows.all():
+                if not isinstance(metadata, dict):
+                    continue
+                source_url = metadata.get("source_url")
+                if (
+                    not isinstance(source_url, str)
+                    or source_url not in urls
+                    or source_url in history
+                ):
+                    continue
+                history[source_url] = (
+                    "saved" if metadata.get("cvka_saved_offer") is True else "used"
+                )
+            return history
 
     async def update_queue_item(
         self, item_id: str, updates: dict[str, Any]

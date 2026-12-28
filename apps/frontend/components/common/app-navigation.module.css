@@ -369,7 +369,7 @@
     left: 0;
     z-index: 45;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     min-height: 4.25rem;
     padding-bottom: env(safe-area-inset-bottom);
     border-top: 1px solid var(--app-nav-line);

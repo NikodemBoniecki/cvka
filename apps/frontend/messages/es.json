@@ -70,6 +70,8 @@
     "goToSettings": "Ir a Configuración",
     "applicationTracker": "Seguimiento de candidaturas",
     "queue": "Cola de adaptación",
+    "offers": "Ofertas de empleo",
+    "mobileOffers": "Ofertas de empleo",
     "mobileDashboard": "Inicio",
     "mobileMyCv": "Mi CV",
     "mobileTailor": "Adaptar",
@@ -210,7 +212,7 @@
       "save": "Guardar",
       "saveAndFinish": "Guardar y finalizar"
     },
-    "saveChanges": "Guardar cambios",
+    "saveChanges": "Guardar Cambios",
     "leaveEditTitle": "¿Salir del editor?",
     "manualCreate": {
       "button": "Crear CV",
@@ -265,7 +267,6 @@
     "awards": "Premios",
     "addSection": "Agregar Sección",
     "removeSection": "Eliminar Sección",
-    "saveChanges": "Guardar Cambios",
     "discardChanges": "Descartar Cambios",
     "placeholders": {
       "summary": "Describe brevemente tu experiencia profesional..."
@@ -304,6 +305,11 @@
         "stringListDescription": "Lista simple de elementos (como Habilidades)"
       },
       "contentLabel": "Contenido",
+      "addToQueue": "Añadir a la cola",
+      "addingToQueue": "Añadiendo a la cola…",
+      "queued": "Añadida a la cola",
+      "removeFromList": "Quitar de la lista de ofertas",
+      "savedError": "No se pudo guardar esta oferta en la cola.",
       "contentPlaceholder": "Introduce contenido para {name}...",
       "defaultTextPlaceholder": "Introduce el contenido...",
       "entryLabel": "Entrada",
@@ -999,6 +1005,33 @@
       "title": "Algo salió mal",
       "unexpected": "Ocurrió un error inesperado",
       "answerRequired": "Responde al menos una pregunta antes de generar mejoras."
+    }
+  },
+  "jobSearch": {
+    "title": "Ofertas de empleo",
+    "subtitle": "Importa todas las ofertas de una búsqueda filtrada de Pracuj.pl u OLX.",
+    "inputLabel": "Enlace de búsqueda",
+    "inputPlaceholder": "Pega un enlace de resultados de Pracuj.pl u OLX",
+    "loadOffers": "Cargar ofertas",
+    "loading": "Cargando todas las ofertas…",
+    "resultCount": "ofertas encontradas",
+    "empty": "Pega un enlace de búsqueda filtrada de Pracuj.pl u OLX para ver sus ofertas.",
+    "summaryLabel": "Resumen de la oferta",
+    "fetchContent": "Obtener texto de la oferta",
+    "loadingContent": "Obteniendo el texto…",
+    "openOffer": "Abrir oferta",
+    "importError": "No se pudieron cargar los resultados. Comprueba el enlace e inténtalo de nuevo.",
+    "noResults": "No se encontraron ofertas.",
+    "contentLabel": "Texto de la oferta",
+    "contentError": "No se pudo obtener el texto de esta oferta.",
+    "alreadyAdded": "Ya está en CVKA",
+    "previous": {
+      "saved": "Guardada para la cola",
+      "pending": "Ya está en la cola",
+      "processing": "Adaptación en curso",
+      "completed": "CV adaptado",
+      "failed": "Falló la adaptación anterior",
+      "used": "Oferta usada anteriormente en CVKA"
     }
   },
   "tailor": {
@@ -1893,7 +1926,8 @@
       "importFailed": "No se pudo descargar la oferta. Comprueba que la página sea pública e inténtalo de nuevo.",
       "invalidOfferLink": "El enlace está incompleto o no es válido. Pega la dirección HTTPS completa de una oferta.",
       "unsupportedOfferLink": "Pega un enlace HTTPS público a una oferta de Pracuj.pl, OLX Praca, No Fluff Jobs, Just Join IT o RocketJobs.",
-      "offerUnavailable": "La oferta no está disponible o ha caducado. Comprueba el enlace o usa otra oferta."
+      "offerUnavailable": "La oferta no está disponible o ha caducado. Comprueba el enlace o usa otra oferta.",
+      "retryFailed": "No se pudo volver a intentar el trabajo. Inténtalo de nuevo."
     },
     "wizard": {
       "label": "Pasos de la cola de adaptación",

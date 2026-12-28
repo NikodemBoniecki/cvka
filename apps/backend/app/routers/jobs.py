@@ -6,7 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 
 from app.ai_limits import MAX_JOB_CHARACTERS, require_source_size
 from app.database import DatabaseBusyError, db
@@ -15,10 +15,14 @@ from app.schemas import (
     JobMetadataParseResponse,
     JobQueueAddRequest,
     JobQueueItemResponse,
+    JobSearchImportRequest,
+    JobSearchImportResponse,
     JobUploadRequest,
     JobUploadResponse,
     JobUrlImportRequest,
     JobUrlImportResponse,
+    SavedJobOfferRequest,
+    SavedJobOfferResponse,
 )
 from app.services.heavy_grounding import (
     get_original_resume_data,
@@ -33,6 +37,7 @@ from app.services.heavy_grounding import (
 from app.services.job_import import (
     JobImportError,
     import_job_offer,
+    import_job_search,
     trim_pracuj_application_tail,
     validate_offer_url,
 )
@@ -40,6 +45,105 @@ from app.services.queue_worker import extract_job_details, queue_manager
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
 logger = logging.getLogger(__name__)
+
+
+@router.post("/import-search", response_model=JobSearchImportResponse)
+async def import_job_search_url(
+    request: JobSearchImportRequest,
+) -> JobSearchImportResponse:
+    """List all offers from a filtered Pracuj.pl or OLX Praca search."""
+    try:
+        imported = await import_job_search(request.url)
+        history = await db.get_offer_history(
+            [offer["source_url"] for offer in imported.get("offers", [])]
+        )
+        for offer in imported.get("offers", []):
+            status = history.get(offer["source_url"])
+            offer["already_in_cvka"] = status is not None
+            offer["cvka_status"] = status
+        return JobSearchImportResponse.model_validate(imported)
+    except JobImportError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Failed to import public job search")
+        raise HTTPException(
+            status_code=502,
+            detail="The job search results could not be loaded.",
+        ) from exc
+
+
+def _format_saved_offer(item: dict[str, Any]) -> SavedJobOfferResponse:
+    """Return the persisted offer fields needed by the offers and queue pages."""
+    return SavedJobOfferResponse(
+        job_id=item["job_id"],
+        source_url=item.get("source_url", ""),
+        job_description=item.get("content", ""),
+        role=item.get("role", ""),
+        company=item.get("company", ""),
+        job_req_id=item.get("job_req_id", ""),
+        summary=item.get("summary", ""),
+        created_at=item.get("created_at", ""),
+    )
+
+
+@router.get("/saved-offers", response_model=list[SavedJobOfferResponse])
+async def list_saved_job_offers() -> list[SavedJobOfferResponse]:
+    """List saved offer drafts that have not yet entered tailoring."""
+    return [_format_saved_offer(item) for item in await db.list_saved_offers()]
+
+
+@router.post("/saved-offers", response_model=SavedJobOfferResponse)
+async def save_job_offer_for_queue(
+    request: SavedJobOfferRequest,
+) -> SavedJobOfferResponse:
+    """Download and persist one offer as a draft for the tailoring queue."""
+    try:
+        existing = await db.list_saved_offers()
+        for item in existing:
+            if item.get("source_url") == request.source_url:
+                return _format_saved_offer(item)
+        imported = await import_job_offer(request.source_url)
+        detected = extract_job_details(imported["job_description"])
+        for key in ("role", "company", "job_req_id"):
+            if not imported.get(key):
+                imported[key] = detected.get(key, "")
+        description = trim_pracuj_application_tail(imported["job_description"].strip())
+        if not description:
+            raise JobImportError("The offer is unavailable or has expired.")
+        saved = await db.create_job(
+            content=description,
+            metadata={
+                "cvka_saved_offer": True,
+                "source_url": imported["source_url"],
+                "role": imported.get("role", ""),
+                "company": imported.get("company", ""),
+                "job_req_id": imported.get("job_req_id", ""),
+                "summary": request.summary,
+            },
+        )
+        return _format_saved_offer(saved)
+    except JobImportError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        logger.exception("Failed to save public job offer")
+        raise HTTPException(
+            status_code=502, detail="The offer could not be downloaded."
+        ) from exc
+    except Exception as exc:
+        logger.exception("Failed to save public job offer")
+        raise HTTPException(
+            status_code=500, detail="The offer could not be added to the queue."
+        ) from exc
+
+
+@router.delete("/saved-offers/{job_id}", status_code=204)
+async def delete_saved_job_offer(job_id: str) -> Response:
+    """Remove a saved offer draft without affecting a tailoring queue item."""
+    item = await db.get_job(job_id)
+    if not item or item.get("cvka_saved_offer") is not True:
+        raise HTTPException(status_code=404, detail="Saved offer not found.")
+    await db.delete_job(job_id)
+    return Response(status_code=204)
 
 
 @router.post("/import-url", response_model=JobUrlImportResponse)
@@ -404,6 +508,21 @@ async def list_queue(resume_id: str | None = None) -> list[JobQueueItemResponse]
     """Get recent items in the tailoring queue."""
     items = await db.get_queue(resume_id=resume_id, limit=100)
     return [_format_queue_item(item) for item in items]
+
+
+@router.post("/queue/{item_id}/retry", response_model=JobQueueItemResponse)
+async def retry_queue_item(item_id: str) -> JobQueueItemResponse:
+    """Retry a failed item with the same resume, offer, and tailoring settings."""
+    item = await db.get_queue_item(item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Queue item not found")
+    if item.get("status") != "failed":
+        raise HTTPException(status_code=409, detail="Only failed items can be retried")
+    retried = await db.update_queue_item(item_id, {"status": "pending", "error": None})
+    if retried is None:
+        raise HTTPException(status_code=404, detail="Queue item not found")
+    queue_manager.notify()
+    return _format_queue_item(retried)
 
 
 @router.delete("/queue/{item_id}")

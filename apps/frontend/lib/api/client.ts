@@ -65,6 +65,9 @@ async function bufferResponse(response: Response): Promise<Response> {
     return response;
   }
 
+  // Fetch forbids a body on null-body statuses such as 204, even an empty one.
+  if ([204, 205, 304].includes(response.status)) return response;
+
   const body = await response.arrayBuffer();
   const buffered = new Response(body, {
     status: response.status,

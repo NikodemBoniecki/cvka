@@ -208,7 +208,7 @@ async def test_failed_item_is_recorded_and_the_queue_moves_on(
     failed = await isolated_db.get_queue_item("q1")
     done = await isolated_db.get_queue_item("q2")
     assert failed is not None and failed["status"] == "failed"
-    assert failed["error"] == "failed"
+    assert failed["error"] == "failed|provider exploded"
     assert done is not None and done["status"] == "completed"
     assert cooldowns == [5.0, 5.0]
 

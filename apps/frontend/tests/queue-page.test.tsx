@@ -14,6 +14,8 @@ const prepareQueueHeavy = vi.fn();
 const promptConfig = vi.fn();
 const importOffer = vi.fn();
 const fetchResume = vi.fn();
+const fetchSavedOffers = vi.fn();
+const deleteSavedOffer = vi.fn();
 
 const translate = (key: string, params?: Record<string, string | number>) =>
   params ? `${key}:${Object.values(params).join(',')}` : key;
@@ -39,6 +41,8 @@ vi.mock('@/lib/api/resume', () => ({
   clearQueueItems: (...args: unknown[]) => clearItems(...args),
   parseJobMetadata: (...args: unknown[]) => parseMetadata(...args),
   importJobOfferUrl: (...args: unknown[]) => importOffer(...args),
+  fetchSavedJobOffers: (...args: unknown[]) => fetchSavedOffers(...args),
+  deleteSavedJobOffer: (...args: unknown[]) => deleteSavedOffer(...args),
   prepareQueueHeavy: (...args: unknown[]) => prepareQueueHeavy(...args),
   QueueItemInProgressError: class QueueItemInProgressError extends Error {},
 }));
@@ -113,6 +117,8 @@ beforeEach(() => {
     prepareQueueHeavy,
     importOffer,
     fetchResume,
+    fetchSavedOffers,
+    deleteSavedOffer,
   ]) {
     fn.mockReset();
   }
@@ -137,6 +143,8 @@ beforeEach(() => {
     },
   ]);
   fetchQueue.mockResolvedValue([]);
+  fetchSavedOffers.mockResolvedValue([]);
+  deleteSavedOffer.mockResolvedValue(undefined);
   fetchResume.mockResolvedValue({ processed_resume: null, raw_resume: null });
   importOffer.mockResolvedValue({
     role: 'Platform Engineer',
@@ -150,6 +158,30 @@ beforeEach(() => {
 });
 
 describe('queue page', () => {
+  it('loads saved offer drafts into the preparation step and can discard one', async () => {
+    fetchSavedOffers.mockResolvedValue([
+      {
+        job_id: 'saved-1',
+        source_url: 'https://www.pracuj.pl/praca/platform-engineer,oferta,123',
+        job_description: JOB_DESCRIPTION,
+        role: 'Saved Platform Engineer',
+        company: 'Acme',
+        job_req_id: '',
+        summary: 'Budowanie platformy dla zespołów.',
+        created_at: '2026-01-01T10:00:00Z',
+      },
+    ]);
+
+    render(<QueuePage />);
+
+    expect(await screen.findByText('Saved Platform Engineer')).toBeInTheDocument();
+    expect(screen.getByLabelText('queue.wizard.listLabel')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /queue\.wizard\.removeOffer/ }));
+
+    await waitFor(() => expect(deleteSavedOffer).toHaveBeenCalledWith('saved-1'));
+    await waitFor(() => expect(screen.queryByText('Saved Platform Engineer')).toBeNull());
+  });
+
   it('opens the processing step when a queue is already active', async () => {
     fetchQueue.mockResolvedValue([item('running', 'processing')]);
 

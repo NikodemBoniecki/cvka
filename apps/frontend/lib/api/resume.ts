@@ -915,6 +915,45 @@ export async function importJobOfferUrl(url: string): Promise<ImportedJobOffer> 
   return res.json();
 }
 
+export type SavedJobOffer = {
+  job_id: string;
+  source_url: string;
+  job_description: string;
+  role: string;
+  company: string;
+  job_req_id: string;
+  summary: string;
+  created_at: string;
+};
+
+/** Persist one offer, including its fetched description, for later queue setup. */
+export async function saveJobOfferToQueue(
+  sourceUrl: string,
+  summary: string
+): Promise<SavedJobOffer> {
+  const res = await apiPost('/jobs/saved-offers', {
+    source_url: sourceUrl,
+    summary,
+  });
+  if (!res.ok) throw new Error(`Failed to add offer to queue (${res.status})`);
+  return res.json();
+}
+
+/** Read persisted offers that are waiting for tailoring setup. */
+export async function fetchSavedJobOffers(): Promise<SavedJobOffer[]> {
+  const res = await apiFetch('/jobs/saved-offers');
+  if (!res.ok) throw new Error(`Failed to load saved offers (${res.status})`);
+  return res.json();
+}
+
+/** Remove a saved offer draft after it is queued or explicitly discarded. */
+export async function deleteSavedJobOffer(jobId: string): Promise<void> {
+  const res = await apiDelete(`/jobs/saved-offers/${encodeURIComponent(jobId)}`);
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Failed to delete saved offer (${res.status})`);
+  }
+}
+
 /** Queue an individual job description for sequential background tailoring */
 export async function addJobToQueue(
   resumeId: string,
@@ -1007,6 +1046,15 @@ export async function fetchJobQueue(resumeId?: string): Promise<QueueItem[]> {
   if (!res.ok) {
     throw new Error(`Failed to fetch job queue (${res.status})`);
   }
+  return res.json();
+}
+
+/** Requeue a failed item without losing its tailoring settings or answers. */
+export async function retryQueueItem(itemId: string): Promise<QueueItem> {
+  const res = await apiPost(`/jobs/queue/${encodeURIComponent(itemId)}/retry`, {});
+  if (res.status === 404) throw new Error('Queue item not found');
+  if (res.status === 409) throw new Error('Queue item cannot be retried');
+  if (!res.ok) throw new Error(`Failed to retry queue item (${res.status})`);
   return res.json();
 }
 

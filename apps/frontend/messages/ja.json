@@ -70,6 +70,8 @@
     "goToSettings": "設定へ",
     "applicationTracker": "応募トラッカー",
     "queue": "カスタマイズキュー",
+    "offers": "求人",
+    "mobileOffers": "求人",
     "mobileDashboard": "ホーム",
     "mobileMyCv": "マイCV",
     "mobileTailor": "調整",
@@ -265,7 +267,6 @@
     "awards": "受賞歴",
     "addSection": "セクションを追加",
     "removeSection": "セクションを削除",
-    "saveChanges": "変更を保存",
     "discardChanges": "変更を破棄",
     "placeholders": {
       "summary": "職務要約を簡潔に入力してください..."
@@ -304,6 +305,11 @@
         "stringListDescription": "シンプルな一覧（スキルなど）"
       },
       "contentLabel": "内容",
+      "addToQueue": "キューに追加",
+      "addingToQueue": "キューに追加中…",
+      "queued": "キューに追加済み",
+      "removeFromList": "求人リストから削除",
+      "savedError": "この求人をキューに保存できませんでした。",
       "contentPlaceholder": "{name} の内容を入力...",
       "defaultTextPlaceholder": "内容を入力...",
       "entryLabel": "エントリ",
@@ -999,6 +1005,33 @@
       "title": "エラーが発生しました",
       "unexpected": "予期しないエラーが発生しました",
       "answerRequired": "改善内容を生成する前に、少なくとも1つの質問に回答してください。"
+    }
+  },
+  "jobSearch": {
+    "title": "求人",
+    "subtitle": "Pracuj.pl または OLX の絞り込み検索からすべての求人を読み込みます。",
+    "inputLabel": "検索リンク",
+    "inputPlaceholder": "Pracuj.pl または OLX の検索結果リンクを貼り付け",
+    "loadOffers": "求人を読み込む",
+    "loading": "すべての求人を読み込み中…",
+    "resultCount": "件の求人",
+    "empty": "Pracuj.pl または OLX の絞り込み検索リンクを貼り付けてください。",
+    "summaryLabel": "求人の概要",
+    "fetchContent": "求人内容を取得",
+    "loadingContent": "求人内容を取得中…",
+    "openOffer": "求人を開く",
+    "importError": "検索結果を読み込めませんでした。リンクを確認して再試行してください。",
+    "noResults": "求人が見つかりませんでした。",
+    "contentLabel": "求人内容",
+    "contentError": "求人内容を取得できませんでした。",
+    "alreadyAdded": "CVKAに登録済み",
+    "previous": {
+      "saved": "キューに保存済み",
+      "pending": "キューに登録済み",
+      "processing": "調整中",
+      "completed": "履歴書を調整済み",
+      "failed": "前回の調整に失敗",
+      "used": "CVKAで使用済み"
     }
   },
   "tailor": {
@@ -1893,7 +1926,8 @@
       "importFailed": "求人をダウンロードできませんでした。ページが公開されていることを確認して、もう一度お試しください。",
       "invalidOfferLink": "リンクが不完全か無効です。求人ページの完全なHTTPSアドレスを貼り付けてください。",
       "unsupportedOfferLink": "Pracuj.pl、OLX Praca、No Fluff Jobs、Just Join IT、RocketJobsの公開求人リンクを貼り付けてください。",
-      "offerUnavailable": "この求人は公開されていないか、掲載が終了しています。リンクを確認するか、別の求人をお試しください。"
+      "offerUnavailable": "この求人は公開されていないか、掲載が終了しています。リンクを確認するか、別の求人をお試しください。",
+      "retryFailed": "再試行できませんでした。もう一度お試しください。"
     },
     "wizard": {
       "label": "履歴書調整キューの手順",

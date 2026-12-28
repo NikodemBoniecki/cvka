@@ -148,6 +148,18 @@ def failure_code(error: Exception) -> str:
     return "failed"
 
 
+def failure_message(error: Exception) -> str | None:
+    """Keep a short actionable reason with the stable failure code for the UI."""
+    if isinstance(error, (PromptSizeError, ResumeCreationLimitError, TimeoutError)):
+        return None
+    if isinstance(error, HTTPException):
+        detail = error.detail if isinstance(error.detail, str) else None
+    else:
+        detail = str(error)
+    detail = " ".join((detail or "").split())
+    return detail[:240] or None
+
+
 class QueueManager:
     """Tailor queued job descriptions one at a time, oldest first, in the API process.
 
@@ -265,8 +277,11 @@ class QueueManager:
             raise
         except Exception as error:
             logger.exception("Tailoring queue item %s failed.", item_id)
+            code = failure_code(error)
+            detail = failure_message(error)
             await self._record_outcome(
-                item_id, {"status": "failed", "error": failure_code(error)}
+                item_id,
+                {"status": "failed", "error": f"{code}|{detail}" if detail else code},
             )
             return
 

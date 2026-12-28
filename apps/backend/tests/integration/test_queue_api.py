@@ -445,6 +445,29 @@ async def test_delete_and_clear_remove_rows(
     assert await isolated_db.get_queue() == []
 
 
+async def test_failed_queue_item_can_be_retried_with_its_existing_settings(
+    isolated_db: Database, client: AsyncClient, enqueue: MagicMock
+) -> None:
+    item = await isolated_db.create_queue_item(
+        "q-retry", "r1", JOB_DESCRIPTION, prompt_id="ronaldinho", max_pages=2
+    )
+    await isolated_db.update_queue_item(
+        item["item_id"], {"status": "failed", "error": "failed"}
+    )
+
+    async with client:
+        retried = await client.post(f"/api/v1/jobs/queue/{item['item_id']}/retry")
+        invalid = await client.post(f"/api/v1/jobs/queue/{item['item_id']}/retry")
+
+    assert retried.status_code == 200
+    assert retried.json()["status"] == "pending"
+    assert retried.json()["error"] is None
+    assert retried.json()["prompt_id"] == "ronaldinho"
+    assert retried.json()["max_pages"] == 2
+    assert invalid.status_code == 409
+    enqueue.assert_called_once()
+
+
 async def test_update_ignores_unknown_and_primary_key_fields(
     isolated_db: Database,
 ) -> None:

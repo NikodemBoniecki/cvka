@@ -9,7 +9,10 @@ import {
   addJobToQueue,
   prepareQueueHeavy,
   deleteQueueItem,
+  retryQueueItem,
+  deleteSavedJobOffer,
   clearQueueItems,
+  fetchSavedJobOffers,
   importJobOfferUrl,
   JobOfferImportError,
   fetchResume,
@@ -84,6 +87,7 @@ type PlannedOffer = ImportedJobOffer & {
   queueId: string;
   status: QueueItemStatus;
   queueItemId?: string;
+  savedOfferJobId?: string;
 };
 
 type RonaldinhoAnswer = {
@@ -170,6 +174,37 @@ export default function QueuePage() {
         if (!cancelled) setResumesLoading(false);
       }
     })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchSavedJobOffers()
+      .then((savedOffers) => {
+        if (cancelled || savedOffers.length === 0) return;
+        setPlannedOffers((current) => {
+          const knownUrls = new Set(current.map((offer) => offer.source_url));
+          const savedPlans: PlannedOffer[] = savedOffers
+            .filter((offer) => !knownUrls.has(offer.source_url))
+            .map((offer) => ({
+              source_url: offer.source_url,
+              job_description: offer.job_description,
+              role: offer.role,
+              company: offer.company,
+              job_req_id: offer.job_req_id,
+              queueId: offer.job_id,
+              status: 'pending',
+              savedOfferJobId: offer.job_id,
+            }));
+          return [...current, ...savedPlans];
+        });
+        setWizardStep((current) => (current === 1 ? 2 : current));
+      })
+      .catch((err) => {
+        console.error('Failed to load saved offer drafts', err);
+      });
     return () => {
       cancelled = true;
     };
@@ -292,6 +327,19 @@ export default function QueuePage() {
     },
     [handleImportJobUrl, t]
   );
+
+  const removePlannedOffer = async (offer: PlannedOffer) => {
+    if (offer.savedOfferJobId) {
+      try {
+        await deleteSavedJobOffer(offer.savedOfferJobId);
+      } catch (err) {
+        console.error('Failed to remove saved offer draft', err);
+        setQueueError(t('queue.errors.deleteFailed'));
+        return;
+      }
+    }
+    setPlannedOffers((current) => current.filter((item) => item.queueId !== offer.queueId));
+  };
 
   useEffect(() => {
     const url = jobUrlInput.trim();
@@ -457,6 +505,13 @@ export default function QueuePage() {
       maxPages,
       preparation?.analysis ?? undefined
     );
+    if (offer.savedOfferJobId) {
+      try {
+        await deleteSavedJobOffer(offer.savedOfferJobId);
+      } catch (err) {
+        console.error('Failed to retire saved offer draft after queueing', err);
+      }
+    }
     localStorage.setItem('queue_resume_id', selectedResumeId);
     queueRequest.current++;
     setQueueItems((current) => [
@@ -647,6 +702,20 @@ export default function QueuePage() {
       } else {
         setActionError(t('queue.errors.deleteFailed'));
       }
+    }
+  };
+
+  const handleRetryItem = async (itemId: string) => {
+    const resumeId = selectedResumeId;
+    setActionError(null);
+    try {
+      const updated = await retryQueueItem(itemId);
+      if (activeMaster.current !== resumeId) return;
+      queueRequest.current++;
+      setQueueItems((prev) => prev.map((item) => item.item_id === itemId ? updated : item));
+    } catch (err) {
+      console.error('Failed to retry queue item', err);
+      setActionError(t('queue.errors.retryFailed'));
     }
   };
 
@@ -970,11 +1039,7 @@ export default function QueuePage() {
                       title={t('queue.wizard.removeOffer', {
                         title: offer.role || offer.source_url,
                       })}
-                      onClick={() =>
-                        setPlannedOffers((current) =>
-                          current.filter((item) => item.queueId !== offer.queueId)
-                        )
-                      }
+                      onClick={() => void removePlannedOffer(offer)}
                       disabled={isImportingUrl || batchActive}
                       className="grid size-10 shrink-0 place-items-center text-ink-soft hover:text-destructive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
                     >
@@ -1359,7 +1424,7 @@ export default function QueuePage() {
                   wizardStep === 1
                     ? !selectedResumeId || resumesLoading
                     : wizardStep === 2
-                      ? plannedOffers.length === 0 || isImportingUrl
+                      ? plannedOffers.length === 0 || isImportingUrl || !selectedResumeId
                       : promptLoading || isAddingToQueue
                 }
               >
@@ -1450,6 +1515,7 @@ export default function QueuePage() {
                     locale={locale}
                     t={t}
                     onDelete={() => handleDeleteItem(item.item_id)}
+                    onRetry={() => handleRetryItem(item.item_id)}
                     disableDelete={batchActive}
                   />
                 ))}
@@ -1467,16 +1533,19 @@ function QueueRow({
   locale,
   t,
   onDelete,
+  onRetry,
   disableDelete,
 }: {
   item: QueueItem;
   locale: string;
   t: (key: string, params?: Record<string, string | number>) => string;
   onDelete: () => void;
+  onRetry: () => void;
   disableDelete: boolean;
 }) {
   const title = item.title || item.role || t('queue.monitor.untitled');
-  const failure = item.error && FAILURE_CODES.has(item.error) ? item.error : 'failed';
+  const [failureCode, failureDetail] = (item.error || '').split('|', 2);
+  const failure = FAILURE_CODES.has(failureCode) ? failureCode : 'failed';
   return (
     <li className="space-y-2 border border-line bg-white p-4 shadow-sw-nested">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1506,12 +1575,20 @@ function QueueRow({
       )}
 
       {item.status === 'failed' && (
-        <p className="text-sm text-destructive">{t(`queue.errors.item.${failure}`)}</p>
+        <div className="space-y-1 text-sm text-destructive">
+          <p>{t(`queue.errors.item.${failure}`)}</p>
+          {failureDetail && <p className="break-words text-xs">{failureDetail}</p>}
+        </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="font-mono text-xs text-steel">{formatDate(item.created_at, locale)}</span>
         <div className="flex items-center gap-3">
+          {item.status === 'failed' && (
+            <Button variant="outline" size="sm" onClick={onRetry} disabled={disableDelete}>
+              {t('common.retry')}
+            </Button>
+          )}
           {item.status === 'completed' && item.tailored_resume_id && (
             <Link
               href={`/resumes/${item.tailored_resume_id}`}

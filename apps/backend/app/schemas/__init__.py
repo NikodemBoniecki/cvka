@@ -12,7 +12,15 @@ from app.schemas.applications import (
     BulkStatusUpdate,
     ManualApplicationCreate,
 )
-from app.schemas.jobs import JobUrlImportRequest, JobUrlImportResponse
+from app.schemas.jobs import (
+    JobSearchImportRequest,
+    JobSearchImportResponse,
+    JobSearchOffer,
+    JobUrlImportRequest,
+    JobUrlImportResponse,
+    SavedJobOfferRequest,
+    SavedJobOfferResponse,
+)
 from app.schemas.models import (
     AdditionalInfo,
     ATSScore,
@@ -108,6 +116,11 @@ __all__ = [
     "JobMetadataParseResponse",
     "JobUrlImportRequest",
     "JobUrlImportResponse",
+    "JobSearchImportRequest",
+    "JobSearchImportResponse",
+    "JobSearchOffer",
+    "SavedJobOfferRequest",
+    "SavedJobOfferResponse",
     "ImproveResumeRequest",
     "BackgroundTheme",
     "PageFitSettings",

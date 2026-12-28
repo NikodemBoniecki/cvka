@@ -48,6 +48,13 @@ describe('api client', () => {
     });
   });
 
+  it('returns a successful 204 response without trying to attach an empty body', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    const response = await apiFetch('/api/v1/jobs/saved-offers/example');
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe('');
+  });
+
   it('preserves response origin metadata through body buffering', async () => {
     const original = new Response('done');
     Object.defineProperties(original, {

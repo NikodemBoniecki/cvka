@@ -4,7 +4,15 @@ import json
 import logging
 import re
 from html.parser import HTMLParser
-from urllib.parse import parse_qs, unquote, urljoin, urlsplit, urlunsplit
+from urllib.parse import (
+    parse_qs,
+    parse_qsl,
+    unquote,
+    urlencode,
+    urljoin,
+    urlsplit,
+    urlunsplit,
+)
 
 import httpx
 
@@ -21,15 +29,339 @@ _PORTAL_PATHS = {
 }
 _ALLOWED_HOSTS = {
     host for domain in _PORTAL_PATHS for host in (domain, f"www.{domain}")
-}
+} | {"it.pracuj.pl"}
 _MAX_PAGE_BYTES = 3_000_000
 _MAX_REDIRECTS = 4
+_MAX_SEARCH_PAGE_BYTES = 8_000_000
 _BLOCKED_TAGS = {"script", "style", "noscript", "svg", "iframe"}
 _BLOCK_TAGS = {"br", "div", "p", "li", "section", "article", "h1", "h2", "h3"}
 
 
 class JobImportError(ValueError):
     """The supplied link could not be imported as a public job offer."""
+
+
+def _validate_search_url(value: str) -> str:
+    """Accept only public filtered search pages from the two supported portals."""
+    url = value.strip()
+    try:
+        parsed = urlsplit(url)
+        port = parsed.port
+    except ValueError as exc:
+        raise JobImportError("The search URL is invalid.") from exc
+    host = parsed.hostname or ""
+    valid_path = (
+        host in {"pracuj.pl", "www.pracuj.pl", "it.pracuj.pl"}
+        and parsed.path.rstrip("/") == "/praca"
+    ) or (host in {"olx.pl", "www.olx.pl"} and parsed.path.startswith("/praca/"))
+    if (
+        parsed.scheme != "https"
+        or port not in (None, 443)
+        or parsed.username is not None
+        or parsed.password is not None
+        or not valid_path
+    ):
+        raise JobImportError("Use a public Pracuj.pl or OLX Praca search link.")
+    return url
+
+
+def _summary_sentence(value: str) -> str:
+    """Return the first concise sentence found in a listing description."""
+    text = _normalise_text(value)
+    if not text:
+        return ""
+    text = (
+        re.split(r"\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ0-9])", text, maxsplit=1)[0]
+        if "\n" in text
+        else text
+    )
+    text = re.sub(
+        r"^(?:your responsibilities|responsibilities|twój zakres obowiązków|"
+        r"zakres obowiązków|obowiązki)\s*[,;:—-]\s*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.split(r"(?<=[.!?])\s+", text, maxsplit=1)[0]
+    text = text.strip(" \t\r\n.,;:-")
+    if text:
+        text = text[0].upper() + text[1:]
+    if len(text) > 240:
+        text = text[:237].rsplit(" ", 1)[0].rstrip(" ,;:-") + "…"
+    if text and text[-1] not in ".!?…":
+        text += "."
+    return text
+
+
+def _search_offer(
+    source_url: str,
+    role: object,
+    company: object,
+    location: object,
+    description: object,
+) -> dict[str, str] | None:
+    if not isinstance(source_url, str) or not source_url.startswith("https://"):
+        return None
+    parsed = urlsplit(source_url)
+    if parsed.hostname not in {
+        "www.pracuj.pl",
+        "pracuj.pl",
+        "it.pracuj.pl",
+        "www.olx.pl",
+        "olx.pl",
+    }:
+        return None
+    if not any(
+        parsed.path.startswith(prefix) for prefix in ("/praca/", "/oferta/praca/")
+    ):
+        return None
+    role_text = _plain_value(role)[:300]
+    description_text = _plain_value(description)
+    return {
+        "source_url": source_url,
+        "role": role_text or "Oferta pracy",
+        "company": _plain_value(company)[:300],
+        "location": _plain_value(location)[:300],
+        "summary": _summary_sentence(description_text),
+    }
+
+
+def _pracuj_page(html: str) -> tuple[list[dict[str, str]], int, int]:
+    match = re.search(
+        r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>',
+        html,
+        re.DOTALL,
+    )
+    if not match:
+        raise JobImportError("Pracuj.pl search results could not be read.")
+    try:
+        page_props = json.loads(match.group(1))["props"]["pageProps"]
+        criteria = page_props.get("searchCriteria", {})
+        query = next(
+            item
+            for item in page_props["dehydratedState"]["queries"]
+            if item.get("queryKey", [None])[0] == "jobOffers"
+        )
+        data = query["state"]["data"]
+        grouped_offers = data.get("groupedOffers", [])
+        total_groups = int(data.get("groupedOffersTotalCount", len(grouped_offers)))
+        page_size = int(criteria.get("rop", 50))
+    except (
+        KeyError,
+        TypeError,
+        ValueError,
+        StopIteration,
+        json.JSONDecodeError,
+    ) as exc:
+        raise JobImportError("Pracuj.pl search results could not be read.") from exc
+
+    offers: list[dict[str, str]] = []
+    for group in grouped_offers:
+        if not isinstance(group, dict):
+            continue
+        locations = group.get("offers", [])
+        if not isinstance(locations, list):
+            continue
+        for item in locations:
+            if not isinstance(item, dict):
+                continue
+            offer = _search_offer(
+                item.get("offerAbsoluteUri", ""),
+                group.get("jobTitle", ""),
+                group.get("companyName", ""),
+                item.get("displayWorkplace", ""),
+                group.get("jobDescription", ""),
+            )
+            if offer:
+                offers.append(offer)
+    return offers, total_groups, max(1, page_size)
+
+
+def _olx_page(html: str) -> tuple[dict[str, object], str]:
+    match = re.search(r"__PRERENDERED_STATE__\s*=\s*(\"(?:\\.|[^\"\\])*\")", html)
+    if not match:
+        raise JobImportError("OLX search results could not be read.")
+    try:
+        raw_state = json.loads(match.group(1))
+        state = json.loads(raw_state) if isinstance(raw_state, str) else raw_state
+        listing = state["listing"]["listing"]
+        api_url = listing["links"].get("first") or listing["links"]["self"]
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        raise JobImportError("OLX search results could not be read.") from exc
+    api = urlsplit(api_url)
+    if (
+        api.scheme != "https"
+        or api.hostname not in {"www.olx.pl", "olx.pl"}
+        or api.path != "/api/v1/offers"
+    ):
+        raise JobImportError("OLX search results could not be read.")
+    return listing, api_url
+
+
+async def _get_same_host(
+    client: httpx.AsyncClient,
+    url: str,
+    allowed_hosts: set[str],
+    path_prefix: str,
+) -> httpx.Response:
+    """Follow canonical redirects only when they stay on the expected portal path."""
+    current_url = url
+    for redirect_count in range(_MAX_REDIRECTS + 1):
+        response = await client.get(current_url)
+        if not response.is_redirect:
+            return response
+        if redirect_count == _MAX_REDIRECTS:
+            raise JobImportError("The search page redirected too many times.")
+        location = response.headers.get("location")
+        if not location:
+            raise JobImportError("The search page could not be opened.")
+        redirected = urlsplit(urljoin(current_url, location))
+        if (
+            redirected.scheme != "https"
+            or redirected.hostname not in allowed_hosts
+            or redirected.port not in (None, 443)
+            or not redirected.path.startswith(path_prefix)
+        ):
+            raise JobImportError(
+                "The search page redirected outside the supported portal."
+            )
+        current_url = urlunsplit(redirected)
+    raise JobImportError("The search page could not be opened.")
+
+
+async def import_job_search(url: str) -> dict[str, object]:
+    """Read every offer from a filtered Pracuj.pl or OLX Praca search."""
+    search_url = _validate_search_url(url)
+    parsed = urlsplit(search_url)
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
+        "Accept-Language": "pl-PL,pl;q=0.9,en;q=0.5",
+    }
+    timeout = httpx.Timeout(30.0, connect=8.0)
+    async with httpx.AsyncClient(
+        timeout=timeout, headers=headers, follow_redirects=False
+    ) as client:
+        try:
+            portal_hosts = (
+                {"pracuj.pl", "www.pracuj.pl", "it.pracuj.pl"}
+                if parsed.hostname in {"pracuj.pl", "www.pracuj.pl", "it.pracuj.pl"}
+                else {"olx.pl", "www.olx.pl"}
+            )
+            response = await _get_same_host(
+                client,
+                search_url,
+                portal_hosts,
+                "/praca"
+                if parsed.hostname in {"pracuj.pl", "www.pracuj.pl", "it.pracuj.pl"}
+                else "/praca/",
+            )
+            response.raise_for_status()
+            if len(response.content) > _MAX_SEARCH_PAGE_BYTES:
+                raise JobImportError("The search results page is too large to read.")
+            html = response.text
+
+            if parsed.hostname in {"pracuj.pl", "www.pracuj.pl", "it.pracuj.pl"}:
+                first_page, total_groups, page_size = _pracuj_page(html)
+                all_offers = list(first_page)
+                page_count = (total_groups + page_size - 1) // page_size
+                query = dict(parse_qsl(parsed.query, keep_blank_values=True))
+                query.pop("pn", None)
+                query["rop"] = str(page_size)
+                for page_number in range(2, page_count + 1):
+                    query["pn"] = str(page_number)
+                    page_url = urlunsplit(parsed._replace(query=urlencode(query)))
+                    page_response = await _get_same_host(
+                        client, page_url, portal_hosts, "/praca"
+                    )
+                    page_response.raise_for_status()
+                    if len(page_response.content) > _MAX_SEARCH_PAGE_BYTES:
+                        raise JobImportError(
+                            "A Pracuj.pl results page is too large to read."
+                        )
+                    page_offers, _, _ = _pracuj_page(page_response.text)
+                    all_offers.extend(page_offers)
+                total_count = len(all_offers)
+            else:
+                listing, api_url = _olx_page(html)
+                api_query = dict(
+                    parse_qsl(urlsplit(api_url).query, keep_blank_values=True)
+                )
+                limit = max(1, int(api_query.get("limit", "40")))
+                total_count = int(listing.get("totalElements", 0))
+                all_offers = []
+                for item in listing.get("ads", []):
+                    if not isinstance(item, dict):
+                        continue
+                    location = item.get("location", {})
+                    place = (
+                        location.get("pathName", "")
+                        if isinstance(location, dict)
+                        else ""
+                    )
+                    user = item.get("user", {})
+                    offer = _search_offer(
+                        item.get("url", ""),
+                        item.get("title", ""),
+                        user.get("name", "") if isinstance(user, dict) else "",
+                        place,
+                        item.get("description", ""),
+                    )
+                    if offer:
+                        all_offers.append(offer)
+                for offset in range(limit, total_count, limit):
+                    api_query["offset"] = str(offset)
+                    paged_api_url = urlunsplit(
+                        urlsplit(api_url)._replace(query=urlencode(api_query))
+                    )
+                    client.headers.update(
+                        {
+                            "Accept": "application/json",
+                            "Referer": search_url,
+                            "Origin": f"{parsed.scheme}://{parsed.netloc}",
+                        }
+                    )
+                    api_response = await _get_same_host(
+                        client, paged_api_url, portal_hosts, "/api/v1/offers"
+                    )
+                    api_response.raise_for_status()
+                    payload = api_response.json()
+                    for item in payload.get("data", []):
+                        if not isinstance(item, dict):
+                            continue
+                        location = item.get("location", {})
+                        place = (
+                            location.get("pathName", "")
+                            if isinstance(location, dict)
+                            else ""
+                        )
+                        offer = _search_offer(
+                            item.get("url", ""),
+                            item.get("title", ""),
+                            (
+                                item.get("user", {}).get("name", "")
+                                if isinstance(item.get("user"), dict)
+                                else ""
+                            ),
+                            place,
+                            item.get("description", ""),
+                        )
+                        if offer:
+                            all_offers.append(offer)
+        except httpx.HTTPError as exc:
+            logger.exception("Failed to read job search results")
+            raise JobImportError("The job search results could not be loaded.") from exc
+
+    unique_offers: list[dict[str, str]] = []
+    seen_urls: set[str] = set()
+    for offer in all_offers:
+        if offer["source_url"] not in seen_urls:
+            seen_urls.add(offer["source_url"])
+            unique_offers.append(offer)
+    return {"offers": unique_offers, "total_count": len(unique_offers)}
 
 
 class _OfferHTMLParser(HTMLParser):
@@ -94,6 +426,8 @@ def validate_offer_url(value: str) -> str:
     except ValueError as exc:
         raise JobImportError("The offer URL is invalid.") from exc
     hostname = (parsed.hostname or "").removeprefix("www.")
+    if hostname == "it.pracuj.pl":
+        hostname = "pracuj.pl"
     valid_path = any(
         parsed.path.casefold().startswith(prefix)
         for prefix in _PORTAL_PATHS.get(hostname, ())

@@ -70,6 +70,8 @@
     "goToSettings": "Otwórz ustawienia",
     "applicationTracker": "Śledzenie aplikacji",
     "queue": "Kolejka dopasowywania",
+    "offers": "Oferty pracy",
+    "mobileOffers": "Oferty pracy",
     "mobileDashboard": "Start",
     "mobileMyCv": "Moje CV",
     "mobileTailor": "Dopasuj",
@@ -265,7 +267,6 @@
     "awards": "Nagrody",
     "addSection": "Dodaj sekcję",
     "removeSection": "Usuń sekcję",
-    "saveChanges": "Zapisz zmiany",
     "discardChanges": "Odrzuć zmiany",
     "placeholders": {
       "summary": "Krótko opisz swoje doświadczenie zawodowe…"
@@ -304,6 +305,11 @@
         "stringListDescription": "Prosta lista pozycji (np. Umiejętności)"
       },
       "contentLabel": "Treść",
+      "addToQueue": "Dodaj do kolejki",
+      "addingToQueue": "Dodawanie do kolejki…",
+      "queued": "Dodano do kolejki",
+      "removeFromList": "Usuń z listy ofert",
+      "savedError": "Nie udało się dodać tej oferty do kolejki.",
       "contentPlaceholder": "Wprowadź treść dla {name}...",
       "defaultTextPlaceholder": "Wprowadź treść tekstową...",
       "entryLabel": "Wpis",
@@ -999,6 +1005,33 @@
       "title": "Coś poszło nie tak",
       "unexpected": "Wystąpił nieoczekiwany błąd",
       "answerRequired": "Odpowiedz na co najmniej jedno pytanie, aby przygotować poprawki."
+    }
+  },
+  "jobSearch": {
+    "title": "Oferty pracy",
+    "subtitle": "Wczytaj wszystkie oferty z filtrowanego wyszukiwania Pracuj.pl lub OLX.",
+    "inputLabel": "Link do wyszukiwania",
+    "inputPlaceholder": "Wklej link do wyników z Pracuj.pl lub OLX",
+    "loadOffers": "Pobierz oferty",
+    "loading": "Pobieranie wszystkich ofert…",
+    "resultCount": "ofert znalezionych",
+    "empty": "Wklej filtrowany link wyszukiwania z Pracuj.pl lub OLX, aby zobaczyć oferty.",
+    "summaryLabel": "Krótki opis",
+    "fetchContent": "Pobierz treść oferty",
+    "loadingContent": "Pobieranie treści…",
+    "openOffer": "Otwórz ofertę",
+    "importError": "Nie udało się wczytać wyników. Sprawdź link i spróbuj ponownie.",
+    "noResults": "Nie znaleziono ofert.",
+    "contentLabel": "Treść oferty",
+    "contentError": "Nie udało się pobrać treści tej oferty.",
+    "alreadyAdded": "Jest już w CVKA",
+    "previous": {
+      "saved": "Zapisano do kolejki",
+      "pending": "Już w kolejce",
+      "processing": "Dopasowanie w toku",
+      "completed": "CV zostało dopasowane",
+      "failed": "Poprzednie dopasowanie nie powiodło się",
+      "used": "Oferta była już używana w CVKA"
     }
   },
   "tailor": {
@@ -1893,7 +1926,8 @@
       "importFailed": "Nie udało się pobrać oferty. Sprawdź, czy strona jest publiczna, i spróbuj ponownie.",
       "invalidOfferLink": "Link jest niepełny lub nieprawidłowy. Wklej pełny adres HTTPS do ogłoszenia.",
       "unsupportedOfferLink": "Wklej publiczny link HTTPS do ogłoszenia z Pracuj.pl, OLX Praca, No Fluff Jobs, Just Join IT lub RocketJobs.",
-      "offerUnavailable": "To ogłoszenie jest niedostępne lub wygasło. Sprawdź link albo wybierz inną ofertę."
+      "offerUnavailable": "To ogłoszenie jest niedostępne lub wygasło. Sprawdź link albo wybierz inną ofertę.",
+      "retryFailed": "Nie udało się ponowić dopasowania. Spróbuj ponownie."
     },
     "wizard": {
       "label": "Kroki kolejki dopasowania",

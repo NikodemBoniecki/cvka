@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   CaretDown,
+  Briefcase,
   FileText,
   GlobeHemisphereWest,
   House,
@@ -198,6 +199,7 @@ export function AppNavigation() {
   const desktopItems = [
     { href: '/dashboard', label: t('nav.dashboard') },
     { href: '/tailor', label: t('nav.tailor') },
+    { href: '/offers', label: t('nav.offers') },
     { href: '/queue', label: t('nav.queue') },
     { href: '/settings', label: t('nav.settings') },
   ];
@@ -215,6 +217,7 @@ export function AppNavigation() {
       active: pathname.startsWith('/resumes/'),
     },
     { href: '/tailor', label: t('nav.mobileTailor'), Icon: PencilSimpleLine },
+    { href: '/offers', label: t('nav.mobileOffers'), Icon: Briefcase },
     { href: '/queue', label: t('nav.mobileQueue'), Icon: ListNumbers },
     { href: '/settings', label: t('nav.mobileSettings'), Icon: UserCircle },
   ];

@@ -70,6 +70,8 @@
     "goToSettings": "Accéder aux paramètres",
     "applicationTracker": "Suivi des candidatures",
     "queue": "File d'adaptation",
+    "offers": "Offres d’emploi",
+    "mobileOffers": "Offres d’emploi",
     "mobileDashboard": "Accueil",
     "mobileMyCv": "Mon CV",
     "mobileTailor": "Adapter",
@@ -265,7 +267,6 @@
     "awards": "Récompenses",
     "addSection": "Ajouter une section",
     "removeSection": "Supprimer la section",
-    "saveChanges": "Enregistrer les modifications",
     "discardChanges": "Ignorer les modifications",
     "placeholders": {
       "summary": "Décrivez brièvement votre parcours professionnel..."
@@ -304,6 +305,11 @@
         "stringListDescription": "Liste simple d'éléments (comme Compétences)"
       },
       "contentLabel": "Contenu",
+      "addToQueue": "Ajouter à la file",
+      "addingToQueue": "Ajout à la file…",
+      "queued": "Ajoutée à la file",
+      "removeFromList": "Retirer de la liste des offres",
+      "savedError": "Impossible d’enregistrer cette offre dans la file.",
       "contentPlaceholder": "Saisissez le contenu pour {name}...",
       "defaultTextPlaceholder": "Saisissez le contenu...",
       "entryLabel": "Entrée",
@@ -999,6 +1005,33 @@
       "title": "Une erreur s'est produite",
       "unexpected": "Une erreur inattendue s'est produite",
       "answerRequired": "Répondez à au moins une question avant de générer des améliorations."
+    }
+  },
+  "jobSearch": {
+    "title": "Offres d’emploi",
+    "subtitle": "Importez toutes les offres d’une recherche filtrée Pracuj.pl ou OLX.",
+    "inputLabel": "Lien de recherche",
+    "inputPlaceholder": "Collez un lien de résultats Pracuj.pl ou OLX",
+    "loadOffers": "Charger les offres",
+    "loading": "Chargement de toutes les offres…",
+    "resultCount": "offres trouvées",
+    "empty": "Collez un lien de recherche filtrée Pracuj.pl ou OLX pour afficher les offres.",
+    "summaryLabel": "Résumé de l’offre",
+    "fetchContent": "Récupérer le texte de l’offre",
+    "loadingContent": "Récupération du texte…",
+    "openOffer": "Ouvrir l’offre",
+    "importError": "Impossible de charger les résultats. Vérifiez le lien et réessayez.",
+    "noResults": "Aucune offre trouvée.",
+    "contentLabel": "Texte de l’offre",
+    "contentError": "Impossible de récupérer le texte de cette offre.",
+    "alreadyAdded": "Déjà dans CVKA",
+    "previous": {
+      "saved": "Enregistrée pour la file",
+      "pending": "Déjà dans la file",
+      "processing": "Adaptation en cours",
+      "completed": "CV adapté",
+      "failed": "L’adaptation précédente a échoué",
+      "used": "Offre déjà utilisée dans CVKA"
     }
   },
   "tailor": {
@@ -1893,7 +1926,8 @@
       "importFailed": "Impossible de télécharger cette offre. Vérifiez que la page est publique, puis réessayez.",
       "invalidOfferLink": "Ce lien est incomplet ou invalide. Collez l’adresse HTTPS complète d’une offre.",
       "unsupportedOfferLink": "Collez un lien HTTPS public vers une offre de Pracuj.pl, OLX Praca, No Fluff Jobs, Just Join IT ou RocketJobs.",
-      "offerUnavailable": "Cette offre est indisponible ou a expiré. Vérifiez le lien ou choisissez une autre offre."
+      "offerUnavailable": "Cette offre est indisponible ou a expiré. Vérifiez le lien ou choisissez une autre offre.",
+      "retryFailed": "Impossible de relancer l’adaptation. Réessayez."
     },
     "wizard": {
       "label": "Étapes de la file d’adaptation",
