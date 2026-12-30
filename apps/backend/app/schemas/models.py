@@ -1410,6 +1410,41 @@ class JobQueueAddRequest(BaseModel):
     heavy_source_fingerprint: str | None = Field(None, min_length=64, max_length=64)
 
 
+class QueueBatchOffer(BaseModel):
+    """One ordered offer stored in a durable Queue batch."""
+
+    job_description: str = Field(min_length=1)
+    role: str = ""
+    company: str = ""
+    job_req_id: str = ""
+    source_url: str = Field(default="", max_length=2048)
+    status: str = "pending"
+    questions: list[dict[str, Any]] = Field(default_factory=list)
+    contexts: list[dict[str, Any]] = Field(default_factory=list)
+    answers: list[dict[str, Any]] = Field(default_factory=list)
+    analysis: dict[str, Any] | None = None
+    fingerprint: str | None = None
+    queue_item_id: str | None = None
+    error: str | None = None
+
+
+class QueueBatchCreateRequest(BaseModel):
+    """Create a complete ordered batch before background work starts."""
+
+    resume_id: str
+    prompt_id: str = "heavy"
+    max_pages: int | None = Field(default=None, ge=1, le=5)
+    rate_limit_seconds: float = Field(default=0, ge=0, le=300, allow_inf_nan=False)
+    heavy_strength: Literal["safe", "strong"] = "safe"
+    offers: list[QueueBatchOffer] = Field(min_length=1, max_length=100)
+
+
+class QueueBatchAnswersRequest(BaseModel):
+    """Answers checkpointed against the active offer's prepared questions."""
+
+    answers: list[dict[str, Any]]
+
+
 class HeavyPrepareTextRequest(BaseModel):
     """Prepare job-skill questions for a job description before it is queued."""
 
@@ -1444,6 +1479,8 @@ class JobQueueItemResponse(BaseModel):
     max_pages: int | None = None
     prompt_id: str | None = None
     heavy_strength: Literal["safe", "strong"] = "safe"
+    duration_started_at: str
+    current_stage: str | None = None
     created_at: str
     updated_at: str
 

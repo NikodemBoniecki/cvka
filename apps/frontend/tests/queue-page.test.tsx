@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import QueuePage from '@/app/(default)/queue/page';
-import { QueueItemInProgressError, type QueueItem } from '@/lib/api/resume';
+import { QueueItemInProgressError, type QueueBatch, type QueueItem } from '@/lib/api/resume';
 
 const listResumes = vi.fn();
 const fetchQueue = vi.fn();
@@ -16,6 +16,39 @@ const importOffer = vi.fn();
 const fetchResume = vi.fn();
 const fetchSavedOffers = vi.fn();
 const deleteSavedOffer = vi.fn();
+const listBatches = vi.fn();
+const getBatch = vi.fn();
+const createBatch = vi.fn();
+const answerBatch = vi.fn();
+const retryBatch = vi.fn();
+const tone = vi.hoisted(() => ({ starts: 0 }));
+
+class TestAudioContext {
+  currentTime = 0;
+  destination = {};
+  state: AudioContextState = 'running';
+
+  createOscillator() {
+    return {
+      type: 'sine',
+      frequency: { value: 0 },
+      connect: vi.fn(),
+      start: () => (tone.starts += 1),
+      stop: vi.fn(),
+    };
+  }
+
+  createGain() {
+    return {
+      gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+      connect: vi.fn(),
+    };
+  }
+
+  resume() {
+    return Promise.resolve();
+  }
+}
 
 const translate = (key: string, params?: Record<string, string | number>) =>
   params ? `${key}:${Object.values(params).join(',')}` : key;
@@ -36,11 +69,23 @@ vi.mock('@/lib/api/resume', () => ({
   fetchResumeList: (...args: unknown[]) => listResumes(...args),
   fetchResume: (...args: unknown[]) => fetchResume(...args),
   fetchJobQueue: (...args: unknown[]) => fetchQueue(...args),
+  fetchQueueBatches: (...args: unknown[]) => listBatches(...args),
+  fetchQueueBatch: (...args: unknown[]) => getBatch(...args),
+  createQueueBatch: (...args: unknown[]) => createBatch(...args),
+  submitQueueBatchAnswers: (...args: unknown[]) => answerBatch(...args),
+  retryQueueBatchOffer: (...args: unknown[]) => retryBatch(...args),
   addJobToQueue: (...args: unknown[]) => addJob(...args),
   deleteQueueItem: (...args: unknown[]) => removeItem(...args),
   clearQueueItems: (...args: unknown[]) => clearItems(...args),
   parseJobMetadata: (...args: unknown[]) => parseMetadata(...args),
   importJobOfferUrl: (...args: unknown[]) => importOffer(...args),
+  JobOfferImportError: class JobOfferImportError extends Error {
+    code: string;
+    constructor(code: string) {
+      super(code);
+      this.code = code;
+    }
+  },
   fetchSavedJobOffers: (...args: unknown[]) => fetchSavedOffers(...args),
   deleteSavedJobOffer: (...args: unknown[]) => deleteSavedOffer(...args),
   prepareQueueHeavy: (...args: unknown[]) => prepareQueueHeavy(...args),
@@ -69,6 +114,62 @@ const item = (id: string, status: QueueItem['status'], extra: Partial<QueueItem>
     ...extra,
   }) satisfies QueueItem;
 
+const batch = (overrides: Record<string, unknown> = {}) => ({
+  batch_id: 'batch-1',
+  resume_id: 'm1',
+  status: 'processing',
+  active_index: 0,
+  prompt_id: 'ronaldinho',
+  max_pages: null,
+  rate_limit_seconds: 5,
+  heavy_strength: 'safe',
+  offers: [
+    {
+      job_description: JOB_DESCRIPTION,
+      role: 'Platform Engineer',
+      company: 'Acme',
+      job_req_id: '',
+      source_url: 'https://example.com/job/platform',
+      status: 'processing',
+      questions: [],
+      contexts: [],
+      answers: [],
+      analysis: null,
+      fingerprint: null,
+      queue_item_id: null,
+      error: null,
+    },
+  ],
+  error: null,
+  created_at: '2026-01-01T10:00:00Z',
+  updated_at: '2026-01-01T10:00:00Z',
+  ...overrides,
+});
+
+const waitingBatch = (
+  promptId: string,
+  questions: QueueBatch['offers'][number]['questions'],
+  offerOverrides: Partial<QueueBatch['offers'][number]> = {}
+) =>
+  batch({
+    status: 'waiting_for_answers',
+    prompt_id: promptId,
+    offers: [
+      {
+        ...batch().offers[0],
+        status: 'waiting_for_answers',
+        questions,
+        fingerprint: 'f'.repeat(64),
+        ...offerOverrides,
+      },
+    ],
+  });
+
+const restoreBatch = (snapshot: ReturnType<typeof batch>) => {
+  listBatches.mockResolvedValue([snapshot]);
+  getBatch.mockResolvedValue(snapshot);
+};
+
 const beginBatchWithImportedOffer = async () => {
   render(<QueuePage />);
   await screen.findByText('Backend track');
@@ -76,9 +177,6 @@ const beginBatchWithImportedOffer = async () => {
   fireEvent.change(screen.getByLabelText('queue.form.jobUrlLabel'), {
     target: { value: 'https://pracuj.pl/oferta/platform-engineer' },
   });
-  await act(async () =>
-    fireEvent.click(screen.getByRole('button', { name: 'queue.form.importUrl' }))
-  );
   await screen.findByText('Platform Engineer');
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
@@ -119,6 +217,11 @@ beforeEach(() => {
     fetchResume,
     fetchSavedOffers,
     deleteSavedOffer,
+    listBatches,
+    getBatch,
+    createBatch,
+    answerBatch,
+    retryBatch,
   ]) {
     fn.mockReset();
   }
@@ -128,6 +231,8 @@ beforeEach(() => {
     prompt_options: [{ id: 'keywords' }, { id: 'nudge' }],
   });
   localStorage.clear();
+  tone.starts = 0;
+  vi.stubGlobal('AudioContext', TestAudioContext as unknown as typeof AudioContext);
   systemStatus.loading = false;
   listResumes.mockResolvedValue([
     {
@@ -143,6 +248,28 @@ beforeEach(() => {
     },
   ]);
   fetchQueue.mockResolvedValue([]);
+  listBatches.mockResolvedValue([]);
+  createBatch.mockImplementation(async (payload: Record<string, unknown>) =>
+    batch({
+      status: 'processing',
+      offers: (payload.offers as Array<Record<string, unknown>>).map((offer) => ({
+        ...offer,
+        status: 'processing',
+        questions: [],
+        contexts: [],
+        answers: [],
+        analysis: null,
+        fingerprint: null,
+        queue_item_id: null,
+        error: null,
+      })),
+    })
+  );
+  answerBatch.mockResolvedValue(
+    batch({ status: 'pending', offers: [{ ...batch().offers[0], status: 'ready' }] })
+  );
+  retryBatch.mockResolvedValue(batch({ status: 'pending' }));
+  getBatch.mockImplementation(async (id: string) => batch({ batch_id: id }));
   fetchSavedOffers.mockResolvedValue([]);
   deleteSavedOffer.mockResolvedValue(undefined);
   fetchResume.mockResolvedValue({ processed_resume: null, raw_resume: null });
@@ -158,6 +285,217 @@ beforeEach(() => {
 });
 
 describe('queue page', () => {
+  it('restores waiting questions, selected contexts, and persisted answers from the batch snapshot', async () => {
+    const snapshot = batch({
+      status: 'waiting_for_answers',
+      offers: [
+        {
+          ...batch().offers[0],
+          status: 'waiting_for_answers',
+          questions: [
+            {
+              id: 'q1',
+              keyword: 'Kubernetes',
+              question: 'Which Kubernetes work have you done?',
+              answer_mode: 'activities',
+              fact_kind: 'experience',
+              activities: ['Configured clusters'],
+            },
+          ],
+          contexts: [
+            {
+              id: 'workExperience:0',
+              label: 'Platform Engineer · Acme',
+              section: 'workExperience',
+              entry_index: 0,
+            },
+          ],
+          answers: [
+            {
+              id: 'q1',
+              activities: ['Configured clusters'],
+              context_ids: ['workExperience:0'],
+              none: false,
+            },
+          ],
+          fingerprint: 'f'.repeat(64),
+        },
+      ],
+    });
+    listBatches.mockResolvedValue([snapshot]);
+    getBatch.mockResolvedValue(snapshot);
+
+    render(<QueuePage />);
+
+    expect(await screen.findByText('Which Kubernetes work have you done?')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Configured clusters' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'Platform Engineer · Acme' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'tailor.heavyContinue' })).not.toBeDisabled();
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
+    );
+    expect(answerBatch).toHaveBeenCalledWith('batch-1', 0, [
+      {
+        id: 'q1',
+        keyword: 'Kubernetes',
+        answer_mode: 'activities',
+        fact_kind: 'experience',
+        activities: ['Configured clusters'],
+        context_ids: ['workExperience:0'],
+        none: false,
+      },
+    ]);
+    expect(addJob).not.toHaveBeenCalled();
+    expect(tone.starts).toBeGreaterThan(0);
+    expect(createBatch).not.toHaveBeenCalled();
+    expect(prepareQueueHeavy).not.toHaveBeenCalled();
+  });
+
+  it('restores a running batch and polls its durable snapshot without creating another batch', async () => {
+    const snapshot = batch({
+      offers: [
+        { ...batch().offers[0], queue_item_id: 'q-item-1' },
+        { ...batch().offers[0], role: 'Next Platform', status: 'pending' },
+      ],
+    });
+    listBatches.mockResolvedValue([snapshot]);
+    getBatch.mockResolvedValue(snapshot);
+    fetchQueue.mockResolvedValue([item('q-item-1', 'processing')]);
+
+    render(<QueuePage />);
+
+    expect(await screen.findByText('Platform Engineer')).toBeInTheDocument();
+    expect(await screen.findByText('common.processing')).toBeInTheDocument();
+    await waitFor(() => expect(getBatch).toHaveBeenCalledWith('batch-1'));
+    const advanced = batch({
+      status: 'processing',
+      active_index: 1,
+      offers: [
+        { ...batch().offers[0], status: 'failed', error: 'failed' },
+        { ...batch().offers[0], role: 'Next Platform', status: 'processing' },
+      ],
+    });
+    getBatch.mockResolvedValue(advanced);
+    await act(async () =>
+      fireEvent.click(screen.getByRole('button', { name: 'queue.monitor.refresh' }))
+    );
+    expect(await screen.findByText('Next Platform')).toBeInTheDocument();
+    expect(createBatch).not.toHaveBeenCalled();
+    expect(addJob).not.toHaveBeenCalled();
+  });
+
+  it('polls the restored batch until backend reports completion', async () => {
+    vi.useFakeTimers();
+    const running = batch({
+      offers: [
+        { ...batch().offers[0], queue_item_id: 'q-item-1' },
+        { ...batch().offers[0], role: 'Second Offer', status: 'pending' },
+      ],
+    });
+    const completed = batch({
+      status: 'completed',
+      active_index: 2,
+      offers: [
+        { ...batch().offers[0], status: 'completed' },
+        { ...batch().offers[0], role: 'Second Offer', status: 'completed' },
+      ],
+    });
+    listBatches.mockResolvedValue([running]);
+    getBatch.mockResolvedValueOnce(running).mockResolvedValueOnce(completed);
+    const view = render(<QueuePage />);
+
+    await act(async () => {});
+    expect(getBatch).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2500);
+    });
+    expect(getBatch).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('queue.wizard.finished')).toBeInTheDocument();
+    expect(createBatch).not.toHaveBeenCalled();
+    view.unmount();
+    vi.useRealTimers();
+  });
+
+  it('restores completed batches without creating a duplicate batch', async () => {
+    const snapshot = batch({
+      status: 'completed',
+      active_index: 1,
+      offers: [{ ...batch().offers[0], status: 'completed' }],
+    });
+    listBatches.mockResolvedValue([snapshot]);
+    getBatch.mockResolvedValue(snapshot);
+
+    render(<QueuePage />);
+
+    expect(await screen.findByText('queue.wizard.finished')).toBeInTheDocument();
+    expect(createBatch).not.toHaveBeenCalled();
+  });
+
+  it('creates exactly one persistent batch when Start is clicked', async () => {
+    await beginBatchWithImportedOffer();
+    await waitFor(() => expect(createBatch).toHaveBeenCalledTimes(1));
+    expect(createBatch.mock.calls[0]?.[0]).toMatchObject({
+      resume_id: 'm1',
+      prompt_id: 'ronaldinho',
+      rate_limit_seconds: 5,
+      offers: [{ role: 'Platform Engineer', company: 'Acme', job_description: JOB_DESCRIPTION }],
+    });
+    expect(addJob).not.toHaveBeenCalled();
+  });
+
+  it('reflects backend failed-to-next advancement without starting another batch', async () => {
+    const first = {
+      ...batch().offers[0],
+      role: 'Failed Platform',
+      status: 'failed',
+      error: 'failed',
+    };
+    const second = { ...batch().offers[0], role: 'Next Platform', status: 'processing' };
+    const advancing = batch({ status: 'processing', active_index: 1, offers: [first, second] });
+    listBatches.mockResolvedValue([advancing]);
+    getBatch.mockResolvedValue(advancing);
+
+    render(<QueuePage />);
+
+    expect(await screen.findByText('Failed Platform')).toBeInTheDocument();
+    expect(screen.getByText('Next Platform')).toBeInTheDocument();
+    expect(screen.getByText('queue.wizard.status.failed')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'common.retry' })).toBeDisabled();
+    expect(createBatch).not.toHaveBeenCalled();
+  });
+
+  it('manually retries a failed offer in a completed durable batch', async () => {
+    const failed = {
+      ...batch().offers[0],
+      role: 'Failed Platform',
+      status: 'failed',
+      error: 'failed',
+    };
+    const completed = batch({ status: 'completed', active_index: 1, offers: [failed] });
+    listBatches.mockResolvedValue([completed]);
+    getBatch.mockResolvedValue(completed);
+    render(<QueuePage />);
+    const retryButton = await screen.findByRole('button', { name: 'common.retry' });
+    retryBatch.mockResolvedValue(
+      batch({
+        status: 'pending',
+        active_index: 0,
+        offers: [{ ...failed, status: 'pending', error: null }],
+      })
+    );
+    await act(async () => fireEvent.click(retryButton));
+
+    expect(retryBatch).toHaveBeenCalledWith('batch-1', 0);
+    expect(createBatch).not.toHaveBeenCalled();
+    expect(await screen.findByText('queue.wizard.status.pending')).toBeInTheDocument();
+  });
+
   it('loads saved offer drafts into the preparation step and can discard one', async () => {
     fetchSavedOffers.mockResolvedValue([
       {
@@ -210,138 +548,97 @@ describe('queue page', () => {
     expect(screen.getByRole('button', { name: /queue\.wizard\.steps\.resume/ })).not.toBeDisabled();
   });
 
-  it('prepares and submits each imported offer in order through completion', async () => {
-    const firstOffer = {
-      role: 'Backend Engineer',
-      company: 'First Co',
-      job_req_id: '',
-      source_url: 'https://pracuj.pl/oferta/backend-engineer',
-      job_description: `${JOB_DESCRIPTION}\nBackend Engineer`,
-    };
-    const secondOffer = {
-      role: 'Platform Engineer',
-      company: 'Second Co',
-      job_req_id: '',
-      source_url: 'https://pracuj.pl/oferta/platform-engineer',
-      job_description: `${JOB_DESCRIPTION}\nPlatform Engineer`,
-    };
-    importOffer.mockResolvedValueOnce(firstOffer).mockResolvedValueOnce(secondOffer);
-    promptConfig.mockResolvedValue({
-      default_prompt_id: 'heavy',
-      prompt_options: [{ id: 'heavy' }],
-    });
-    prepareQueueHeavy
-      .mockResolvedValueOnce({
-        fingerprint: '1'.repeat(64),
-        questions: [{ id: 'q1', keyword: 'Python', question: 'Question for offer one?' }],
-      })
-      .mockResolvedValueOnce({
-        fingerprint: '2'.repeat(64),
-        questions: [{ id: 'q1', keyword: 'Docker', question: 'Question for offer two?' }],
-      });
-    addJob
-      .mockResolvedValueOnce(item('first', 'pending', { role: firstOffer.role }))
-      .mockResolvedValueOnce(item('second', 'pending', { role: secondOffer.role }));
-    fetchQueue
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([item('first', 'completed', { role: firstOffer.role })])
-      .mockResolvedValueOnce([item('second', 'completed', { role: secondOffer.role })]);
-
+  it('uses the active offer checkpoint from the durable batch and stores Heavy answers there', async () => {
+    const snapshot = waitingBatch('heavy', [
+      { id: 'q1', keyword: 'Python', question: 'How have you used Python?' },
+    ]);
+    restoreBatch(snapshot);
     render(<QueuePage />);
-    await screen.findByText('Backend track');
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
-    const urlInput = screen.getByLabelText('queue.form.jobUrlLabel');
-    for (let index = 0; index < 2; index++) {
-      fireEvent.change(urlInput, {
-        target: { value: `https://pracuj.pl/oferta/${index + 1}` },
-      });
-      await act(async () =>
-        fireEvent.click(screen.getByRole('button', { name: 'queue.form.importUrl' }))
-      );
-    }
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'queue.wizard.start' }))
-    );
 
-    await screen.findByText('Question for offer one?');
+    expect(await screen.findByText('How have you used Python?')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceUsed' }));
     await act(async () =>
       fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
     );
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'queue.monitor.refresh' }))
-    );
-    await screen.findByText('Question for offer two?');
-    expect(prepareQueueHeavy).toHaveBeenNthCalledWith(
-      2,
-      'm1',
-      secondOffer.job_description,
-      'heavy',
-      undefined,
-      secondOffer.company,
-      secondOffer.role
-    );
 
-    fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceUsed' }));
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
-    );
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'queue.monitor.refresh' }))
-    );
-    expect(await screen.findByText('queue.wizard.finished')).toBeTruthy();
-    expect(addJob).toHaveBeenCalledTimes(2);
+    expect(answerBatch).toHaveBeenCalledWith('batch-1', 0, [
+      {
+        id: 'q1',
+        keyword: 'Python',
+        answer_mode: 'options',
+        fact_kind: 'technical_skill',
+        level: 'used',
+        context: '',
+      },
+    ]);
+    expect(addJob).not.toHaveBeenCalled();
   });
 
   it('submits completed Heavy answers with the preparation fingerprint', async () => {
-    promptConfig.mockResolvedValue({
-      default_prompt_id: 'heavy',
-      prompt_options: [{ id: 'heavy' }],
-    });
-    prepareQueueHeavy.mockResolvedValue({
-      fingerprint: 'f'.repeat(64),
-      questions: [{ id: 'q1', keyword: 'Python', question: 'How have you used Python?' }],
-    });
-    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'heavy' }));
+    const snapshot = waitingBatch(
+      'heavy_plus',
+      [
+        ...Array.from({ length: 5 }, (_, index) => ({
+          id: `q${index + 1}`,
+          keyword: `Skill ${index + 1}`,
+          question: `Question ${index + 1}`,
+          answer_mode: 'options' as const,
+          options: {
+            a: `Used answer ${index + 1}`,
+            b: `Basic answer ${index + 1}`,
+            c: `None answer ${index + 1}`,
+          },
+        })),
+      ],
+      { analysis: HEAVY_PLUS_ANALYSIS }
+    );
+    restoreBatch(snapshot);
+    render(<QueuePage />);
 
-    await beginBatchWithImportedOffer();
-    await screen.findByText('How have you used Python?');
-    fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceUsed' }));
+    await screen.findByText('Question 1');
+    const analysisSummary = screen.getByText('tailor.heavyPlus.analysisTitle').closest('summary')!;
+    expect(analysisSummary.closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(analysisSummary);
+    expect(analysisSummary.closest('details')).toHaveAttribute('open');
+    fireEvent.click(analysisSummary);
+    expect(analysisSummary.closest('details')).not.toHaveAttribute('open');
+    for (let index = 1; index <= 5; index++) {
+      fireEvent.click(screen.getByRole('button', { name: `aUsed answer ${index}` }));
+    }
     await act(async () =>
       fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
     );
 
-    expect(addJob.mock.calls[0]?.[6]).toBe('heavy');
-    expect(addJob.mock.calls[0]?.[8]).toEqual([
-      { id: 'q1', keyword: 'Python', level: 'used', context: '' },
-    ]);
-    expect(addJob.mock.calls[0]?.[9]).toBe('f'.repeat(64));
+    expect(answerBatch).toHaveBeenCalledWith(
+      'batch-1',
+      0,
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'q1', level: 'used', context: 'Used answer 1' }),
+        expect.objectContaining({ id: 'q5', level: 'used', context: 'Used answer 5' }),
+      ])
+    );
+    expect(answerBatch.mock.calls[0]?.[2]).toHaveLength(5);
+    expect(addJob).not.toHaveBeenCalled();
   });
 
   it('submits every Heavy+ option and the prepared analysis', async () => {
-    promptConfig.mockResolvedValue({
-      default_prompt_id: 'heavy_plus',
-      prompt_options: [{ id: 'heavy_plus' }],
-    });
-    prepareQueueHeavy.mockResolvedValue({
-      fingerprint: 'f'.repeat(64),
-      questions: Array.from({ length: 5 }, (_, index) => ({
+    const snapshot = waitingBatch(
+      'heavy_plus',
+      Array.from({ length: 5 }, (_, index) => ({
         id: `q${index + 1}`,
         keyword: `Skill ${index + 1}`,
         question: `Question ${index + 1}`,
+        answer_mode: 'options' as const,
         options: {
           a: `Used answer ${index + 1}`,
           b: `Basic answer ${index + 1}`,
           c: `None answer ${index + 1}`,
         },
       })),
-      analysis: HEAVY_PLUS_ANALYSIS,
-    });
-    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'heavy_plus' }));
-
-    await beginBatchWithImportedOffer();
+      { analysis: HEAVY_PLUS_ANALYSIS }
+    );
+    restoreBatch(snapshot);
+    render(<QueuePage />);
     await screen.findByText('Question 1');
     const analysisSummary = screen.getByText('tailor.heavyPlus.analysisTitle').closest('summary')!;
     expect(analysisSummary.closest('details')).not.toHaveAttribute('open');
@@ -357,10 +654,14 @@ describe('queue page', () => {
       fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
     );
 
-    expect(addJob.mock.calls[0]?.[6]).toBe('heavy_plus');
-    expect(addJob.mock.calls[0]?.[8]).toHaveLength(5);
-    expect(addJob.mock.calls[0]?.[9]).toBe('f'.repeat(64));
-    expect(addJob.mock.calls[0]?.[11]).toEqual(HEAVY_PLUS_ANALYSIS);
+    expect(answerBatch.mock.calls[0]?.[2]).toHaveLength(5);
+    expect(answerBatch.mock.calls[0]?.[2]).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'q1', level: 'used', context: 'Used answer 1' }),
+        expect.objectContaining({ id: 'q5', level: 'used', context: 'Used answer 5' }),
+      ])
+    );
+    expect(addJob).not.toHaveBeenCalled();
   });
 
   it('submits Ronaldinho interview answers in the format required by the queue API', async () => {
@@ -368,43 +669,31 @@ describe('queue page', () => {
       default_prompt_id: 'ronaldinho',
       prompt_options: [{ id: 'ronaldinho' }],
     });
-    prepareQueueHeavy.mockResolvedValue({
-      fingerprint: 'f'.repeat(64),
-      questions: [
+    const snapshot = waitingBatch(
+      'ronaldinho',
+      [
         {
           id: 'q1',
           keyword: 'Kubernetes',
           question: 'Which Kubernetes work have you done?',
+          answer_mode: 'activities',
           activities: ['Configured clusters'],
         },
       ],
-      contexts: [
-        {
-          id: 'workExperience:0',
-          label: 'Platform Engineer · Acme',
-          section: 'workExperience',
-          entry_index: 0,
-        },
-      ],
-      analysis: HEAVY_PLUS_ANALYSIS,
-    });
-    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'ronaldinho' }));
+      {
+        contexts: [
+          {
+            id: 'workExperience:0',
+            label: 'Platform Engineer · Acme',
+            section: 'workExperience',
+            entry_index: 0,
+          },
+        ],
+        analysis: HEAVY_PLUS_ANALYSIS,
+      }
+    );
+    restoreBatch(snapshot);
     render(<QueuePage />);
-
-    await screen.findByText('Backend track');
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
-    fireEvent.change(screen.getByLabelText('queue.form.jobUrlLabel'), {
-      target: { value: 'https://pracuj.pl/oferta/platform-engineer' },
-    });
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'queue.form.importUrl' }))
-    );
-    await screen.findByText('Platform Engineer');
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'queue.wizard.start' }))
-    );
     await screen.findByText('Which Kubernetes work have you done?');
 
     const continueButton = screen.getByRole('button', { name: 'tailor.heavyContinue' });
@@ -415,16 +704,18 @@ describe('queue page', () => {
     expect(continueButton).not.toBeDisabled();
     await act(async () => fireEvent.click(continueButton));
 
-    expect(addJob.mock.calls[0]?.[8]).toEqual([
+    expect(answerBatch.mock.calls[0]?.[2]).toEqual([
       {
         id: 'q1',
         keyword: 'Kubernetes',
+        answer_mode: 'activities',
+        fact_kind: 'experience',
         activities: ['Configured clusters'],
         context_ids: ['workExperience:0'],
         none: false,
       },
     ]);
-    expect(addJob.mock.calls[0]?.[11]).toEqual(HEAVY_PLUS_ANALYSIS);
+    expect(addJob).not.toHaveBeenCalled();
   });
 
   it('shows each item with a translated status, its failure and a link to the result', async () => {
@@ -446,238 +737,92 @@ describe('queue page', () => {
     expect(within(odd).getByText('queue.errors.item.failed')).toBeTruthy();
   });
 
-  it('fills detected details and queues the job with the chosen settings', async () => {
-    parseMetadata.mockResolvedValue({ role: 'Staff Engineer', company: 'Acme', job_req_id: '' });
-    addJob.mockResolvedValue(item('new', 'pending'));
-    render(<QueuePage />);
-    await screen.findByText('Backend track');
-
-    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
-      target: { value: JOB_DESCRIPTION },
-    });
-    await waitFor(() =>
-      expect((screen.getByLabelText('queue.form.roleLabel') as HTMLInputElement).value).toBe(
-        'Staff Engineer'
-      )
-    );
-    expect(parseMetadata).toHaveBeenCalledWith(JOB_DESCRIPTION);
-    fireEvent.change(screen.getByLabelText('queue.form.jobReqIdLabel'), {
-      target: { value: 'REQ-1' },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }));
-    });
-
-    expect(addJob).toHaveBeenCalledWith(
-      'm1',
-      JOB_DESCRIPTION,
-      5,
-      'Staff Engineer',
-      'Acme',
-      'REQ-1',
-      'keywords',
-      undefined,
-      undefined,
-      undefined
-    );
-    expect(await screen.findByText('queue.form.added')).toBeTruthy();
-    expect(screen.getByText('new role')).toBeTruthy();
-    expect(
-      (screen.getByLabelText('queue.form.jobDescriptionLabel') as HTMLTextAreaElement).value
-    ).toBe('');
-  });
-
-  it('queues Heavy without a strength choice', async () => {
-    promptConfig.mockResolvedValue({
-      default_prompt_id: 'keywords',
-      prompt_options: [{ id: 'keywords' }, { id: 'heavy' }],
-    });
-    addJob.mockResolvedValue(
-      item('strong', 'pending', {
-        prompt_id: 'heavy',
-        heavy_strength: 'strong',
-      })
-    );
-    render(<QueuePage />);
-    await screen.findByText('Backend track');
-    expect(screen.queryByText('tailor.heavyStrengthLabel')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: /tailor\.promptLabel/ }));
-    fireEvent.click(screen.getByRole('option', { name: /tailor\.promptOptions\.heavy\.label/ }));
-    expect(screen.queryByText('tailor.heavyStrengthLabel')).toBeNull();
-    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
-      target: { value: JOB_DESCRIPTION },
-    });
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }))
-    );
-    expect(addJob).toHaveBeenCalledWith(
-      'm1',
-      JOB_DESCRIPTION,
-      5,
-      undefined,
-      undefined,
-      undefined,
-      'heavy',
-      undefined,
-      undefined,
-      undefined
-    );
-    const queued = screen.getByText('strong role').closest('li')!;
-    expect(within(queued).getByText('tailor.promptOptions.heavy.label')).toBeTruthy();
-    expect(within(queued).queryByText(/tailor\.heavyStrong/)).toBeNull();
-  });
-
-  it('requires answers to Heavy questions before adding the job to the queue', async () => {
+  it('creates a durable Heavy batch with selected settings and no strength prompt', async () => {
     promptConfig.mockResolvedValue({
       default_prompt_id: 'heavy',
       prompt_options: [{ id: 'heavy' }],
     });
-    prepareQueueHeavy.mockResolvedValue({
-      fingerprint: 'f'.repeat(64),
-      questions: [{ id: 'q1', keyword: 'Jira', question: 'Have you used Jira?' }],
+    await beginBatchWithImportedOffer();
+
+    await waitFor(() => expect(createBatch).toHaveBeenCalledTimes(1));
+    expect(createBatch.mock.calls[0]?.[0]).toMatchObject({
+      resume_id: 'm1',
+      prompt_id: 'heavy',
+      rate_limit_seconds: 5,
+      offers: [
+        {
+          role: 'Platform Engineer',
+          company: 'Acme',
+          source_url: 'https://pracuj.pl/oferta/platform-engineer',
+        },
+      ],
     });
-    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'heavy' }));
-    render(<QueuePage />);
-    await screen.findByText('Backend track');
-    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
-      target: { value: JOB_DESCRIPTION },
-    });
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }))
-    );
-    expect(prepareQueueHeavy).toHaveBeenCalledWith('m1', JOB_DESCRIPTION, 'heavy');
+    expect(createBatch.mock.calls[0]?.[0]).not.toHaveProperty('heavy_strength');
     expect(addJob).not.toHaveBeenCalled();
-    expect(screen.getByText('Have you used Jira?')).toBeTruthy();
+  });
+
+  it('requires answers to durable Heavy questions and has no skip button', async () => {
+    const snapshot = waitingBatch('heavy', [
+      { id: 'q1', keyword: 'Jira', question: 'Have you used Jira?' },
+    ]);
+    restoreBatch(snapshot);
+    render(<QueuePage />);
+
+    expect(await screen.findByText('Have you used Jira?')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'tailor.heavyContinue' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'tailor.heavySkip' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceNone' }));
     await act(async () =>
       fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
     );
-    expect(addJob).toHaveBeenCalledTimes(1);
-    expect(addJob).toHaveBeenCalledWith(
-      'm1',
-      JOB_DESCRIPTION,
-      5,
-      undefined,
-      undefined,
-      undefined,
-      'heavy',
-      undefined,
-      [expect.objectContaining({ keyword: 'Jira', level: 'none' })],
-      'f'.repeat(64)
-    );
+
+    expect(answerBatch).toHaveBeenCalledWith('batch-1', 0, [
+      {
+        id: 'q1',
+        keyword: 'Jira',
+        answer_mode: 'options',
+        fact_kind: 'technical_skill',
+        level: 'none',
+        context: '',
+      },
+    ]);
+    expect(addJob).not.toHaveBeenCalled();
   });
 
-  it('asks skill questions in the default keyword mode before queueing', async () => {
-    prepareQueueHeavy.mockResolvedValue({
-      fingerprint: 'f'.repeat(64),
-      questions: [{ id: 'q1', keyword: 'Jira', question: 'Have you used Jira?' }],
-    });
-    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'keywords' }));
+  it('shows and checkpoints questions in the default keyword mode', async () => {
+    const snapshot = waitingBatch('keywords', [
+      { id: 'q1', keyword: 'Jira', question: 'Have you used Jira?' },
+    ]);
+    restoreBatch(snapshot);
     render(<QueuePage />);
-    await screen.findByText('Backend track');
-    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
-      target: { value: JOB_DESCRIPTION },
-    });
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }))
-    );
 
-    expect(prepareQueueHeavy).toHaveBeenCalledWith('m1', JOB_DESCRIPTION, 'keywords');
-    expect(addJob).not.toHaveBeenCalled();
-    expect(screen.getByText('Have you used Jira?')).toBeTruthy();
+    expect(await screen.findByText('Have you used Jira?')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceBasic' }));
     await act(async () =>
       fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
     );
-    expect(addJob).toHaveBeenCalledWith(
-      'm1',
-      JOB_DESCRIPTION,
-      5,
-      undefined,
-      undefined,
-      undefined,
-      'keywords',
-      undefined,
-      [expect.objectContaining({ keyword: 'Jira', level: 'basic' })],
-      'f'.repeat(64)
-    );
+    expect(answerBatch).toHaveBeenCalledWith('batch-1', 0, [
+      { id: 'q1', keyword: 'Jira', level: 'basic', context: '' },
+    ]);
   });
 
-  it('does not offer a bypass for preparing Heavy questions', async () => {
-    promptConfig.mockResolvedValue({
-      default_prompt_id: 'heavy',
-      prompt_options: [{ id: 'heavy' }],
+  it('rejects an imported offer that is too short before creating a batch', async () => {
+    importOffer.mockResolvedValue({
+      role: '',
+      company: '',
+      job_req_id: '',
+      source_url: 'https://example.com/job/short',
+      job_description: 'Too short',
     });
-    prepareQueueHeavy.mockResolvedValue({
-      fingerprint: 'f'.repeat(64),
-      questions: [{ id: 'q1', keyword: 'Jira', question: 'Have you used Jira?' }],
-    });
-    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'heavy' }));
     render(<QueuePage />);
     await screen.findByText('Backend track');
-    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
-      target: { value: JOB_DESCRIPTION },
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+    fireEvent.change(screen.getByLabelText('queue.form.jobUrlLabel'), {
+      target: { value: 'https://example.com/job/short' },
     });
-    expect(screen.queryByRole('button', { name: 'tailor.heavySkip' })).toBeNull();
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }))
-    );
-    expect(prepareQueueHeavy).toHaveBeenCalledWith('m1', JOB_DESCRIPTION, 'heavy');
-    expect(addJob).not.toHaveBeenCalled();
-  });
 
-  it('sends confirmed Heavy answers with the preparation fingerprint', async () => {
-    promptConfig.mockResolvedValue({
-      default_prompt_id: 'heavy',
-      prompt_options: [{ id: 'heavy' }],
-    });
-    prepareQueueHeavy.mockResolvedValue({
-      fingerprint: 'f'.repeat(64),
-      questions: [{ id: 'q1', keyword: 'Python', question: 'Have you used Python?' }],
-    });
-    addJob.mockResolvedValue(item('queued', 'pending', { prompt_id: 'heavy' }));
-    render(<QueuePage />);
-    await screen.findByText('Backend track');
-    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
-      target: { value: JOB_DESCRIPTION },
-    });
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }))
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceUsed' }));
-    fireEvent.change(screen.getByLabelText('tailor.heavyContext'), {
-      target: { value: 'Daily scripts' },
-    });
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
-    );
-    expect(addJob).toHaveBeenCalledWith(
-      'm1',
-      JOB_DESCRIPTION,
-      5,
-      undefined,
-      undefined,
-      undefined,
-      'heavy',
-      undefined,
-      [{ id: 'q1', keyword: 'Python', level: 'used', context: 'Daily scripts' }],
-      'f'.repeat(64)
-    );
-  });
-
-  it('refuses a description too short to tailor without calling the API', async () => {
-    render(<QueuePage />);
-    await screen.findByText('Backend track');
-    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
-      target: { value: 'Too short' },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }));
-    });
-    expect(screen.getByText('tailor.errors.jobDescriptionTooShort')).toBeTruthy();
-    expect(addJob).not.toHaveBeenCalled();
+    expect(await screen.findByText('tailor.errors.jobDescriptionTooShort')).toBeInTheDocument();
+    expect(createBatch).not.toHaveBeenCalled();
   });
 });
 
@@ -722,6 +867,7 @@ describe('queue reads', () => {
     render(<QueuePage />);
     await waitFor(() => expect(fetchQueue).toHaveBeenCalledTimes(1));
 
+    openQueueMonitor();
     fireEvent.click(screen.getByRole('button', { name: 'queue.monitor.refresh' }));
     expect(await screen.findByText('fresh role')).toBeTruthy();
     await act(async () => slow.resolve([item('stale', 'completed')]));
@@ -763,9 +909,13 @@ const masterRow = (id: string, title: string, isDefault = false) => ({
 });
 
 const chooseMaster = (title: string) => {
-  fireEvent.click(screen.getByRole('button', { name: /tailor\.selectResume/ }));
+  fireEvent.click(screen.getByRole('button', { name: /queue\.wizard\.steps\.resume/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Backend track/ }));
   fireEvent.click(screen.getByRole('option', { name: new RegExp(title) }));
 };
+
+const openQueueMonitor = () =>
+  fireEvent.click(screen.getByRole('button', { name: /queue\.wizard\.steps\.processing/ }));
 
 describe('without a master resume', () => {
   it.each([
@@ -776,6 +926,7 @@ describe('without a master resume', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<QueuePage />);
 
+    openQueueMonitor();
     expect(await screen.findByText('queue.monitor.emptyTitle')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'queue.monitor.refresh' }));
     await act(async () => {});
@@ -868,6 +1019,7 @@ describe('queue list states', () => {
     const first = deferred<QueueItem[]>();
     fetchQueue.mockReturnValueOnce(first.promise);
     render(<QueuePage />);
+    openQueueMonitor();
     await waitFor(() => expect(fetchQueue).toHaveBeenCalled());
     expect(screen.getByText('common.loading')).toBeTruthy();
     expect(screen.queryByText('queue.monitor.emptyTitle')).toBeNull();
@@ -881,6 +1033,7 @@ describe('queue list states', () => {
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce([item('back', 'completed')]);
     render(<QueuePage />);
+    openQueueMonitor();
 
     expect(await screen.findByText('queue.errors.loadFailed')).toBeTruthy();
     expect(screen.queryByText('queue.monitor.emptyTitle')).toBeNull();
@@ -930,20 +1083,26 @@ describe('queue polling', () => {
     expect(fetchQueue).toHaveBeenCalledTimes(4);
   });
 
-  it('stops polling after a failed read until the user retries', async () => {
+  it('keeps polling after a transient failed read and recovers automatically', async () => {
     vi.useFakeTimers();
     fetchQueue
       .mockResolvedValueOnce([item('a', 'processing')])
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce([item('a', 'completed')]);
     render(<QueuePage />);
+    openQueueMonitor();
     await flush();
     await flush();
     await advance(2500);
     expect(fetchQueue).toHaveBeenCalledTimes(2);
     expect(screen.getByText('queue.errors.loadFailed')).toBeTruthy();
 
+    await advance(2500);
+    expect(fetchQueue).toHaveBeenCalledTimes(3);
+    expect(screen.getByText('queue.status.completed')).toBeTruthy();
+    expect(screen.queryByText('queue.errors.loadFailed')).toBeNull();
     await advance(60_000);
-    expect(fetchQueue).toHaveBeenCalledTimes(2);
+    expect(fetchQueue).toHaveBeenCalledTimes(3);
   });
 });
 
@@ -988,54 +1147,46 @@ describe('queue actions', () => {
 });
 
 describe('detected job details', () => {
-  const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
-  const describeJob = (text: string) =>
-    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
-      target: { value: text },
-    });
-
-  it("replaces the previous job's details but keeps what the user typed", async () => {
-    parseMetadata
-      .mockResolvedValueOnce({ role: 'Staff Engineer', company: 'Acme', job_req_id: 'R1' })
-      .mockResolvedValueOnce({ role: 'Designer', company: '', job_req_id: '' });
+  it('keeps separately imported offer details for each URL in the review step', async () => {
+    importOffer
+      .mockResolvedValueOnce({
+        role: 'Staff Engineer',
+        company: 'Acme',
+        job_req_id: 'R1',
+        source_url: 'https://example.com/1',
+        job_description: `${JOB_DESCRIPTION}\nFirst role detail`,
+      })
+      .mockResolvedValueOnce({
+        role: 'Designer',
+        company: 'Studio',
+        job_req_id: 'R2',
+        source_url: 'https://example.com/2',
+        job_description: `Product Designer\n${'Second role detail '.repeat(4)}`,
+      });
     render(<QueuePage />);
     await screen.findByText('Backend track');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+    const urlInput = screen.getByLabelText('queue.form.jobUrlLabel');
+    fireEvent.change(urlInput, { target: { value: 'https://example.com/1' } });
+    await waitFor(() => expect(importOffer).toHaveBeenCalledTimes(1));
+    fireEvent.change(urlInput, { target: { value: 'https://example.com/2' } });
+    await waitFor(() => expect(importOffer).toHaveBeenCalledTimes(2));
+    await screen.findByText('Designer');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
 
-    describeJob(JOB_DESCRIPTION);
-    await waitFor(() => expect(field('queue.form.companyLabel').value).toBe('Acme'));
-    fireEvent.change(field('queue.form.roleLabel'), { target: { value: 'My title' } });
-
-    describeJob('Product Designer\nWe are a small studio hiring a designer to join us.');
-    await waitFor(() => expect(parseMetadata).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(field('queue.form.companyLabel').value).toBe(''));
-    expect(field('queue.form.jobReqIdLabel').value).toBe('');
-    expect(field('queue.form.roleLabel').value).toBe('My title');
+    expect(screen.getByText('Staff Engineer')).toBeInTheDocument();
+    expect(screen.getByText('Designer')).toBeInTheDocument();
+    expect(screen.getByText(/First role detail/)).toBeInTheDocument();
+    expect(screen.getByText(/Second role detail/)).toBeInTheDocument();
   });
 });
 
 describe('cooldown', () => {
-  it.each([
-    ['300', 60],
-    ['-5', 0],
-    ['', 0],
-    ['12.5', 12.5],
-  ])('keeps %s within the 0-60 seconds the backend accepts', async (typed, expected) => {
-    addJob.mockResolvedValue(item('new', 'pending'));
-    render(<QueuePage />);
-    await screen.findByText('Backend track');
-    fireEvent.change(screen.getByLabelText('queue.form.cooldownLabel'), {
-      target: { value: typed },
-    });
-    expect((screen.getByLabelText('queue.form.cooldownLabel') as HTMLInputElement).value).toBe(
-      String(expected)
-    );
-    fireEvent.change(screen.getByLabelText('queue.form.jobDescriptionLabel'), {
-      target: { value: JOB_DESCRIPTION },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'queue.form.submit' }));
-    });
-    expect(addJob.mock.calls[0][2]).toBe(expected);
+  it('sends the supported fixed cooldown as part of batch creation', async () => {
+    await beginBatchWithImportedOffer();
+    await waitFor(() => expect(createBatch).toHaveBeenCalledTimes(1));
+    expect(createBatch.mock.calls[0]?.[0]).toMatchObject({ rate_limit_seconds: 5 });
   });
 });
 
@@ -1056,12 +1207,26 @@ describe('clearing', () => {
 });
 
 describe('provider status', () => {
-  it('says it is checking, not that a key is missing, while the status loads', async () => {
+  it('keeps Start disabled without showing a missing-key alert while status loads', async () => {
     systemStatus.loading = true;
+    fetchSavedOffers.mockResolvedValue([
+      {
+        job_id: 'saved-1',
+        source_url: 'https://example.com/job/platform',
+        job_description: JOB_DESCRIPTION,
+        role: 'Platform Engineer',
+        company: 'Acme',
+        job_req_id: '',
+        summary: '',
+        created_at: '2026-01-01T10:00:00Z',
+      },
+    ]);
     render(<QueuePage />);
-    await screen.findByText('Backend track');
-    const add = screen.getByRole('button', { name: 'common.checking' });
-    expect(add).toBeDisabled();
+    await screen.findByText('Platform Engineer');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'common.next' })));
+    const start = screen.getByRole('button', { name: 'queue.wizard.start' });
+    expect(start).toBeDisabled();
     expect(screen.queryByText('tailor.configureApiKeyFirst')).toBeNull();
   });
 });

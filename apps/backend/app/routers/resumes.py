@@ -81,6 +81,7 @@ from app.schemas.writing import ApplyKeywordsRequest
 from app.schemas.writing_report import WritingReport
 from app.services.ats import compute_ats_score
 from app.services.ats_matching import ats_term_matches, skill_phrase_matches
+from app.services.billing import BillingLimitError, reserve_match, settle_match
 from app.services.cover_letter import (
     generate_cover_letter,
     generate_outreach_message,
@@ -162,6 +163,7 @@ from app.services.tailor_selection import (
 )
 from app.services.text_match import keyword_in_text
 from app.services.writing_loop import finalized_writing_report, run_writing_loop
+from app.tenancy import current_tenant_id
 
 logger = logging.getLogger(__name__)
 _PROCESSING_CLEANUP_TIMEOUT_SECONDS = 5.0
@@ -2772,6 +2774,12 @@ async def improve_resume_confirm_endpoint(
         raise HTTPException(status_code=404, detail="Job description not found")
 
     _validate_ai_sources(resume, job)
+    billing_user_id = current_tenant_id() or "local"
+    try:
+        await reserve_match(db, billing_user_id, request.preview_id)
+    except BillingLimitError as error:
+        raise HTTPException(status_code=402, detail="No matches remaining") from error
+    billing_success = False
     stage = "claim_preview"
     detail = "Failed to confirm resume. Please try again."
     claim: PreviewClaim | None = None
@@ -2786,6 +2794,7 @@ async def improve_resume_confirm_endpoint(
         )
         if claim.response is not None:
             data = ImproveResumeData.model_validate(claim.response)
+            billing_success = True
             return ImproveResumeResponse(request_id=data.request_id, data=data)
 
         # A concurrent request may have used the last slot while this preview was
@@ -2950,6 +2959,7 @@ async def improve_resume_confirm_endpoint(
             ],
         )
         data = ImproveResumeData.model_validate(result)
+        billing_success = True
         return ImproveResumeResponse(request_id=data.request_id, data=data)
     except PreviewBusyError as e:
         raise HTTPException(
@@ -2974,6 +2984,12 @@ async def improve_resume_confirm_endpoint(
     except Exception as e:
         _raise_improve_error("confirm", stage, e, detail)
     finally:
+        await settle_match(
+            db,
+            billing_user_id,
+            request.preview_id,
+            success=billing_success,
+        )
         if claim is not None and claim.token is not None:
             try:
                 await asyncio.shield(db.release_preview_claim(claim))
@@ -2991,28 +3007,31 @@ async def execute_tailoring_pipeline(
     heavy_strength: str = "safe",
     heavy_answers: list[dict[str, Any]] | None = None,
     heavy_plus_analysis: dict[str, Any] | None = None,
+    progress_id: str | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], str, dict[str, Any]]:
     """Run the tailoring pipeline and time heavy rewrites end to end."""
     effective_prompt_id = prompt_id or _get_default_prompt_id()
-    if not requires_interview(effective_prompt_id):
+    # Queue items expose this registered stage through /jobs/queue polling.
+    # Interactive calls retain the existing job-id progress contract.
+    with tracked_progress(
+        progress_id or job_id,
+        "load_resume",
+        timed=requires_interview(effective_prompt_id),
+    ) as progress:
         return await _execute_tailoring_pipeline_inner(
             resume_id=resume_id,
             job_id=job_id,
             prompt_id=effective_prompt_id,
             max_pages=max_pages,
-        )
-
-    # The job id is present in existing pipeline logs, so it also gives every
-    # timing record a stable correlation id without changing the queue contract.
-    with tracked_progress(job_id, "load_resume", timed=True) as progress:
-        return await _execute_tailoring_pipeline_inner(
-            resume_id=resume_id,
-            job_id=job_id,
-            prompt_id=effective_prompt_id,
-            max_pages=max_pages,
-            heavy_strength=heavy_strength,
-            heavy_answers=heavy_answers,
-            heavy_plus_analysis=heavy_plus_analysis,
+            **(
+                {
+                    "heavy_strength": heavy_strength,
+                    "heavy_answers": heavy_answers,
+                    "heavy_plus_analysis": heavy_plus_analysis,
+                }
+                if requires_interview(effective_prompt_id)
+                else {}
+            ),
             progress=progress,
         )
 
@@ -3574,8 +3593,15 @@ async def improve_resume_endpoint(
     message if enabled in feature configuration.
     Persists the tailored resume and returns a non-null resume_id.
     """
-    await db.ensure_resume_creation_available()
+    billing_user_id = current_tenant_id() or "local"
+    billing_operation_id = request.progress_id or str(uuid4())
     try:
+        await reserve_match(db, billing_user_id, billing_operation_id)
+    except BillingLimitError as error:
+        raise HTTPException(status_code=402, detail="No matches remaining") from error
+    billing_success = False
+    try:
+        await db.ensure_resume_creation_available()
         (
             tailored_resume,
             improved_data,
@@ -3588,7 +3614,7 @@ async def improve_resume_endpoint(
             prompt_id=request.prompt_id,
         )
 
-        return ImproveResumeResponse(
+        response = ImproveResumeResponse(
             request_id=request_id,
             data=ImproveResumeData(
                 request_id=request_id,
@@ -3616,6 +3642,8 @@ async def improve_resume_endpoint(
                 refinement_successful=extra_meta.get("refinement_successful", False),
             ),
         )
+        billing_success = True
+        return response
 
     except (
         DatabaseBusyError,
@@ -3631,6 +3659,13 @@ async def improve_resume_endpoint(
         raise HTTPException(
             status_code=500,
             detail="Failed to improve resume. Please try again.",
+        )
+    finally:
+        await settle_match(
+            db,
+            billing_user_id,
+            billing_operation_id,
+            success=billing_success,
         )
 
 

@@ -98,6 +98,7 @@ export function PageContainer({
         {/* Content area with clipping - uses actualContentHeight to prevent content overlap */}
         <div
           className="absolute overflow-hidden"
+          data-resume-page={pageNumber}
           style={{
             top: marginTopPx,
             left: marginLeftPx,
@@ -107,6 +108,7 @@ export function PageContainer({
         >
           {/* Content positioned based on page offset */}
           <div
+            data-resume-page-content=""
             className="absolute left-0 right-0"
             style={{
               top: -contentOffset,

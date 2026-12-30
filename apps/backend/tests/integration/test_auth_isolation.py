@@ -143,6 +143,157 @@ async def test_auth_providers_report_local_mode_without_requiring_login(
 
 
 @pytest.mark.asyncio
+async def test_google_callback_sets_a_persistent_opaque_session_cookie(
+    isolated_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    import jwt
+    import respx
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from httpx import Response
+    from jwt.algorithms import RSAAlgorithm
+
+    from app.main import app
+
+    monkeypatch.setattr(settings, "auth_enabled", True)
+    monkeypatch.setattr(settings, "frontend_base_url", "https://cvka.221studio.pl")
+    monkeypatch.setattr(settings, "google_oauth_client_id", "public-client-id")
+    monkeypatch.setattr(settings, "google_oauth_client_secret", "server-only-secret")
+    state = "deterministic-oauth-state"
+    now = datetime.now(timezone.utc)
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    id_token = jwt.encode(
+        {
+            "iss": "https://accounts.google.com",
+            "aud": "public-client-id",
+            "sub": "google-subject",
+            "iat": int(now.timestamp()),
+            "exp": int((now + timedelta(minutes=5)).timestamp()),
+            "nonce": "deterministic-nonce",
+            "email": "person@example.com",
+            "email_verified": True,
+        },
+        private_key,
+        algorithm="RS256",
+        headers={"kid": "test-google-key"},
+    )
+    jwk = json.loads(RSAAlgorithm.to_jwk(private_key.public_key()))
+    jwk.update({"kid": "test-google-key", "use": "sig", "alg": "RS256"})
+    async with isolated_db._write_session() as session:
+        session.add(
+            OAuthAttempt(
+                state_hash=_digest(state),
+                provider="google",
+                nonce="deterministic-nonce",
+                verifier="deterministic-verifier",
+                expires_at=(
+                    datetime.now(timezone.utc) + timedelta(minutes=5)
+                ).isoformat(),
+            )
+        )
+        await session.commit()
+
+    with respx.mock(assert_all_called=True) as google:
+        google.post("https://oauth2.googleapis.com/token").mock(
+            return_value=Response(
+                200,
+                json={"id_token": id_token, "access_token": "provider-access-token"},
+            )
+        )
+        google.get("https://www.googleapis.com/oauth2/v3/certs").mock(
+            return_value=Response(200, json={"keys": [jwk]})
+        )
+        google.get("https://openidconnect.googleapis.com/v1/userinfo").mock(
+            return_value=Response(
+                200,
+                json={
+                    "sub": "google-subject",
+                    "email": "person@example.com",
+                    "email_verified": True,
+                    "name": "Person",
+                },
+            )
+        )
+        async with AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="https://localhost",
+            follow_redirects=False,
+        ) as client:
+            client.cookies.set(OAUTH_STATE_COOKIE_NAME, state)
+            response = await client.get(
+                "/api/v1/auth/google/callback",
+                params={"state": state, "code": "one-time-code"},
+            )
+            session_cookie = response.cookies.get(SESSION_COOKIE_NAME)
+            current_user = await client.get("/api/v1/auth/me")
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "https://cvka.221studio.pl/dashboard"
+    assert session_cookie
+    cookie_header = response.headers["set-cookie"]
+    assert "Max-Age=2592000" in cookie_header
+    assert "HttpOnly" in cookie_header
+    assert "Secure" in cookie_header
+    assert "SameSite=lax" in cookie_header
+    assert "Path=/" in cookie_header
+    assert current_user.status_code == 200
+    assert current_user.json()["email"] == "person@example.com"
+
+
+@pytest.mark.asyncio
+async def test_auth_me_rejects_expired_and_revoked_sessions(
+    isolated_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy import delete
+
+    from app.main import app
+
+    monkeypatch.setattr(settings, "auth_enabled", True)
+    expired_token = "expired-session-for-public-api-test"
+    revoked_token = "revoked-session-for-public-api-test"
+    expired_owner = str(uuid4())
+    revoked_owner = str(uuid4())
+    async with isolated_db._write_session() as session:
+        session.add_all(
+            [
+                User(user_id=expired_owner, email=None, display_name="Expired"),
+                User(user_id=revoked_owner, email=None, display_name="Revoked"),
+                LoginSession(
+                    token_hash=_digest(expired_token),
+                    user_id=expired_owner,
+                    expires_at="2000-01-01T00:00:00+00:00",
+                ),
+                LoginSession(
+                    token_hash=_digest(revoked_token),
+                    user_id=revoked_owner,
+                    expires_at=(
+                        datetime.now(timezone.utc) + timedelta(days=1)
+                    ).isoformat(),
+                ),
+            ]
+        )
+        await session.commit()
+        await session.execute(
+            delete(LoginSession).where(
+                LoginSession.token_hash == _digest(revoked_token)
+            )
+        )
+        await session.commit()
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://localhost"
+    ) as client:
+        client.cookies.set(SESSION_COOKIE_NAME, expired_token)
+        expired_response = await client.get("/api/v1/auth/me")
+        client.cookies.set(SESSION_COOKIE_NAME, revoked_token)
+        revoked_response = await client.get("/api/v1/auth/me")
+
+    assert expired_response.status_code == 401
+    assert revoked_response.status_code == 401
+
+
+@pytest.mark.asyncio
 async def test_internal_render_session_is_short_lived_and_account_scoped(
     isolated_db,
 ) -> None:

@@ -51,6 +51,7 @@ import { TailorProgress } from '@/components/tailor/tailor-progress';
 import { HeavyPlusAnalysisView } from '@/components/tailor/heavy-plus-analysis';
 import { useOperationOwner } from '@/hooks/use-operation-owner';
 import { cn } from '@/lib/utils';
+import { playAttentionSound, unlockAttentionSound } from '@/lib/attention-sound';
 
 const VISIBLE_PROMPT_IDS = ['heavy', 'heavy_plus', 'ronaldinho'] as const;
 const TAILOR_DRAFT_STORAGE_KEY = 'active_tailor_draft';
@@ -618,6 +619,7 @@ export default function TailorPage() {
         setHeavyPreparation({ ...preparation, resumeId, jobDescription: description });
         setHeavyAnswers({});
         setRonaldinhoAnswers({});
+        playAttentionSound();
         return true;
       }
       if (isHeavyPromptId(selectedPromptId) && selectedPromptId !== 'ronaldinho') {
@@ -670,6 +672,7 @@ export default function TailorPage() {
       setError(validationError);
       return;
     }
+    unlockAttentionSound();
     setHeavyPreparation(null);
     const resumeId = masterResumeId;
     const token = begin();
@@ -1206,6 +1209,9 @@ export default function TailorPage() {
               className="space-y-4 border-2 border-line p-4"
               aria-label={t('tailor.heavyQuestionsTitle')}
             >
+              <p role="status" className="font-mono text-xs font-bold uppercase text-ink">
+                {t('tailor.waitingForAnswers')}
+              </p>
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
               {['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
                 heavyPreparation.analysis?.hard_must_have && (

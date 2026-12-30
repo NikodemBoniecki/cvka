@@ -52,67 +52,84 @@ import { useLanguage } from '@/lib/context/language-context';
 import { downloadBlobAsFile, openUrlInNewTab, sanitizeFilename } from '@/lib/utils/download';
 import { useOperationOwner } from '@/hooks/use-operation-owner';
 import { DEFAULT_TEMPLATE_SETTINGS, type TemplateSettings } from '@/lib/types/template-settings';
+import { diffWordTokens, tokenizeWords } from '@/lib/utils/word-diff';
 
 type ProcessingStatus = 'pending' | 'processing' | 'ready' | 'failed';
 
-function resumeWords(value: unknown): Map<string, number> {
-  const counts = new Map<string, number>();
-  const text = JSON.stringify(value ?? '');
-  for (const match of text.matchAll(/[\p{L}\p{N}+#.\/-]{2,}/gu)) {
-    const word = match[0].toLocaleLowerCase();
-    counts.set(word, (counts.get(word) ?? 0) + 1);
-  }
-  return counts;
-}
-
-function highlightWords(
-  root: HTMLElement,
-  wordCounts: Map<string, number>,
-  className: string
-): void {
-  if (wordCounts.size === 0) return;
-  const remaining = new Map(wordCounts);
-  for (const mark of root.querySelectorAll('mark[data-change-highlight]')) {
-    for (const match of (mark.textContent ?? '').matchAll(/[\p{L}\p{N}+#.\/-]{2,}/gu)) {
-      const word = match[0].toLocaleLowerCase();
-      const count = remaining.get(word) ?? 0;
-      if (count > 0) remaining.set(word, count - 1);
+function highlightTextChanges(originalRoot: HTMLElement, tailoredRoot: HTMLElement): boolean {
+  const pageScopes = (root: HTMLElement): HTMLElement[] => {
+    const pages = Array.from(root.querySelectorAll<HTMLElement>('[data-resume-page-content]'));
+    return pages.length > 0 ? pages : [root];
+  };
+  const collect = (scope: HTMLElement) => {
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    const entries: Array<{ node: Text; start: number; end: number; word: string }> = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text;
+      if (
+        node.parentElement?.closest(
+          'mark:not([data-change-highlight]), script, style, [aria-hidden="true"]'
+        )
+      )
+        continue;
+      for (const token of tokenizeWords(node.textContent ?? '')) {
+        entries.push({ node, start: token.start, end: token.end, word: token.normalized });
+      }
     }
-  }
+    return entries;
+  };
 
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const nodes: Text[] = [];
-  while (walker.nextNode()) {
-    const node = walker.currentNode as Text;
-    if (node.parentElement?.closest('mark, script, style, [aria-hidden="true"]')) continue;
-    nodes.push(node);
-  }
-
-  for (const node of nodes) {
-    const text = node.textContent ?? '';
-    const expression = /[\p{L}\p{N}+#.\/-]{2,}/gu;
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
-    const fragment = document.createDocumentFragment();
-    let changed = false;
-    while ((match = expression.exec(text))) {
-      const word = match[0].toLocaleLowerCase();
-      const count = remaining.get(word) ?? 0;
-      if (count <= 0) continue;
-      if (match.index > lastIndex) fragment.append(text.slice(lastIndex, match.index));
-      const mark = document.createElement('mark');
-      mark.className = className;
-      mark.dataset.changeHighlight = 'true';
-      mark.textContent = match[0];
-      fragment.append(mark);
-      remaining.set(word, count - 1);
-      lastIndex = match.index + match[0].length;
-      changed = true;
+  const originalPages = pageScopes(originalRoot);
+  const tailoredPages = pageScopes(tailoredRoot);
+  // PaginatedPreview clips one full resume render into each page window. Diff
+  // the source once, then apply token positions to every rendered page copy;
+  // the page's overflow clip makes only the correct page occurrence visible.
+  const original = collect(originalPages[0]);
+  const tailored = collect(tailoredPages[0]);
+  if (original.length === 0 || tailored.length === 0) return false;
+  const diff = diffWordTokens(
+    original.map((entry) => entry.word),
+    tailored.map((entry) => entry.word)
+  );
+  const apply = (scopes: HTMLElement[], changed: number[], className: string) => {
+    for (const scope of scopes) {
+      const entries = collect(scope);
+      applyToEntries(entries, changed, className);
     }
-    if (!changed) continue;
-    if (lastIndex < text.length) fragment.append(text.slice(lastIndex));
-    node.replaceWith(fragment);
-  }
+  };
+  const applyToEntries = (entries: typeof original, changed: number[], className: string) => {
+    const byNode = new Map<Text, Array<{ start: number; end: number }>>();
+    for (const index of changed) {
+      const entry = entries[index];
+      if (entry.node.parentElement?.closest('mark[data-change-highlight]')) continue;
+      const ranges = byNode.get(entry.node) ?? [];
+      ranges.push({ start: entry.start, end: entry.end });
+      byNode.set(entry.node, ranges);
+    }
+    for (const [node, ranges] of byNode) {
+      for (const range of ranges.sort((left, right) => right.start - left.start)) {
+        const selected = node.splitText(range.start);
+        selected.splitText(range.end - range.start);
+        const mark = document.createElement('mark');
+        mark.className = className;
+        mark.dataset.changeHighlight = 'true';
+        selected.replaceWith(mark);
+        mark.append(selected);
+      }
+    }
+  };
+
+  apply(
+    originalPages,
+    diff.removed,
+    'bg-[#ffb4a9] px-0.5 text-black underline decoration-black decoration-1 underline-offset-2'
+  );
+  apply(
+    tailoredPages,
+    diff.added,
+    'bg-[#ffe45c] px-0.5 text-black underline decoration-black decoration-1 underline-offset-2'
+  );
+  return true;
 }
 
 export default function ResumeViewerPage() {
@@ -183,51 +200,16 @@ export default function ResumeViewerPage() {
     if (!originalResumeData) return null;
     return withLocalizedDefaultSections(originalResumeData, t);
   }, [originalResumeData, t]);
-  const addedWords = useMemo(() => {
-    if (!originalResumeData || !resumeData) return new Map<string, number>();
-    const before = resumeWords(originalResumeData);
-    const after = resumeWords(resumeData);
-    return new Map(
-      [...after]
-        .filter(([word, count]) => count > (before.get(word) ?? 0))
-        .map(([word, count]) => [word, count - (before.get(word) ?? 0)] as const)
-    );
-  }, [originalResumeData, resumeData]);
-  const removedWords = useMemo(() => {
-    if (!originalResumeData || !resumeData) return new Map<string, number>();
-    const before = resumeWords(originalResumeData);
-    const after = resumeWords(resumeData);
-    return new Map(
-      [...before]
-        .filter(([word, count]) => count > (after.get(word) ?? 0))
-        .map(([word, count]) => [word, count - (after.get(word) ?? 0)] as const)
-    );
-  }, [originalResumeData, resumeData]);
-
   useEffect(() => {
-    if (
-      !showChanges ||
-      !changesPreviewRef.current ||
-      !originalChangesPreviewRef.current ||
-      (addedWords.size === 0 && removedWords.size === 0)
-    )
-      return;
+    if (!showChanges || !changesPreviewRef.current || !originalChangesPreviewRef.current) return;
     const tailoredRoot = changesPreviewRef.current;
     const originalRoot = originalChangesPreviewRef.current;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let observer: MutationObserver | null = null;
     const highlight = () => {
-      highlightWords(
-        tailoredRoot,
-        addedWords,
-        'bg-[#ffe45c] px-0.5 text-black underline decoration-black decoration-1 underline-offset-2'
-      );
-      highlightWords(
-        originalRoot,
-        removedWords,
-        'bg-[#ffb4a9] px-0.5 text-black underline decoration-black decoration-1 underline-offset-2'
-      );
+      highlightTextChanges(originalRoot, tailoredRoot);
     };
-    const observer = new MutationObserver(() => {
+    observer = new MutationObserver(() => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(highlight, 80);
     });
@@ -238,7 +220,7 @@ export default function ResumeViewerPage() {
       observer.disconnect();
       if (timer) clearTimeout(timer);
     };
-  }, [showChanges, addedWords, removedWords]);
+  }, [showChanges, originalResumeData, resumeData]);
 
   useEffect(() => {
     if (!resumeId) return;

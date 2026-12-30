@@ -16,6 +16,7 @@ from app.tenancy import (
 PUBLIC_PATHS = {
     "/api/v1/health",
     "/api/v1/auth/providers",
+    "/api/v1/billing/webhook",
 }
 
 

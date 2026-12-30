@@ -36,6 +36,7 @@ from app.routers import (
     writing_router,
 )
 from app.routers.auth import router as auth_router
+from app.routers.billing import router as billing_router
 from app.routers.resumes import drain_processing_cleanup_tasks
 from app.services.resume_quota import ResumeCreationLimitError
 
@@ -118,6 +119,7 @@ app = FastAPI(
     version=__version__,
     lifespan=lifespan,
 )
+app.state.billing_db = db
 
 
 @app.exception_handler(DatabaseBusyError)
@@ -164,6 +166,7 @@ app.add_middleware(AuthenticationMiddleware)
 # Include routers
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(billing_router, prefix="/api/v1")
 app.include_router(config_router, prefix="/api/v1")
 app.include_router(resumes_router, prefix="/api/v1")
 app.include_router(jobs_router, prefix="/api/v1")

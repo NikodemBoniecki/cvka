@@ -2,12 +2,22 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import { ArrowsClockwise, SpinnerGap, Trash, X } from '@phosphor-icons/react';
+import {
+  ArrowsClockwise,
+  CaretDown,
+  CaretRight,
+  SpinnerGap,
+  Trash,
+  X,
+} from '@phosphor-icons/react';
 import {
   fetchResumeList,
   fetchJobQueue,
-  addJobToQueue,
-  prepareQueueHeavy,
+  fetchQueueBatches,
+  fetchQueueBatch,
+  createQueueBatch,
+  submitQueueBatchAnswers,
+  retryQueueBatchOffer,
   deleteQueueItem,
   retryQueueItem,
   deleteSavedJobOffer,
@@ -19,6 +29,7 @@ import {
   QueueItemInProgressError,
   ResumeCreationQuotaError,
   type QueueItem,
+  type QueueBatch,
   type HeavyPreparation,
   type HeavyQuestionContext,
   type QueueItemStatus,
@@ -49,6 +60,7 @@ import { PaginatedPreview } from '@/components/preview';
 import { type ResumeData } from '@/components/dashboard/resume-component';
 import { DEFAULT_TEMPLATE_SETTINGS, type TemplateSettings } from '@/lib/types/template-settings';
 import { withLocalizedDefaultSections } from '@/lib/utils/section-helpers';
+import { playAttentionSound, unlockAttentionSound } from '@/lib/attention-sound';
 
 const MIN_JOB_DESCRIPTION_LENGTH = 50;
 const POLL_INTERVAL_MS = 2500;
@@ -83,11 +95,109 @@ const FAILURE_CODES = new Set(['not_found', 'too_large', 'timeout', 'failed']);
 
 const masterLabel = (m: ResumeListItem) => m.title || m.filename || m.resume_id;
 
+const QUEUE_STAGE_GROUP: Record<string, string> = {
+  load_job_keywords: 'keywords',
+  extract_job_keywords: 'keywords',
+  load_job: 'keywords',
+  load_resume: 'keywords',
+  load_original_resume: 'keywords',
+  select_bullets: 'select',
+  plan_skill_targets: 'plan',
+  generate_resume_diffs: 'tailor',
+  apply_resume_diffs: 'tailor',
+  generate_resume: 'tailor',
+  heavy_generate: 'tailor',
+  preserve_source_fields: 'tailor',
+  complete_heavy_rewrite: 'tailor',
+  verify_resume_diffs: 'refine',
+  refine_resume: 'refine',
+  critique_writing: 'critique',
+  heavy_fact_check: 'critique',
+  rewrite_writing: 'rewrite',
+  final_page_check: 'verify',
+  register_preview: 'verify',
+  calculate_diff: 'verify',
+  calculate_ats_score: 'verify',
+  generate_auxiliary_messages: 'verify',
+  save_tailored_resume: 'verify',
+  finalize_resume: 'verify',
+  fit_resume_pages: 'verify',
+  complete: 'verify',
+  serialize_preview: 'verify',
+};
+
+const formatElapsed = (seconds: number) => {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  return minutes > 0 ? `${minutes}:${String(remainder).padStart(2, '0')}` : `${seconds}s`;
+};
+const collapsedQueueItemsKey = (resumeId: string) => `queue_collapsed_items_${resumeId}`;
+
+const readCollapsedQueueItems = (resumeId: string) => {
+  try {
+    const stored = localStorage.getItem(collapsedQueueItemsKey(resumeId));
+    const parsed: unknown = stored ? JSON.parse(stored) : [];
+    return new Set(
+      Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []
+    );
+  } catch {
+    return new Set<string>();
+  }
+};
+
 type PlannedOffer = ImportedJobOffer & {
   queueId: string;
-  status: QueueItemStatus;
+  status: QueueItemStatus | 'waiting_for_answers';
   queueItemId?: string;
   savedOfferJobId?: string;
+};
+
+const plannedOffersFromBatch = (batch: QueueBatch): PlannedOffer[] =>
+  batch.offers.map((offer, index) => ({
+    role: offer.role,
+    company: offer.company,
+    job_req_id: offer.job_req_id,
+    source_url: offer.source_url,
+    job_description: offer.job_description,
+    queueId: `${batch.batch_id}-${index}`,
+    status: offer.status === 'ready' ? 'processing' : offer.status,
+    queueItemId: offer.queue_item_id ?? undefined,
+  }));
+
+const answersForOffer = (offer: QueueBatch['offers'][number]) => {
+  const heavy: Record<string, { level: 'used' | 'basic' | 'none'; context: string }> = {};
+  const ronaldinho: Record<string, RonaldinhoAnswer> = {};
+  for (const value of offer.answers) {
+    const id = typeof value.id === 'string' ? value.id : '';
+    if (!id) continue;
+    const activities = Array.isArray(value.activities)
+      ? value.activities.filter((item): item is string => typeof item === 'string')
+      : [];
+    const contextIds = Array.isArray(value.context_ids)
+      ? value.context_ids.filter((item): item is string => typeof item === 'string')
+      : [];
+    if (
+      activities.length ||
+      contextIds.length ||
+      value.none === true ||
+      value.answer === 'yes' ||
+      value.answer === 'no'
+    ) {
+      ronaldinho[id] = {
+        activities,
+        contextIds,
+        none: value.none === true,
+        ...(value.answer === 'yes' || value.answer === 'no' ? { answer: value.answer } : {}),
+      };
+    }
+    if (value.level === 'used' || value.level === 'basic' || value.level === 'none') {
+      heavy[id] = {
+        level: value.level,
+        context: typeof value.context === 'string' ? value.context : '',
+      };
+    }
+  }
+  return { heavy, ronaldinho };
 };
 
 type RonaldinhoAnswer = {
@@ -99,7 +209,7 @@ type RonaldinhoAnswer = {
 
 export default function QueuePage() {
   const { t, locale } = useTranslations();
-  const { status: systemStatus, isLoading: statusLoading, incrementJobs } = useStatusCache();
+  const { status: systemStatus, isLoading: statusLoading } = useStatusCache();
   const isLlmConfigured = !statusLoading && systemStatus?.llm_configured;
   // Agent mode: the user's coding agent tailors; the button shows a prompt for it.
   const agentMode = !statusLoading && Boolean(systemStatus?.agent_mode);
@@ -107,9 +217,9 @@ export default function QueuePage() {
   const [plannedOffers, setPlannedOffers] = useState<PlannedOffer[]>([]);
   const [activeOfferIndex, setActiveOfferIndex] = useState(0);
   const [batchActive, setBatchActive] = useState(false);
-  const [batchQueueItemId, setBatchQueueItemId] = useState<string | null>(null);
-  const startBatchOfferRef = useRef<(index: number) => Promise<void>>(async () => {});
-  const handledBatchItemRef = useRef<string | null>(null);
+  const [queueBatch, setQueueBatch] = useState<QueueBatch | null>(null);
+  const batchRequest = useRef(0);
+  const restoredCheckpoint = useRef('');
 
   // Master resumes
   const [masters, setMasters] = useState<ResumeListItem[]>([]);
@@ -143,6 +253,7 @@ export default function QueuePage() {
   const [isAddingToQueue, setIsAddingToQueue] = useState(false);
   const [queueError, setQueueError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [collapsedQueueItems, setCollapsedQueueItems] = useState<Set<string>>(new Set());
 
   // Form inputs
   const [jobDescriptionInput, setJobDescriptionInput] = useState('');
@@ -389,47 +500,118 @@ export default function QueuePage() {
     void loadQueue();
   }, [loadQueue, resumesLoading, selectedResumeId]);
 
+  const loadQueueBatch = useCallback(async () => {
+    if (!selectedResumeId || selectedResumeId !== activeMaster.current) return;
+    const request = ++batchRequest.current;
+    try {
+      const batches = await fetchQueueBatches(selectedResumeId);
+      if (request !== batchRequest.current || selectedResumeId !== activeMaster.current) return;
+      const latest = batches[0];
+      if (!latest) {
+        setQueueBatch(null);
+        return;
+      }
+      const snapshot = await fetchQueueBatch(latest.batch_id);
+      if (request !== batchRequest.current || selectedResumeId !== activeMaster.current) return;
+      setQueueBatch(snapshot);
+      setPlannedOffers(plannedOffersFromBatch(snapshot));
+      setActiveOfferIndex(Math.min(snapshot.active_index, Math.max(0, snapshot.offers.length - 1)));
+      setSelectedPromptId(snapshot.prompt_id);
+      setMaxPages(snapshot.max_pages as TailorPageLimit);
+      setBatchActive(snapshot.status !== 'completed');
+      setWizardStep(5);
+      const activeOffer = snapshot.offers[snapshot.active_index];
+      if (activeOffer?.status === 'waiting_for_answers') {
+        const checkpoint = `${snapshot.batch_id}:${snapshot.active_index}:${snapshot.updated_at}`;
+        if (restoredCheckpoint.current !== checkpoint) {
+          restoredCheckpoint.current = checkpoint;
+          playAttentionSound();
+          const restoredAnswers = answersForOffer(activeOffer);
+          setQueueHeavyPreparation({
+            fingerprint: activeOffer.fingerprint ?? '',
+            questions: activeOffer.questions,
+            contexts: activeOffer.contexts ?? [],
+            analysis: activeOffer.analysis,
+            resumeId: snapshot.resume_id,
+            jobDescription: trimPracujApplicationTail(activeOffer.job_description.trim()),
+          });
+          setHeavyAnswers(restoredAnswers.heavy);
+          setRonaldinhoAnswers(restoredAnswers.ronaldinho);
+          setJobDescriptionInput(trimPracujApplicationTail(activeOffer.job_description.trim()));
+        }
+        setIsAddingToQueue(false);
+      } else {
+        restoredCheckpoint.current = '';
+        setQueueHeavyPreparation(null);
+        setHeavyAnswers({});
+        setRonaldinhoAnswers({});
+        setIsAddingToQueue(snapshot.status === 'pending' || snapshot.status === 'processing');
+      }
+    } catch (err) {
+      console.error('Failed to restore queue batch', err);
+    }
+  }, [selectedResumeId]);
+
+  useEffect(() => {
+    if (resumesLoading || !selectedResumeId) return;
+    batchRequest.current++;
+    void loadQueueBatch();
+  }, [loadQueueBatch, resumesLoading, selectedResumeId]);
+
+  useEffect(() => {
+    setCollapsedQueueItems(
+      selectedResumeId ? readCollapsedQueueItems(selectedResumeId) : new Set()
+    );
+  }, [selectedResumeId]);
+
+  const toggleQueueItem = (itemId: string) => {
+    const next = new Set(collapsedQueueItems);
+    if (next.has(itemId)) next.delete(itemId);
+    else next.add(itemId);
+    setCollapsedQueueItems(next);
+    if (selectedResumeId) {
+      localStorage.setItem(collapsedQueueItemsKey(selectedResumeId), JSON.stringify([...next]));
+    }
+  };
+
+  const forgetCollapsedQueueItems = (resumeId: string, itemIds: string[]) => {
+    if (!resumeId || itemIds.length === 0) return;
+    const stored = readCollapsedQueueItems(resumeId);
+    itemIds.forEach((itemId) => stored.delete(itemId));
+    localStorage.setItem(collapsedQueueItemsKey(resumeId), JSON.stringify([...stored]));
+    if (resumeId === selectedResumeId) setCollapsedQueueItems(stored);
+  };
+
   const hasActiveItems = queueItems.some(
     (item) => item.status === 'pending' || item.status === 'processing'
   );
-  const pollingPaused = queueLoad === 'error';
+  const shouldPollQueue = Boolean(selectedResumeId) && (queueLoad !== 'ready' || hasActiveItems);
+  const shouldPollBatch = Boolean(
+    queueBatch && queueBatch.status !== 'completed' && selectedResumeId
+  );
 
   useEffect(() => {
     if (queueLoad === 'ready' && queueItems.length > 0) setWizardStep(5);
   }, [queueItems.length, queueLoad]);
 
-  // Poll while an item is waiting or being tailored. One interval per active
-  // stretch; a failed read pauses polling until the user retries.
+  // Keep retrying while the initial list is unresolved or an item is active.
+  // A transient read failure must not make a page reload the only way to see results.
   useEffect(() => {
-    if (!hasActiveItems || pollingPaused) return;
+    if (!shouldPollQueue) return;
     const interval = setInterval(loadQueue, POLL_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [hasActiveItems, pollingPaused, loadQueue]);
+  }, [shouldPollQueue, loadQueue]);
 
   useEffect(() => {
-    if (!batchActive || !batchQueueItemId) return;
-    const finishedItem = queueItems.find((item) => item.item_id === batchQueueItemId);
-    if (!finishedItem || !['completed', 'failed'].includes(finishedItem.status)) return;
-    if (handledBatchItemRef.current === finishedItem.item_id) return;
-    handledBatchItemRef.current = finishedItem.item_id;
-    setPlannedOffers((current) =>
-      current.map((offer, index) =>
-        index === activeOfferIndex ? { ...offer, status: finishedItem.status } : offer
-      )
-    );
-    setBatchQueueItemId(null);
-    const nextIndex = activeOfferIndex + 1;
-    if (nextIndex >= plannedOffers.length) {
-      setBatchActive(false);
-      return;
-    }
-    setTimeout(() => void startBatchOfferRef.current(nextIndex), 0);
-  }, [activeOfferIndex, batchActive, batchQueueItemId, plannedOffers.length, queueItems]);
+    if (!shouldPollBatch) return;
+    const interval = setInterval(loadQueueBatch, POLL_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [shouldPollBatch, loadQueueBatch]);
 
   const handleRefresh = async () => {
     setIsRefreshingQueue(true);
     try {
-      await loadQueue();
+      await Promise.all([loadQueue(), loadQueueBatch()]);
     } finally {
       setIsRefreshingQueue(false);
     }
@@ -491,123 +673,49 @@ export default function QueuePage() {
                 context: heavyAnswers[question.id].context.trim(),
               }))
       : [];
-    const newItem = await addJobToQueue(
-      selectedResumeId,
-      trimPracujApplicationTail(offer.job_description.trim()),
-      QUEUE_COOLDOWN_SECONDS,
-      offer.role || undefined,
-      offer.company || undefined,
-      offer.job_req_id || undefined,
-      selectedPromptId,
-      offer.source_url,
-      preparation ? answers : undefined,
-      preparation?.fingerprint,
-      maxPages,
-      preparation?.analysis ?? undefined
-    );
-    if (offer.savedOfferJobId) {
-      try {
-        await deleteSavedJobOffer(offer.savedOfferJobId);
-      } catch (err) {
-        console.error('Failed to retire saved offer draft after queueing', err);
-      }
-    }
-    localStorage.setItem('queue_resume_id', selectedResumeId);
-    queueRequest.current++;
-    setQueueItems((current) => [
-      newItem,
-      ...current.filter((item) => item.item_id !== newItem.item_id),
-    ]);
-    setBatchQueueItemId(newItem.item_id);
-    setPlannedOffers((current) =>
-      current.map((item, offerIndex) =>
-        offerIndex === index
-          ? { ...item, status: newItem.status, queueItemId: newItem.item_id }
-          : item
-      )
-    );
+    if (!queueBatch) throw new Error(t('queue.errors.addFailed'));
+    const updated = await submitQueueBatchAnswers(queueBatch.batch_id, index, answers);
+    setQueueBatch(updated);
+    setPlannedOffers(plannedOffersFromBatch(updated));
     setQueueHeavyPreparation(null);
     setHeavyAnswers({});
     setRonaldinhoAnswers({});
-    incrementJobs();
   };
-
-  const startBatchOffer = async (index: number) => {
-    const offer = plannedOffers[index];
-    if (!offer) return;
-    const description = trimPracujApplicationTail(offer.job_description.trim());
-    setActiveOfferIndex(index);
-    setBatchQueueItemId(null);
-    setQueueHeavyPreparation(null);
-    setHeavyAnswers({});
-    setRonaldinhoAnswers({});
-    setJobDescriptionInput(description);
-    setPlannedOffers((current) =>
-      current.map((item, offerIndex) =>
-        offerIndex === index ? { ...item, status: 'processing', queueItemId: undefined } : item
-      )
-    );
+  const handleStartBatch = async () => {
+    if (!plannedOffers.length || !selectedResumeId) return;
+    unlockAttentionSound();
     setIsAddingToQueue(true);
     setQueueError(null);
+    setWizardStep(5);
     try {
-      const prepared = await prepareQueueHeavy(
-        selectedResumeId,
-        description,
-        selectedPromptId,
-        undefined,
-        offer.company,
-        offer.role
-      );
-      if (
-        isHeavyPromptId(selectedPromptId) &&
-        selectedPromptId !== 'ronaldinho' &&
-        !prepared.questions.length
-      ) {
-        throw new Error(t('tailor.interviewNoQuestions'));
-      }
-      if (prepared.questions.length) {
-        setQueueHeavyPreparation({
-          ...prepared,
-          resumeId: selectedResumeId,
-          jobDescription: description,
-        });
-        return;
-      }
-      await submitBatchOffer(index, prepared);
+      const created = await createQueueBatch({
+        resume_id: selectedResumeId,
+        prompt_id: selectedPromptId,
+        max_pages: maxPages,
+        rate_limit_seconds: QUEUE_COOLDOWN_SECONDS,
+        offers: plannedOffers.map(({ role, company, job_req_id, source_url, job_description }) => ({
+          role,
+          company,
+          job_req_id,
+          source_url,
+          job_description: trimPracujApplicationTail(job_description.trim()),
+        })),
+      });
+      restoredCheckpoint.current = '';
+      setQueueBatch(created);
+      setPlannedOffers(plannedOffersFromBatch(created));
+      setActiveOfferIndex(created.active_index);
+      setBatchActive(created.status !== 'completed');
+      setSelectedPromptId(created.prompt_id);
+      setMaxPages(created.max_pages as TailorPageLimit);
+      setIsAddingToQueue(created.status === 'pending' || created.status === 'processing');
+      localStorage.setItem('queue_resume_id', selectedResumeId);
     } catch (err) {
-      console.error('Failed to prepare queued offer', err);
-      setQueueError(
-        err instanceof Error && err.message ? err.message : t('queue.errors.addFailed')
-      );
-      setPlannedOffers((current) =>
-        current.map((item, offerIndex) =>
-          offerIndex === index ? { ...item, status: 'failed' } : item
-        )
-      );
-      const nextIndex = index + 1;
-      if (nextIndex < plannedOffers.length) {
-        setTimeout(() => void startBatchOfferRef.current(nextIndex), 0);
-      } else {
-        setBatchActive(false);
-      }
-    } finally {
+      console.error('Failed to create queue batch', err);
+      setQueueError(t('queue.errors.addFailed'));
+      setWizardStep(4);
       setIsAddingToQueue(false);
     }
-  };
-  const handleStartBatch = () => {
-    if (!plannedOffers.length || !selectedResumeId) return;
-    startBatchOfferRef.current = startBatchOffer;
-    handledBatchItemRef.current = null;
-    setPlannedOffers((current) =>
-      current.map((offer) => ({
-        ...offer,
-        status: 'pending',
-        queueItemId: undefined,
-      }))
-    );
-    setWizardStep(5);
-    setBatchActive(true);
-    void startBatchOffer(0);
   };
 
   const handleHeavyContinue = async (skipAnswers: boolean) => {
@@ -692,6 +800,7 @@ export default function QueuePage() {
     try {
       await deleteQueueItem(itemId);
       if (activeMaster.current !== resumeId) return;
+      forgetCollapsedQueueItems(resumeId, [itemId]);
       queueRequest.current++;
       setQueueItems((prev) => prev.filter((i) => i.item_id !== itemId));
     } catch (err) {
@@ -712,9 +821,25 @@ export default function QueuePage() {
       const updated = await retryQueueItem(itemId);
       if (activeMaster.current !== resumeId) return;
       queueRequest.current++;
-      setQueueItems((prev) => prev.map((item) => item.item_id === itemId ? updated : item));
+      setQueueItems((prev) => prev.map((item) => (item.item_id === itemId ? updated : item)));
     } catch (err) {
       console.error('Failed to retry queue item', err);
+      setActionError(t('queue.errors.retryFailed'));
+    }
+  };
+
+  const handleRetryBatchOffer = async (offerIndex: number) => {
+    if (!queueBatch || batchActive) return;
+    setActionError(null);
+    try {
+      const updated = await retryQueueBatchOffer(queueBatch.batch_id, offerIndex);
+      setQueueBatch(updated);
+      setPlannedOffers(plannedOffersFromBatch(updated));
+      setActiveOfferIndex(updated.active_index);
+      setBatchActive(true);
+      setIsAddingToQueue(true);
+    } catch (err) {
+      console.error('Failed to retry queue batch offer', err);
       setActionError(t('queue.errors.retryFailed'));
     }
   };
@@ -726,6 +851,10 @@ export default function QueuePage() {
     try {
       await clearQueueItems(resumeId, 'completed');
       if (activeMaster.current !== resumeId) return;
+      forgetCollapsedQueueItems(
+        resumeId,
+        queueItems.filter((item) => item.status === 'completed').map((item) => item.item_id)
+      );
       queueRequest.current++;
       setQueueItems((prev) => prev.filter((i) => i.status !== 'completed'));
     } catch (err) {
@@ -741,6 +870,10 @@ export default function QueuePage() {
     try {
       await clearQueueItems(resumeId);
       if (activeMaster.current !== resumeId) return;
+      forgetCollapsedQueueItems(
+        resumeId,
+        queueItems.filter((item) => item.status !== 'processing').map((item) => item.item_id)
+      );
       queueRequest.current++;
       setQueueItems((prev) => prev.filter((i) => i.status === 'processing'));
     } catch (err) {
@@ -857,6 +990,17 @@ export default function QueuePage() {
                     <span className="font-mono text-xs uppercase">
                       {t(`queue.wizard.status.${offer.status}`)}
                     </span>
+                    {offer.status === 'failed' && queueBatch && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleRetryBatchOffer(index)}
+                        disabled={batchActive}
+                      >
+                        {t('common.retry')}
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ol>
@@ -1064,6 +1208,12 @@ export default function QueuePage() {
                 {plannedOffers[activeOfferIndex]?.company
                   ? ` · ${plannedOffers[activeOfferIndex].company}`
                   : ''}
+              </p>
+              <p role="status" className="inline-flex items-center gap-2">
+                <span aria-hidden="true" className="size-3 shrink-0 bg-primary" />
+                <span className="font-mono text-xs font-bold uppercase tracking-wider text-ink">
+                  {t('queue.wizard.status.waitingForAnswers')}
+                </span>
               </p>
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
               <p className="text-sm text-ink-soft">
@@ -1517,6 +1667,8 @@ export default function QueuePage() {
                     onDelete={() => handleDeleteItem(item.item_id)}
                     onRetry={() => handleRetryItem(item.item_id)}
                     disableDelete={batchActive}
+                    isExpanded={!collapsedQueueItems.has(item.item_id)}
+                    onToggle={() => toggleQueueItem(item.item_id)}
                   />
                 ))}
               </ul>
@@ -1535,6 +1687,8 @@ function QueueRow({
   onDelete,
   onRetry,
   disableDelete,
+  isExpanded,
+  onToggle,
 }: {
   item: QueueItem;
   locale: string;
@@ -1542,22 +1696,61 @@ function QueueRow({
   onDelete: () => void;
   onRetry: () => void;
   disableDelete: boolean;
+  isExpanded: boolean;
+  onToggle: () => void;
 }) {
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const startedAt = Date.parse(item.duration_started_at || item.created_at);
+  useEffect(() => {
+    if (!Number.isFinite(startedAt)) return;
+    const finished = item.status === 'completed' || item.status === 'failed';
+    const endedAt = finished ? Date.parse(item.updated_at) : undefined;
+    const updateElapsed = () => {
+      const currentTime = endedAt ?? Date.now();
+      setElapsedSeconds(Math.max(0, Math.floor((currentTime - startedAt) / 1000)));
+    };
+    updateElapsed();
+    if (finished) return;
+    const timer = window.setInterval(updateElapsed, 1000);
+    return () => window.clearInterval(timer);
+  }, [item.duration_started_at, item.created_at, item.status, item.updated_at, startedAt]);
   const title = item.title || item.role || t('queue.monitor.untitled');
+  const stageGroup = item.current_stage ? QUEUE_STAGE_GROUP[item.current_stage] : undefined;
   const [failureCode, failureDetail] = (item.error || '').split('|', 2);
   const failure = FAILURE_CODES.has(failureCode) ? failureCode : 'failed';
   return (
     <li className="space-y-2 border border-line bg-white p-4 shadow-sw-nested">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <p className="font-mono text-sm font-bold break-words text-ink">{title}</p>
-          {(item.company || item.job_req_id) && (
-            <p className="font-mono text-xs text-steel">
-              {[item.company, item.job_req_id && t('queue.monitor.jobId', { id: item.job_req_id })]
-                .filter(Boolean)
-                .join(' / ')}
-            </p>
-          )}
+        <div className="flex min-w-0 items-start gap-2">
+          <button
+            type="button"
+            className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center text-steel hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            aria-expanded={isExpanded}
+            aria-controls={`queue-item-details-${item.item_id}`}
+            aria-label={t(isExpanded ? 'queue.monitor.collapseItem' : 'queue.monitor.expandItem', {
+              item: title,
+            })}
+            onClick={onToggle}
+          >
+            {isExpanded ? (
+              <CaretDown className="size-4" aria-hidden="true" />
+            ) : (
+              <CaretRight className="size-4" aria-hidden="true" />
+            )}
+          </button>
+          <div className="min-w-0 space-y-1">
+            <p className="font-mono text-sm font-bold break-words text-ink">{title}</p>
+            {(item.company || item.job_req_id) && (
+              <p className="font-mono text-xs text-steel">
+                {[
+                  item.company,
+                  item.job_req_id && t('queue.monitor.jobId', { id: item.job_req_id }),
+                ]
+                  .filter(Boolean)
+                  .join(' / ')}
+              </p>
+            )}
+          </div>
         </div>
         <StatusIndicator tone={STATUS_TONE[item.status]}>
           {item.status === 'processing' && (
@@ -1567,19 +1760,29 @@ function QueueRow({
         </StatusIndicator>
       </div>
 
-      <p className="truncate text-sm text-ink-soft">{item.job_description_snippet}</p>
-      {isHeavyPromptId(item.prompt_id || '') && (
-        <p className="font-mono text-xs text-steel">
-          {t(`tailor.promptOptions.${item.prompt_id}.label`)}
-        </p>
-      )}
+      <div id={`queue-item-details-${item.item_id}`} hidden={!isExpanded} className="space-y-2">
+        <p className="truncate text-sm text-ink-soft">{item.job_description_snippet}</p>
+        {isHeavyPromptId(item.prompt_id || '') && (
+          <p className="font-mono text-xs text-steel">
+            {t(`tailor.promptOptions.${item.prompt_id}.label`)}
+          </p>
+        )}
 
-      {item.status === 'failed' && (
-        <div className="space-y-1 text-sm text-destructive">
-          <p>{t(`queue.errors.item.${failure}`)}</p>
-          {failureDetail && <p className="break-words text-xs">{failureDetail}</p>}
-        </div>
-      )}
+        <p className="font-mono text-xs text-steel">
+          {t('queue.monitor.duration', { duration: formatElapsed(elapsedSeconds) })}
+          {item.status === 'pending' && ` · ${t('queue.status.pending')}`}
+          {item.status === 'processing' &&
+            stageGroup &&
+            ` · ${t(`tailor.progress.steps.${stageGroup}`)}`}
+        </p>
+
+        {item.status === 'failed' && (
+          <div className="space-y-1 text-sm text-destructive">
+            <p>{t(`queue.errors.item.${failure}`)}</p>
+            {failureDetail && <p className="break-words text-xs">{failureDetail}</p>}
+          </div>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="font-mono text-xs text-steel">{formatDate(item.created_at, locale)}</span>

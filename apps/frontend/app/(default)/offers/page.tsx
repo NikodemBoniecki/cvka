@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowSquareOut, Briefcase, Plus, SpinnerGap, Trash } from '@phosphor-icons/react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -11,25 +11,105 @@ import { PageHeader } from '@/components/ui/page-header';
 import { useTranslations } from '@/lib/i18n';
 import { importJobSearch, type JobSearchOffer } from '@/lib/api/job-search';
 import {
+  fetchResume,
+  fetchResumeList,
   fetchSavedJobOffers,
   importJobOfferUrl,
   JobOfferImportError,
   saveJobOfferToQueue,
+  type ResumeListItem,
 } from '@/lib/api/resume';
+import type { ResumeData } from '@/components/dashboard/resume-component';
+import { scoreJobOfferMatch, type JobOfferMatch } from '@/lib/utils/job-offer-matching';
+
+const ENGLISH_JOB_TERMS =
+  /\b(?:the|and|you|your|will|with|for|from|are|responsibilities|experience|software|engineer|developer|manager|designer|analyst|specialist|product|customer|business|team|work|build|support|skills|about|join)\b/i;
+
+function isLikelyEnglish(value: string): boolean {
+  return ENGLISH_JOB_TERMS.test(value);
+}
+
+function firstSentence(value: string): string {
+  return value.trim().split(/(?<=[.!?])\s+/u, 1)[0] ?? '';
+}
 
 export default function OffersPage() {
-  const { t } = useTranslations();
+  const { t, locale } = useTranslations();
   const [url, setUrl] = useState('');
   const [offers, setOffers] = useState<JobSearchOffer[]>([]);
   const [hasLoadedSearch, setHasLoadedSearch] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(false);
-  const [loadedContent, setLoadedContent] = useState<Record<string, string>>({});
-  const [loadingContent, setLoadingContent] = useState<Record<string, boolean>>({});
-  const [contentErrors, setContentErrors] = useState<Record<string, boolean>>({});
   const [savedOfferIds, setSavedOfferIds] = useState<Record<string, string>>({});
   const [savingToQueue, setSavingToQueue] = useState<Record<string, boolean>>({});
   const [saveErrors, setSaveErrors] = useState<Record<string, boolean>>({});
+  const [masters, setMasters] = useState<ResumeListItem[]>([]);
+  const [selectedResumeId, setSelectedResumeId] = useState('');
+  const [resumeData, setResumeData] = useState<ResumeData | null>(null);
+  const [resumeLoading, setResumeLoading] = useState(true);
+  const [resumeError, setResumeError] = useState(false);
+  const [matches, setMatches] = useState<Record<string, JobOfferMatch | null>>({});
+  const [analyzing, setAnalyzing] = useState(false);
+  const [addingAll, setAddingAll] = useState(false);
+  const [bulkFailures, setBulkFailures] = useState<string[]>([]);
+  const [bulkCompleteCount, setBulkCompleteCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchResumeList(true)
+      .then((list) => {
+        if (cancelled) return;
+        const ready = list.filter((item) => item.is_master && item.processing_status === 'ready');
+        setMasters(ready);
+        const stored = localStorage.getItem('queue_resume_id');
+        const initial =
+          ready.find((item) => item.resume_id === stored) ??
+          ready.find((item) => item.is_default_master) ??
+          ready[0];
+        if (initial) setSelectedResumeId(initial.resume_id);
+      })
+      .catch((loadError) => {
+        console.error('Failed to load master resumes for job matching', loadError);
+        if (!cancelled) setResumeError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setResumeLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedResumeId) {
+      setResumeData(null);
+      return;
+    }
+    let cancelled = false;
+    setResumeLoading(true);
+    setResumeError(false);
+    setResumeData(null);
+    setMatches({});
+    void fetchResume(selectedResumeId)
+      .then((record) => {
+        if (cancelled) return;
+        if (!record.processed_resume) {
+          setResumeError(true);
+          return;
+        }
+        setResumeData(record.processed_resume as ResumeData);
+      })
+      .catch((loadError) => {
+        console.error('Failed to load selected master resume for job matching', loadError);
+        if (!cancelled) setResumeError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setResumeLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedResumeId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,11 +135,15 @@ export default function OffersPage() {
     setError(false);
     setHasLoadedSearch(false);
     setOffers([]);
-    setLoadedContent({});
-    setContentErrors({});
+    setMatches({});
+    setBulkFailures([]);
+    setBulkCompleteCount(null);
     try {
       const result = await importJobSearch(url.trim());
       setOffers(result.offers);
+      setMatches({});
+      setBulkFailures([]);
+      setBulkCompleteCount(null);
       setHasLoadedSearch(true);
     } catch (loadError) {
       console.error('Failed to load job search offers', loadError);
@@ -69,24 +153,101 @@ export default function OffersPage() {
     }
   };
 
-  const loadOfferContent = async (offer: JobSearchOffer) => {
-    if (loadingContent[offer.source_url] || loadedContent[offer.source_url]) return;
-    setLoadingContent((current) => ({ ...current, [offer.source_url]: true }));
-    setContentErrors((current) => ({ ...current, [offer.source_url]: false }));
-    try {
-      const imported = await importJobOfferUrl(offer.source_url);
-      setLoadedContent((current) => ({
-        ...current,
-        [offer.source_url]: imported.job_description,
-      }));
-    } catch (loadError) {
-      if (!(loadError instanceof JobOfferImportError)) {
-        console.error('Failed to fetch job offer content', loadError);
+  useEffect(() => {
+    if (!offers.length || !resumeData) return;
+    let cancelled = false;
+    setAnalyzing(true);
+    void (async () => {
+      const results: Array<readonly [string, JobOfferMatch | null]> = [];
+      for (let start = 0; start < offers.length; start += 4) {
+        const batch = await Promise.all(
+          offers.slice(start, start + 4).map(async (offer) => {
+            try {
+              const imported = await importJobOfferUrl(offer.source_url);
+              return [
+                offer.source_url,
+                scoreJobOfferMatch(resumeData, imported.job_description),
+              ] as const;
+            } catch (loadError) {
+              if (!(loadError instanceof JobOfferImportError)) {
+                console.error('Failed to analyze job offer text', loadError);
+              }
+              return [offer.source_url, null] as const;
+            }
+          })
+        );
+        results.push(...batch);
+        if (cancelled) return;
       }
-      setContentErrors((current) => ({ ...current, [offer.source_url]: true }));
-    } finally {
-      setLoadingContent((current) => ({ ...current, [offer.source_url]: false }));
+      setMatches(Object.fromEntries(results));
+      setAnalyzing(false);
+    })().catch((loadError: unknown) => {
+      console.error('Failed to analyze job search results', loadError);
+      if (!cancelled) {
+        setMatches(Object.fromEntries(offers.map((offer) => [offer.source_url, null])));
+        setAnalyzing(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [offers, resumeData]);
+
+  const rankedOffers = useMemo(
+    () =>
+      offers
+        .map((offer, index) => ({ offer, index, match: matches[offer.source_url] }))
+        .sort((left, right) => {
+          if (left.match && right.match && left.match.coverage !== right.match.coverage) {
+            return right.match.coverage - left.match.coverage;
+          }
+          if (left.match && !right.match) return -1;
+          if (!left.match && right.match) return 1;
+          return left.index - right.index;
+        }),
+    [matches, offers]
+  );
+  const bestMatchCount = Math.ceil(rankedOffers.length / 3);
+  const analysisComplete =
+    Boolean(resumeData) &&
+    offers.length > 0 &&
+    offers.every((offer) => offer.source_url in matches);
+
+  const addAllOffersToQueue = async () => {
+    if (addingAll) return;
+    const seenUrls = new Set<string>();
+    const pending = offers.filter((offer) => {
+      if (
+        offer.already_in_cvka ||
+        savedOfferIds[offer.source_url] ||
+        savingToQueue[offer.source_url] ||
+        seenUrls.has(offer.source_url)
+      ) {
+        return false;
+      }
+      seenUrls.add(offer.source_url);
+      return true;
+    });
+    setAddingAll(true);
+    setBulkFailures([]);
+    setBulkCompleteCount(null);
+    let added = 0;
+    const failed: string[] = [];
+    for (const offer of pending) {
+      try {
+        const saved = await saveJobOfferToQueue(offer.source_url, offer.summary);
+        setSavedOfferIds((current) => ({ ...current, [offer.source_url]: saved.job_id }));
+        setSaveErrors((current) => ({ ...current, [offer.source_url]: false }));
+        added += 1;
+      } catch (saveError) {
+        console.error('Failed to add search result to queue', saveError);
+        setSaveErrors((current) => ({ ...current, [offer.source_url]: true }));
+        failed.push(offer.role || offer.source_url);
+      }
     }
+    setBulkFailures(failed);
+    setBulkCompleteCount(added);
+    setAddingAll(false);
   };
 
   const addOfferToQueue = async (offer: JobSearchOffer) => {
@@ -107,11 +268,6 @@ export default function OffersPage() {
 
   const removeOfferFromList = (sourceUrl: string) => {
     setOffers((current) => current.filter((offer) => offer.source_url !== sourceUrl));
-    setLoadedContent((current) => {
-      const next = { ...current };
-      delete next[sourceUrl];
-      return next;
-    });
   };
 
   return (
@@ -161,7 +317,66 @@ export default function OffersPage() {
             <h2 className="font-serif text-2xl font-bold text-ink">
               {offers.length} {t('jobSearch.resultCount')}
             </h2>
+            <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <Label htmlFor="job-match-resume">{t('jobSearch.selectResume')}</Label>
+                <select
+                  id="job-match-resume"
+                  value={selectedResumeId}
+                  onChange={(event) => {
+                    setSelectedResumeId(event.target.value);
+                    localStorage.setItem('queue_resume_id', event.target.value);
+                  }}
+                  disabled={resumeLoading || masters.length === 0}
+                  className="mt-2 h-10 min-w-56 border border-line bg-canvas px-3 font-sans text-sm text-ink focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary"
+                >
+                  {masters.map((master) => (
+                    <option key={master.resume_id} value={master.resume_id}>
+                      {master.title || master.filename || master.resume_id}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <Button
+                type="button"
+                disabled={
+                  addingAll ||
+                  offers.every((offer) => offer.already_in_cvka || savedOfferIds[offer.source_url])
+                }
+                onClick={() => void addAllOffersToQueue()}
+              >
+                {addingAll ? (
+                  <SpinnerGap className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Plus aria-hidden="true" />
+                )}
+                {addingAll ? t('jobSearch.addingAll') : t('jobSearch.addAllToQueue')}
+              </Button>
+            </div>
           </div>
+        )}
+
+        {resumeError && (
+          <Alert tone="error" className="mb-4">
+            {t('jobSearch.resumeError')}
+          </Alert>
+        )}
+        {!resumeLoading && !resumeError && masters.length === 0 && offers.length > 0 && (
+          <Alert tone="error" className="mb-4">
+            {t('jobSearch.noResume')}
+          </Alert>
+        )}
+        {bulkCompleteCount !== null && (
+          <Alert tone={bulkFailures.length ? 'error' : 'success'} className="mb-4">
+            {t('jobSearch.bulkComplete', { count: bulkCompleteCount })}
+            {bulkFailures.length > 0 && (
+              <ul className="mt-2 list-disc pl-4">
+                {bulkFailures.map((failure, index) => (
+                  <li key={`${failure}-${index}`}>{failure}</li>
+                ))}
+              </ul>
+            )}
+          </Alert>
         )}
 
         {!isLoading && !error && offers.length === 0 && (
@@ -170,39 +385,70 @@ export default function OffersPage() {
           </p>
         )}
 
-        <ol className="grid list-none gap-4 p-0">
-          {offers.map((offer) => {
-            const content = loadedContent[offer.source_url];
-            const isContentLoading = loadingContent[offer.source_url] ?? false;
-            return (
-              <li key={offer.source_url}>
-                <article className="border border-line bg-panel p-6 shadow-sw-nested">
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0 flex-1">
-                      <h3 className="font-serif text-xl font-bold text-ink">{offer.role}</h3>
-                      {(offer.company || offer.location) && (
-                        <p className="mt-2 font-mono text-xs font-bold uppercase tracking-wide text-steel">
-                          {[offer.company, offer.location].filter(Boolean).join(' · ')}
+        {rankedOffers.length > 0 && (
+          <ol className="grid list-none gap-4 p-0">
+            {rankedOffers.map(({ offer }, index) => {
+              const role =
+                offer.role && !isLikelyEnglish(offer.role)
+                  ? offer.role
+                  : t('jobSearch.roleFallback');
+              const rawSummary = firstSentence(offer.summary);
+              const summary = rawSummary
+                ? isLikelyEnglish(rawSummary)
+                  ? t('jobSearch.summaryFallback')
+                  : rawSummary
+                : t('jobSearch.summaryFallback');
+              const match = matches[offer.source_url];
+              return (
+                <li key={offer.source_url}>
+                  {analysisComplete && index === 0 && (
+                    <h2 className="mb-2 mt-4 font-mono text-sm font-bold uppercase tracking-wide text-primary">
+                      {t('jobSearch.bestMatches')}
+                    </h2>
+                  )}
+                  {analysisComplete && index === bestMatchCount && (
+                    <h2 className="mb-2 mt-4 border-t border-line pt-4 font-mono text-sm font-bold uppercase tracking-wide text-ink-soft">
+                      {t('jobSearch.otherMatches')}
+                    </h2>
+                  )}
+                  <article className="grid gap-4 border border-line bg-panel p-4 shadow-sw-nested sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                    <div className="min-w-0">
+                      {offer.company && (
+                        <p className="mb-3 inline-flex max-w-full border-l-2 border-primary pl-3 font-mono text-xs font-bold uppercase tracking-wide text-ink">
+                          <span className="truncate">{offer.company}</span>
                         </p>
                       )}
-                      {offer.summary && (
-                        <p className="mt-4 max-w-[90ch] text-sm leading-6 text-ink-soft">
-                          {offer.summary}
+                      <h3 className="break-words font-serif text-xl font-bold text-ink">{role}</h3>
+                      <p className="mt-2 max-w-[60ch] text-sm leading-6 text-ink-soft">{summary}</p>
+                      {resumeData && (
+                        <p className="mt-3 font-mono text-xs font-bold uppercase tracking-wide text-steel">
+                          {analyzing && !match
+                            ? t('jobSearch.analyzing')
+                            : match
+                              ? t('jobSearch.matchCoverage', {
+                                  score: new Intl.NumberFormat(locale, {
+                                    maximumFractionDigits: 1,
+                                  }).format(match.coverage),
+                                  count: match.matchedTerms.length,
+                                  total: match.totalTerms,
+                                })
+                              : t('jobSearch.unscored')}
                         </p>
                       )}
-                      {offer.already_in_cvka && (
-                        <p className="mt-3 inline-flex border border-line px-2 py-1 font-mono text-xs font-bold uppercase tracking-wide text-ink-soft">
-                          {t(`jobSearch.previous.${offer.cvka_status || 'used'}`)}
+                      {match && match.matchedTerms.length > 0 && (
+                        <p className="mt-2 text-sm text-ink-soft">
+                          {t('jobSearch.matchedTerms')}: {match.matchedTerms.join(', ')}
                         </p>
                       )}
                     </div>
-                    <div className="flex shrink-0 flex-wrap gap-3">
+                    <div className="flex flex-wrap gap-3 sm:max-w-[26rem] sm:justify-end">
                       <Button
                         type="button"
                         size="sm"
                         variant={savedOfferIds[offer.source_url] ? 'secondary' : 'default'}
                         disabled={
                           savingToQueue[offer.source_url] ||
+                          addingAll ||
                           Boolean(savedOfferIds[offer.source_url]) ||
                           offer.already_in_cvka
                         }
@@ -221,22 +467,6 @@ export default function OffersPage() {
                               ? t('jobSearch.alreadyAdded')
                               : t('jobSearch.addToQueue')}
                       </Button>
-                      {!content && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          disabled={isContentLoading}
-                          onClick={() => void loadOfferContent(offer)}
-                        >
-                          {isContentLoading && (
-                            <SpinnerGap className="animate-spin" aria-hidden="true" />
-                          )}
-                          {isContentLoading
-                            ? t('jobSearch.loadingContent')
-                            : t('jobSearch.fetchContent')}
-                        </Button>
-                      )}
                       <a
                         href={offer.source_url}
                         target="_blank"
@@ -257,35 +487,17 @@ export default function OffersPage() {
                         <Trash aria-hidden="true" />
                       </Button>
                     </div>
-                  </div>
-                  {saveErrors[offer.source_url] && (
-                    <Alert tone="error" className="mt-4">
-                      {t('jobSearch.savedError')}
-                    </Alert>
-                  )}
-                  {content && (
-                    <section
-                      className="mt-6 border-t border-line pt-4"
-                      aria-label={t('jobSearch.contentLabel')}
-                    >
-                      <h4 className="mb-2 font-mono text-xs font-bold uppercase tracking-wide text-ink">
-                        {t('jobSearch.contentLabel')}
-                      </h4>
-                      <p className="whitespace-pre-wrap text-sm leading-6 text-ink-soft">
-                        {content}
-                      </p>
-                    </section>
-                  )}
-                  {contentErrors[offer.source_url] && (
-                    <Alert tone="error" className="mt-4">
-                      {t('jobSearch.contentError')}
-                    </Alert>
-                  )}
-                </article>
-              </li>
-            );
-          })}
-        </ol>
+                    {saveErrors[offer.source_url] && (
+                      <Alert tone="error" className="mt-4">
+                        {t('jobSearch.savedError')}
+                      </Alert>
+                    )}
+                  </article>
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </section>
     </PageFrame>
   );

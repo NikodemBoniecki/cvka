@@ -17,6 +17,7 @@ from app.models import (
     Base,
     Improvement,
     Job,
+    LoginSession,
     QueueItem,
     Resume,
     TailoringPreview,
@@ -134,9 +135,11 @@ def _init_postgres(engine: Engine, schema: str | None) -> None:
         _add_missing_column(conn, QueueItem.__table__.c.heavy_plus_analysis, schema)
         _add_missing_column(conn, QueueItem.__table__.c.max_pages, schema)
         _add_missing_column(conn, QueueItem.__table__.c.visible_in_queue, schema)
+        _add_missing_column(conn, QueueItem.__table__.c.duration_started_at, schema)
         _add_missing_column(conn, TailoringPreview.__table__.c.prompt_id, schema)
         _add_missing_column(conn, User.__table__.c.profile_picture_url, schema)
         _add_missing_column(conn, User.__table__.c.profile_photo_data_url, schema)
+        _add_missing_column(conn, LoginSession.__table__.c.provider, schema)
         for model in (
             Resume,
             Job,
@@ -243,9 +246,11 @@ def init_models_sync(engine: Engine, schema: str | None = None) -> None:
         _add_missing_column(conn, QueueItem.__table__.c.heavy_plus_analysis)
         _add_missing_column(conn, QueueItem.__table__.c.max_pages)
         _add_missing_column(conn, QueueItem.__table__.c.visible_in_queue)
+        _add_missing_column(conn, QueueItem.__table__.c.duration_started_at)
         _add_missing_column(conn, TailoringPreview.__table__.c.prompt_id)
         _add_missing_column(conn, User.__table__.c.profile_picture_url)
         _add_missing_column(conn, User.__table__.c.profile_photo_data_url)
+        _add_missing_column(conn, LoginSession.__table__.c.provider)
 
         preview_columns = (
             conn.exec_driver_sql("PRAGMA table_info(tailoring_previews)")

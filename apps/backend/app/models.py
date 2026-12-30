@@ -235,6 +235,28 @@ class QueueItem(Base, TenantOwned):
     )
     heavy_answers: Mapped[list | None] = mapped_column(JSON, nullable=True)
     heavy_plus_analysis: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    duration_started_at: Mapped[str | None] = mapped_column(
+        String, nullable=True, default=_utcnow_iso
+    )
+    created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+    updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+
+
+class QueueBatch(Base, TenantOwned):
+    """Durable ordered multi-offer tailoring operation and question checkpoints."""
+
+    __tablename__ = "queue_batches"
+
+    batch_id: Mapped[str] = mapped_column(String, primary_key=True)
+    resume_id: Mapped[str] = mapped_column(String, index=True)
+    status: Mapped[str] = mapped_column(String, default="pending", index=True)
+    active_index: Mapped[int] = mapped_column(Integer, default=0)
+    prompt_id: Mapped[str] = mapped_column(String, default="heavy")
+    max_pages: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rate_limit_seconds: Mapped[float] = mapped_column(Float, default=0)
+    heavy_strength: Mapped[str] = mapped_column(String, default="safe")
+    offers: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
     updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
 
@@ -283,4 +305,67 @@ class LoginSession(Base):
 
     token_hash: Mapped[str] = mapped_column(String, primary_key=True)
     user_id: Mapped[str] = mapped_column(String, index=True)
+    provider: Mapped[str | None] = mapped_column(String, nullable=True)
     expires_at: Mapped[str] = mapped_column(String, index=True)
+
+
+class BillingAccount(Base):
+    """Product entitlements that are independent from LLM provider quotas."""
+
+    __tablename__ = "billing_accounts"
+
+    user_id: Mapped[str] = mapped_column(String, primary_key=True)
+    promo_221_redeemed_at: Mapped[str | None] = mapped_column(String, nullable=True)
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class BillingSubscription(Base):
+    """Locally verified Stripe subscription state for one CVKA account."""
+
+    __tablename__ = "billing_subscriptions"
+
+    user_id: Mapped[str] = mapped_column(String, primary_key=True)
+    stripe_customer_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    stripe_subscription_id: Mapped[str | None] = mapped_column(
+        String, nullable=True, unique=True
+    )
+    plan_id: Mapped[str] = mapped_column(String, default="free")
+    status: Mapped[str] = mapped_column(String, default="inactive")
+    current_period_start: Mapped[str | None] = mapped_column(String, nullable=True)
+    current_period_end: Mapped[str | None] = mapped_column(String, nullable=True)
+    cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+
+
+class MatchUsage(Base):
+    """Idempotent reservation/completion ledger for successful CV matches."""
+
+    __tablename__ = "match_usage"
+    __table_args__ = (UniqueConstraint("user_id", "operation_id"),)
+
+    usage_id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, index=True)
+    operation_id: Mapped[str] = mapped_column(String)
+    period_start: Mapped[str] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String, default="reserved")
+    created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+    updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+
+
+class StripeWebhookEvent(Base):
+    """Webhook event IDs already applied, for Stripe at-least-once delivery."""
+
+    __tablename__ = "stripe_webhook_events"
+
+    event_id: Mapped[str] = mapped_column(String, primary_key=True)
+    processed_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+
+
+class AdminBootstrap(Base):
+    """One atomic claim slot for the first Google-authenticated administrator."""
+
+    __tablename__ = "admin_bootstrap"
+
+    bootstrap_id: Mapped[str] = mapped_column(String, primary_key=True)
+    granted_user_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    consumed_at: Mapped[str | None] = mapped_column(String, nullable=True)

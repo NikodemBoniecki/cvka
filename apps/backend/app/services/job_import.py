@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 _PORTAL_PATHS = {
     "pracuj.pl": ("/praca/",),
-    "olx.pl": ("/oferta/praca/",),
+    "olx.pl": ("/oferta/praca/", "/d/oferta/"),
     "nofluffjobs.com": ("/pl/job/", "/job/"),
     "justjoin.it": ("/job-offer/", "/job-offers/"),
     "rocketjobs.pl": ("/oferta-pracy/",),
@@ -41,6 +41,11 @@ class JobImportError(ValueError):
     """The supplied link could not be imported as a public job offer."""
 
 
+def _is_pracuj_host(host: str | None) -> bool:
+    """Match the Pracuj apex or a one-level official category subdomain."""
+    return bool(host and re.fullmatch(r"(?:[a-z0-9-]+\.)?pracuj\.pl", host))
+
+
 def _validate_search_url(value: str) -> str:
     """Accept only public filtered search pages from the two supported portals."""
     url = value.strip()
@@ -50,10 +55,44 @@ def _validate_search_url(value: str) -> str:
     except ValueError as exc:
         raise JobImportError("The search URL is invalid.") from exc
     host = parsed.hostname or ""
-    valid_path = (
-        host in {"pracuj.pl", "www.pracuj.pl", "it.pracuj.pl"}
-        and parsed.path.rstrip("/") == "/praca"
-    ) or (host in {"olx.pl", "www.olx.pl"} and parsed.path.startswith("/praca/"))
+    pracuj_path = unquote(parsed.path).rstrip("/")
+    is_pracuj_host = _is_pracuj_host(host)
+    has_pracuj_path_filter = bool(
+        re.search(r";(?:cc|ct|kw|wp|p)(?:[,=]|$)", pracuj_path, re.IGNORECASE)
+    )
+    query_keys = {
+        key.casefold() for key, _ in parse_qsl(parsed.query, keep_blank_values=True)
+    }
+    has_pracuj_query_filter = bool(
+        query_keys
+        & {
+            "cc",
+            "et",
+            "wm",
+            "wp",
+            "kw",
+            "rd",
+            "sc",
+            "latitude",
+            "longitude",
+            "pn",
+        }
+    )
+    is_pracuj_route = pracuj_path == "/praca" or pracuj_path.startswith(
+        ("/praca/", "/praca;")
+    )
+    is_pracuj_search_path = (
+        is_pracuj_host
+        and is_pracuj_route
+        and ",oferta," not in pracuj_path.casefold()
+        and "/oferta/" not in pracuj_path.casefold()
+        and (
+            pracuj_path == "/praca" or has_pracuj_path_filter or has_pracuj_query_filter
+        )
+    )
+    valid_path = (is_pracuj_search_path) or (
+        host in {"olx.pl", "www.olx.pl"} and parsed.path.startswith("/praca/")
+    )
     if (
         parsed.scheme != "https"
         or port not in (None, 443)
@@ -63,6 +102,13 @@ def _validate_search_url(value: str) -> str:
     ):
         raise JobImportError("Use a public Pracuj.pl or OLX Praca search link.")
     return url
+
+
+def _set_query_parameter(
+    query: list[tuple[str, str]], key: str, value: str
+) -> list[tuple[str, str]]:
+    """Replace one pagination parameter without dropping repeated filters."""
+    return [(name, item) for name, item in query if name != key] + [(key, value)]
 
 
 def _summary_sentence(value: str) -> str:
@@ -103,16 +149,13 @@ def _search_offer(
     if not isinstance(source_url, str) or not source_url.startswith("https://"):
         return None
     parsed = urlsplit(source_url)
-    if parsed.hostname not in {
-        "www.pracuj.pl",
-        "pracuj.pl",
-        "it.pracuj.pl",
-        "www.olx.pl",
-        "olx.pl",
-    }:
+    if not (
+        _is_pracuj_host(parsed.hostname) or parsed.hostname in {"www.olx.pl", "olx.pl"}
+    ):
         return None
     if not any(
-        parsed.path.startswith(prefix) for prefix in ("/praca/", "/oferta/praca/")
+        parsed.path.startswith(prefix)
+        for prefix in ("/praca/", "/oferta/praca/", "/d/oferta/")
     ):
         return None
     role_text = _plain_value(role)[:300]
@@ -246,34 +289,44 @@ async def import_job_search(url: str) -> dict[str, object]:
         timeout=timeout, headers=headers, follow_redirects=False
     ) as client:
         try:
+            is_pracuj = _is_pracuj_host(parsed.hostname)
+            request_url = search_url
+            search_query = parse_qsl(parsed.query, keep_blank_values=True)
+            if is_pracuj and any(key == "pn" for key, _ in search_query):
+                request_url = urlunsplit(
+                    parsed._replace(
+                        query=urlencode(_set_query_parameter(search_query, "pn", "1"))
+                    )
+                )
             portal_hosts = (
-                {"pracuj.pl", "www.pracuj.pl", "it.pracuj.pl"}
-                if parsed.hostname in {"pracuj.pl", "www.pracuj.pl", "it.pracuj.pl"}
+                {"pracuj.pl", "www.pracuj.pl", parsed.hostname}
+                if is_pracuj and parsed.hostname
                 else {"olx.pl", "www.olx.pl"}
             )
             response = await _get_same_host(
                 client,
-                search_url,
+                request_url,
                 portal_hosts,
-                "/praca"
-                if parsed.hostname in {"pracuj.pl", "www.pracuj.pl", "it.pracuj.pl"}
-                else "/praca/",
+                "/praca" if is_pracuj else "/praca/",
             )
             response.raise_for_status()
             if len(response.content) > _MAX_SEARCH_PAGE_BYTES:
                 raise JobImportError("The search results page is too large to read.")
             html = response.text
 
-            if parsed.hostname in {"pracuj.pl", "www.pracuj.pl", "it.pracuj.pl"}:
+            if is_pracuj:
                 first_page, total_groups, page_size = _pracuj_page(html)
                 all_offers = list(first_page)
                 page_count = (total_groups + page_size - 1) // page_size
-                query = dict(parse_qsl(parsed.query, keep_blank_values=True))
-                query.pop("pn", None)
-                query["rop"] = str(page_size)
+                query = [
+                    (key, value)
+                    for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+                    if key not in {"pn", "rop"}
+                ]
+                query.append(("rop", str(page_size)))
                 for page_number in range(2, page_count + 1):
-                    query["pn"] = str(page_number)
-                    page_url = urlunsplit(parsed._replace(query=urlencode(query)))
+                    page_query = _set_query_parameter(query, "pn", str(page_number))
+                    page_url = urlunsplit(parsed._replace(query=urlencode(page_query)))
                     page_response = await _get_same_host(
                         client, page_url, portal_hosts, "/praca"
                     )
@@ -287,10 +340,15 @@ async def import_job_search(url: str) -> dict[str, object]:
                 total_count = len(all_offers)
             else:
                 listing, api_url = _olx_page(html)
-                api_query = dict(
-                    parse_qsl(urlsplit(api_url).query, keep_blank_values=True)
+                api_query = parse_qsl(urlsplit(api_url).query, keep_blank_values=True)
+                limit = max(
+                    1,
+                    int(
+                        next(
+                            (value for key, value in api_query if key == "limit"), "40"
+                        )
+                    ),
                 )
-                limit = max(1, int(api_query.get("limit", "40")))
                 total_count = int(listing.get("totalElements", 0))
                 all_offers = []
                 for item in listing.get("ads", []):
@@ -313,9 +371,11 @@ async def import_job_search(url: str) -> dict[str, object]:
                     if offer:
                         all_offers.append(offer)
                 for offset in range(limit, total_count, limit):
-                    api_query["offset"] = str(offset)
+                    paged_api_query = _set_query_parameter(
+                        api_query, "offset", str(offset)
+                    )
                     paged_api_url = urlunsplit(
-                        urlsplit(api_url)._replace(query=urlencode(api_query))
+                        urlsplit(api_url)._replace(query=urlencode(paged_api_query))
                     )
                     client.headers.update(
                         {
@@ -353,6 +413,14 @@ async def import_job_search(url: str) -> dict[str, object]:
                             all_offers.append(offer)
         except httpx.HTTPError as exc:
             logger.exception("Failed to read job search results")
+            if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in {
+                403,
+                429,
+            }:
+                raise JobImportError(
+                    "The job portal refused the request "
+                    f"(HTTP {exc.response.status_code}). Try again later."
+                ) from exc
             raise JobImportError("The job search results could not be loaded.") from exc
 
     unique_offers: list[dict[str, str]] = []

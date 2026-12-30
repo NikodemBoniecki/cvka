@@ -28,6 +28,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { SettingsSupportStrip } from '@/components/settings/community';
+import { BillingPanel } from '@/components/settings/billing-panel';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dropdown } from '@/components/ui/dropdown';
 import {
@@ -441,6 +442,8 @@ export default function SettingsPage() {
         </PageHeader>
 
         <div className="space-y-8 px-4 py-6 sm:px-6 md:px-8">
+          <BillingPanel />
+
           {/* API Key Not Configured Warning */}
           {!statusLoading && systemStatus && !systemStatus.llm_configured && (
             <Alert tone="warning">

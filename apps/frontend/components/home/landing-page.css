@@ -828,6 +828,37 @@
   cursor: not-allowed;
 }
 
+.cvkaLanding .cvka-monthly-plans-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+  padding: 1.25rem 1.5rem;
+  color: var(--base-100);
+  background: #171615;
+  border: 1px solid rgb(242 237 230 / 12%);
+  border-radius: 1.25rem;
+}
+
+.cvkaLanding .cvka-monthly-plans-note p {
+  margin: 0;
+  color: var(--base-300);
+}
+
+.cvkaLanding .cvka-monthly-plans-note .btn {
+  display: flex;
+  flex: 0 0 auto;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1rem;
+  color: #17110c;
+  background: #ff751f;
+  border-radius: 1rem;
+  font-weight: 700;
+}
+
 .cvkaLanding .final-cta {
   position: relative;
   isolation: isolate;

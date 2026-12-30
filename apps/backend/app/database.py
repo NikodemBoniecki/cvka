@@ -36,6 +36,7 @@ from app.models import (
     Application,
     Improvement,
     Job,
+    QueueBatch,
     QueueItem,
     Resume,
     ResumeCreationUsage,
@@ -319,6 +320,7 @@ class Database:
             "heavy_strength": row.heavy_strength,
             "heavy_answers": row.heavy_answers or [],
             "heavy_plus_analysis": row.heavy_plus_analysis,
+            "duration_started_at": row.duration_started_at,
             "created_at": row.created_at,
             "updated_at": row.updated_at,
         }
@@ -1635,6 +1637,132 @@ class Database:
 
     # -- Tailoring queue -----------------------------------------------------
 
+    @staticmethod
+    def _queue_batch_to_dict(
+        row: QueueBatch, *, include_owner: bool = False
+    ) -> dict[str, Any]:
+        offers = copy.deepcopy(row.offers or [])
+        for offer in offers:
+            # Older persisted question checkpoints predate selectable contexts.
+            # Keep their question payload intact and expose an empty context list.
+            offer.setdefault("contexts", [])
+        batch = {
+            "batch_id": row.batch_id,
+            "resume_id": row.resume_id,
+            "status": row.status,
+            "active_index": row.active_index,
+            "prompt_id": row.prompt_id,
+            "max_pages": row.max_pages,
+            "rate_limit_seconds": row.rate_limit_seconds,
+            "heavy_strength": row.heavy_strength,
+            "offers": offers,
+            "error": row.error,
+            "created_at": row.created_at,
+            "updated_at": row.updated_at,
+        }
+        if include_owner:
+            batch["owner_id"] = row.user_id
+        return batch
+
+    async def create_queue_batch(self, batch_id: str, **values: Any) -> dict[str, Any]:
+        now = _now()
+        row = QueueBatch(batch_id=batch_id, created_at=now, updated_at=now, **values)
+        async with self._write_session() as session:
+            session.add(row)
+            await session.commit()
+        return self._queue_batch_to_dict(row)
+
+    async def get_queue_batch(
+        self, batch_id: str, *, include_owner: bool = False
+    ) -> dict[str, Any] | None:
+        async with self._session() as session:
+            row = await session.get(QueueBatch, batch_id)
+            return (
+                self._queue_batch_to_dict(row, include_owner=include_owner)
+                if row
+                else None
+            )
+
+    async def get_queue_batches(
+        self,
+        resume_id: str | None = None,
+        limit: int = 20,
+        *,
+        include_owner: bool = False,
+    ) -> list[dict[str, Any]]:
+        stmt = (
+            select(QueueBatch)
+            .order_by(QueueBatch.created_at.desc(), QueueBatch.batch_id.desc())
+            .limit(limit)
+        )
+        if resume_id:
+            stmt = stmt.where(QueueBatch.resume_id == resume_id)
+        async with self._session() as session:
+            result = await session.execute(stmt)
+            return [
+                self._queue_batch_to_dict(row, include_owner=include_owner)
+                for row in result.scalars().all()
+            ]
+
+    async def update_queue_batch(
+        self, batch_id: str, updates: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        async with self._write_session() as session:
+            row = await session.get(QueueBatch, batch_id)
+            if row is None:
+                return None
+            for key, value in updates.items():
+                if key != "batch_id" and hasattr(QueueBatch, key):
+                    setattr(row, key, value)
+            row.updated_at = _now()
+            await session.commit()
+            return self._queue_batch_to_dict(row)
+
+    async def retry_queue_batch_offer(
+        self, batch_id: str, offer_index: int
+    ) -> dict[str, Any] | None:
+        """Atomically reactivate one failed offer after its batch has finished."""
+        async with self._write_session() as session:
+            batch = await session.get(QueueBatch, batch_id)
+            if batch is None:
+                return None
+            if batch.status != "completed":
+                raise ValueError("Only a completed batch can retry a failed offer")
+            offers = copy.deepcopy(batch.offers or [])
+            if offer_index < 0 or offer_index >= len(offers):
+                raise ValueError("Offer index is outside this batch")
+            offer = offers[offer_index]
+            if offer.get("status") != "failed":
+                raise ValueError("Only a failed offer can be retried")
+            item_id = offer.get("queue_item_id")
+            if item_id:
+                item = await session.get(QueueItem, item_id)
+                if item is None or item.status != "failed":
+                    raise ValueError("Failed queue item is unavailable for retry")
+                item.status = "pending"
+                item.error = None
+                item.duration_started_at = _now()
+                item.updated_at = _now()
+                offer["status"] = "processing"
+                offer["error"] = None
+            else:
+                offer.update(
+                    status="pending",
+                    questions=[],
+                    answers=[],
+                    analysis=None,
+                    fingerprint=None,
+                    error=None,
+                )
+            offers[offer_index] = offer
+            batch.active_index = offer_index
+            batch.status = "pending"
+            batch.offers = offers
+            batch.error = None
+            batch.updated_at = _now()
+            await session.commit()
+            return self._queue_batch_to_dict(batch)
+
     async def create_queue_item(
         self,
         item_id: str,
@@ -1670,6 +1798,7 @@ class Database:
             heavy_strength=heavy_strength,
             heavy_answers=heavy_answers or [],
             heavy_plus_analysis=heavy_plus_analysis,
+            duration_started_at=now,
             created_at=now,
             updated_at=now,
         )

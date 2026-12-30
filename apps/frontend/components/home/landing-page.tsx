@@ -33,7 +33,7 @@ const copy = {
     action: 'Dopasuj CV bezpłatnie',
     heroNote: (
       <>
-        <span className="hero-keyword">3 darmowe</span> dopasowania. Bez abonamentu.
+        <span className="hero-keyword">3 darmowe</span> dopasowania na start.
       </>
     ),
     stepsTitle: 'Jak to działa?',
@@ -63,13 +63,16 @@ const copy = {
       <>
         Zacznij za darmo.
         <br />
-        Płać tylko za kolejne dopasowania.
+        Wybierz pakiet jednorazowy lub plan miesięczny.
       </>
     ),
     uses: 'dopasowań',
     perUse: 'za jedno dopasowanie',
     bestValue: 'Bestseller',
-    oneTime: 'Jednorazowe pakiety. Bez abonamentu.',
+    oneTime: 'Pakiet jednorazowy.',
+    monthlyPlansNote:
+      'Potrzebujesz większej puli? Sprawdź plany Plus i Pro z miesięcznym limitem dopasowań.',
+    monthlyPlansAction: 'Zobacz plany miesięczne',
     buy: 'Kup teraz',
     freeNote: 'Na start. Bez abonamentu.',
     freeAction: 'Zacznij za darmo',
@@ -96,7 +99,7 @@ const copy = {
     action: 'Tailor your CV for free',
     heroNote: (
       <>
-        <span className="hero-keyword">3 free</span> tailorings. No subscription.
+        <span className="hero-keyword">3 free</span> tailorings to get started.
       </>
     ),
     stepsTitle: 'How does it work?',
@@ -122,11 +125,14 @@ const copy = {
     ],
     featurePreview: 'Feature preview',
     pricingEyebrow: 'Pricing',
-    pricingTitle: 'Start for free. Pay only for additional tailorings.',
+    pricingTitle: 'Start free. Choose one-time packs or a monthly plan.',
     uses: 'tailorings',
     perUse: 'per tailoring',
     bestValue: 'Bestseller',
-    oneTime: 'One-time packs. No subscription.',
+    oneTime: 'One-time pack.',
+    monthlyPlansNote:
+      'Need a larger allowance? View the Plus and Pro plans with monthly tailoring limits.',
+    monthlyPlansAction: 'View monthly plans',
     buy: 'Buy now',
     freeNote: 'A head start. No subscription.',
     freeAction: 'Start for free',
@@ -538,6 +544,12 @@ export default function LandingPage() {
                 </Reveal>
               );
             })}
+          </div>
+          <div className="cvka-monthly-plans-note">
+            <p>{text.monthlyPlansNote}</p>
+            <Link className="btn" href="/login">
+              <span className="button-text">{text.monthlyPlansAction}</span>
+            </Link>
           </div>
         </section>
 

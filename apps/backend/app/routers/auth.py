@@ -315,6 +315,7 @@ async def _create_session(
             LoginSession(
                 token_hash=_digest(session_token),
                 user_id=user.user_id,
+                provider=provider,
                 expires_at=expires_at,
             )
         )
@@ -476,14 +477,19 @@ async def resolve_session(token: str | None) -> User | None:
         return None
     async with db._session() as session:
         result = await session.execute(
-            select(User)
+            select(User, LoginSession.provider)
             .join(LoginSession, LoginSession.user_id == User.user_id)
             .where(
                 LoginSession.token_hash == _digest(token),
                 LoginSession.expires_at > datetime.now(timezone.utc).isoformat(),
             )
         )
-        return result.scalars().first()
+        row = result.first()
+        if row is None:
+            return None
+        user, provider = row
+        user._oauth_provider = provider
+        return user
 
 
 async def create_internal_render_session(user_id: str) -> str:
@@ -500,6 +506,7 @@ async def create_internal_render_session(user_id: str) -> str:
             LoginSession(
                 token_hash=_digest(session_token),
                 user_id=user_id,
+                provider="internal",
                 expires_at=expires_at,
             )
         )

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.db_url import normalize_database_url, validate_schema_name
@@ -178,6 +178,18 @@ class Settings(BaseSettings):
     capture_heavy_prompt_traces: bool = True
     frontend_base_url: str = "http://localhost:3000"
     auth_enabled: bool = False
+    # Stripe credentials are optional locally: catalog and quota endpoints still
+    # work, while live checkout returns a clear not-configured response.
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_plus_monthly: str = ""
+    stripe_price_pro_monthly: str = ""
+    billing_plus_price_pln: int = 2900
+    billing_plus_match_limit: int = 30
+    billing_pro_price_pln: int = 5900
+    billing_pro_match_limit: int = 100
+    # Runtime-only bootstrap secret. Never store it in config.json or logs.
+    admin_bootstrap_code: SecretStr = SecretStr("")
     google_oauth_client_id: str = ""
     google_oauth_client_secret: str = ""
     linkedin_oauth_client_id: str = ""

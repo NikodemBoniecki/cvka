@@ -858,8 +858,97 @@ export interface QueueItem {
   max_pages?: number | null;
   prompt_id?: string | null;
   heavy_strength?: 'safe' | 'strong';
+  duration_started_at?: string;
+  current_stage?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export type QueueBatchOfferStatus =
+  | 'pending'
+  | 'processing'
+  | 'waiting_for_answers'
+  | 'ready'
+  | 'completed'
+  | 'failed';
+
+export interface QueueBatchOffer extends ImportedJobOffer {
+  status: QueueBatchOfferStatus;
+  questions: HeavyQuestion[];
+  contexts: HeavyQuestionContext[];
+  answers: Array<Record<string, unknown>>;
+  analysis: HeavyPlusAnalysis | null;
+  fingerprint: string | null;
+  queue_item_id: string | null;
+  error: string | null;
+}
+
+export interface QueueBatch {
+  batch_id: string;
+  resume_id: string;
+  status: 'pending' | 'processing' | 'waiting_for_answers' | 'completed';
+  active_index: number;
+  prompt_id: string;
+  max_pages: number | null;
+  rate_limit_seconds: number;
+  heavy_strength: 'safe' | 'strong';
+  offers: QueueBatchOffer[];
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function fetchQueueBatches(resumeId: string): Promise<QueueBatch[]> {
+  const res = await apiFetch(`/jobs/queue/batches?resume_id=${encodeURIComponent(resumeId)}`);
+  if (!res.ok) throw new Error(`Failed to fetch queue batches (${res.status})`);
+  return res.json();
+}
+
+export async function fetchQueueBatch(batchId: string): Promise<QueueBatch> {
+  const res = await apiFetch(`/jobs/queue/batches/${encodeURIComponent(batchId)}`);
+  if (!res.ok) throw new Error(`Failed to fetch queue batch (${res.status})`);
+  return res.json();
+}
+
+export async function createQueueBatch(payload: {
+  resume_id: string;
+  prompt_id: string;
+  max_pages: number | null;
+  rate_limit_seconds: number;
+  offers: Array<ImportedJobOffer>;
+}): Promise<QueueBatch> {
+  const res = await apiPost('/jobs/queue/batches', payload);
+  if (!res.ok) throw new Error(`Failed to create queue batch (${res.status})`);
+  return res.json();
+}
+
+export async function submitQueueBatchAnswers(
+  batchId: string,
+  offerIndex: number,
+  answers: Array<Record<string, unknown>>
+): Promise<QueueBatch> {
+  const res = await apiFetch(
+    `/jobs/queue/batches/${encodeURIComponent(batchId)}/offers/${offerIndex}/answers`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ answers }),
+    }
+  );
+  if (!res.ok) throw new Error(`Failed to save queue batch answers (${res.status})`);
+  return res.json();
+}
+
+export async function retryQueueBatchOffer(
+  batchId: string,
+  offerIndex: number
+): Promise<QueueBatch> {
+  const res = await apiPost(
+    `/jobs/queue/batches/${encodeURIComponent(batchId)}/offers/${offerIndex}/retry`,
+    {}
+  );
+  if (!res.ok) throw new Error(`Failed to retry queue batch offer (${res.status})`);
+  return res.json();
 }
 
 export interface JobMetadata {

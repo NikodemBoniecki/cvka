@@ -13,8 +13,15 @@ from app.ai_budget import operation_budget
 from app.ai_limits import PromptSizeError
 from app.config import settings
 from app.database import DatabaseBusyError, db
+from app.services.billing import settle_match
+from app.services.heavy_grounding import requires_interview
 from app.services.resume_quota import ResumeCreationLimitError
-from app.tenancy import reset_tenant_id, set_tenant_id, unscoped_tenant_id
+from app.tenancy import (
+    current_tenant_id,
+    reset_tenant_id,
+    set_tenant_id,
+    unscoped_tenant_id,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -223,6 +230,10 @@ class QueueManager:
         """Wake the worker after a new item was committed."""
         self._wake.set()
 
+    def notify_batch(self) -> None:
+        """Wake after a durable batch or answer checkpoint is committed."""
+        self._wake.set()
+
     async def _run(self) -> None:
         recovered = False
         while True:
@@ -238,7 +249,9 @@ class QueueManager:
                     recovered = True
                     if count:
                         logger.info("Requeued %d interrupted tailoring item(s).", count)
+                await self.drain_batches()
                 await self.drain()
+                await self.drain_batches()
             except Exception:
                 logger.exception("Tailoring queue worker error; retrying shortly.")
                 await asyncio.sleep(_RETRY_DELAY_SECONDS)
@@ -262,6 +275,157 @@ class QueueManager:
             if item["rate_limit_seconds"] > 0:
                 await self._cooldown(item["rate_limit_seconds"])
 
+    async def drain_batches(self) -> None:
+        """Prepare active offers, persist questions, and synchronize child outcomes."""
+        scope_token = set_tenant_id(unscoped_tenant_id())
+        try:
+            batches = await db.get_queue_batches(limit=100, include_owner=True)
+        finally:
+            reset_tenant_id(scope_token)
+        for snapshot in batches:
+            if snapshot["status"] not in {"pending", "processing"}:
+                continue
+            owner_token = set_tenant_id(snapshot.get("owner_id"))
+            try:
+                await self._advance_batch(snapshot)
+            except Exception as error:
+                logger.exception(
+                    "Queue batch %s worker step failed.", snapshot["batch_id"]
+                )
+                # Persist this offer's failure and continue the ordered batch;
+                # only the explicit retry endpoint can reactivate this offer.
+                offers = snapshot["offers"]
+                if snapshot["active_index"] < len(offers):
+                    offers[snapshot["active_index"]]["status"] = "failed"
+                    offers[snapshot["active_index"]]["error"] = failure_message(
+                        error
+                    ) or failure_code(error)
+                    await settle_match(
+                        db,
+                        snapshot.get("owner_id") or current_tenant_id() or "local",
+                        f"{snapshot['batch_id']}_{snapshot['active_index']}",
+                        success=False,
+                    )
+                next_index = min(snapshot["active_index"] + 1, len(offers))
+                await db.update_queue_batch(
+                    snapshot["batch_id"],
+                    {
+                        "status": "pending",
+                        "active_index": next_index,
+                        "offers": offers,
+                        "error": None,
+                    },
+                )
+                self.notify_batch()
+            finally:
+                reset_tenant_id(owner_token)
+
+    async def _advance_batch(self, batch: dict[str, Any]) -> None:
+        batch_id = batch["batch_id"]
+        offers = batch["offers"]
+        index = batch["active_index"]
+        if index >= len(offers):
+            await db.update_queue_batch(batch_id, {"status": "completed"})
+            return
+        offer = offers[index]
+        item_id = offer.get("queue_item_id")
+        if item_id:
+            item = await db.get_queue_item(item_id)
+            if item is None or item["status"] in {"pending", "processing"}:
+                return
+            offer["status"] = item["status"]
+            offer["tailored_resume_id"] = item.get("tailored_resume_id")
+            offer["error"] = item.get("error")
+            if item["status"] == "failed":
+                # Preserve the failed offer but let the ordered batch continue.
+                await db.update_queue_batch(
+                    batch_id,
+                    {
+                        "status": "pending",
+                        "active_index": index + 1,
+                        "offers": offers,
+                        "error": None,
+                    },
+                )
+                self.notify_batch()
+                return
+            offers[index] = offer
+            await db.update_queue_batch(
+                batch_id,
+                {"active_index": index + 1, "offers": offers, "status": "pending"},
+            )
+            self.notify_batch()
+            return
+        if offer.get("status") == "pending" and requires_interview(batch["prompt_id"]):
+            from app.routers.resumes import prepare_heavy_text
+            from app.schemas.models import HeavyPrepareTextRequest
+
+            prepared = await prepare_heavy_text(
+                HeavyPrepareTextRequest(
+                    resume_id=batch["resume_id"],
+                    job_description=offer["job_description"],
+                    prompt_id=batch["prompt_id"],
+                    company=offer.get("company"),
+                    role=offer.get("role"),
+                    progress_id=f"{batch_id}-{index}",
+                )
+            )
+            offer.update(
+                status="waiting_for_answers",
+                questions=prepared["questions"],
+                contexts=prepared.get("contexts", []) or [],
+                analysis=prepared.get("analysis"),
+                fingerprint=prepared["fingerprint"],
+            )
+            offers[index] = offer
+            await db.update_queue_batch(
+                batch_id, {"status": "waiting_for_answers", "offers": offers}
+            )
+            return
+        if offer.get("status") not in {"pending", "ready"}:
+            return
+        item_id = f"{batch_id}_{index}"
+        existing = await db.get_queue_item(item_id)
+        if existing is None:
+            from app.routers.jobs import _create_tailoring_item
+        from app.schemas.models import HeavyPlusAnalysis, JobQueueAddRequest
+
+        analysis = offer.get("analysis")
+        queue_analysis = analysis
+        if requires_interview(batch["prompt_id"]):
+            queue_analysis = {
+                **(analysis or {}),
+                "interview_questions": offer.get("questions", []),
+            }
+        if existing is None:
+            await _create_tailoring_item(
+                JobQueueAddRequest(
+                    resume_id=batch["resume_id"],
+                    job_description=offer["job_description"],
+                    operation_id=item_id,
+                    role=offer.get("role"),
+                    company=offer.get("company"),
+                    job_req_id=offer.get("job_req_id"),
+                    source_url=offer.get("source_url") or None,
+                    rate_limit_seconds=batch["rate_limit_seconds"],
+                    max_pages=batch.get("max_pages"),
+                    prompt_id=batch["prompt_id"],
+                    heavy_strength=batch["heavy_strength"],
+                    heavy_answers=offer.get("answers", []),
+                    heavy_plus_analysis=HeavyPlusAnalysis.model_validate(queue_analysis)
+                    if queue_analysis
+                    else None,
+                    heavy_source_fingerprint=offer.get("fingerprint"),
+                ),
+                visible_in_queue=True,
+            )
+        offer.update(status="processing", queue_item_id=item_id)
+        offers[index] = offer
+        await db.update_queue_batch(
+            batch_id, {"status": "processing", "offers": offers}
+        )
+        self.notify()
+
     async def _cooldown(self, seconds: float) -> None:
         logger.info("Tailoring queue cooldown: %ss before the next item.", seconds)
         await asyncio.sleep(seconds)
@@ -283,6 +447,12 @@ class QueueManager:
                 item_id,
                 {"status": "failed", "error": f"{code}|{detail}" if detail else code},
             )
+            await settle_match(
+                db,
+                current_tenant_id() or "local",
+                item_id,
+                success=False,
+            )
             return
 
         await self._record_outcome(
@@ -293,6 +463,12 @@ class QueueManager:
                 "title": tailored_resume.get("title"),
                 "error": None,
             },
+        )
+        await settle_match(
+            db,
+            current_tenant_id() or "local",
+            item_id,
+            success=True,
         )
         logger.info(
             "Tailoring queue item %s produced resume %s.",
@@ -362,6 +538,7 @@ class QueueManager:
                 job_id=job_id,
                 prompt_id=item.get("prompt_id"),
                 max_pages=item.get("max_pages"),
+                progress_id=item["item_id"],
                 **(
                     {
                         "heavy_strength": item.get("heavy_strength") or "safe",

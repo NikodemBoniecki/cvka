@@ -13,7 +13,35 @@ const api = vi.hoisted(() => ({
   fetchOperation: vi.fn(),
   push: vi.fn(),
   llmConfigured: true,
+  tones: 0,
 }));
+
+class TestAudioContext {
+  currentTime = 0;
+  destination = {};
+  state: AudioContextState = 'running';
+
+  createOscillator() {
+    return {
+      type: 'sine',
+      frequency: { value: 0 },
+      connect: vi.fn(),
+      start: () => (api.tones += 1),
+      stop: vi.fn(),
+    };
+  }
+
+  createGain() {
+    return {
+      gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+      connect: vi.fn(),
+    };
+  }
+
+  resume() {
+    return Promise.resolve();
+  }
+}
 const router = { push: api.push, back: vi.fn() };
 const t = (key: string) => key;
 
@@ -66,6 +94,8 @@ const importedDescription =
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  api.tones = 0;
+  vi.stubGlobal('AudioContext', TestAudioContext as unknown as typeof AudioContext);
   api.llmConfigured = true;
   api.list.mockResolvedValue([master('m1', true, 'Główne CV')]);
   api.importUrl.mockResolvedValue({
@@ -97,6 +127,61 @@ async function goToReview() {
 }
 
 describe('tailor page four-step flow', () => {
+  it('announces new answer questions once and keeps them readable after rerender', async () => {
+    api.prepare.mockResolvedValue({
+      fingerprint: 'f'.repeat(64),
+      questions: [
+        {
+          id: 'q1',
+          keyword: 'Python',
+          question: 'How have you used Python?',
+          answer_mode: 'options',
+          options: { a: 'Used professionally', b: 'Used basically', c: 'Not used' },
+        },
+      ],
+    });
+    const view = await renderPage();
+    await screen.findByText('Główne CV');
+    fireEvent.click(screen.getByRole('button', { name: 'common.next' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'queue.form.jobUrlLabel' }), {
+      target: { value: 'https://example.com/job/123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'common.next' }));
+    await screen.findByRole('heading', { name: 'tailor.steps.settings' });
+    fireEvent.click(screen.getByRole('button', { name: 'common.next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'tailor.generateTailored' }));
+
+    expect(await screen.findByText('tailor.waitingForAnswers')).toHaveClass('text-ink');
+    expect(screen.getByText('How have you used Python?')).toBeInTheDocument();
+    expect(api.tones).toBe(2);
+    view.rerender(<TailorPage />);
+    expect(api.tones).toBe(2);
+  });
+
+  it('restores an already waiting question after refresh without replaying the sound', async () => {
+    localStorage.setItem(
+      'active_tailor_draft',
+      JSON.stringify({
+        step: 4,
+        masterResumeId: 'm1',
+        jobDescription: importedDescription,
+        selectedPromptId: 'keywords',
+        heavyPreparation: {
+          fingerprint: 'f'.repeat(64),
+          resumeId: 'm1',
+          jobDescription: importedDescription,
+          questions: [{ id: 'q1', keyword: 'Python', question: 'How have you used Python?' }],
+        },
+      })
+    );
+
+    await renderPage();
+
+    expect(await screen.findByText('tailor.waitingForAnswers')).toBeInTheDocument();
+    expect(screen.getByText('How have you used Python?')).toBeInTheDocument();
+    expect(api.tones).toBe(0);
+  });
+
   it('auto-selects a single master and keeps generation actions until the review step', async () => {
     await renderPage();
     expect(screen.getByText('Główne CV')).toBeInTheDocument();

@@ -26,6 +26,16 @@ _REGISTRATION_WAIT_SECONDS = 15.0
 _POLL_SECONDS = 0.25
 
 
+def get_progress_snapshot(progress_id: str) -> dict[str, object] | None:
+    """Return a snapshot for a currently registered in-process operation."""
+    entry = _REGISTRY.get(progress_id)
+    if entry is None:
+        return None
+    if isinstance(entry, _TimedProgress):
+        return entry.snapshot()
+    return {"stage": entry.get("stage", "")}
+
+
 def _append_timing_trace(record: dict[str, str | int]) -> None:
     """Best-effort append of timing metadata to the local Heavy JSONL trace."""
     try:

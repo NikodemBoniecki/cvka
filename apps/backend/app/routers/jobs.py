@@ -2,6 +2,7 @@
 
 import logging
 import re
+from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
@@ -21,9 +22,12 @@ from app.schemas import (
     JobUploadResponse,
     JobUrlImportRequest,
     JobUrlImportResponse,
+    QueueBatchAnswersRequest,
+    QueueBatchCreateRequest,
     SavedJobOfferRequest,
     SavedJobOfferResponse,
 )
+from app.services.billing import BillingLimitError, reserve_match, settle_match
 from app.services.heavy_grounding import (
     get_original_resume_data,
     interview_answer_instruction,
@@ -41,10 +45,125 @@ from app.services.job_import import (
     trim_pracuj_application_tail,
     validate_offer_url,
 )
+from app.services.progress import get_progress_snapshot
 from app.services.queue_worker import extract_job_details, queue_manager
+from app.tenancy import current_tenant_id
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
 logger = logging.getLogger(__name__)
+
+
+@router.post("/queue/batches")
+async def create_queue_batch(request: QueueBatchCreateRequest) -> dict[str, Any]:
+    """Persist every offer and its order before waking the background worker."""
+    if not await db.get_resume(request.resume_id):
+        raise HTTPException(status_code=404, detail="Master resume not found")
+    offers = []
+    for position, offer in enumerate(request.offers):
+        data = offer.model_dump(mode="json")
+        data.update(
+            position=position,
+            status="pending",
+            questions=[],
+            contexts=[],
+            answers=[],
+            analysis=None,
+            fingerprint=None,
+            queue_item_id=None,
+            error=None,
+        )
+        offers.append(data)
+    batch_id = uuid4().hex
+    user_id = current_tenant_id() or "local"
+    reservations: list[str] = []
+    try:
+        for position in range(len(offers)):
+            operation_id = f"{batch_id}_{position}"
+            await reserve_match(db, user_id, operation_id)
+            offers[position]["billing_operation_id"] = operation_id
+            reservations.append(operation_id)
+    except BillingLimitError as error:
+        for operation_id in reservations:
+            await settle_match(db, user_id, operation_id, success=False)
+        raise HTTPException(status_code=402, detail="No matches remaining") from error
+    try:
+        batch = await db.create_queue_batch(
+            batch_id,
+            resume_id=request.resume_id,
+            status="pending",
+            active_index=0,
+            prompt_id=request.prompt_id,
+            max_pages=request.max_pages,
+            rate_limit_seconds=request.rate_limit_seconds,
+            heavy_strength=request.heavy_strength,
+            offers=offers,
+        )
+    except Exception:
+        for operation_id in reservations:
+            await settle_match(db, user_id, operation_id, success=False)
+        raise
+    queue_manager.notify_batch()
+    return batch
+
+
+@router.get("/queue/batches")
+async def list_queue_batches(resume_id: str | None = None) -> list[dict[str, Any]]:
+    """List persisted batch snapshots, newest first."""
+    return await db.get_queue_batches(resume_id=resume_id)
+
+
+@router.get("/queue/batches/{batch_id}")
+async def get_queue_batch(batch_id: str) -> dict[str, Any]:
+    """Return the durable batch snapshot, including active offer checkpoints."""
+    batch = await db.get_queue_batch(batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="Queue batch not found")
+    return batch
+
+
+@router.put("/queue/batches/{batch_id}/offers/{offer_index}/answers")
+async def checkpoint_queue_batch_answers(
+    batch_id: str, offer_index: int, request: QueueBatchAnswersRequest
+) -> dict[str, Any]:
+    """Persist answers for the active prepared offer, then wake its worker."""
+    batch = await db.get_queue_batch(batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="Queue batch not found")
+    if offer_index != batch["active_index"] or offer_index >= len(batch["offers"]):
+        raise HTTPException(
+            status_code=409, detail="Offer is not the active batch offer"
+        )
+    offer = batch["offers"][offer_index]
+    if offer.get("status") != "waiting_for_answers":
+        raise HTTPException(status_code=409, detail="Offer is not waiting for answers")
+    offer["answers"] = request.answers
+    offer["status"] = "ready"
+    batch["offers"][offer_index] = offer
+    updated = await db.update_queue_batch(
+        batch_id, {"offers": batch["offers"], "status": "pending", "error": None}
+    )
+    queue_manager.notify_batch()
+    return updated or batch
+
+
+@router.post("/queue/batches/{batch_id}/offers/{offer_index}/retry")
+async def retry_queue_batch_offer(batch_id: str, offer_index: int) -> dict[str, Any]:
+    """Manually retry one failed offer after its batch has finished."""
+    user_id = current_tenant_id() or "local"
+    operation_id = f"{batch_id}_{offer_index}"
+    try:
+        await reserve_match(db, user_id, operation_id)
+        batch = await db.retry_queue_batch_offer(batch_id, offer_index)
+    except BillingLimitError as error:
+        raise HTTPException(status_code=402, detail="No matches remaining") from error
+    except ValueError as error:
+        await settle_match(db, user_id, operation_id, success=False)
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if batch is None:
+        await settle_match(db, user_id, operation_id, success=False)
+        raise HTTPException(status_code=404, detail="Queue batch not found")
+    queue_manager.notify_batch()
+    return batch
 
 
 @router.post("/import-search", response_model=JobSearchImportResponse)
@@ -214,6 +333,11 @@ async def upload_job_descriptions(request: JobUploadRequest) -> JobUploadRespons
 def _format_queue_item(item: dict) -> JobQueueItemResponse:
     desc = item.get("job_description", "")
     snippet = (desc[:120] + "...") if len(desc) > 120 else desc
+    progress = (
+        get_progress_snapshot(item["item_id"])
+        if item.get("status") == "processing"
+        else None
+    )
     return JobQueueItemResponse(
         item_id=item["item_id"],
         resume_id=item.get("resume_id", ""),
@@ -231,6 +355,11 @@ def _format_queue_item(item: dict) -> JobQueueItemResponse:
         max_pages=item.get("max_pages"),
         prompt_id=item.get("prompt_id"),
         heavy_strength=item.get("heavy_strength", "safe"),
+        duration_started_at=item.get("duration_started_at")
+        or item.get("created_at", ""),
+        current_stage=(
+            str(progress["stage"]) if progress and progress.get("stage") else None
+        ),
         created_at=item.get("created_at", ""),
         updated_at=item.get("updated_at", ""),
     )
@@ -466,29 +595,38 @@ async def _create_tailoring_item(
             confirmed_skills,
         )
 
-    item = await db.create_queue_item(
-        item_id=item_id,
-        resume_id=request.resume_id,
-        job_description=job_description,
-        role=role,
-        company=company,
-        job_req_id=job_req_id,
-        source_url=source_url,
-        rate_limit_seconds=request.rate_limit_seconds,
-        prompt_id=request.prompt_id,
-        heavy_strength=(
-            request.heavy_strength if is_heavy_prompt(request.prompt_id) else "safe"
-        ),
-        heavy_answers=heavy_answers,
-        heavy_plus_analysis=(
-            request.heavy_plus_analysis.model_dump(mode="json", exclude_unset=True)
-            if request.prompt_id in {"heavy_plus", "ronaldinho"}
-            and request.heavy_plus_analysis
-            else None
-        ),
-        max_pages=request.max_pages,
-        visible_in_queue=visible_in_queue,
-    )
+    user_id = current_tenant_id() or "local"
+    try:
+        await reserve_match(db, user_id, item_id)
+    except BillingLimitError as error:
+        raise HTTPException(status_code=402, detail="No matches remaining") from error
+    try:
+        item = await db.create_queue_item(
+            item_id=item_id,
+            resume_id=request.resume_id,
+            job_description=job_description,
+            role=role,
+            company=company,
+            job_req_id=job_req_id,
+            source_url=source_url,
+            rate_limit_seconds=request.rate_limit_seconds,
+            prompt_id=request.prompt_id,
+            heavy_strength=(
+                request.heavy_strength if is_heavy_prompt(request.prompt_id) else "safe"
+            ),
+            heavy_answers=heavy_answers,
+            heavy_plus_analysis=(
+                request.heavy_plus_analysis.model_dump(mode="json", exclude_unset=True)
+                if request.prompt_id in {"heavy_plus", "ronaldinho"}
+                and request.heavy_plus_analysis
+                else None
+            ),
+            max_pages=request.max_pages,
+            visible_in_queue=visible_in_queue,
+        )
+    except Exception:
+        await settle_match(db, user_id, item_id, success=False)
+        raise
 
     queue_manager.notify()
     return _format_queue_item(item)
@@ -518,7 +656,18 @@ async def retry_queue_item(item_id: str) -> JobQueueItemResponse:
         raise HTTPException(status_code=404, detail="Queue item not found")
     if item.get("status") != "failed":
         raise HTTPException(status_code=409, detail="Only failed items can be retried")
-    retried = await db.update_queue_item(item_id, {"status": "pending", "error": None})
+    try:
+        await reserve_match(db, current_tenant_id() or "local", item_id)
+    except BillingLimitError as error:
+        raise HTTPException(status_code=402, detail="No matches remaining") from error
+    retried = await db.update_queue_item(
+        item_id,
+        {
+            "status": "pending",
+            "error": None,
+            "duration_started_at": datetime.now(UTC).isoformat(),
+        },
+    )
     if retried is None:
         raise HTTPException(status_code=404, detail="Queue item not found")
     queue_manager.notify()
@@ -536,13 +685,22 @@ async def delete_queue_item(item_id: str) -> dict:
             status_code=409,
             detail="This item is being tailored. Try again when it finishes.",
         )
+    if outcome == "deleted":
+        await settle_match(db, current_tenant_id() or "local", item_id, success=False)
     return {"deleted": True, "item_id": item_id}
 
 
 @router.delete("/queue")
 async def clear_queue(status: str | None = None, resume_id: str | None = None) -> dict:
     """Clear queue items, optionally only one status and one master resume's items."""
+    before = await db.get_queue(resume_id=resume_id, limit=10000)
     count = await db.clear_queue(status=status, resume_id=resume_id)
+    user_id = current_tenant_id() or "local"
+    for item in before:
+        if status and item.get("status") != status:
+            continue
+        if await db.get_queue_item(item["item_id"]) is None:
+            await settle_match(db, user_id, item["item_id"], success=False)
     return {"cleared_count": count}
 
 

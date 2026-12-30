@@ -30,6 +30,7 @@ def stub_pipeline(
         job_id: str,
         prompt_id: str | None,
         max_pages: int | None = None,
+        progress_id: str | None = None,
     ) -> tuple:
         calls.append(
             {
@@ -37,6 +38,7 @@ def stub_pipeline(
                 "job_id": job_id,
                 "prompt_id": prompt_id,
                 "max_pages": max_pages,
+                "progress_id": progress_id,
             }
         )
         return (
@@ -73,6 +75,7 @@ async def test_drain_tailors_pending_items_oldest_first(
     cooldowns: list[float],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
+    caplog.set_level("INFO", logger="app.services.queue_worker")
     await isolated_db.create_queue_item(
         "q1",
         "r1",
@@ -91,6 +94,7 @@ async def test_drain_tailors_pending_items_oldest_first(
     assert [call["job_id"] for call in calls] == [first["job_id"], second["job_id"]]
     assert calls[0]["prompt_id"] == "nudge"
     assert calls[0]["max_pages"] == 2
+    assert [call["progress_id"] for call in calls] == ["q1", "q2"]
     assert f"Tailoring queue item q1 starting job {first['job_id']}" in caplog.text
     job = await isolated_db.get_job(first["job_id"])
     assert job is not None
@@ -121,9 +125,11 @@ async def test_heavy_strength_survives_queue_and_reaches_pipeline(
         prompt_id: str | None,
         max_pages: int | None = None,
         heavy_strength: str = "safe",
+        progress_id: str | None = None,
     ) -> tuple:
         del resume_id, job_id, max_pages
         assert prompt_id == "heavy"
+        assert progress_id == "q-strong"
         received.append(heavy_strength)
         return ({"resume_id": "tailored-strong", "title": "Strong"}, {}, [], "", {})
 
@@ -155,9 +161,11 @@ async def test_heavy_answers_survive_requeue_and_reach_pipeline(
         max_pages: int | None = None,
         heavy_strength: str = "safe",
         heavy_answers: list[dict[str, str]] | None = None,
+        progress_id: str | None = None,
     ) -> tuple:
         del resume_id, job_id, max_pages, heavy_strength
         assert prompt_id == "heavy"
+        assert progress_id == "q-answer"
         received.extend(heavy_answers or [])
         return ({"resume_id": "tailored", "title": "Tailored"}, {}, [], "", {})
 
@@ -192,8 +200,9 @@ async def test_failed_item_is_recorded_and_the_queue_moves_on(
         job_id: str,
         prompt_id: str | None,
         max_pages: int | None = None,
+        progress_id: str | None = None,
     ) -> tuple:
-        del resume_id, prompt_id, max_pages
+        del resume_id, prompt_id, max_pages, progress_id
         seen.append(job_id)
         if len(seen) == 1:
             raise RuntimeError("provider exploded")
@@ -324,8 +333,9 @@ async def test_shutdown_mid_item_requeues_it_for_the_next_start(
         job_id: str,
         prompt_id: str | None,
         max_pages: int | None = None,
+        progress_id: str | None = None,
     ) -> tuple:
-        del resume_id, job_id, prompt_id, max_pages
+        del resume_id, job_id, prompt_id, max_pages, progress_id
         entered.set()
         await asyncio.Event().wait()
         raise AssertionError("unreachable")
@@ -359,8 +369,9 @@ async def test_reset_stops_the_item_being_tailored_before_clearing(
         job_id: str,
         prompt_id: str | None,
         max_pages: int | None = None,
+        progress_id: str | None = None,
     ) -> tuple:
-        del resume_id, job_id, prompt_id, max_pages
+        del resume_id, job_id, prompt_id, max_pages, progress_id
         entered.set()
         try:
             await asyncio.Event().wait()
@@ -438,8 +449,9 @@ async def test_each_item_runs_under_the_ai_operation_deadline(
         job_id: str,
         prompt_id: str | None,
         max_pages: int | None = None,
+        progress_id: str | None = None,
     ) -> tuple:
-        del resume_id, job_id, prompt_id, max_pages
+        del resume_id, job_id, prompt_id, max_pages, progress_id
         budgets.append(remaining_timeout(preferred=60))
         await asyncio.sleep(30)
         raise AssertionError("unreachable")
