@@ -84,6 +84,35 @@ describe('job offers search page', () => {
     );
   });
 
+  it('shows an explicit warning when OLX pagination is blocked after partial results', async () => {
+    api.search.mockResolvedValue({
+      offers: Array.from({ length: 52 }, (_, index) => ({
+        source_url: `https://www.olx.pl/oferta/praca/role-${index}-CID4-ID${index}.html`,
+        role: `Rola ${index}`,
+        company: 'Firma',
+        location: 'Poznań',
+        summary: 'Opis oferty.',
+      })),
+      total_count: 570,
+      partial: true,
+      warning: 'Partial OLX import: 52 of 570 offers loaded; OLX blocked page 2 with HTTP 403.',
+      blocked_page: 2,
+      http_status: 403,
+    });
+    render(<OffersPage />);
+    fireEvent.change(screen.getByLabelText('Link do wyszukiwania'), {
+      target: {
+        value:
+          'https://www.olx.pl/praca/poznan/?search%5Bdist%5D=50&search%5Border%5D=created_at:desc',
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Pobierz oferty' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Zaimportowano częściowo: 52 z 570 ofert. OLX zablokował stronę 2 (HTTP 403).'
+    );
+  });
+
   it('saves an offer to the queue and removes a result from the offers list', async () => {
     api.search.mockResolvedValue({
       total_count: 1,

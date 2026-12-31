@@ -1,32 +1,36 @@
 import { apiFetch } from './client';
 
-export interface BillingPlan {
-  plan_id: string;
-  name: string;
-  price_pln: number;
-  interval: 'once' | 'month';
-  match_limit: number;
-  stripe_price_id: string | null;
+export type BillingPackageId = 'match_10' | 'match_20' | 'match_50';
+
+export interface BillingPackage {
+  package_id: BillingPackageId;
+  match_count: 10 | 20 | 50;
+  /** Amount in grosz, despite the legacy PLN name used by the API contract. */
+  price_pln_grosz: 499 | 899 | 1999;
+  ai_access_days: 30;
+  match_expiry: 'never';
 }
 
 export interface BillingEntitlements {
-  plan_id: string;
-  plan_name: string;
-  price_pln: number;
-  interval: string;
-  limit: number | null;
-  used: number;
-  remaining: number | null;
-  period_start: string;
-  period_end: string | null;
-  all_features: boolean;
-  promo_221_redeemed: boolean;
+  is_admin: boolean;
+  trial_matches_remaining: number;
+  purchased_matches_remaining: number;
+  matches_remaining: number;
+  ai_access_active: boolean;
+  ai_access_until: string | null;
+  ai_actions_remaining: number | null;
+  ai_input_tokens_remaining: number | null;
+  ai_output_tokens_remaining: number | null;
+  ai_web_searches_remaining: number | null;
+  ai_quota_window_starts_at: string | null;
+  ai_quota_window_ends_at: string | null;
+  /** Legacy field used only to hide an already redeemed promo input. */
+  promo_221_redeemed?: boolean;
 }
 
 export interface BillingCatalog {
   currency: 'PLN';
-  one_time_packs: Array<{ count: number; price_pln: number }>;
-  plans: Record<string, BillingPlan>;
+  packages: BillingPackage[];
 }
 
 async function postJson<T>(path: string, body: unknown): Promise<T> {
@@ -60,9 +64,11 @@ export async function redeemBillingPromo(code: string): Promise<BillingEntitleme
   return result.entitlements;
 }
 
-export async function createBillingCheckout(planId: string): Promise<string> {
-  const result = await postJson<{ checkout_url: string }>('/billing/checkout', { plan_id: planId });
-  return result.checkout_url;
+export async function createBillingCheckout(packageId: BillingPackageId): Promise<string> {
+  const result = await postJson<{ client_secret: string }>('/billing/checkout', {
+    package_id: packageId,
+  });
+  return result.client_secret;
 }
 
 export async function claimAdminBootstrap(code: string): Promise<void> {

@@ -200,6 +200,12 @@ const answersForOffer = (offer: QueueBatch['offers'][number]) => {
   return { heavy, ronaldinho };
 };
 
+type RestoredQueuePreparation = Omit<HeavyPreparation, 'match_operation_id'> & {
+  match_operation_id?: string;
+  resumeId: string;
+  jobDescription: string;
+};
+
 type RonaldinhoAnswer = {
   activities: string[];
   contextIds: string[];
@@ -236,9 +242,8 @@ export default function QueuePage() {
   const [promptOptions, setPromptOptions] = useState<PromptOption[]>([]);
   const [selectedPromptId, setSelectedPromptId] = useState('ronaldinho');
   const [maxPages, setMaxPages] = useState<TailorPageLimit>(null);
-  const [queueHeavyPreparation, setQueueHeavyPreparation] = useState<
-    (HeavyPreparation & { resumeId: string; jobDescription: string }) | null
-  >(null);
+  const [queueHeavyPreparation, setQueueHeavyPreparation] =
+    useState<RestoredQueuePreparation | null>(null);
   const [heavyAnswers, setHeavyAnswers] = useState<
     Record<string, { level: 'used' | 'basic' | 'none'; context: string }>
   >({});
@@ -619,7 +624,7 @@ export default function QueuePage() {
 
   const submitBatchOffer = async (
     index: number,
-    preparation: HeavyPreparation | null,
+    preparation: RestoredQueuePreparation | null,
     skipAnswers = false
   ) => {
     const offer = plannedOffers[index];

@@ -510,39 +510,82 @@ async def _timed_heavy_completion(
 ) -> Any:
     """Measure one model request when it belongs to a heavy rewrite trace."""
     timing_context = current_heavy_timing_context()
-    if timing_context is None:
+    from app.services.ai_fair_use import (
+        current_ai_action_context,
+        release_ai_web_search,
+        reserve_ai_web_search,
+        record_ai_model_response,
+    )
+
+    fair_use_context = current_ai_action_context()
+    if timing_context is None and fair_use_context is None:
         return await _route_acompletion(config, transport, **kwargs)
 
-    progress_id, stage = timing_context
+    search_tool = next(
+        (
+            tool
+            for tool in kwargs.get("tools", [])
+            if isinstance(tool, dict) and tool.get("type") == "openrouter:web_search"
+        ),
+        None,
+    )
+    if fair_use_context is not None and search_tool is not None:
+        await reserve_ai_web_search(fair_use_context)
+        parameters = dict(search_tool.get("parameters") or {})
+        parameters["engine"] = "exa"
+        parameters["max_uses"] = 1
+        search_tool["parameters"] = parameters
+
+    progress_id, stage = timing_context if timing_context is not None else ("", "")
     started_at = time.perf_counter()
     status = "ok"
     response = None
     try:
         response = await _route_acompletion(config, transport, **kwargs)
+        await record_ai_model_response(response, messages=kwargs.get("messages"))
         return response
     except BaseException as error:
         status = "cancelled" if isinstance(error, asyncio.CancelledError) else "error"
+        if fair_use_context is not None:
+            try:
+                await release_ai_web_search(fair_use_context)
+            except Exception:
+                logger.exception("Could not release reserved AI web-search quota")
         raise
     finally:
         duration_ms = round((time.perf_counter() - started_at) * 1000)
-        try:
-            _capture_heavy_prompt_trace(
-                progress_id=progress_id,
-                stage=stage,
-                operation=operation,
-                attempt=attempt,
-                status=status,
-                duration_ms=duration_ms,
-                config=config,
-                kwargs=kwargs,
-                response=response,
-            )
-        except Exception:
-            logger.exception(
-                "Could not save heavy prompt trace for progress_id=%s stage=%s",
-                progress_id,
-                stage,
-            )
+        if timing_context is not None:
+            try:
+                from app.services.model_usage import record_model_response
+
+                record_model_response(
+                    response,
+                    provider=config.provider,
+                    model=config.model,
+                    attempt=attempt,
+                    status=status,
+                    duration_ms=duration_ms,
+                )
+            except Exception:
+                logger.exception("Could not record model usage telemetry")
+            try:
+                _capture_heavy_prompt_trace(
+                    progress_id=progress_id,
+                    stage=stage,
+                    operation=operation,
+                    attempt=attempt,
+                    status=status,
+                    duration_ms=duration_ms,
+                    config=config,
+                    kwargs=kwargs,
+                    response=response,
+                )
+            except Exception:
+                logger.exception(
+                    "Could not save heavy prompt trace for progress_id=%s stage=%s",
+                    progress_id,
+                    stage,
+                )
         logger.info(
             "[heavy-timing] event=llm_call "
             f"progress_id={progress_id} stage={stage} operation={operation} "

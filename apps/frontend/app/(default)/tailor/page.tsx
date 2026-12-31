@@ -17,6 +17,7 @@ import {
   fetchResumeCreationQuota,
   importJobOfferUrl,
   JobOfferImportError,
+  cancelHeavyPreparation,
   prepareQueueHeavy,
   startTailoringOperation,
   ResumeCreationQuotaError,
@@ -537,7 +538,7 @@ export default function TailorPage() {
     skipAnswers = false
   ) => {
     const answers = preparation ? buildPreparedAnswers(preparation, skipAnswers) : undefined;
-    const operationId = crypto.randomUUID();
+    const operationId = preparation?.match_operation_id ?? crypto.randomUUID();
     localStorage.setItem('active_tailor_operation_id', operationId);
     localStorage.setItem('active_tailor_job_description', description);
     localStorage.setItem('active_tailor_prompt_id', selectedPromptId);
@@ -610,6 +611,9 @@ export default function TailorPage() {
           );
         })
       ) {
+        if (preparation.match_operation_id) {
+          await cancelHeavyPreparation(preparation.match_operation_id);
+        }
         setError(t('tailor.ronaldinho.invalidQuestions'));
         return false;
       }
@@ -623,6 +627,9 @@ export default function TailorPage() {
         return true;
       }
       if (isHeavyPromptId(selectedPromptId) && selectedPromptId !== 'ronaldinho') {
+        if (preparation.match_operation_id) {
+          await cancelHeavyPreparation(preparation.match_operation_id);
+        }
         setError(t('tailor.interviewNoQuestions'));
         return false;
       }
@@ -654,6 +661,9 @@ export default function TailorPage() {
     } catch (err) {
       if (isCurrent(token)) {
         console.error('Failed to enqueue tailoring', err);
+        if (heavyPreparation.match_operation_id) {
+          await cancelHeavyPreparation(heavyPreparation.match_operation_id).catch(() => undefined);
+        }
         setError(getQueueErrorMessage(err));
       }
     } finally {

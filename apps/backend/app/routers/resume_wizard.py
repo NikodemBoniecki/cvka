@@ -5,7 +5,7 @@ import logging
 from typing import Any
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from app.ai_budget import AIOperationDeadlineExceeded, AIOperationRoute
 from app.ai_limits import PromptSizeError
@@ -17,6 +17,9 @@ from app.schemas.resume_wizard import (
     ResumeWizardTurnRequest,
     ResumeWizardTurnResponse,
 )
+from app.services.ai_fair_use import AIFairUseLimitError, ai_feature_action
+from app.services.billing import BillingAIAccessError
+from app.services.billing import BillingAIAccessError
 from app.services.resume_quota import ResumeCreationLimitError
 from app.services.resume_wizard import (
     RESUME_WIZARD_MAX_QUESTIONS,
@@ -25,6 +28,7 @@ from app.services.resume_wizard import (
     build_initial_wizard_state,
     run_ai_turn,
 )
+from app.tenancy import current_tenant_id
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +70,7 @@ def _finalize_response(resume: dict[str, Any]) -> ResumeWizardFinalizeResponse:
 @router.post("/turn", response_model=ResumeWizardTurnResponse)
 async def resume_wizard_turn(
     request: ResumeWizardTurnRequest,
+    http_request: Request,
 ) -> ResumeWizardTurnResponse:
     """Advance the resume wizard by one structured turn."""
     try:
@@ -83,14 +88,33 @@ async def resume_wizard_turn(
             return ResumeWizardTurnResponse(state=apply_review(request.state))
 
         if action == "skip":
-            state = await run_ai_turn(request.state, "", skip=True)
+            async with ai_feature_action(
+                db,
+                current_tenant_id() or "local",
+                "resume_wizard_turn",
+                operation_id=http_request.headers.get("X-AI-Action-ID"),
+            ):
+                state = await run_ai_turn(request.state, "", skip=True)
             return ResumeWizardTurnResponse(state=state)
 
         answer_text = request.answer.text if request.answer else ""
-        state = await run_ai_turn(request.state, answer_text, skip=False)
+        async with ai_feature_action(
+            db,
+            current_tenant_id() or "local",
+            "resume_wizard_turn",
+            operation_id=http_request.headers.get("X-AI-Action-ID"),
+        ):
+            state = await run_ai_turn(request.state, answer_text, skip=False)
         return ResumeWizardTurnResponse(state=state)
     except (HTTPException, AIOperationDeadlineExceeded, PromptSizeError):
         raise
+    except (BillingAIAccessError, AIFairUseLimitError) as error:
+        raise HTTPException(status_code=402, detail=str(error)) from error
+    except BillingAIAccessError as error:
+        raise HTTPException(
+            status_code=402,
+            detail="An active AI feature package is required",
+        ) from error
     except ValueError as e:
         logger.error("Resume wizard turn validation failed: %s", e)
         raise HTTPException(

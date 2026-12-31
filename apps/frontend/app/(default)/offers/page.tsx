@@ -40,6 +40,11 @@ export default function OffersPage() {
   const [hasLoadedSearch, setHasLoadedSearch] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(false);
+  const [partialImport, setPartialImport] = useState<{
+    total: number;
+    page: number;
+    status: number;
+  } | null>(null);
   const [savedOfferIds, setSavedOfferIds] = useState<Record<string, string>>({});
   const [savingToQueue, setSavingToQueue] = useState<Record<string, boolean>>({});
   const [saveErrors, setSaveErrors] = useState<Record<string, boolean>>({});
@@ -133,6 +138,7 @@ export default function OffersPage() {
     if (isLoading || !url.trim()) return;
     setIsLoading(true);
     setError(false);
+    setPartialImport(null);
     setHasLoadedSearch(false);
     setOffers([]);
     setMatches({});
@@ -141,6 +147,15 @@ export default function OffersPage() {
     try {
       const result = await importJobSearch(url.trim());
       setOffers(result.offers);
+      setPartialImport(
+        result.partial && result.blocked_page && result.http_status
+          ? {
+              total: result.total_count,
+              page: result.blocked_page,
+              status: result.http_status,
+            }
+          : null
+      );
       setMatches({});
       setBulkFailures([]);
       setBulkCompleteCount(null);
@@ -309,6 +324,17 @@ export default function OffersPage() {
         {error && (
           <Alert tone="error" className="mb-6">
             {t('jobSearch.importError')}
+          </Alert>
+        )}
+
+        {partialImport && (
+          <Alert tone="warning" className="mb-6">
+            {t('jobSearch.partialImportWarning', {
+              count: offers.length,
+              total: partialImport.total,
+              page: partialImport.page,
+              status: partialImport.status,
+            })}
           </Alert>
         )}
 

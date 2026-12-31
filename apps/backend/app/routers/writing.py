@@ -5,7 +5,7 @@ import logging
 from difflib import SequenceMatcher
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.ai_budget import (
     AIOperationDeadlineExceeded,
@@ -22,6 +22,7 @@ from app.schemas.writing import (
     WritingImproveResponse,
 )
 from app.schemas.writing_report import WritingReport
+from app.services.billing import require_request_ai_access
 from app.services.progress import tracked_progress
 from app.services.resume_preservation import finalize_ai_resume
 from app.services.writing_loop import finalized_writing_report, run_writing_loop
@@ -103,7 +104,11 @@ async def check_writing_endpoint(request: WritingCheckRequest) -> WritingReport:
     return writing_report(source, language, request.job_keywords)
 
 
-@router.post("/improve", response_model=WritingImproveResponse)
+@router.post(
+    "/improve",
+    response_model=WritingImproveResponse,
+    dependencies=[Depends(require_request_ai_access)],
+)
 async def improve_writing_endpoint(
     request: WritingImproveRequest,
 ) -> WritingImproveResponse:

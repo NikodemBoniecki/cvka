@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import Script from 'next/script';
 import {
   Archivo,
   Barlow,
@@ -325,6 +326,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body
         className={`${manrope.variable} ${dmMono.variable} ${lato.variable} ${raleway.variable} ${notoSansSC.variable} ${notoSansKR.variable} ${notoSansJP.variable} ${resumeFonts.map((font) => font.variable).join(' ')} antialiased bg-canvas text-ink-soft min-h-full`}
       >
+        <Script src="https://js.stripe.com/dahlia/stripe.js" strategy="beforeInteractive" />
         {children}
       </body>
     </html>

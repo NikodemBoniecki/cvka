@@ -44,6 +44,20 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/known_hosts"
 
+          available_kib=$(ssh \
+            -i "$HOME/.ssh/cvka_deploy" \
+            -p "$DEPLOY_PORT" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "df -Pk / | awk 'NR == 2 { print \$4 }'")
+          printf 'Server root filesystem free space: %s MiB\n' "$((available_kib / 1024))"
+          if [ "$available_kib" -lt 5242880 ]; then
+            echo 'Deployment stopped: at least 5 GiB of free root filesystem space is required.' >&2
+            exit 1
+          fi
+
           ssh \
             -i "$HOME/.ssh/cvka_deploy" \
             -p "$DEPLOY_PORT" \

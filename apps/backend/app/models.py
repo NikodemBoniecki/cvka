@@ -162,6 +162,7 @@ class TailoringPreview(Base, TenantOwned):
     )
     # Condensed source used by harness bullet selection; NULL = full source.
     source_data: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    billing_operation_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
     prompt_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
@@ -310,13 +311,14 @@ class LoginSession(Base):
 
 
 class BillingAccount(Base):
-    """Product entitlements that are independent from LLM provider quotas."""
+    """Lifetime match-credit balance and separately expiring AI access."""
 
     __tablename__ = "billing_accounts"
 
     user_id: Mapped[str] = mapped_column(String, primary_key=True)
     promo_221_redeemed_at: Mapped[str | None] = mapped_column(String, nullable=True)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    model_features_expires_at: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class BillingSubscription(Base):
@@ -338,7 +340,7 @@ class BillingSubscription(Base):
 
 
 class MatchUsage(Base):
-    """Idempotent reservation/completion ledger for successful CV matches."""
+    """Idempotent match reservation ledger, with the consumed credit source."""
 
     __tablename__ = "match_usage"
     __table_args__ = (UniqueConstraint("user_id", "operation_id"),)
@@ -347,7 +349,63 @@ class MatchUsage(Base):
     user_id: Mapped[str] = mapped_column(String, index=True)
     operation_id: Mapped[str] = mapped_column(String)
     period_start: Mapped[str] = mapped_column(String)
+    credit_source: Mapped[str | None] = mapped_column(String, nullable=True)
+    credit_purchase_id: Mapped[str | None] = mapped_column(String, nullable=True)
     status: Mapped[str] = mapped_column(String, default="reserved")
+    created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+    updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+
+
+class MatchPreparation(Base):
+    """Idempotent checkpoint for match preparation before queueing or preview."""
+
+    __tablename__ = "match_preparations"
+    __table_args__ = (UniqueConstraint("user_id", "operation_id"),)
+
+    preparation_id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, index=True)
+    operation_id: Mapped[str] = mapped_column(String)
+    fingerprint: Mapped[str] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String, default="running")
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+    updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+
+
+class BillingPackagePurchase(Base):
+    """One verified one-time Stripe purchase and its remaining match credits."""
+
+    __tablename__ = "billing_package_purchases"
+
+    purchase_id: Mapped[str] = mapped_column(String, primary_key=True)
+    checkout_session_id: Mapped[str] = mapped_column(String, unique=True, index=True)
+    user_id: Mapped[str] = mapped_column(String, index=True)
+    package_id: Mapped[str] = mapped_column(String)
+    match_count: Mapped[int] = mapped_column(Integer)
+    matches_remaining: Mapped[int] = mapped_column(Integer)
+    amount_total: Mapped[int] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String)
+    paid_at: Mapped[str] = mapped_column(String)
+    ai_access_until: Mapped[str] = mapped_column(String)
+    created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+
+
+class AIFeatureAction(Base):
+    """One user-visible non-matching AI action inside a paid access window."""
+
+    __tablename__ = "ai_feature_actions"
+    __table_args__ = (UniqueConstraint("user_id", "operation_id"),)
+
+    action_id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, index=True)
+    window_id: Mapped[str] = mapped_column(String, index=True)
+    operation_id: Mapped[str] = mapped_column(String)
+    action_name: Mapped[str] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String, default="reserved")
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    web_search_requests: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    web_search_reservations: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
     updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
 

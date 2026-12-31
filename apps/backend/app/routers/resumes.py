@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 from uuid import uuid4
 
-from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from pydantic import ValidationError
 
@@ -81,7 +81,12 @@ from app.schemas.writing import ApplyKeywordsRequest
 from app.schemas.writing_report import WritingReport
 from app.services.ats import compute_ats_score
 from app.services.ats_matching import ats_term_matches, skill_phrase_matches
-from app.services.billing import BillingLimitError, reserve_match, settle_match
+from app.services.billing import (
+    BillingLimitError,
+    require_request_ai_access,
+    reserve_match,
+    settle_match,
+)
 from app.services.cover_letter import (
     generate_cover_letter,
     generate_outreach_message,
@@ -127,6 +132,14 @@ from app.services.improver import (
 )
 from app.services.interview_prep import generate_interview_prep
 from app.services.keyword_forcing import force_keywords, keyword_placements
+from app.services.match_preparation import (
+    MatchPreparationInProgressError,
+    begin_match_preparation,
+    cancel_match_preparation,
+    fail_match_preparation,
+    finish_match_preparation,
+)
+from app.services.model_usage import finish_model_usage
 from app.services.page_fit import render_drafts, resume_print_url
 from app.services.parser import (
     MAX_EXTRACTED_TEXT_BYTES,
@@ -1477,7 +1490,11 @@ async def _claim_processing(
         raise
 
 
-@router.post("/upload", response_model=ResumeUploadResponse)
+@router.post(
+    "/upload",
+    response_model=ResumeUploadResponse,
+    dependencies=[Depends(require_request_ai_access)],
+)
 async def upload_resume(
     request: Request, file: UploadFile = File(...)
 ) -> ResumeUploadResponse:
@@ -1761,9 +1778,70 @@ async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
     if not source:
         raise HTTPException(status_code=409, detail="Resume has no structured data")
     fingerprint = source_fingerprint(source, job["content"])
+    billing_operation_id = request.progress_id or str(uuid4())
+    billing_user_id = current_tenant_id() or "local"
+    try:
+        await reserve_match(db, billing_user_id, billing_operation_id)
+    except BillingLimitError as error:
+        raise HTTPException(status_code=402, detail="No matches remaining") from error
+    cached = await _begin_preparation(
+        billing_user_id, billing_operation_id, fingerprint
+    )
+    if cached is not None:
+        return cached
+
+    try:
+        result = await _prepare_saved_job_questions(
+            request,
+            resume,
+            job,
+            source,
+            fingerprint,
+            billing_operation_id,
+        )
+        result["match_operation_id"] = billing_operation_id
+        await _finish_preparation(billing_user_id, billing_operation_id, result)
+        return result
+    except BaseException:
+        await _fail_preparation(billing_user_id, billing_operation_id)
+        await settle_match(db, billing_user_id, billing_operation_id, success=False)
+        raise
+
+
+async def _begin_preparation(
+    user_id: str, operation_id: str, fingerprint: str
+) -> dict[str, Any] | None:
+    try:
+        return await begin_match_preparation(db, user_id, operation_id, fingerprint)
+    except MatchPreparationInProgressError as error:
+        raise HTTPException(
+            status_code=409, detail="This preparation is already in progress"
+        ) from error
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+
+async def _finish_preparation(
+    user_id: str, operation_id: str, payload: dict[str, Any]
+) -> None:
+    await finish_match_preparation(db, user_id, operation_id, payload)
+
+
+async def _fail_preparation(user_id: str, operation_id: str) -> None:
+    await fail_match_preparation(db, user_id, operation_id)
+
+
+async def _prepare_saved_job_questions(
+    request: ImproveResumeRequest,
+    resume: dict[str, Any],
+    job: dict[str, Any],
+    source: dict[str, Any],
+    fingerprint: str,
+    billing_operation_id: str,
+) -> dict[str, Any]:
     analysis = None
     if requires_interview(request.prompt_id):
-        with tracked_progress(request.progress_id, "prepare_questions", timed=True):
+        with tracked_progress(billing_operation_id, "prepare_questions", timed=True):
             keywords = await extract_job_keywords(job["content"])
             target_language = _offer_content_language(keywords, get_content_language())
             direct_writer = uses_direct_writer(request.prompt_id)
@@ -1853,6 +1931,44 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
     if not source:
         raise HTTPException(status_code=409, detail="Resume has no structured data")
     fingerprint = source_fingerprint(source, description)
+    billing_operation_id = request.progress_id or str(uuid4())
+    billing_user_id = current_tenant_id() or "local"
+    try:
+        await reserve_match(db, billing_user_id, billing_operation_id)
+    except BillingLimitError as error:
+        raise HTTPException(status_code=402, detail="No matches remaining") from error
+    cached = await _begin_preparation(
+        billing_user_id, billing_operation_id, fingerprint
+    )
+    if cached is not None:
+        return cached
+
+    try:
+        result = await _prepare_pasted_job_questions(
+            request,
+            resume,
+            source,
+            description,
+            fingerprint,
+            billing_operation_id,
+        )
+        result["match_operation_id"] = billing_operation_id
+        await _finish_preparation(billing_user_id, billing_operation_id, result)
+        return result
+    except BaseException:
+        await _fail_preparation(billing_user_id, billing_operation_id)
+        await settle_match(db, billing_user_id, billing_operation_id, success=False)
+        raise
+
+
+async def _prepare_pasted_job_questions(
+    request: HeavyPrepareTextRequest,
+    resume: dict[str, Any],
+    source: dict[str, Any],
+    description: str,
+    fingerprint: str,
+    billing_operation_id: str,
+) -> dict[str, Any]:
     grounded_source = (
         source
         if uses_direct_writer(request.prompt_id)
@@ -1861,7 +1977,7 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
         )
     )
     with tracked_progress(
-        request.progress_id,
+        billing_operation_id,
         "prepare_questions",
         timed=requires_interview(request.prompt_id),
     ) as progress:
@@ -1925,6 +2041,20 @@ async def prepare_heavy_text(request: HeavyPrepareTextRequest) -> dict[str, Any]
     }
 
 
+@router.post("/improve/heavy/prepare/{operation_id}/cancel")
+async def cancel_heavy_preparation(operation_id: str) -> dict[str, Any]:
+    """Cancel an unqueued prepared match and return its reserved credit."""
+    cancelled = await cancel_match_preparation(
+        db, current_tenant_id() or "local", operation_id
+    )
+    if not cancelled:
+        raise HTTPException(
+            status_code=409,
+            detail="Preparation is missing, already transferred, or already cancelled",
+        )
+    return {"cancelled": True, "match_operation_id": operation_id}
+
+
 @router.post("/improve/preview", response_model=ImproveResumeResponse)
 async def improve_resume_preview_endpoint(
     request: ImproveResumeRequest,
@@ -1945,14 +2075,37 @@ async def improve_resume_preview_endpoint(
     _validate_ai_sources(resume, job)
     language = get_content_language()
     prompt_id = request.prompt_id or _get_default_prompt_id()
+    billing_user_id = current_tenant_id() or "local"
+    billing_operation_id = request.progress_id or str(uuid4())
+    try:
+        await reserve_match(db, billing_user_id, billing_operation_id)
+    except BillingLimitError as error:
+        raise HTTPException(status_code=402, detail="No matches remaining") from error
 
+    prepared_request = request.model_copy(
+        update={"progress_id": billing_operation_id}
+    )
     detail = "Failed to preview resume. Please try again."
-    with tracked_progress(
-        request.progress_id, "load_job_keywords", timed=requires_interview(prompt_id)
-    ) as progress:
-        return await _run_preview_with_progress(
-            request, resume, job, language, prompt_id, progress, detail
-        )
+    billing_success = False
+    try:
+        with tracked_progress(
+            billing_operation_id,
+            "load_job_keywords",
+            timed=requires_interview(prompt_id),
+        ) as progress:
+            result = await _run_preview_with_progress(
+                prepared_request, resume, job, language, prompt_id, progress, detail
+            )
+        billing_success = True
+        return result
+    finally:
+        if not billing_success:
+            await settle_match(
+                db,
+                billing_user_id,
+                billing_operation_id,
+                success=False,
+            )
 
 
 async def _run_preview_with_progress(
@@ -2455,6 +2608,7 @@ async def _improve_preview_flow(
         prompt_id=prompt_id,
         ttl_seconds=settings.preview_ttl_seconds,
         improvements=improvements,
+        billing_operation_id=request.progress_id,
         source_data=(
             original_resume_data
             if bullet_selection is not None
@@ -2617,6 +2771,14 @@ async def apply_keywords_endpoint(
             status_code=409,
             detail="Preview expired or changed. Please generate a new preview.",
         )
+    billing_user_id = current_tenant_id() or "local"
+    billing_operation_id = (
+        preview.get("billing_operation_id") or request.preview_id
+    )
+    try:
+        await reserve_match(db, billing_user_id, billing_operation_id)
+    except BillingLimitError as error:
+        raise HTTPException(status_code=402, detail="No matches remaining") from error
     job_keywords = _scorable_job_keywords(job)
     if not job_keywords:
         raise HTTPException(
@@ -2675,9 +2837,13 @@ async def apply_keywords_endpoint(
             timeout=remaining_timeout(),
         )
     except asyncio.TimeoutError as e:
+        await settle_match(db, billing_user_id, billing_operation_id, success=False)
         raise HTTPException(
             status_code=504, detail="Applying keywords timed out. Please try again."
         ) from e
+    except BaseException:
+        await settle_match(db, billing_user_id, billing_operation_id, success=False)
+        raise
     direct_writer = uses_direct_writer(preview["prompt_id"])
     if direct_writer:
         final = ResumeData.model_validate(forced).model_dump()
@@ -2723,6 +2889,7 @@ async def apply_keywords_endpoint(
             ttl_seconds=settings.preview_ttl_seconds,
             improvements=preview["improvements"],
             source_data=preview["source_data"],
+        billing_operation_id=billing_operation_id,
         )
     except PreviewConflictError as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
@@ -2775,8 +2942,14 @@ async def improve_resume_confirm_endpoint(
 
     _validate_ai_sources(resume, job)
     billing_user_id = current_tenant_id() or "local"
+    stored_preview = await db.get_preview(request.preview_id)
+    billing_operation_id = (
+        stored_preview.get("billing_operation_id")
+        if stored_preview and stored_preview.get("billing_operation_id")
+        else request.preview_id
+    )
     try:
-        await reserve_match(db, billing_user_id, request.preview_id)
+        await reserve_match(db, billing_user_id, billing_operation_id)
     except BillingLimitError as error:
         raise HTTPException(status_code=402, detail="No matches remaining") from error
     billing_success = False
@@ -2987,8 +3160,12 @@ async def improve_resume_confirm_endpoint(
         await settle_match(
             db,
             billing_user_id,
-            request.preview_id,
+            billing_operation_id,
             success=billing_success,
+        )
+        finish_model_usage(
+            billing_operation_id,
+            status="completed" if billing_success else "failed",
         )
         if claim is not None and claim.token is not None:
             try:
@@ -3612,6 +3789,7 @@ async def improve_resume_endpoint(
             resume_id=request.resume_id,
             job_id=request.job_id,
             prompt_id=request.prompt_id,
+            progress_id=billing_operation_id,
         )
 
         response = ImproveResumeResponse(
@@ -3666,6 +3844,10 @@ async def improve_resume_endpoint(
             billing_user_id,
             billing_operation_id,
             success=billing_success,
+        )
+        finish_model_usage(
+            billing_operation_id,
+            status="completed" if billing_success else "failed",
         )
 
 
@@ -3865,7 +4047,11 @@ async def delete_resume(resume_id: str) -> dict:
     return {"message": "Resume deleted successfully"}
 
 
-@router.post("/{resume_id}/retry-processing", response_model=ResumeUploadResponse)
+@router.post(
+    "/{resume_id}/retry-processing",
+    response_model=ResumeUploadResponse,
+    dependencies=[Depends(require_request_ai_access)],
+)
 async def retry_processing(resume_id: str) -> ResumeUploadResponse:
     """Retry AI processing for a failed or stuck resume.
 
@@ -4113,7 +4299,9 @@ async def duplicate_resume(resume_id: str) -> DuplicateResumeResponse:
 
 
 @router.post(
-    "/{resume_id}/generate-cover-letter", response_model=GenerateContentResponse
+    "/{resume_id}/generate-cover-letter",
+    response_model=GenerateContentResponse,
+    dependencies=[Depends(require_request_ai_access)],
 )
 async def generate_cover_letter_endpoint(resume_id: str) -> GenerateContentResponse:
     """Generate a cover letter on-demand for an existing tailored resume.
@@ -4188,7 +4376,11 @@ async def generate_cover_letter_endpoint(resume_id: str) -> GenerateContentRespo
     )
 
 
-@router.post("/{resume_id}/generate-outreach", response_model=GenerateContentResponse)
+@router.post(
+    "/{resume_id}/generate-outreach",
+    response_model=GenerateContentResponse,
+    dependencies=[Depends(require_request_ai_access)],
+)
 async def generate_outreach_endpoint(resume_id: str) -> GenerateContentResponse:
     """Generate an outreach message on-demand for an existing tailored resume.
 
@@ -4265,6 +4457,7 @@ async def generate_outreach_endpoint(resume_id: str) -> GenerateContentResponse:
 @router.post(
     "/{resume_id}/generate-interview-prep",
     response_model=GenerateInterviewPrepResponse,
+    dependencies=[Depends(require_request_ai_access)],
 )
 async def generate_interview_prep_endpoint(
     resume_id: str,

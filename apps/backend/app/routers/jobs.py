@@ -45,6 +45,7 @@ from app.services.job_import import (
     trim_pracuj_application_tail,
     validate_offer_url,
 )
+from app.services.match_preparation import transfer_match_preparation
 from app.services.progress import get_progress_snapshot
 from app.services.queue_worker import extract_job_details, queue_manager
 from app.tenancy import current_tenant_id
@@ -628,6 +629,7 @@ async def _create_tailoring_item(
         await settle_match(db, user_id, item_id, success=False)
         raise
 
+    await transfer_match_preparation(db, user_id, item_id)
     queue_manager.notify()
     return _format_queue_item(item)
 

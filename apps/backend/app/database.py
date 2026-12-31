@@ -932,6 +932,7 @@ class Database:
         ttl_seconds: int,
         improvements: list[dict[str, Any]] | None = None,
         source_data: dict[str, Any] | None = None,
+        billing_operation_id: str | None = None,
     ) -> dict[str, str]:
         """Register the exact input/output snapshot before acknowledging preview."""
         now = _now()
@@ -940,6 +941,7 @@ class Database:
             prompt_id=prompt_id,
             improvements=copy.deepcopy(improvements or []),
             source_data=copy.deepcopy(source_data),
+            billing_operation_id=billing_operation_id,
             source_id=source_id,
             job_id=job_id,
             payload_hash=payload_hash,
@@ -994,6 +996,7 @@ class Database:
                 "expires_at": row.expires_at,
                 "improvements": copy.deepcopy(row.improvements or []),
                 "source_data": copy.deepcopy(row.source_data),
+                "billing_operation_id": row.billing_operation_id,
                 "prompt_id": row.prompt_id,
                 "result_resume_id": row.result_resume_id,
             }

@@ -13,6 +13,10 @@ export type JobSearchOffer = {
 export type JobSearchImportResult = {
   offers: JobSearchOffer[];
   total_count: number;
+  partial: boolean;
+  warning: string | null;
+  blocked_page: number | null;
+  http_status: number | null;
 };
 
 export async function importJobSearch(url: string): Promise<JobSearchImportResult> {

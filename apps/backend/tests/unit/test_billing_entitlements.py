@@ -99,7 +99,7 @@ def test_webhook_signature_accepts_fresh_matching_signature_and_rejects_bad_or_s
 
 
 @pytest.mark.asyncio
-async def test_stripe_webhook_is_idempotent_and_canceled_subscription_loses_access(
+async def test_legacy_recurring_subscription_does_not_grant_package_entitlements(
     monkeypatch: pytest.MonkeyPatch,
 ):
     from app.config import settings
@@ -126,14 +126,16 @@ async def test_stripe_webhook_is_idempotent_and_canceled_subscription_loses_acce
     }
     assert await apply_stripe_event(db, event) is True
     assert await apply_stripe_event(db, event) is False
-    assert (await entitlement_snapshot(db, "account-webhook"))["plan_id"] == "plus"
+    assert (await entitlement_snapshot(db, "account-webhook"))[
+        "ai_access_active"
+    ] is False
 
     canceled = json.loads(json.dumps(event))
     canceled["id"] = "evt_subscription_deleted"
     canceled["type"] = "customer.subscription.deleted"
     canceled["created"] = now + 1
     assert await apply_stripe_event(db, canceled) is True
-    assert (await entitlement_snapshot(db, "account-webhook"))["plan_id"] == "free"
+    assert (await entitlement_snapshot(db, "account-webhook"))["matches_remaining"] == 3
 
 
 @pytest.mark.asyncio
@@ -191,6 +193,129 @@ async def test_auth_session_retains_google_provider_for_admin_bootstrap_gate():
 
 
 @pytest.mark.asyncio
+async def test_verified_package_purchase_grants_lifetime_matches_and_stacks_ai_days():
+    from app.database import db
+    from app.services.package_entitlements import (
+        PACKAGE_CATALOG,
+        grant_package_purchase,
+    )
+
+    assert set(PACKAGE_CATALOG) == {"match_10", "match_20", "match_50"}
+    paid_at = datetime(2026, 12, 31, 12, tzinfo=UTC)
+    assert await grant_package_purchase(
+        db,
+        "account-package-grant",
+        "cs_match_10",
+        "match_10",
+        499,
+        "pln",
+        paid_at,
+    )
+    assert not await grant_package_purchase(
+        db,
+        "account-package-grant",
+        "cs_match_10",
+        "match_10",
+        499,
+        "pln",
+        paid_at,
+    )
+    assert await grant_package_purchase(
+        db,
+        "account-package-grant",
+        "cs_match_20",
+        "match_20",
+        899,
+        "pln",
+        paid_at + timedelta(days=10),
+    )
+    snapshot = await entitlement_snapshot(
+        db, "account-package-grant", now=paid_at + timedelta(days=20)
+    )
+    assert snapshot["purchased_matches_remaining"] == 30
+    assert snapshot["matches_remaining"] == snapshot["trial_matches_remaining"] + 30
+    assert snapshot["ai_access_until"] == (paid_at + timedelta(days=60)).isoformat()
+    assert snapshot["ai_access_active"] is True
+
+
+@pytest.mark.asyncio
+async def test_package_grant_rejects_mismatched_amount_and_currency():
+    from app.database import db
+    from app.services.package_entitlements import grant_package_purchase
+
+    now = datetime.now(UTC)
+    with pytest.raises(ValueError, match="amount"):
+        await grant_package_purchase(
+            db, "account-package-invalid", "cs_bad_amount", "match_10", 498, "pln", now
+        )
+    with pytest.raises(ValueError, match="currency"):
+        await grant_package_purchase(
+            db,
+            "account-package-invalid",
+            "cs_bad_currency",
+            "match_10",
+            499,
+            "usd",
+            now,
+        )
+
+
+@pytest.mark.asyncio
+async def test_nonmatching_model_access_expires_after_purchase_days_but_admin_bypasses():
+    from app.database import db
+    from app.models import BillingAccount
+    from app.services.billing import BillingAIAccessError, require_ai_access
+    from app.services.package_entitlements import grant_package_purchase
+
+    purchased_at = datetime(2026, 12, 31, 12, tzinfo=UTC)
+    await grant_package_purchase(
+        db, "account-ai-expiry", "cs_ai_expiry", "match_10", 499, "pln", purchased_at
+    )
+    await require_ai_access(
+        db, "account-ai-expiry", now=purchased_at + timedelta(days=29)
+    )
+    with pytest.raises(BillingAIAccessError):
+        await require_ai_access(
+            db, "account-ai-expiry", now=purchased_at + timedelta(days=30)
+        )
+    async with db._write_session() as session:
+        session.add(BillingAccount(user_id="account-ai-admin", is_admin=True))
+        await session.commit()
+    await require_ai_access(
+        db, "account-ai-admin", now=purchased_at + timedelta(days=300)
+    )
+
+
+@pytest.mark.asyncio
+async def test_match_reservations_consume_trial_then_lifetime_purchased_credit_and_restore_on_failure():
+    from app.database import db
+    from app.services.package_entitlements import grant_package_purchase
+
+    user_id = "account-package-consume"
+    paid_at = datetime.now(UTC) - timedelta(days=40)
+    await grant_package_purchase(
+        db, user_id, "cs_package_consume", "match_10", 499, "pln", paid_at
+    )
+    for index in range(3):
+        assert await reserve_match(db, user_id, f"trial-consume-{index}")
+        await settle_match(db, user_id, f"trial-consume-{index}", success=True)
+    assert await reserve_match(db, user_id, "purchase-credit-fails")
+    reserved = await entitlement_snapshot(db, user_id)
+    assert reserved["trial_matches_remaining"] == 0
+    assert reserved["purchased_matches_remaining"] == 9
+    assert reserved["ai_access_active"] is False
+    await settle_match(db, user_id, "purchase-credit-fails", success=False)
+    assert (await entitlement_snapshot(db, user_id))[
+        "purchased_matches_remaining"
+    ] == 10
+    assert await reserve_match(db, user_id, "purchase-credit-succeeds")
+    await settle_match(db, user_id, "purchase-credit-succeeds", success=True)
+    final = await entitlement_snapshot(db, user_id)
+    assert final["purchased_matches_remaining"] == 9
+    assert final["matches_remaining"] == 9
+
+
+@pytest.mark.asyncio
 async def test_queue_backend_rejects_tailoring_when_free_entitlement_is_exhausted():
     from fastapi import HTTPException
 
@@ -227,81 +352,15 @@ async def test_queue_backend_rejects_tailoring_when_free_entitlement_is_exhauste
 
 
 @pytest.mark.asyncio
-async def test_stripe_checkout_requests_card_and_blik_for_pln_subscription(
-    monkeypatch: pytest.MonkeyPatch, respx_mock
-):
-    import httpx
-
-    from app.config import settings
-    from app.database import db
-    from app.services.billing import create_checkout_session, plan_catalog
-
-    monkeypatch.setattr(settings, "stripe_secret_key", "sk_test_mocked")
-    monkeypatch.setattr(settings, "stripe_price_plus_monthly", "price_plus_test")
-    assert plan_catalog()["plus"]["price_pln"] == 2900
-    assert plan_catalog()["plus"]["match_limit"] == 30
-    respx_mock.get("https://api.stripe.com/v1/prices/price_plus_test").mock(
-        return_value=httpx.Response(
-            200,
-            json={
-                "id": "price_plus_test",
-                "currency": "pln",
-                "unit_amount": 2900,
-                "recurring": {"interval": "month"},
-            },
-        )
-    )
-    respx_mock.post("https://api.stripe.com/v1/checkout/sessions").mock(
-        return_value=httpx.Response(
-            200, json={"url": "https://checkout.stripe.test/session"}
-        )
-    )
-    checkout_url = await create_checkout_session(db, "account-checkout", "plus")
-    assert checkout_url == "https://checkout.stripe.test/session"
-    request_data = httpx.QueryParams(respx_mock.calls.last.request.content.decode())
-    assert request_data.get_list("payment_method_types[]") == ["card", "blik"]
-    assert request_data["mode"] == "subscription"
-    assert request_data["line_items[0][price]"] == "price_plus_test"
-
-
-@pytest.mark.asyncio
-async def test_stripe_checkout_rejects_price_not_matching_pln_monthly_catalog(
-    monkeypatch: pytest.MonkeyPatch, respx_mock
-):
-    import httpx
-
-    from app.config import settings
-    from app.database import db
-    from app.services.billing import BillingConfigurationError, create_checkout_session
-
-    monkeypatch.setattr(settings, "stripe_secret_key", "sk_test_mocked")
-    monkeypatch.setattr(settings, "stripe_price_plus_monthly", "price_wrong_currency")
-    respx_mock.get("https://api.stripe.com/v1/prices/price_wrong_currency").mock(
-        return_value=httpx.Response(
-            200,
-            json={
-                "id": "price_wrong_currency",
-                "currency": "usd",
-                "unit_amount": 2900,
-                "recurring": {"interval": "month"},
-            },
-        )
-    )
-    checkout_route = respx_mock.post("https://api.stripe.com/v1/checkout/sessions")
-
-    with pytest.raises(BillingConfigurationError, match="PLN monthly catalog"):
-        await create_checkout_session(db, "account-invalid-price", "plus")
-    assert checkout_route.called is False
-
-
-@pytest.mark.asyncio
 async def test_webhook_route_requires_signature_and_returns_idempotent_ack(
     monkeypatch: pytest.MonkeyPatch,
 ):
     from app.config import settings
+    from app.database import db
     from app.main import app
 
     monkeypatch.setattr(settings, "stripe_webhook_secret", "whsec_route_test")
+    monkeypatch.setattr(app.state, "billing_db", db, raising=False)
     payload = json.dumps(
         {"id": f"evt_route_{uuid4().hex}", "type": "test.event"}
     ).encode()
@@ -332,5 +391,5 @@ async def test_webhook_route_requires_signature_and_returns_idempotent_ack(
             "/api/v1/billing/webhook", content=payload, headers=headers
         )
 
-    assert accepted.json() == {"received": True, "applied": True}
+    assert accepted.json() == {"received": True, "applied": False}
     assert repeated.json() == {"received": True, "applied": False}

@@ -103,6 +103,17 @@ def test_search_url_accepts_olx_category_city_query_and_search_filters():
     assert _validate_search_url(url) == url
 
 
+def test_search_url_accepts_exact_nested_olx_filter_shape() -> None:
+    url = (
+        "https://www.olx.pl/praca/poznan/?search%5Bdist%5D=50"
+        "&search%5Border%5D=created_at:desc"
+        "&search%5Bfilter_enum_type%5D%5B0%5D=fulltime"
+        "&search%5Bfilter_enum_mandatory_cv%5D%5B0%5D=mandatory"
+    )
+
+    assert _validate_search_url(url) == url
+
+
 @pytest.mark.parametrize(
     "url",
     [
@@ -504,6 +515,135 @@ async def test_olx_search_pagination_preserves_filters_and_d_offer_links(
     assert ("search[sort_by]", "created_at:desc") in query
     assert result["offers"][0]["role"] == "Pracownik biurowy"
     assert result["offers"][0]["source_url"].startswith("https://www.olx.pl/d/oferta/")
+
+
+@pytest.mark.asyncio
+async def test_olx_nested_filters_survive_api_normalization_and_pagination(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url = (
+        "https://www.olx.pl/praca/poznan/?search%5Bdist%5D=50"
+        "&search%5Bdist%5D=50"
+        "&search%5Border%5D=created_at:desc"
+        "&search%5Bfilter_enum_type%5D%5B0%5D=fulltime"
+        "&search%5Bfilter_enum_mandatory_cv%5D%5B0%5D=mandatory"
+    )
+    api_url = "https://www.olx.pl/api/v1/offers?offset=0&limit=1"
+    state = {
+        "listing": {
+            "listing": {
+                "totalElements": 2,
+                "links": {"first": api_url},
+                "ads": [
+                    {
+                        "url": "https://www.olx.pl/oferta/praca/fulltime-one-CID4-IDone.html",
+                        "title": "Full-time role one",
+                        "description": "First matching offer.",
+                        "user": {"name": "Employer One"},
+                        "location": {"pathName": "Poznań"},
+                    }
+                ],
+            }
+        }
+    }
+    html = "window.__PRERENDERED_STATE__=" + json.dumps(json.dumps(state))
+    requested_urls = []
+
+    async def get_page(
+        client: httpx.AsyncClient,
+        requested_url: str,
+        allowed_hosts: set[str],
+        path_prefix: str,
+    ) -> httpx.Response:
+        requested_urls.append(requested_url)
+        if requested_url == url:
+            return httpx.Response(
+                200, text=html, request=httpx.Request("GET", requested_url)
+            )
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "url": "https://www.olx.pl/oferta/praca/fulltime-two-CID4-IDtwo.html",
+                        "title": "Full-time role two",
+                        "description": "Second matching offer.",
+                        "user": {"name": "Employer Two"},
+                        "location": {"pathName": "Poznań"},
+                    }
+                ]
+            },
+            request=httpx.Request("GET", requested_url),
+        )
+
+    monkeypatch.setattr("app.services.job_import._get_same_host", get_page)
+
+    result = await import_job_search(url)
+
+    assert requested_urls[0] == url
+    paged_query = parse_qsl(urlsplit(requested_urls[1]).query, keep_blank_values=True)
+    assert paged_query.count(("search[dist]", "50")) == 2
+    assert ("search[dist]", "50") in paged_query
+    assert ("search[order]", "created_at:desc") in paged_query
+    assert ("search[filter_enum_type][0]", "fulltime") in paged_query
+    assert ("search[filter_enum_mandatory_cv][0]", "mandatory") in paged_query
+    assert [offer["role"] for offer in result["offers"]] == [
+        "Full-time role one",
+        "Full-time role two",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_olx_import_returns_first_page_with_partial_metadata_after_403(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url = "https://www.olx.pl/praca/poznan/?search%5Bdist%5D=50"
+    api_url = "https://www.olx.pl/api/v1/offers?offset=0&limit=40"
+    state = {
+        "listing": {
+            "listing": {
+                "totalElements": 570,
+                "links": {"first": api_url},
+                "ads": [
+                    {
+                        "url": f"https://www.olx.pl/oferta/praca/role-{index % 49}-CID4-ID{index % 49}.html",
+                        "title": f"Role {index}",
+                        "description": f"Offer number {index}.",
+                        "user": {"name": "Employer"},
+                        "location": {"pathName": "Poznań"},
+                    }
+                    for index in range(52)
+                ],
+            }
+        }
+    }
+    html = "window.__PRERENDERED_STATE__=" + json.dumps(json.dumps(state))
+    requested_urls = []
+
+    async def get_page(
+        client: httpx.AsyncClient,
+        requested_url: str,
+        allowed_hosts: set[str],
+        path_prefix: str,
+    ) -> httpx.Response:
+        requested_urls.append(requested_url)
+        if requested_url == url:
+            return httpx.Response(
+                200, text=html, request=httpx.Request("GET", requested_url)
+            )
+        return httpx.Response(403, request=httpx.Request("GET", requested_url))
+
+    monkeypatch.setattr("app.services.job_import._get_same_host", get_page)
+
+    result = await import_job_search(url)
+
+    assert len(requested_urls) == 2
+    assert len(result["offers"]) == 52
+    assert result["total_count"] == 570
+    assert result["partial"] is True
+    assert result["blocked_page"] == 2
+    assert result["http_status"] == 403
+    assert "52 of 570" in result["warning"]
 
 
 def test_olx_search_state_extracts_first_api_page_link():

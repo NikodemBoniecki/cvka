@@ -5,25 +5,22 @@ import json
 from fastapi import APIRouter, Body, HTTPException, Request
 
 from app.config import settings
+from app.routers.auth import sync_allowlisted_admin_entitlement
 from app.services.billing import (
     apply_free_promo,
-    apply_stripe_event,
     claim_admin_bootstrap,
-    create_checkout_session,
     entitlement_snapshot,
-    plan_catalog,
+)
+from app.services.package_entitlements import package_catalog
+from app.services.stripe_payments import (
+    BillingConfigurationError,
+    apply_stripe_package_event,
+    create_package_checkout_session,
     verify_stripe_signature,
 )
 from app.tenancy import current_tenant_id
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
-
-ONE_TIME_PACKS = [
-    {"count": 3, "price_pln": 0},
-    {"count": 10, "price_pln": 499},
-    {"count": 20, "price_pln": 899},
-    {"count": 50, "price_pln": 1999},
-]
 
 
 def _account_id(request: Request) -> str:
@@ -33,16 +30,22 @@ def _account_id(request: Request) -> str:
 
 @router.get("/catalog")
 async def catalog() -> dict:
-    """Return existing one-time package anchors and configurable monthly plans."""
+    """Return only the trusted one-time package catalog."""
     return {
         "currency": "PLN",
-        "one_time_packs": ONE_TIME_PACKS,
-        "plans": plan_catalog(),
+        "packages": package_catalog(),
     }
 
 
 @router.get("/entitlements")
 async def get_entitlements(request: Request) -> dict:
+    user = getattr(request.state, "user", None)
+    if user is not None:
+        await sync_allowlisted_admin_entitlement(
+            request.app.state.billing_db,
+            user,
+            getattr(user, "_oauth_provider", None),
+        )
     return await entitlement_snapshot(
         request.app.state.billing_db, _account_id(request)
     )
@@ -65,14 +68,16 @@ async def redeem_promo(request: Request, code: str = Body(embed=True)) -> dict:
 
 
 @router.post("/checkout")
-async def checkout(request: Request, plan_id: str = Body(embed=True)) -> dict:
+async def checkout(request: Request, package_id: str = Body(embed=True)) -> dict:
     try:
-        url = await create_checkout_session(
-            request.app.state.billing_db, _account_id(request), plan_id
+        client_secret = await create_package_checkout_session(
+            request.app.state.billing_db, _account_id(request), package_id
         )
-    except ValueError as error:
+    except BillingConfigurationError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
-    return {"checkout_url": url}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {"client_secret": client_secret}
 
 
 @router.post("/webhook")
@@ -83,7 +88,7 @@ async def stripe_webhook(request: Request) -> dict:
         raise HTTPException(status_code=400, detail="Invalid Stripe signature")
     try:
         event = json.loads(payload)
-        applied = await apply_stripe_event(request.app.state.billing_db, event)
+        applied = await apply_stripe_package_event(request.app.state.billing_db, event)
     except (ValueError, json.JSONDecodeError) as error:
         raise HTTPException(status_code=400, detail="Invalid Stripe event") from error
     return {"received": True, "applied": applied}

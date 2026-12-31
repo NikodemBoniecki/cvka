@@ -38,10 +38,14 @@ class JobSearchOffer(BaseModel):
 
 
 class JobSearchImportResponse(BaseModel):
-    """All offers visible across the filtered search result pages."""
+    """Offers and availability details from a filtered portal search."""
 
     offers: list[JobSearchOffer]
     total_count: int
+    partial: bool = False
+    warning: str | None = None
+    blocked_page: int | None = None
+    http_status: int | None = None
 
 
 class SavedJobOfferRequest(BaseModel):

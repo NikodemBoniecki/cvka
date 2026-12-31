@@ -348,6 +348,7 @@ export interface HeavyPlusAnalysis {
 }
 
 export interface HeavyPreparation {
+  match_operation_id?: string;
   fingerprint: string;
   questions: HeavyQuestion[];
   contexts?: HeavyQuestionContext[];
@@ -392,6 +393,10 @@ export async function prepareQueueHeavy(
     throw new Error(`Queue Heavy preparation failed with status ${response.status}`);
   }
   return (await response.json()) as HeavyPreparation;
+}
+
+export async function cancelHeavyPreparation(operationId: string): Promise<void> {
+  await apiPost(`/resumes/improve/heavy/prepare/${encodeURIComponent(operationId)}/cancel`, {});
 }
 
 /** Previews the resume improvement without saving */

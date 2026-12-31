@@ -7,7 +7,7 @@ import logging
 import re
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.ai_budget import (
     AIOperationDeadlineExceeded,
@@ -41,6 +41,7 @@ from app.schemas.enrichment import (
     RegenerateRequest,
     RegenerateResponse,
 )
+from app.services.billing import require_request_ai_access
 
 logger = logging.getLogger(__name__)
 
@@ -150,7 +151,11 @@ def _extract_item_from_resume(processed_data: dict, item_id: str) -> dict:
     return {}
 
 
-@router.post("/analyze/{resume_id}", response_model=AnalysisResponse)
+@router.post(
+    "/analyze/{resume_id}",
+    response_model=AnalysisResponse,
+    dependencies=[Depends(require_request_ai_access)],
+)
 async def analyze_resume(resume_id: str) -> AnalysisResponse:
     """Analyze a resume to identify items that need enrichment.
 
@@ -244,7 +249,11 @@ async def analyze_resume(resume_id: str) -> AnalysisResponse:
         )
 
 
-@router.post("/enhance", response_model=EnhancementPreview)
+@router.post(
+    "/enhance",
+    response_model=EnhancementPreview,
+    dependencies=[Depends(require_request_ai_access)],
+)
 async def generate_enhancements(request: EnhanceRequest) -> EnhancementPreview:
     """Generate enhanced descriptions from user answers.
 
@@ -618,7 +627,11 @@ async def _regenerate_skills(
     )
 
 
-@router.post("/regenerate", response_model=RegenerateResponse)
+@router.post(
+    "/regenerate",
+    response_model=RegenerateResponse,
+    dependencies=[Depends(require_request_ai_access)],
+)
 async def regenerate_items(request: RegenerateRequest) -> RegenerateResponse:
     """Regenerate selected resume items based on user feedback.
 

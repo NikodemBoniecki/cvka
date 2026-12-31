@@ -2,13 +2,21 @@
 # Keep the data created by the public 3310 instance when switching deployments.
 services:
   resume-matcher:
+    build:
+      args:
+        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}
     environment:
       FRONTEND_BASE_URL: https://cvka.221studio.pl
       AUTH_ENABLED: "true"
+      # Public account allowlist; administrator access still requires a verified Google identity.
+      ADMIN_GOOGLE_EMAILS: ${ADMIN_GOOGLE_EMAILS:-nikodemboniecki1@gmail.com}
       # Keep payment credentials and one-time admin bootstrap code in the host
       # .env file. Compose passes them through without storing them in Git.
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_MATCH_10: ${STRIPE_PRICE_MATCH_10:-}
+      STRIPE_PRICE_MATCH_20: ${STRIPE_PRICE_MATCH_20:-}
+      STRIPE_PRICE_MATCH_50: ${STRIPE_PRICE_MATCH_50:-}
       STRIPE_PRICE_PLUS_MONTHLY: ${STRIPE_PRICE_PLUS_MONTHLY:-}
       STRIPE_PRICE_PRO_MONTHLY: ${STRIPE_PRICE_PRO_MONTHLY:-}
       ADMIN_BOOTSTRAP_CODE: ${ADMIN_BOOTSTRAP_CODE:-}

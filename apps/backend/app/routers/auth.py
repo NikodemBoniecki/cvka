@@ -17,8 +17,8 @@ from jwt import PyJWK
 from sqlalchemy import delete, select
 
 from app.config import settings
-from app.database import db
-from app.models import LoginSession, OAuthAttempt, OAuthIdentity, User
+from app.database import Database, db
+from app.models import BillingAccount, LoginSession, OAuthAttempt, OAuthIdentity, User
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -79,6 +79,35 @@ def _config(provider: Provider) -> dict[str, str]:
 def _digest(value: str) -> str:
     """Hash a one-time state or opaque session token before persistence."""
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def is_allowlisted_google_identity(provider: str | None, email: str | None) -> bool:
+    """Match a verified, server-stored Google email against the admin allowlist."""
+    if provider != "google" or not isinstance(email, str) or not email.strip():
+        return False
+    allowed_emails = {
+        candidate.strip().casefold()
+        for candidate in settings.admin_google_emails.split(",")
+        if candidate.strip()
+    }
+    return email.strip().casefold() in allowed_emails
+
+
+async def sync_allowlisted_admin_entitlement(
+    database: Database, user: User, provider: str | None
+) -> bool:
+    """Grant admin entitlement only to an allowlisted Google-backed account."""
+    if not is_allowlisted_google_identity(provider, user.email):
+        return False
+    async with database._write_session() as session:
+        account = await session.get(BillingAccount, user.user_id)
+        if account is None:
+            account = BillingAccount(user_id=user.user_id, is_admin=True)
+            session.add(account)
+        elif not account.is_admin:
+            account.is_admin = True
+        await session.commit()
+    return True
 
 
 def _pkce_challenge(verifier: str) -> str:
@@ -320,7 +349,8 @@ async def _create_session(
             )
         )
         await session.commit()
-        return session_token, user
+    await sync_allowlisted_admin_entitlement(db, user, provider)
+    return session_token, user
 
 
 @router.get("/{provider}/callback")

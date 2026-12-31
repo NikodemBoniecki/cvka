@@ -2,6 +2,7 @@
 
 import copy
 from contextlib import ExitStack
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -9,6 +10,7 @@ from unittest.mock import AsyncMock, patch
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
+from app.models import BillingAccount
 from app.schemas.models import RefinementStats, ResumeData
 from tests.integration.test_pipeline_e2e import _upload_resume
 
@@ -18,7 +20,25 @@ def _client() -> AsyncClient:
 
 
 async def _seed(isolated_db: Any, source: dict[str, Any]) -> tuple[str, str]:
-    upload = await _upload_resume(isolated_db, source)
+    async with isolated_db._write_session() as session:
+        account = await session.get(BillingAccount, "local")
+        if account is None:
+            account = BillingAccount(user_id="local")
+            session.add(account)
+        account.model_features_expires_at = (
+            datetime.now(UTC) + timedelta(days=30)
+        ).isoformat()
+        await session.commit()
+    billing_db_was_set = hasattr(app.state, "billing_db")
+    previous_billing_db = getattr(app.state, "billing_db", None)
+    app.state.billing_db = isolated_db
+    try:
+        upload = await _upload_resume(isolated_db, source)
+    finally:
+        if billing_db_was_set:
+            app.state.billing_db = previous_billing_db
+        else:
+            delattr(app.state, "billing_db")
     resume_id = upload.json()["resume_id"]
     async with _client() as client:
         jobs = await client.post(

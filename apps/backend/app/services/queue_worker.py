@@ -15,6 +15,7 @@ from app.config import settings
 from app.database import DatabaseBusyError, db
 from app.services.billing import settle_match
 from app.services.heavy_grounding import requires_interview
+from app.services.model_usage import finish_model_usage
 from app.services.resume_quota import ResumeCreationLimitError
 from app.tenancy import (
     current_tenant_id,
@@ -367,7 +368,7 @@ class QueueManager:
                     prompt_id=batch["prompt_id"],
                     company=offer.get("company"),
                     role=offer.get("role"),
-                    progress_id=f"{batch_id}-{index}",
+                    progress_id=f"{batch_id}_{index}",
                 )
             )
             offer.update(
@@ -453,6 +454,7 @@ class QueueManager:
                 item_id,
                 success=False,
             )
+            finish_model_usage(item_id, status="failed")
             return
 
         await self._record_outcome(
@@ -470,6 +472,7 @@ class QueueManager:
             item_id,
             success=True,
         )
+        finish_model_usage(item_id, status="completed")
         logger.info(
             "Tailoring queue item %s produced resume %s.",
             item_id,

@@ -9,21 +9,29 @@ import hashlib
 import hmac
 import logging
 import time
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from urllib.parse import urlencode
 from uuid import uuid4
 
 import httpx
+from fastapi import HTTPException, Request
 from sqlalchemy import func, select
 
 from app.config import settings
 from app.models import (
     AdminBootstrap,
     BillingAccount,
+    BillingPackagePurchase,
     BillingSubscription,
     MatchUsage,
     OAuthIdentity,
     StripeWebhookEvent,
+)
+from app.services.package_entitlements import (
+    PACKAGE_CATALOG,
+    grant_package_purchase,
+    purchased_match_balance,
 )
 
 logger = logging.getLogger(__name__)
@@ -31,6 +39,10 @@ logger = logging.getLogger(__name__)
 
 class BillingLimitError(ValueError):
     """The account has no remaining match entitlement."""
+
+
+class BillingAIAccessError(PermissionError):
+    """The account has no active 30-day non-matching AI feature entitlement."""
 
 
 class BillingConfigurationError(ValueError):
@@ -72,70 +84,101 @@ def _now_iso(now: datetime | None = None) -> str:
     return value.astimezone(UTC).isoformat()
 
 
-def _active_plan(subscription: BillingSubscription | None, now: datetime) -> str:
-    if subscription is None or subscription.status not in {"active", "trialing"}:
-        return "free"
-    if not subscription.current_period_end:
-        return "free"
+def _parse_utc(value: str | None) -> datetime | None:
+    if not value:
+        return None
     try:
-        period_end = datetime.fromisoformat(subscription.current_period_end)
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
-        return "free"
-    if period_end.tzinfo is None:
-        period_end = period_end.replace(tzinfo=UTC)
-    return subscription.plan_id if period_end > now else "free"
+        return None
+    return (
+        parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
+    )
 
 
 async def entitlement_snapshot(db, user_id: str, *, now: datetime | None = None):
-    """Return plan, usage, available matches, and feature entitlement for an account."""
-    moment = now or datetime.now(UTC)
-    async with db._session() as session:
+    """Return trial/package match balances and the current 30-day AI entitlement."""
+    moment = (now or datetime.now(UTC)).astimezone(UTC)
+    async with db._write_session() as session:
         account = await session.get(BillingAccount, user_id)
-        subscription = await session.get(BillingSubscription, user_id)
-        plan_id = _active_plan(subscription, moment)
         is_admin = bool(account and account.is_admin)
-        plan = plan_catalog()[plan_id]
-        period_start = (
-            subscription.current_period_start
-            if plan_id != "free" and subscription
-            else "free"
-        )
-        rows = (
-            await session.scalars(
-                select(MatchUsage).where(
+        trial_matches_total = 5 if account and account.promo_221_redeemed_at else 3
+        trial_matches_used = int(
+            await session.scalar(
+                select(func.count(MatchUsage.usage_id)).where(
                     MatchUsage.user_id == user_id,
-                    MatchUsage.period_start == period_start,
+                    MatchUsage.period_start == "free",
+                    MatchUsage.credit_purchase_id.is_(None),
                     MatchUsage.status.in_(["reserved", "completed"]),
                 )
             )
-        ).all()
-        limit = (
-            0
-            if is_admin
-            else (
-                5
-                if plan_id == "free" and account and account.promo_221_redeemed_at
-                else int(plan["match_limit"])
-            )
         )
-        used = len(rows)
-        return {
-            "plan_id": "admin" if is_admin else plan_id,
-            "plan_name": "Admin" if is_admin else plan["name"],
-            "price_pln": 0 if is_admin else plan["price_pln"],
-            "interval": "unlimited" if is_admin else plan["interval"],
-            "limit": None if is_admin else limit,
-            "used": used,
-            "remaining": None if is_admin else max(0, limit - used),
-            "period_start": period_start,
-            "period_end": (
-                subscription.current_period_end
-                if plan_id != "free" and subscription
-                else None
-            ),
-            "all_features": is_admin or plan_id in {"plus", "pro"},
-            "promo_221_redeemed": bool(account and account.promo_221_redeemed_at),
-        }
+        ai_access_until = account.model_features_expires_at if account else None
+        expiry = _parse_utc(ai_access_until)
+        ai_access_active = is_admin or bool(expiry and expiry > moment)
+    purchased_remaining, purchased_total = await purchased_match_balance(db, user_id)
+    from app.services.ai_fair_use import ai_fair_use_snapshot
+
+    fair_use = await ai_fair_use_snapshot(db, user_id, now=moment)
+    purchased_used = purchased_total - purchased_remaining
+    trial_matches_remaining = max(0, trial_matches_total - trial_matches_used)
+    matches_remaining = trial_matches_remaining + purchased_remaining
+    all_features = is_admin or ai_access_active
+    return {
+        "is_admin": is_admin,
+        "trial_matches_remaining": trial_matches_remaining,
+        "purchased_matches_remaining": purchased_remaining,
+        "matches_remaining": matches_remaining,
+        "ai_access_active": ai_access_active,
+        "ai_access_until": ai_access_until,
+        **fair_use,
+        "all_features": all_features,
+        # Compatibility fields for the existing settings UI during migration.
+        "plan_id": "admin" if is_admin else "free",
+        "plan_name": "Admin" if is_admin else plan_catalog()["free"]["name"],
+        "price_pln": 0 if is_admin else plan_catalog()["free"]["price_pln"],
+        "interval": "unlimited" if is_admin else "once",
+        "limit": None if is_admin else trial_matches_total + purchased_total,
+        "used": trial_matches_used + purchased_used,
+        "remaining": None if is_admin else matches_remaining,
+        "period_start": "lifetime",
+        "period_end": ai_access_until,
+        "promo_221_redeemed": bool(account and account.promo_221_redeemed_at),
+    }
+
+
+async def require_ai_access(db, user_id: str, *, now: datetime | None = None) -> None:
+    """Require admin or active package AI days for non-matching model features."""
+    snapshot = await entitlement_snapshot(db, user_id, now=now)
+    if not snapshot["ai_access_active"]:
+        raise BillingAIAccessError("An active AI feature package is required")
+
+
+async def require_request_ai_access(request: Request) -> AsyncIterator[None]:
+    """Reserve and settle one fair-use action around a model-backed HTTP route."""
+    from app.database import db as default_db
+    from app.services.ai_fair_use import AIFairUseLimitError, ai_feature_action
+    from app.tenancy import current_tenant_id
+
+    billing_db = getattr(request.app.state, "billing_db", default_db)
+    route = request.scope.get("route")
+    action_name = getattr(route, "name", None) or request.url.path
+    operation_id = request.headers.get("X-AI-Action-ID")
+    try:
+        async with ai_feature_action(
+            billing_db,
+            current_tenant_id() or "local",
+            action_name,
+            operation_id=operation_id,
+        ):
+            yield
+    except BillingAIAccessError as error:
+        raise HTTPException(
+            status_code=402,
+            detail="An active AI feature package is required",
+        ) from error
+    except AIFairUseLimitError as error:
+        raise HTTPException(status_code=402, detail=str(error)) from error
 
 
 async def apply_free_promo(db, user_id: str, code: str) -> bool:
@@ -156,7 +199,7 @@ async def apply_free_promo(db, user_id: str, code: str) -> bool:
 
 
 async def reserve_match(db, user_id: str, operation_id: str) -> bool:
-    """Atomically reserve one match. Repeating an operation is idempotent."""
+    """Reserve trial matches first, then oldest lifetime purchase credit."""
     if not operation_id or len(operation_id) > 200:
         raise ValueError("A stable operation ID is required")
     async with db._write_session() as session:
@@ -169,38 +212,61 @@ async def reserve_match(db, user_id: str, operation_id: str) -> bool:
         if previous and previous.status in {"reserved", "completed"}:
             return True
         account = await session.get(BillingAccount, user_id)
-        subscription = await session.get(BillingSubscription, user_id)
-        now = datetime.now(UTC)
-        plan_id = _active_plan(subscription, now)
-        period_start = (
-            subscription.current_period_start
-            if plan_id != "free" and subscription
-            else "free"
-        )
-        if not (account and account.is_admin):
-            active_count = int(
-                await session.scalar(
-                    select(func.count(MatchUsage.usage_id)).where(
-                        MatchUsage.user_id == user_id,
-                        MatchUsage.period_start == period_start,
-                        MatchUsage.status.in_(["reserved", "completed"]),
-                    )
+        is_admin = bool(account and account.is_admin)
+        trial_limit = 5 if account and account.promo_221_redeemed_at else 3
+        trial_used = int(
+            await session.scalar(
+                select(func.count(MatchUsage.usage_id)).where(
+                    MatchUsage.user_id == user_id,
+                    MatchUsage.period_start == "free",
+                    MatchUsage.credit_purchase_id.is_(None),
+                    MatchUsage.status.in_(["reserved", "completed"]),
                 )
             )
-            limit = (
-                settings.billing_plus_match_limit
-                if plan_id == "plus"
-                else settings.billing_pro_match_limit
-                if plan_id == "pro"
-                else 5
-                if account and account.promo_221_redeemed_at
-                else 3
+        )
+
+        purchase_id = previous.credit_purchase_id if previous else None
+        if is_admin:
+            period_start = "admin"
+            credit_source = "admin"
+            purchase_id = None
+        elif purchase_id:
+            purchase = await session.get(BillingPackagePurchase, purchase_id)
+            if purchase is None or purchase.user_id != user_id:
+                raise BillingLimitError("Purchased match credit is no longer available")
+            if purchase.matches_remaining <= 0:
+                raise BillingLimitError("No purchased match credits remain")
+            purchase.matches_remaining -= 1
+            period_start = "purchased"
+            credit_source = "purchase"
+        elif trial_used < trial_limit:
+            period_start = "free"
+            credit_source = "trial"
+            purchase_id = None
+        else:
+            purchase = await session.scalar(
+                select(BillingPackagePurchase)
+                .where(
+                    BillingPackagePurchase.user_id == user_id,
+                    BillingPackagePurchase.matches_remaining > 0,
+                )
+                .order_by(
+                    BillingPackagePurchase.paid_at,
+                    BillingPackagePurchase.purchase_id,
+                )
+                .limit(1)
             )
-            if active_count >= limit:
-                raise BillingLimitError("No matches remaining on this plan")
+            if purchase is None:
+                raise BillingLimitError("No matches remaining on this account")
+            purchase.matches_remaining -= 1
+            purchase_id = purchase.purchase_id
+            period_start = "purchased"
+            credit_source = "purchase"
         if previous:
             previous.status = "reserved"
             previous.period_start = period_start
+            previous.credit_source = credit_source
+            previous.credit_purchase_id = purchase_id
             previous.updated_at = _now_iso()
         else:
             session.add(
@@ -209,6 +275,8 @@ async def reserve_match(db, user_id: str, operation_id: str) -> bool:
                     user_id=user_id,
                     operation_id=operation_id,
                     period_start=period_start,
+                    credit_source=credit_source,
+                    credit_purchase_id=purchase_id,
                     status="reserved",
                 )
             )
@@ -217,7 +285,7 @@ async def reserve_match(db, user_id: str, operation_id: str) -> bool:
 
 
 async def settle_match(db, user_id: str, operation_id: str, *, success: bool) -> None:
-    """Complete a successful match or release a failed reservation."""
+    """Consume a successful reservation or restore its purchased credit on failure."""
     async with db._write_session() as session:
         row = await session.scalar(
             select(MatchUsage).where(
@@ -227,8 +295,14 @@ async def settle_match(db, user_id: str, operation_id: str, *, success: bool) ->
         )
         if row is None:
             return
-        if row.status == "completed":
+        if row.status != "reserved":
             return
+        if not success and row.credit_purchase_id:
+            purchase = await session.get(BillingPackagePurchase, row.credit_purchase_id)
+            if purchase and purchase.user_id == user_id:
+                purchase.matches_remaining = min(
+                    purchase.match_count, purchase.matches_remaining + 1
+                )
         row.status = "completed" if success else "released"
         row.updated_at = _now_iso()
         await session.commit()
@@ -278,72 +352,52 @@ def verify_stripe_signature(payload: bytes, signature_header: str, secret: str) 
     return any(hmac.compare_digest(expected, candidate) for candidate in signatures)
 
 
-async def create_checkout_session(db, user_id: str, plan_id: str) -> str:
-    """Create a Stripe-hosted subscription Checkout session in PLN."""
+async def create_checkout_session(db, user_id: str, package_id: str) -> str:
+    """Create an embedded one-time package Checkout session in PLN."""
     if not settings.stripe_secret_key:
         raise BillingConfigurationError("Stripe checkout is not configured")
-    plan = plan_catalog().get(plan_id)
-    if not plan or plan_id == "free":
-        raise ValueError("Unknown paid plan")
-    price_id = plan["stripe_price_id"]
-    if not price_id:
-        raise BillingConfigurationError(f"Stripe price ID is missing for {plan_id}")
+    package = PACKAGE_CATALOG.get(package_id)
+    if package is None:
+        raise ValueError("Unknown package ID")
     async with db._session() as session:
         existing_subscription = await session.get(BillingSubscription, user_id)
-    if (
-        existing_subscription
-        and _active_plan(existing_subscription, datetime.now(UTC)) != "free"
-    ):
-        raise BillingConfigurationError(
-            "This account already has an active subscription"
-        )
     data = [
-        ("mode", "subscription"),
-        ("payment_method_types[]", "card"),
-        ("payment_method_types[]", "blik"),
-        ("line_items[0][price]", str(price_id)),
-        ("line_items[0][quantity]", "1"),
+        ("mode", "payment"),
+        ("ui_mode", "form"),
+        ("billing_address_collection", "auto"),
+        ("phone_number_collection[enabled]", "false"),
+        ("automatic_tax[enabled]", "false"),
+        ("submit_type", "auto"),
+        ("integration_identifier", "custom_embedded_web_0001"),
+        ("line_items[0][price_data][currency]", "pln"),
         (
-            "success_url",
-            f"{settings.frontend_base_url.rstrip('/')}/settings?billing=return",
+            "line_items[0][price_data][unit_amount]",
+            str(package["price_pln_grosz"]),
         ),
         (
-            "cancel_url",
-            f"{settings.frontend_base_url.rstrip('/')}/settings?billing=cancelled",
+            "line_items[0][price_data][product_data][name]",
+            f"CVKA {package['match_count']} match credits + 30 days AI access",
+        ),
+        ("line_items[0][quantity]", "1"),
+        (
+            "return_url",
+            f"{settings.frontend_base_url.rstrip('/')}/settings?billing=return",
         ),
         ("client_reference_id", user_id),
         ("metadata[user_id]", user_id),
-        ("subscription_data[metadata][user_id]", user_id),
+        ("metadata[package_id]", package_id),
     ]
     if existing_subscription and existing_subscription.stripe_customer_id:
         data.append(("customer", existing_subscription.stripe_customer_id))
     async with httpx.AsyncClient(timeout=20) as client:
-        price_response = await client.get(
-            f"https://api.stripe.com/v1/prices/{price_id}",
-            auth=(settings.stripe_secret_key, ""),
-        )
-        if price_response.is_error:
-            logger.warning(
-                "Stripe Price lookup failed (%s)", price_response.status_code
-            )
-            raise BillingConfigurationError("Stripe Price could not be verified")
-        price = price_response.json()
-        recurring = price.get("recurring") or {}
-        if (
-            price.get("currency") != "pln"
-            or price.get("unit_amount") != plan["price_pln"]
-            or recurring.get("interval") != "month"
-        ):
-            raise BillingConfigurationError(
-                "Stripe Price must match the configured PLN monthly catalog"
-            )
         response = await client.post(
             "https://api.stripe.com/v1/checkout/sessions",
             content=urlencode(data),
             auth=(settings.stripe_secret_key, ""),
             headers={
                 "Content-Type": "application/x-www-form-urlencoded",
-                "Idempotency-Key": f"cvka-checkout-{user_id}-{plan_id}",
+                "Stripe-Version": "2026-07-29.dahlia",
+                "Idempotency-Key": f"cvka-checkout-{user_id}-{package_id}-{uuid4().hex}",
             },
         )
         if response.is_error:
@@ -351,17 +405,54 @@ async def create_checkout_session(db, user_id: str, plan_id: str) -> str:
                 "Stripe checkout session creation failed (%s)", response.status_code
             )
             raise BillingConfigurationError("Stripe could not create checkout")
-        checkout_url = response.json().get("url")
-    if not isinstance(checkout_url, str) or not checkout_url.startswith("https://"):
-        raise BillingConfigurationError("Stripe returned an invalid checkout URL")
-    return checkout_url
+        client_secret = response.json().get("client_secret")
+    if not isinstance(client_secret, str) or not client_secret.strip():
+        raise BillingConfigurationError("Stripe returned an invalid client secret")
+    return client_secret
 
 
 async def apply_stripe_event(db, event: dict) -> bool:
-    """Apply one verified subscription event exactly once; ignore other event types."""
+    """Apply a one-time package payment or preserve legacy subscription state."""
     event_id = event.get("id")
     if not isinstance(event_id, str) or not event_id:
         raise ValueError("Stripe event ID is required")
+    event_type = event.get("type")
+    if event_type in {
+        "checkout.session.completed",
+        "checkout.session.async_payment_succeeded",
+    }:
+        obj = event.get("data", {}).get("object", {})
+        async with db._session() as session:
+            if await session.get(StripeWebhookEvent, event_id):
+                return False
+        if obj.get("mode") != "payment" or obj.get("payment_status") != "paid":
+            async with db._write_session() as session:
+                if await session.get(StripeWebhookEvent, event_id):
+                    return False
+                session.add(StripeWebhookEvent(event_id=event_id))
+                await session.commit()
+            return False
+        metadata = obj.get("metadata") or {}
+        user_id = metadata.get("user_id") or obj.get("client_reference_id")
+        checkout_session_id = obj.get("id")
+        package_id = metadata.get("package_id")
+        if not isinstance(user_id, str) or not isinstance(checkout_session_id, str):
+            raise ValueError("Stripe Checkout Session is missing account metadata")
+        granted = await grant_package_purchase(
+            db,
+            user_id,
+            checkout_session_id,
+            package_id,
+            obj.get("amount_total"),
+            obj.get("currency"),
+            datetime.now(UTC),
+        )
+        async with db._write_session() as session:
+            if await session.get(StripeWebhookEvent, event_id):
+                return False
+            session.add(StripeWebhookEvent(event_id=event_id))
+            await session.commit()
+        return granted
     async with db._write_session() as session:
         if await session.get(StripeWebhookEvent, event_id):
             return False

@@ -184,12 +184,17 @@ class Settings(BaseSettings):
     stripe_webhook_secret: str = ""
     stripe_price_plus_monthly: str = ""
     stripe_price_pro_monthly: str = ""
+    stripe_price_match_10: str = ""
+    stripe_price_match_20: str = ""
+    stripe_price_match_50: str = ""
     billing_plus_price_pln: int = 2900
     billing_plus_match_limit: int = 30
     billing_pro_price_pln: int = 5900
     billing_pro_match_limit: int = 100
     # Runtime-only bootstrap secret. Never store it in config.json or logs.
     admin_bootstrap_code: SecretStr = SecretStr("")
+    # Comma-separated, server-controlled Google identities with admin access.
+    admin_google_emails: str = ""
     google_oauth_client_id: str = ""
     google_oauth_client_secret: str = ""
     linkedin_oauth_client_id: str = ""

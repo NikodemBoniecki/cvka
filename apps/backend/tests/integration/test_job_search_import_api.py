@@ -49,6 +49,48 @@ async def test_import_search_returns_all_offer_summaries(
     )
 
 
+async def test_import_search_returns_partial_warning_and_remote_total(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "app.routers.jobs.import_job_search",
+        AsyncMock(
+            return_value={
+                "offers": [
+                    {
+                        "source_url": "https://www.olx.pl/oferta/praca/role-CID4-IDone.html",
+                        "role": f"Role {index}",
+                    }
+                    for index in range(52)
+                ],
+                "total_count": 570,
+                "partial": True,
+                "warning": (
+                    "Partial OLX import: 52 of 570 offers loaded; "
+                    "OLX blocked page 2 with HTTP 403."
+                ),
+                "blocked_page": 2,
+                "http_status": 403,
+            }
+        ),
+    )
+
+    async with client:
+        response = await client.post(
+            "/api/v1/jobs/import-search",
+            json={"url": "https://www.olx.pl/praca/poznan/?search%5Bdist%5D=50"},
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["offers"]) == 52
+    assert body["total_count"] == 570
+    assert body["partial"] is True
+    assert body["blocked_page"] == 2
+    assert body["http_status"] == 403
+    assert "52 of 570" in body["warning"]
+
+
 async def test_import_search_marks_offers_already_queued_for_this_account(
     client: AsyncClient,
     isolated_db: Database,

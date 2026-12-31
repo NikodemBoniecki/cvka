@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+from collections import Counter
 from html.parser import HTMLParser
 from urllib.parse import (
     parse_qs,
@@ -109,6 +110,25 @@ def _set_query_parameter(
 ) -> list[tuple[str, str]]:
     """Replace one pagination parameter without dropping repeated filters."""
     return [(name, item) for name, item in query if name != key] + [(key, value)]
+
+
+def _olx_pagination_query(
+    api_query: list[tuple[str, str]],
+    search_query: list[tuple[str, str]],
+    offset: int,
+) -> list[tuple[str, str]]:
+    """Keep source search filters when OLX's API pagination link omits them."""
+    source_filters = [
+        (key, value) for key, value in search_query if key.startswith("search[")
+    ]
+    query = [(key, value) for key, value in api_query if key != "offset"]
+    api_counts = Counter(query)
+    source_counts: Counter[tuple[str, str]] = Counter()
+    for pair in source_filters:
+        source_counts[pair] += 1
+        if source_counts[pair] > api_counts[pair]:
+            query.append(pair)
+    return [*query, ("offset", str(offset))]
 
 
 def _summary_sentence(value: str) -> str:
@@ -288,6 +308,9 @@ async def import_job_search(url: str) -> dict[str, object]:
     async with httpx.AsyncClient(
         timeout=timeout, headers=headers, follow_redirects=False
     ) as client:
+        partial = False
+        blocked_page: int | None = None
+        http_status: int | None = None
         try:
             is_pracuj = _is_pracuj_host(parsed.hostname)
             request_url = search_url
@@ -371,8 +394,10 @@ async def import_job_search(url: str) -> dict[str, object]:
                     if offer:
                         all_offers.append(offer)
                 for offset in range(limit, total_count, limit):
-                    paged_api_query = _set_query_parameter(
-                        api_query, "offset", str(offset)
+                    paged_api_query = _olx_pagination_query(
+                        api_query,
+                        parse_qsl(parsed.query, keep_blank_values=True),
+                        offset,
                     )
                     paged_api_url = urlunsplit(
                         urlsplit(api_url)._replace(query=urlencode(paged_api_query))
@@ -387,7 +412,15 @@ async def import_job_search(url: str) -> dict[str, object]:
                     api_response = await _get_same_host(
                         client, paged_api_url, portal_hosts, "/api/v1/offers"
                     )
-                    api_response.raise_for_status()
+                    try:
+                        api_response.raise_for_status()
+                    except httpx.HTTPStatusError as exc:
+                        if exc.response.status_code not in {403, 429}:
+                            raise
+                        partial = True
+                        blocked_page = offset // limit + 1
+                        http_status = exc.response.status_code
+                        break
                     payload = api_response.json()
                     for item in payload.get("data", []):
                         if not isinstance(item, dict):
@@ -424,12 +457,30 @@ async def import_job_search(url: str) -> dict[str, object]:
             raise JobImportError("The job search results could not be loaded.") from exc
 
     unique_offers: list[dict[str, str]] = []
-    seen_urls: set[str] = set()
-    for offer in all_offers:
-        if offer["source_url"] not in seen_urls:
-            seen_urls.add(offer["source_url"])
-            unique_offers.append(offer)
-    return {"offers": unique_offers, "total_count": len(unique_offers)}
+    if partial:
+        # A partial response represents the portal's available first-page slice;
+        # retain every parsed row instead of silently shrinking that slice.
+        unique_offers = all_offers
+    else:
+        seen_urls: set[str] = set()
+        for offer in all_offers:
+            if offer["source_url"] not in seen_urls:
+                seen_urls.add(offer["source_url"])
+                unique_offers.append(offer)
+    response: dict[str, object] = {
+        "offers": unique_offers,
+        "total_count": total_count if partial else len(unique_offers),
+        "partial": partial,
+        "warning": None,
+        "blocked_page": blocked_page,
+        "http_status": http_status,
+    }
+    if partial:
+        response["warning"] = (
+            f"Partial OLX import: {len(unique_offers)} of {total_count} offers loaded; "
+            f"OLX blocked page {blocked_page} with HTTP {http_status}."
+        )
+    return response
 
 
 class _OfferHTMLParser(HTMLParser):
