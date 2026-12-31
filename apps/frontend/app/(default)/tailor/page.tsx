@@ -54,7 +54,7 @@ import { useOperationOwner } from '@/hooks/use-operation-owner';
 import { cn } from '@/lib/utils';
 import { playAttentionSound, unlockAttentionSound } from '@/lib/attention-sound';
 
-const VISIBLE_PROMPT_IDS = ['heavy', 'heavy_plus', 'ronaldinho'] as const;
+const VISIBLE_PROMPT_IDS = ['ronaldinho'] as const;
 const TAILOR_DRAFT_STORAGE_KEY = 'active_tailor_draft';
 
 type TailorDraft = {
@@ -74,7 +74,7 @@ type TailorDraft = {
 const isVisiblePromptId = (id: string): id is (typeof VISIBLE_PROMPT_IDS)[number] =>
   VISIBLE_PROMPT_IDS.includes(id as (typeof VISIBLE_PROMPT_IDS)[number]);
 const isHeavyPromptId = (id: string) =>
-  id === 'heavy' || id === 'heavy_plus' || id === 'ronaldinho';
+  id === 'ronaldinho';
 
 const isValidHttpUrl = (value: string) => {
   try {
@@ -193,15 +193,16 @@ export default function TailorPage() {
           setManualOpen(true);
         }
         if (typeof draft.selectedPromptId === 'string') {
-          setSelectedPromptId(draft.selectedPromptId);
+          setSelectedPromptId(
+            isVisiblePromptId(draft.selectedPromptId) ? draft.selectedPromptId : 'ronaldinho'
+          );
           hasUserSelectedPrompt.current = true;
         }
-        if (draft.heavyPreparation) setHeavyPreparation(draft.heavyPreparation);
-        if (draft.heavyAnswers) setHeavyAnswers(draft.heavyAnswers);
-        if (draft.ronaldinhoAnswers) setRonaldinhoAnswers(draft.ronaldinhoAnswers);
-        if (typeof draft.withHeavyPreparation === 'boolean') {
-          setWithHeavyPreparation(draft.withHeavyPreparation);
+        if (draft.heavyPreparation?.questions?.length && draft.selectedPromptId === 'ronaldinho') {
+          setHeavyPreparation(draft.heavyPreparation);
         }
+        if (draft.ronaldinhoAnswers) setRonaldinhoAnswers(draft.ronaldinhoAnswers);
+        setWithHeavyPreparation(true);
       }
     } catch (err) {
       console.error('Failed to restore tailoring draft', err);
@@ -222,9 +223,12 @@ export default function TailorPage() {
         setMasterResumeId(operation.resume_id);
         setStep(4);
         localStorage.setItem('master_resume_id', operation.resume_id);
-        setSelectedPromptId(operation.prompt_id || 'ronaldinho');
+        const operationPromptId = operation.prompt_id || 'ronaldinho';
+        setSelectedPromptId(
+          isVisiblePromptId(operationPromptId) ? operationPromptId : 'ronaldinho'
+        );
         hasUserSelectedPrompt.current = true;
-        setWithHeavyPreparation(isHeavyPromptId(operation.prompt_id || ''));
+        setWithHeavyPreparation(isHeavyPromptId(operationPromptId));
         setIsGenerating(operation.status === 'pending' || operation.status === 'processing');
         const startedAt = Date.parse(operation.created_at);
         if (Number.isFinite(startedAt)) {
@@ -769,26 +773,6 @@ export default function TailorPage() {
 
   const fallbackPromptOptions = [
     {
-      id: 'nudge',
-      label: t('tailor.promptOptions.nudge.label'),
-      description: t('tailor.promptOptions.nudge.description'),
-    },
-    {
-      id: 'full',
-      label: t('tailor.promptOptions.full.label'),
-      description: t('tailor.promptOptions.full.description'),
-    },
-    {
-      id: 'heavy_plus',
-      label: t('tailor.promptOptions.heavy_plus.label'),
-      description: t('tailor.promptOptions.heavy_plus.description'),
-    },
-    {
-      id: 'heavy',
-      label: t('tailor.promptOptions.heavy.label'),
-      description: t('tailor.promptOptions.heavy.description'),
-    },
-    {
       id: 'ronaldinho',
       label: t('tailor.promptOptions.ronaldinho.label'),
       description: t('tailor.promptOptions.ronaldinho.description'),
@@ -1230,10 +1214,9 @@ export default function TailorPage() {
                 {t('tailor.waitingForAnswers')}
               </p>
               <h2 className="font-serif text-xl">{t('tailor.heavyQuestionsTitle')}</h2>
-              {['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
-                heavyPreparation.analysis?.hard_must_have && (
-                  <HeavyPlusAnalysisView analysis={heavyPreparation.analysis} />
-                )}
+              {selectedPromptId === 'ronaldinho' && heavyPreparation.analysis?.hard_must_have && (
+                <HeavyPlusAnalysisView analysis={heavyPreparation.analysis} />
+              )}
               {heavyPreparation.questions.map((question) => (
                 <div key={question.id} className="space-y-2 border border-line p-3">
                   <p className="text-sm font-medium">{question.question}</p>
@@ -1454,7 +1437,7 @@ export default function TailorPage() {
                       ))}
                     </div>
                   )}
-                  {!['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
+                  {selectedPromptId !== 'ronaldinho' &&
                     heavyAnswers[question.id]?.level &&
                     heavyAnswers[question.id].level !== 'none' && (
                       <Textarea

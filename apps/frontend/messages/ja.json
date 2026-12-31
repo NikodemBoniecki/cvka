@@ -1359,6 +1359,7 @@
     "trialRemaining": "お試しマッチ残り {remaining} 回",
     "purchasedRemaining": "購入済みマッチ残り {remaining} 回",
     "matchesRemaining": "利用可能なマッチ {remaining} 回",
+    "adminUnlimitedMatches": "マッチ回数は無制限です",
     "adminAccess": "管理者はすべての機能を利用できます。",
     "aiAccessUntil": "AI・モデル機能は {date} まで利用できます。",
     "aiAccessActive": "AI・モデル機能を利用できます。",

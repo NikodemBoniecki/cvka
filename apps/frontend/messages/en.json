@@ -1359,6 +1359,7 @@
     "trialRemaining": "{remaining} lifetime trial matches remaining",
     "purchasedRemaining": "{remaining} purchased matches remaining",
     "matchesRemaining": "{remaining} matches available",
+    "adminUnlimitedMatches": "Unlimited matches",
     "adminAccess": "Administrator access includes all features.",
     "aiAccessUntil": "AI and model access is active until {date}.",
     "aiAccessActive": "AI and model access is active.",

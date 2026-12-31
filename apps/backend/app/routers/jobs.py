@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Response
 
 from app.ai_limits import MAX_JOB_CHARACTERS, require_source_size
 from app.database import DatabaseBusyError, db
+from app.prompts import DEFAULT_IMPROVE_PROMPT_ID
 from app.schemas import (
     JobMetadataParseRequest,
     JobMetadataParseResponse,
@@ -52,6 +53,40 @@ from app.tenancy import current_tenant_id
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
 logger = logging.getLogger(__name__)
+_DISABLED_MODE_ERROR = "This tailoring mode is disabled. Start new matches with Ronaldinho."
+
+
+async def _stop_legacy_mode_batch(batch: dict[str, Any]) -> dict[str, Any]:
+    """Stop persisted Heavy batches before they can wait or resume in a worker."""
+    if batch.get("prompt_id") == DEFAULT_IMPROVE_PROMPT_ID:
+        return batch
+
+    offers = list(batch.get("offers") or [])
+    user_id = current_tenant_id() or "local"
+    changed = False
+    for index, offer in enumerate(offers):
+        if offer.get("status") in {"completed", "failed", "skipped"}:
+            continue
+        offer["status"] = "failed"
+        offer["error"] = _DISABLED_MODE_ERROR
+        operation_id = offer.get("billing_operation_id") or f"{batch['batch_id']}_{index}"
+        await settle_match(db, user_id, operation_id, success=False)
+        changed = True
+
+    updates: dict[str, Any] = {
+        "offers": offers,
+        "status": "completed",
+        "active_index": len(offers),
+        "error": _DISABLED_MODE_ERROR,
+    }
+    # Persist the stopped state even if all offers had already completed, so
+    # retries and worker restarts cannot revive a legacy mode batch.
+    if batch.get("status") != "completed" or changed:
+        return await db.update_queue_batch(batch["batch_id"], updates) or {
+            **batch,
+            **updates,
+        }
+    return batch
 
 
 @router.post("/queue/batches")
@@ -110,7 +145,8 @@ async def create_queue_batch(request: QueueBatchCreateRequest) -> dict[str, Any]
 @router.get("/queue/batches")
 async def list_queue_batches(resume_id: str | None = None) -> list[dict[str, Any]]:
     """List persisted batch snapshots, newest first."""
-    return await db.get_queue_batches(resume_id=resume_id)
+    batches = await db.get_queue_batches(resume_id=resume_id)
+    return [await _stop_legacy_mode_batch(batch) for batch in batches]
 
 
 @router.get("/queue/batches/{batch_id}")
@@ -119,7 +155,7 @@ async def get_queue_batch(batch_id: str) -> dict[str, Any]:
     batch = await db.get_queue_batch(batch_id)
     if batch is None:
         raise HTTPException(status_code=404, detail="Queue batch not found")
-    return batch
+    return await _stop_legacy_mode_batch(batch)
 
 
 @router.put("/queue/batches/{batch_id}/offers/{offer_index}/answers")
@@ -150,6 +186,15 @@ async def checkpoint_queue_batch_answers(
 @router.post("/queue/batches/{batch_id}/offers/{offer_index}/retry")
 async def retry_queue_batch_offer(batch_id: str, offer_index: int) -> dict[str, Any]:
     """Manually retry one failed offer after its batch has finished."""
+    batch = await db.get_queue_batch(batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="Queue batch not found")
+    if batch.get("prompt_id") != DEFAULT_IMPROVE_PROMPT_ID:
+        await _stop_legacy_mode_batch(batch)
+        raise HTTPException(
+            status_code=409,
+            detail=_DISABLED_MODE_ERROR,
+        )
     user_id = current_tenant_id() or "local"
     operation_id = f"{batch_id}_{offer_index}"
     try:
@@ -403,6 +448,9 @@ async def start_tailoring(request: JobQueueAddRequest) -> JobQueueItemResponse:
 async def _create_tailoring_item(
     request: JobQueueAddRequest, *, visible_in_queue: bool
 ) -> JobQueueItemResponse:
+    request = request.model_copy(
+        update={"prompt_id": request.prompt_id or DEFAULT_IMPROVE_PROMPT_ID}
+    )
     if request.operation_id:
         existing = await db.get_queue_item(request.operation_id)
         if existing:

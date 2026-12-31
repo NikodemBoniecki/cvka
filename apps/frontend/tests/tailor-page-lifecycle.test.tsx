@@ -27,6 +27,13 @@ vi.mock('@/lib/api/resume', () => ({
   prepareHeavy: api.prepare,
   confirmImproveResume: api.confirm,
   fetchResumeList: api.list,
+  fetchResumeCreationQuota: async () => ({
+    provider: 'test',
+    enabled: false,
+    limit: null,
+    used: 0,
+    remaining: null,
+  }),
   toPageFitSettings: () => ({}),
 }));
 vi.mock('@/lib/api/config', () => ({
@@ -128,8 +135,8 @@ async function generate(
 }
 
 describe('actual tailor page transaction boundaries', () => {
-  it('requires a response to Heavy questions and sends a none answer explicitly', async () => {
-    api.prompt = 'heavy';
+  it('Ronaldinho requires a response and sends a none answer explicitly', async () => {
+    api.prompt = 'ronaldinho';
     api.prepare.mockResolvedValue({
       fingerprint: 'x'.repeat(64),
       questions: [{ id: 'skill_0', keyword: 'SAP', question: 'Have you used SAP?' }],
@@ -145,7 +152,7 @@ describe('actual tailor page transaction boundaries', () => {
     expect(api.preview).toHaveBeenCalledWith(
       'master',
       'job',
-      'heavy',
+      'ronaldinho',
       expect.objectContaining({
         heavyAnswers: [expect.objectContaining({ keyword: 'SAP', level: 'none' })],
         heavySourceFingerprint: 'x'.repeat(64),
@@ -153,7 +160,7 @@ describe('actual tailor page transaction boundaries', () => {
     );
   });
 
-  it('asks skill questions in the default keyword mode before tailoring', async () => {
+  it('asks Ronaldinho questions before tailoring', async () => {
     api.prepare.mockResolvedValue({
       fingerprint: 'x'.repeat(64),
       questions: [{ id: 'q1', keyword: 'SAP', question: 'Have you used SAP?' }],
@@ -161,7 +168,7 @@ describe('actual tailor page transaction boundaries', () => {
     render(<TailorPage />);
     await act(async () => {});
     await generate();
-    expect(api.prepare).toHaveBeenCalledWith('master', 'job', 'keywords', undefined);
+    expect(api.prepare).toHaveBeenCalledWith('master', 'job', 'ronaldinho', undefined);
     expect(api.preview).not.toHaveBeenCalled();
     expect(screen.getByText('Have you used SAP?')).toBeVisible();
     await act(async () => screen.getByRole('button', { name: 'tailor.heavyChoiceBasic' }).click());
@@ -169,15 +176,15 @@ describe('actual tailor page transaction boundaries', () => {
     expect(api.preview).toHaveBeenCalledWith(
       'master',
       'job',
-      'keywords',
+      'ronaldinho',
       expect.objectContaining({
         heavyAnswers: [expect.objectContaining({ keyword: 'SAP', level: 'basic' })],
       })
     );
   });
 
-  it('passes a quick basic-knowledge confirmation to the preview', async () => {
-    api.prompt = 'heavy';
+  it('passes a quick basic-knowledge confirmation to the Ronaldinho preview', async () => {
+    api.prompt = 'ronaldinho';
     api.prepare.mockResolvedValue({
       fingerprint: 'x'.repeat(64),
       questions: [{ id: 'q1', keyword: 'SAP', question: 'Have you used SAP?' }],
@@ -190,15 +197,15 @@ describe('actual tailor page transaction boundaries', () => {
     expect(api.preview).toHaveBeenCalledWith(
       'master',
       'job',
-      'heavy',
+      'ronaldinho',
       expect.objectContaining({
         heavyAnswers: [expect.objectContaining({ keyword: 'SAP', level: 'basic' })],
       })
     );
   });
 
-  it('does not offer a skip action for Heavy questions', async () => {
-    api.prompt = 'heavy';
+  it('does not offer a skip action for Ronaldinho questions', async () => {
+    api.prompt = 'ronaldinho';
     api.prepare.mockResolvedValue({
       fingerprint: 'x'.repeat(64),
       questions: [{ id: 'q1', keyword: 'SAP', question: 'Have you used SAP?' }],

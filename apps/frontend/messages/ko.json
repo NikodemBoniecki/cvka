@@ -1359,6 +1359,7 @@
     "trialRemaining": "남은 평생 체험 매칭: {remaining}회",
     "purchasedRemaining": "남은 구매 매칭: {remaining}회",
     "matchesRemaining": "사용 가능한 매칭: {remaining}회",
+    "adminUnlimitedMatches": "매칭 횟수 무제한",
     "adminAccess": "관리자는 모든 기능을 이용할 수 있습니다.",
     "aiAccessUntil": "AI 및 모델 이용권은 {date}까지 활성 상태입니다.",
     "aiAccessActive": "AI 및 모델 이용권이 활성 상태입니다.",

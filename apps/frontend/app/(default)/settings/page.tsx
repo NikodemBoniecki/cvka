@@ -152,46 +152,30 @@ export default function SettingsPage() {
   const fallbackPromptOptions = useMemo<PromptOption[]>(
     () => [
       {
-        id: 'nudge',
-        label: t('tailor.promptOptions.nudge.label'),
-        description: t('tailor.promptOptions.nudge.description'),
-      },
-      {
-        id: 'full',
-        label: t('tailor.promptOptions.full.label'),
-        description: t('tailor.promptOptions.full.description'),
-      },
-      {
-        id: 'heavy_plus',
-        label: t('tailor.promptOptions.heavy_plus.label'),
-        description: t('tailor.promptOptions.heavy_plus.description'),
+        id: 'ronaldinho',
+        label: t('tailor.promptOptions.ronaldinho.label'),
+        description: t('tailor.promptOptions.ronaldinho.description'),
       },
     ],
     [t]
   );
   const promptOptionOverrides = useMemo<Record<string, { label: string; description: string }>>(
     () => ({
-      nudge: {
-        label: t('tailor.promptOptions.nudge.label'),
-        description: t('tailor.promptOptions.nudge.description'),
-      },
-      full: {
-        label: t('tailor.promptOptions.full.label'),
-        description: t('tailor.promptOptions.full.description'),
-      },
-      heavy_plus: {
-        label: t('tailor.promptOptions.heavy_plus.label'),
-        description: t('tailor.promptOptions.heavy_plus.description'),
+      ronaldinho: {
+        label: t('tailor.promptOptions.ronaldinho.label'),
+        description: t('tailor.promptOptions.ronaldinho.description'),
       },
     }),
     [t]
   );
   const localizedPromptOptions = useMemo(() => {
     const options = promptOptions.length ? promptOptions : fallbackPromptOptions;
-    return options.map((option) => {
-      const override = promptOptionOverrides[option.id];
-      return override ? { ...option, ...override } : option;
-    });
+    return options
+      .filter((option) => option.id === 'ronaldinho')
+      .map((option) => {
+        const override = promptOptionOverrides[option.id];
+        return override ? { ...option, ...override } : option;
+      });
   }, [promptOptions, fallbackPromptOptions, promptOptionOverrides]);
   const healthDetailItems = useMemo(() => {
     if (!healthCheck) return [];
@@ -280,8 +264,10 @@ export default function SettingsPage() {
         }
 
         if (promptConfig) {
-          setPromptOptions(promptConfig.prompt_options || []);
-          setDefaultPromptId(promptConfig.default_prompt_id || 'ronaldinho');
+          setPromptOptions(
+            (promptConfig.prompt_options || []).filter((option) => option.id === 'ronaldinho')
+          );
+          setDefaultPromptId('ronaldinho');
         }
 
         setStatus('idle');
@@ -353,13 +339,15 @@ export default function SettingsPage() {
     }
   };
 
-  const handlePromptConfigChange = async (value: string) => {
+  const handlePromptConfigChange = async () => {
     setPromptConfigLoading(true);
     setError(null);
     try {
-      const updated = await updatePromptConfig({ default_prompt_id: value });
-      setDefaultPromptId(updated.default_prompt_id);
-      if (updated.prompt_options?.length) setPromptOptions(updated.prompt_options);
+      const updated = await updatePromptConfig({ default_prompt_id: 'ronaldinho' });
+      setDefaultPromptId('ronaldinho');
+      if (updated.prompt_options?.length) {
+        setPromptOptions(updated.prompt_options.filter((option) => option.id === 'ronaldinho'));
+      }
     } catch (err) {
       console.error('Failed to update prompt config', err);
       setError((err as Error).message || t('settings.errors.unableToSaveConfiguration'));

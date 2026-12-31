@@ -1359,6 +1359,7 @@
     "trialRemaining": "Usos de prueba de por vida restantes: {remaining}",
     "purchasedRemaining": "Usos comprados restantes: {remaining}",
     "matchesRemaining": "Usos disponibles: {remaining}",
+    "adminUnlimitedMatches": "Usos ilimitados",
     "adminAccess": "El acceso de administrador incluye todas las funciones.",
     "aiAccessUntil": "El acceso a IA y modelos está activo hasta {date}.",
     "aiAccessActive": "El acceso a IA y modelos está activo.",

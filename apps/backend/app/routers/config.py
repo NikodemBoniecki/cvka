@@ -23,6 +23,7 @@ from app.llm import (
     get_llm_config,
 )
 from app.prompts import (
+    ACTIVE_IMPROVE_PROMPT_IDS,
     DEFAULT_IMPROVE_PROMPT_ID,
     IMPROVE_PROMPT_OPTIONS,
     validate_prompt_placeholders,
@@ -77,7 +78,11 @@ def _save_config(config: dict) -> None:
 
 def _get_prompt_options() -> list[PromptOption]:
     """Return available prompt options for resume tailoring."""
-    return [PromptOption(**option) for option in IMPROVE_PROMPT_OPTIONS]
+    return [
+        PromptOption(**option)
+        for option in IMPROVE_PROMPT_OPTIONS
+        if option["id"] in ACTIVE_IMPROVE_PROMPT_IDS
+    ]
 
 
 async def _log_llm_health_check(config: LLMConfig) -> None:

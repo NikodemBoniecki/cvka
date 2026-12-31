@@ -42,7 +42,7 @@ from app.preview import (
     job_fingerprint,
     resume_fingerprint,
 )
-from app.prompts import DEFAULT_IMPROVE_PROMPT_ID, IMPROVE_PROMPT_OPTIONS
+from app.prompts import ACTIVE_IMPROVE_PROMPT_IDS, DEFAULT_IMPROVE_PROMPT_ID
 from app.routers.auth import SESSION_COOKIE_NAME
 from app.schemas import (
     ATSScore,
@@ -224,9 +224,12 @@ async def _auto_create_tracker_application(
 def _get_default_prompt_id() -> str:
     """Get configured default prompt id from config file."""
     config = _load_config()
-    option_ids = {option["id"] for option in IMPROVE_PROMPT_OPTIONS}
     prompt_id = config.get("default_prompt_id", DEFAULT_IMPROVE_PROMPT_ID)
-    return prompt_id if prompt_id in option_ids else DEFAULT_IMPROVE_PROMPT_ID
+    return (
+        prompt_id
+        if prompt_id in ACTIVE_IMPROVE_PROMPT_IDS
+        else DEFAULT_IMPROVE_PROMPT_ID
+    )
 
 
 def _hash_job_content(content: str) -> str:
@@ -1769,6 +1772,9 @@ async def get_render_draft(token: str) -> dict[str, Any]:
 @router.post("/improve/heavy/prepare")
 async def prepare_heavy(request: ImproveResumeRequest) -> dict[str, Any]:
     """Return offer-skill questions grounded in this exact resume and job."""
+    request = request.model_copy(
+        update={"prompt_id": request.prompt_id or DEFAULT_IMPROVE_PROMPT_ID}
+    )
     await db.ensure_resume_creation_available()
     resume = await db.get_resume(request.resume_id)
     job = await db.get_job(request.job_id)

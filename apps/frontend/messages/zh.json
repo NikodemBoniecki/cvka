@@ -1359,6 +1359,7 @@
     "trialRemaining": "剩余终身试用匹配：{remaining} 次",
     "purchasedRemaining": "剩余已购匹配：{remaining} 次",
     "matchesRemaining": "可用匹配：{remaining} 次",
+    "adminUnlimitedMatches": "匹配次数不限",
     "adminAccess": "管理员可使用全部功能。",
     "aiAccessUntil": "AI 和模型功能访问权有效至 {date}。",
     "aiAccessActive": "AI 和模型功能访问权已启用。",

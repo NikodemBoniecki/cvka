@@ -227,8 +227,8 @@ beforeEach(() => {
   }
   promptConfig.mockReset();
   promptConfig.mockResolvedValue({
-    default_prompt_id: 'keywords',
-    prompt_options: [{ id: 'keywords' }, { id: 'nudge' }],
+    default_prompt_id: 'ronaldinho',
+    prompt_options: [{ id: 'ronaldinho' }],
   });
   localStorage.clear();
   tone.starts = 0;
@@ -548,120 +548,23 @@ describe('queue page', () => {
     expect(screen.getByRole('button', { name: /queue\.wizard\.steps\.resume/ })).not.toBeDisabled();
   });
 
-  it('uses the active offer checkpoint from the durable batch and stores Heavy answers there', async () => {
-    const snapshot = waitingBatch('heavy', [
-      { id: 'q1', keyword: 'Python', question: 'How have you used Python?' },
-    ]);
-    restoreBatch(snapshot);
-    render(<QueuePage />);
+  it('stops legacy Heavy and Heavy Plus batches and hides their interview UI', async () => {
+    for (const promptId of ['heavy', 'heavy_plus']) {
+      const snapshot = waitingBatch(promptId, [
+        { id: 'q1', keyword: 'Python', question: 'Legacy mode question?' },
+      ]);
+      restoreBatch(snapshot);
+      const { unmount } = render(<QueuePage />);
 
-    expect(await screen.findByText('How have you used Python?')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceUsed' }));
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
-    );
-
-    expect(answerBatch).toHaveBeenCalledWith('batch-1', 0, [
-      {
-        id: 'q1',
-        keyword: 'Python',
-        answer_mode: 'options',
-        fact_kind: 'technical_skill',
-        level: 'used',
-        context: '',
-      },
-    ]);
-    expect(addJob).not.toHaveBeenCalled();
-  });
-
-  it('submits completed Heavy answers with the preparation fingerprint', async () => {
-    const snapshot = waitingBatch(
-      'heavy_plus',
-      [
-        ...Array.from({ length: 5 }, (_, index) => ({
-          id: `q${index + 1}`,
-          keyword: `Skill ${index + 1}`,
-          question: `Question ${index + 1}`,
-          answer_mode: 'options' as const,
-          options: {
-            a: `Used answer ${index + 1}`,
-            b: `Basic answer ${index + 1}`,
-            c: `None answer ${index + 1}`,
-          },
-        })),
-      ],
-      { analysis: HEAVY_PLUS_ANALYSIS }
-    );
-    restoreBatch(snapshot);
-    render(<QueuePage />);
-
-    await screen.findByText('Question 1');
-    const analysisSummary = screen.getByText('tailor.heavyPlus.analysisTitle').closest('summary')!;
-    expect(analysisSummary.closest('details')).not.toHaveAttribute('open');
-    fireEvent.click(analysisSummary);
-    expect(analysisSummary.closest('details')).toHaveAttribute('open');
-    fireEvent.click(analysisSummary);
-    expect(analysisSummary.closest('details')).not.toHaveAttribute('open');
-    for (let index = 1; index <= 5; index++) {
-      fireEvent.click(screen.getByRole('button', { name: `aUsed answer ${index}` }));
+      await screen.findByText('queue.monitor.emptyTitle');
+      expect(screen.queryByText('Legacy mode question?')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'tailor.heavyContinue' })).toBeNull();
+      expect(answerBatch).not.toHaveBeenCalled();
+      expect(addJob).not.toHaveBeenCalled();
+      unmount();
+      answerBatch.mockClear();
+      addJob.mockClear();
     }
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
-    );
-
-    expect(answerBatch).toHaveBeenCalledWith(
-      'batch-1',
-      0,
-      expect.arrayContaining([
-        expect.objectContaining({ id: 'q1', level: 'used', context: 'Used answer 1' }),
-        expect.objectContaining({ id: 'q5', level: 'used', context: 'Used answer 5' }),
-      ])
-    );
-    expect(answerBatch.mock.calls[0]?.[2]).toHaveLength(5);
-    expect(addJob).not.toHaveBeenCalled();
-  });
-
-  it('submits every Heavy+ option and the prepared analysis', async () => {
-    const snapshot = waitingBatch(
-      'heavy_plus',
-      Array.from({ length: 5 }, (_, index) => ({
-        id: `q${index + 1}`,
-        keyword: `Skill ${index + 1}`,
-        question: `Question ${index + 1}`,
-        answer_mode: 'options' as const,
-        options: {
-          a: `Used answer ${index + 1}`,
-          b: `Basic answer ${index + 1}`,
-          c: `None answer ${index + 1}`,
-        },
-      })),
-      { analysis: HEAVY_PLUS_ANALYSIS }
-    );
-    restoreBatch(snapshot);
-    render(<QueuePage />);
-    await screen.findByText('Question 1');
-    const analysisSummary = screen.getByText('tailor.heavyPlus.analysisTitle').closest('summary')!;
-    expect(analysisSummary.closest('details')).not.toHaveAttribute('open');
-    fireEvent.click(analysisSummary);
-    expect(analysisSummary.closest('details')).toHaveAttribute('open');
-    fireEvent.click(analysisSummary);
-    expect(analysisSummary.closest('details')).not.toHaveAttribute('open');
-
-    for (let index = 1; index <= 5; index++) {
-      fireEvent.click(screen.getByRole('button', { name: `aUsed answer ${index}` }));
-    }
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
-    );
-
-    expect(answerBatch.mock.calls[0]?.[2]).toHaveLength(5);
-    expect(answerBatch.mock.calls[0]?.[2]).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: 'q1', level: 'used', context: 'Used answer 1' }),
-        expect.objectContaining({ id: 'q5', level: 'used', context: 'Used answer 5' }),
-      ])
-    );
-    expect(addJob).not.toHaveBeenCalled();
   });
 
   it('submits Ronaldinho interview answers in the format required by the queue API', async () => {
@@ -737,7 +640,7 @@ describe('queue page', () => {
     expect(within(odd).getByText('queue.errors.item.failed')).toBeTruthy();
   });
 
-  it('creates a durable Heavy batch with selected settings and no strength prompt', async () => {
+  it('creates a durable Ronaldinho batch when an old Heavy default is stored', async () => {
     promptConfig.mockResolvedValue({
       default_prompt_id: 'heavy',
       prompt_options: [{ id: 'heavy' }],
@@ -747,7 +650,7 @@ describe('queue page', () => {
     await waitFor(() => expect(createBatch).toHaveBeenCalledTimes(1));
     expect(createBatch.mock.calls[0]?.[0]).toMatchObject({
       resume_id: 'm1',
-      prompt_id: 'heavy',
+      prompt_id: 'ronaldinho',
       rate_limit_seconds: 5,
       offers: [
         {
@@ -761,49 +664,18 @@ describe('queue page', () => {
     expect(addJob).not.toHaveBeenCalled();
   });
 
-  it('requires answers to durable Heavy questions and has no skip button', async () => {
+  it('hides old Heavy checkpoint questions instead of reopening the disabled mode', async () => {
     const snapshot = waitingBatch('heavy', [
       { id: 'q1', keyword: 'Jira', question: 'Have you used Jira?' },
     ]);
     restoreBatch(snapshot);
     render(<QueuePage />);
 
-    expect(await screen.findByText('Have you used Jira?')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'tailor.heavyContinue' })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: 'tailor.heavySkip' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceNone' }));
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
-    );
-
-    expect(answerBatch).toHaveBeenCalledWith('batch-1', 0, [
-      {
-        id: 'q1',
-        keyword: 'Jira',
-        answer_mode: 'options',
-        fact_kind: 'technical_skill',
-        level: 'none',
-        context: '',
-      },
-    ]);
+    await screen.findByText('queue.monitor.emptyTitle');
+    expect(screen.queryByText('Have you used Jira?')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'tailor.heavyContinue' })).toBeNull();
+    expect(answerBatch).not.toHaveBeenCalled();
     expect(addJob).not.toHaveBeenCalled();
-  });
-
-  it('shows and checkpoints questions in the default keyword mode', async () => {
-    const snapshot = waitingBatch('keywords', [
-      { id: 'q1', keyword: 'Jira', question: 'Have you used Jira?' },
-    ]);
-    restoreBatch(snapshot);
-    render(<QueuePage />);
-
-    expect(await screen.findByText('Have you used Jira?')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyChoiceBasic' }));
-    await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'tailor.heavyContinue' }))
-    );
-    expect(answerBatch).toHaveBeenCalledWith('batch-1', 0, [
-      { id: 'q1', keyword: 'Jira', level: 'basic', context: '' },
-    ]);
   });
 
   it('rejects an imported offer that is too short before creating a batch', async () => {

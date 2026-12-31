@@ -919,7 +919,7 @@ class ImproveResumeRequest(BaseModel):
 
     resume_id: str
     job_id: str
-    prompt_id: str | None = None
+    prompt_id: Literal["ronaldinho"] | None = None
     heavy_strength: Literal["safe", "strong"] = "safe"
     heavy_answers: list[dict[str, Any]] = Field(default_factory=list)
     heavy_plus_analysis: dict[str, Any] | None = None
@@ -1208,7 +1208,7 @@ class PromptOption(BaseModel):
 class PromptConfigRequest(BaseModel):
     """Request to update prompt settings."""
 
-    default_prompt_id: str | None = None
+    default_prompt_id: Literal["ronaldinho"] | None = None
 
 
 class PromptConfigResponse(BaseModel):
@@ -1403,7 +1403,7 @@ class JobQueueAddRequest(BaseModel):
         default=5.0, ge=0, le=MAX_QUEUE_COOLDOWN_SECONDS, allow_inf_nan=False
     )
     max_pages: int | None = Field(default=None, ge=1, le=5)
-    prompt_id: str | None = None
+    prompt_id: Literal["ronaldinho"] | None = None
     heavy_strength: Literal["safe", "strong"] = "safe"
     heavy_answers: list[dict[str, Any]] = Field(default_factory=list)
     heavy_plus_analysis: HeavyPlusAnalysis | None = None
@@ -1432,7 +1432,7 @@ class QueueBatchCreateRequest(BaseModel):
     """Create a complete ordered batch before background work starts."""
 
     resume_id: str
-    prompt_id: str = "heavy"
+    prompt_id: Literal["ronaldinho"] = "ronaldinho"
     max_pages: int | None = Field(default=None, ge=1, le=5)
     rate_limit_seconds: float = Field(default=0, ge=0, le=300, allow_inf_nan=False)
     heavy_strength: Literal["safe", "strong"] = "safe"
@@ -1450,11 +1450,7 @@ class HeavyPrepareTextRequest(BaseModel):
 
     resume_id: str
     job_description: str
-    prompt_id: Literal[
-        "heavy",
-        "heavy_plus",
-        "ronaldinho",
-    ] = "ronaldinho"
+    prompt_id: Literal["ronaldinho"] = "ronaldinho"
     company: str | None = Field(default=None, max_length=300)
     role: str | None = Field(default=None, max_length=300)
     progress_id: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")

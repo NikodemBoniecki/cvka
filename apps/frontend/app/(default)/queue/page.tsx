@@ -78,11 +78,11 @@ const trimPracujApplicationTail = (content: string) => {
   return content.slice(0, cutAt).trimEnd();
 };
 const QUEUE_COOLDOWN_SECONDS = 5;
-const VISIBLE_PROMPT_IDS = ['heavy', 'heavy_plus', 'ronaldinho'] as const;
+const VISIBLE_PROMPT_IDS = ['ronaldinho'] as const;
 const isVisiblePromptId = (id: string) =>
   VISIBLE_PROMPT_IDS.includes(id as (typeof VISIBLE_PROMPT_IDS)[number]);
 const isHeavyPromptId = (id: string) =>
-  id === 'heavy' || id === 'heavy_plus' || id === 'ronaldinho';
+  id === 'ronaldinho';
 
 const STATUS_TONE: Record<QueueItemStatus, StatusTone> = {
   pending: 'neutral',
@@ -516,8 +516,23 @@ export default function QueuePage() {
         setQueueBatch(null);
         return;
       }
-      const snapshot = await fetchQueueBatch(latest.batch_id);
+      let snapshot = await fetchQueueBatch(latest.batch_id);
       if (request !== batchRequest.current || selectedResumeId !== activeMaster.current) return;
+      if (!isVisiblePromptId(snapshot.prompt_id)) {
+        const disabledError = 'This tailoring mode is disabled. Start new matches with Ronaldinho.';
+        snapshot = {
+          ...snapshot,
+          prompt_id: 'ronaldinho',
+          status: 'completed',
+          active_index: snapshot.offers.length,
+          error: disabledError,
+          offers: snapshot.offers.map((offer) =>
+            ['completed', 'failed', 'skipped'].includes(offer.status)
+              ? offer
+              : { ...offer, status: 'failed', error: disabledError, questions: [], contexts: [] }
+          ),
+        };
+      }
       setQueueBatch(snapshot);
       setPlannedOffers(plannedOffersFromBatch(snapshot));
       setActiveOfferIndex(Math.min(snapshot.active_index, Math.max(0, snapshot.offers.length - 1)));
@@ -1230,7 +1245,7 @@ export default function QueuePage() {
                       : 'tailor.heavyQuestionsHelp'
                 )}
               </p>
-              {['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
+              {selectedPromptId === 'ronaldinho' &&
                 activeQueueHeavyPreparation.analysis?.hard_must_have && (
                   <HeavyPlusAnalysisView
                     analysis={activeQueueHeavyPreparation.analysis}
@@ -1466,7 +1481,7 @@ export default function QueuePage() {
                       ))}
                     </div>
                   )}
-                  {!['heavy', 'heavy_plus', 'ronaldinho'].includes(selectedPromptId) &&
+                  {selectedPromptId !== 'ronaldinho' &&
                     heavyAnswers[question.id]?.level &&
                     heavyAnswers[question.id].level !== 'none' && (
                       <Textarea
@@ -1767,7 +1782,7 @@ function QueueRow({
 
       <div id={`queue-item-details-${item.item_id}`} hidden={!isExpanded} className="space-y-2">
         <p className="truncate text-sm text-ink-soft">{item.job_description_snippet}</p>
-        {isHeavyPromptId(item.prompt_id || '') && (
+        {item.prompt_id === 'ronaldinho' && (
           <p className="font-mono text-xs text-steel">
             {t(`tailor.promptOptions.${item.prompt_id}.label`)}
           </p>

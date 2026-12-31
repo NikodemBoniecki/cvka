@@ -13,9 +13,9 @@ export interface BillingPackage {
 
 export interface BillingEntitlements {
   is_admin: boolean;
-  trial_matches_remaining: number;
-  purchased_matches_remaining: number;
-  matches_remaining: number;
+  trial_matches_remaining: number | null;
+  purchased_matches_remaining: number | null;
+  matches_remaining: number | null;
   ai_access_active: boolean;
   ai_access_until: string | null;
   ai_actions_remaining: number | null;

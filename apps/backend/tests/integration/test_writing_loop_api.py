@@ -539,11 +539,11 @@ async def test_heavy_queue_completes_every_required_rewrite(
     diffs.assert_not_awaited()
 
 
-async def test_heavy_mode_is_an_offered_prompt_option(isolated_db: Any) -> None:
+async def test_ronaldinho_is_the_only_offered_prompt_option(isolated_db: Any) -> None:
     async with _client() as client:
         resp = await client.get("/api/v1/config/prompts")
     assert resp.status_code == 200
-    assert "heavy" in [option["id"] for option in resp.json()["prompt_options"]]
+    assert [option["id"] for option in resp.json()["prompt_options"]] == ["ronaldinho"]
 
 
 def test_bullet_reorder_runs_after_rewrites_and_only_when_allowed(

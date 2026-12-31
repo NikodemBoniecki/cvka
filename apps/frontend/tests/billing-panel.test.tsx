@@ -177,6 +177,26 @@ describe('BillingPanel', () => {
     expect(screen.queryByText('billing.aiQuotaWindowNoActive')).toBeNull();
   });
 
+  it('shows unlimited matches instead of trial or purchased balances for administrators', async () => {
+    api.fetchBillingEntitlements.mockResolvedValue({
+      ...freeEntitlements,
+      is_admin: true,
+      trial_matches_remaining: null,
+      purchased_matches_remaining: null,
+      matches_remaining: null,
+      ai_actions_remaining: null,
+      ai_input_tokens_remaining: null,
+      ai_output_tokens_remaining: null,
+      ai_web_searches_remaining: null,
+    });
+    render(<BillingPanel />);
+
+    expect(await screen.findByText('billing.adminUnlimitedMatches')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/billing\.(trialRemaining|purchasedRemaining|matchesRemaining)/)
+    ).toBeNull();
+  });
+
   it('starts checkout with the selected catalog package identifier', async () => {
     render(<BillingPanel />);
 

@@ -257,20 +257,32 @@ export function BillingPanel() {
           )}
           <article className="rounded-xl border border-line bg-panel p-5">
             <h3 className="font-serif text-lg font-bold text-ink">{t('billing.balanceTitle')}</h3>
-            <p className="mt-2 text-sm text-steel">{t('billing.trialLifetime')}</p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
-              <p className="rounded-lg border border-line px-3 py-2 font-mono text-sm text-ink">
-                {t('billing.trialRemaining', { remaining: entitlements.trial_matches_remaining })}
+            {entitlements.is_admin ? (
+              <p className="mt-3 rounded-lg border border-line px-3 py-2 font-mono text-sm font-bold text-ink">
+                {t('billing.adminUnlimitedMatches')}
               </p>
-              <p className="rounded-lg border border-line px-3 py-2 font-mono text-sm text-ink">
-                {t('billing.purchasedRemaining', {
-                  remaining: entitlements.purchased_matches_remaining,
-                })}
-              </p>
-              <p className="rounded-lg border border-line px-3 py-2 font-mono text-sm font-bold text-ink">
-                {t('billing.matchesRemaining', { remaining: entitlements.matches_remaining })}
-              </p>
-            </div>
+            ) : (
+              <>
+                <p className="mt-2 text-sm text-steel">{t('billing.trialLifetime')}</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  <p className="rounded-lg border border-line px-3 py-2 font-mono text-sm text-ink">
+                    {t('billing.trialRemaining', {
+                      remaining: entitlements.trial_matches_remaining ?? 0,
+                    })}
+                  </p>
+                  <p className="rounded-lg border border-line px-3 py-2 font-mono text-sm text-ink">
+                    {t('billing.purchasedRemaining', {
+                      remaining: entitlements.purchased_matches_remaining ?? 0,
+                    })}
+                  </p>
+                  <p className="rounded-lg border border-line px-3 py-2 font-mono text-sm font-bold text-ink">
+                    {t('billing.matchesRemaining', {
+                      remaining: entitlements.matches_remaining ?? 0,
+                    })}
+                  </p>
+                </div>
+              </>
+            )}
             <p className="mt-3 text-sm text-steel">
               {entitlements.is_admin
                 ? t('billing.adminAccess')

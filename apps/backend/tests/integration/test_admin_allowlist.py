@@ -8,7 +8,7 @@ from httpx import ASGITransport, AsyncClient
 from app.config import settings
 from app.models import BillingAccount, OAuthIdentity, User
 from app.routers.auth import SESSION_COOKIE_NAME, _create_session
-from app.services.billing import entitlement_snapshot
+from app.services.billing import entitlement_snapshot, reserve_match
 
 
 @pytest.mark.asyncio
@@ -31,7 +31,16 @@ async def test_login_grants_admin_entitlement_to_allowlisted_google_identity(
     async with isolated_db._session() as session:
         account = await session.get(BillingAccount, user.user_id)
     assert account is not None and account.is_admin
-    assert (await entitlement_snapshot(isolated_db, user.user_id))["limit"] is None
+    for index in range(10):
+        assert await reserve_match(
+            isolated_db, user.user_id, f"admin-unlimited-match-{index}"
+        )
+    snapshot = await entitlement_snapshot(isolated_db, user.user_id)
+    assert snapshot["limit"] is None
+    assert snapshot["remaining"] is None
+    assert snapshot["trial_matches_remaining"] is None
+    assert snapshot["purchased_matches_remaining"] is None
+    assert snapshot["matches_remaining"] is None
 
 
 @pytest.mark.asyncio

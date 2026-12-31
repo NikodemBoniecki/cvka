@@ -261,6 +261,54 @@ def _olx_page(html: str) -> tuple[dict[str, object], str]:
     return listing, api_url
 
 
+def _olx_listing_offers(listing: dict[str, object]) -> list[dict[str, str]]:
+    """Convert one rendered OLX search page into queue-ready offer summaries."""
+    offers: list[dict[str, str]] = []
+    ads = listing.get("ads", [])
+    if not isinstance(ads, list):
+        return offers
+    for item in ads:
+        if not isinstance(item, dict):
+            continue
+        location = item.get("location", {})
+        place = location.get("pathName", "") if isinstance(location, dict) else ""
+        user = item.get("user", {})
+        offer = _search_offer(
+            item.get("url", ""),
+            item.get("title", ""),
+            user.get("name", "") if isinstance(user, dict) else "",
+            place,
+            item.get("description", ""),
+        )
+        if offer:
+            offers.append(offer)
+    return offers
+
+
+def _olx_search_page_url(search_url: str, page_number: int) -> str:
+    """Set OLX's HTML search-page parameter while preserving every filter."""
+    parsed = urlsplit(search_url)
+    query = _set_query_parameter(
+        parse_qsl(parsed.query, keep_blank_values=True), "page", str(page_number)
+    )
+    return urlunsplit(parsed._replace(query=urlencode(query)))
+
+
+def _is_cloudfront_block(response: httpx.Response) -> bool:
+    """Recognize the OLX edge response that blocks its JSON pagination API."""
+    edge = " ".join(
+        (
+            response.headers.get("server", ""),
+            response.headers.get("via", ""),
+            response.headers.get("x-cache", ""),
+            response.text[:2000],
+        )
+    ).casefold()
+    return response.status_code in {403, 429} and (
+        "cloudfront" in edge or "request could not be satisfied" in edge
+    )
+
+
 async def _get_same_host(
     client: httpx.AsyncClient,
     url: str,
@@ -321,6 +369,11 @@ async def import_job_search(url: str) -> dict[str, object]:
                         query=urlencode(_set_query_parameter(search_query, "pn", "1"))
                     )
                 )
+            elif not is_pracuj and any(key == "page" for key, _ in search_query):
+                request_url = _olx_search_page_url(search_url, 1)
+                search_query = parse_qsl(
+                    urlsplit(request_url).query, keep_blank_values=True
+                )
             portal_hosts = (
                 {"pracuj.pl", "www.pracuj.pl", parsed.hostname}
                 if is_pracuj and parsed.hostname
@@ -373,26 +426,11 @@ async def import_job_search(url: str) -> dict[str, object]:
                     ),
                 )
                 total_count = int(listing.get("totalElements", 0))
-                all_offers = []
-                for item in listing.get("ads", []):
-                    if not isinstance(item, dict):
-                        continue
-                    location = item.get("location", {})
-                    place = (
-                        location.get("pathName", "")
-                        if isinstance(location, dict)
-                        else ""
-                    )
-                    user = item.get("user", {})
-                    offer = _search_offer(
-                        item.get("url", ""),
-                        item.get("title", ""),
-                        user.get("name", "") if isinstance(user, dict) else "",
-                        place,
-                        item.get("description", ""),
-                    )
-                    if offer:
-                        all_offers.append(offer)
+                first_page_ads = listing.get("ads", [])
+                first_page_size = (
+                    len(first_page_ads) if isinstance(first_page_ads, list) else 0
+                )
+                all_offers = _olx_listing_offers(listing)
                 for offset in range(limit, total_count, limit):
                     paged_api_query = _olx_pagination_query(
                         api_query,
@@ -417,9 +455,27 @@ async def import_job_search(url: str) -> dict[str, object]:
                     except httpx.HTTPStatusError as exc:
                         if exc.response.status_code not in {403, 429}:
                             raise
-                        partial = True
-                        blocked_page = offset // limit + 1
-                        http_status = exc.response.status_code
+                        if _is_cloudfront_block(api_response) and first_page_size:
+                            # The rendered HTML includes promoted ads from earlier
+                            # pages, so its visible row count is larger than the
+                            # underlying pagination stride from OLX's API links.
+                            page_count = (total_count + limit - 1) // limit
+                            for page_number in range(2, page_count + 1):
+                                page_url = _olx_search_page_url(search_url, page_number)
+                                page_response = await _get_same_host(
+                                    client, page_url, portal_hosts, "/praca/"
+                                )
+                                if page_response.is_error:
+                                    partial = True
+                                    blocked_page = page_number
+                                    http_status = page_response.status_code
+                                    break
+                                page_listing, _ = _olx_page(page_response.text)
+                                all_offers.extend(_olx_listing_offers(page_listing))
+                        else:
+                            partial = True
+                            blocked_page = offset // limit + 1
+                            http_status = exc.response.status_code
                         break
                     payload = api_response.json()
                     for item in payload.get("data", []):
@@ -467,6 +523,8 @@ async def import_job_search(url: str) -> dict[str, object]:
             if offer["source_url"] not in seen_urls:
                 seen_urls.add(offer["source_url"])
                 unique_offers.append(offer)
+        if not is_pracuj and len(unique_offers) < total_count:
+            partial = True
     response: dict[str, object] = {
         "offers": unique_offers,
         "total_count": total_count if partial else len(unique_offers),
@@ -476,10 +534,16 @@ async def import_job_search(url: str) -> dict[str, object]:
         "http_status": http_status,
     }
     if partial:
-        response["warning"] = (
-            f"Partial OLX import: {len(unique_offers)} of {total_count} offers loaded; "
-            f"OLX blocked page {blocked_page} with HTTP {http_status}."
-        )
+        if blocked_page is not None and http_status is not None:
+            response["warning"] = (
+                f"Partial OLX import: {len(unique_offers)} of {total_count} offers loaded; "
+                f"OLX blocked page {blocked_page} with HTTP {http_status}."
+            )
+        else:
+            response["warning"] = (
+                f"Partial OLX import: {len(unique_offers)} of {total_count} offers loaded; "
+                "the search pages returned fewer unique offer links than OLX reported."
+            )
     return response
 
 

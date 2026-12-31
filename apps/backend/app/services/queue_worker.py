@@ -323,6 +323,10 @@ class QueueManager:
 
     async def _advance_batch(self, batch: dict[str, Any]) -> None:
         batch_id = batch["batch_id"]
+        if batch.get("prompt_id") != "ronaldinho":
+            raise RuntimeError(
+                "This tailoring mode is disabled. Start new matches with Ronaldinho."
+            )
         offers = batch["offers"]
         index = batch["active_index"]
         if index >= len(offers):
@@ -504,6 +508,10 @@ class QueueManager:
     async def _tailor(self, item: dict[str, Any]) -> dict[str, Any]:
         from app.routers import resumes
 
+        if item.get("prompt_id") not in {None, "ronaldinho"}:
+            raise RuntimeError(
+                "This tailoring mode is disabled. Start new matches with Ronaldinho."
+            )
         job_id = item.get("job_id")
         if job_id:
             # An interrupted run may already have saved its resume; never tailor twice.

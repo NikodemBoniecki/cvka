@@ -1359,6 +1359,7 @@
     "trialRemaining": "Correspondências de teste vitalícias restantes: {remaining}",
     "purchasedRemaining": "Correspondências compradas restantes: {remaining}",
     "matchesRemaining": "Correspondências disponíveis: {remaining}",
+    "adminUnlimitedMatches": "Correspondências ilimitadas",
     "adminAccess": "O acesso de administrador inclui todos os recursos.",
     "aiAccessUntil": "O acesso à IA e aos modelos está ativo até {date}.",
     "aiAccessActive": "O acesso à IA e aos modelos está ativo.",

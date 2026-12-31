@@ -1359,6 +1359,7 @@
     "trialRemaining": "Pozostało dożywotnich dopasowań próbnych: {remaining}",
     "purchasedRemaining": "Pozostało kupionych dopasowań: {remaining}",
     "matchesRemaining": "Dostępne dopasowania: {remaining}",
+    "adminUnlimitedMatches": "Nielimitowana liczba dopasowań",
     "adminAccess": "Dostęp administratora obejmuje wszystkie funkcje.",
     "aiAccessUntil": "Dostęp do AI i modeli jest aktywny do {date}.",
     "aiAccessActive": "Dostęp do AI i modeli jest aktywny.",

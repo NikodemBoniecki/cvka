@@ -126,9 +126,9 @@ async def entitlement_snapshot(db, user_id: str, *, now: datetime | None = None)
     all_features = is_admin or ai_access_active
     return {
         "is_admin": is_admin,
-        "trial_matches_remaining": trial_matches_remaining,
-        "purchased_matches_remaining": purchased_remaining,
-        "matches_remaining": matches_remaining,
+        "trial_matches_remaining": None if is_admin else trial_matches_remaining,
+        "purchased_matches_remaining": None if is_admin else purchased_remaining,
+        "matches_remaining": None if is_admin else matches_remaining,
         "ai_access_active": ai_access_active,
         "ai_access_until": ai_access_until,
         **fair_use,
