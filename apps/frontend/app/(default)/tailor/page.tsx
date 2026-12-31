@@ -131,6 +131,13 @@ export default function TailorPage() {
   const [heavyPreparation, setHeavyPreparation] = useState<
     (HeavyPreparation & { resumeId: string; jobDescription: string }) | null
   >(null);
+
+  useEffect(() => {
+    const operationId = heavyPreparation?.match_operation_id;
+    return () => {
+      if (operationId) void cancelHeavyPreparation(operationId);
+    };
+  }, [heavyPreparation?.match_operation_id]);
   const [heavyAnswers, setHeavyAnswers] = useState<
     Record<string, { level: 'used' | 'basic' | 'none'; context: string }>
   >({});

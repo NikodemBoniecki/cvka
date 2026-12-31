@@ -26,6 +26,13 @@ const t = (key: string) => key;
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@/lib/i18n', () => ({ useTranslations: () => ({ t, locale: 'es' }) }));
 vi.mock('@/lib/api/resume', () => ({
+  fetchResumeCreationQuota: async () => ({
+    provider: 'test',
+    enabled: false,
+    limit: null,
+    used: 0,
+    remaining: null,
+  }),
   uploadJobDescriptions: api.upload,
   previewImproveResume: api.preview,
   prepareQueueHeavy: api.prepareQueueHeavy,

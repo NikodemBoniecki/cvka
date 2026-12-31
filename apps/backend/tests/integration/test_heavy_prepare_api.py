@@ -324,6 +324,8 @@ async def test_confirmed_skill_is_saved_and_not_asked_again(
                     "resume_id": resume_id,
                     "job_id": job_id,
                     "prompt_id": "heavy",
+                    "progress_id": prepare.json()["match_operation_id"],
+                    "heavy_plus_analysis": prepare.json()["analysis"],
                     "heavy_source_fingerprint": prepare.json()["fingerprint"],
                     "heavy_answers": [
                         {
@@ -429,6 +431,8 @@ async def test_heavy_preview_and_confirm_keep_natural_headline(
                     "resume_id": resume_id,
                     "job_id": job_id,
                     "prompt_id": "heavy",
+                    "progress_id": prepare.json()["match_operation_id"],
+                    "heavy_plus_analysis": prepare.json()["analysis"],
                     "heavy_source_fingerprint": prepare.json()["fingerprint"],
                     "heavy_answers": [],
                 },
@@ -459,6 +463,12 @@ async def test_heavy_preview_and_confirm_keep_natural_headline(
                 },
             )
             assert confirmed.status_code == 200, confirmed.text
+            from app.database import db
+            from app.services.billing import entitlement_snapshot
+
+            assert (await entitlement_snapshot(db, "local"))[
+                "trial_matches_remaining"
+            ] == 2
             assert (
                 confirmed.json()["data"]["resume_preview"]["personalInfo"]["title"]
                 == "Junior IT Specialist"

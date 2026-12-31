@@ -138,6 +138,7 @@ from app.services.match_preparation import (
     cancel_match_preparation,
     fail_match_preparation,
     finish_match_preparation,
+    transfer_match_preparation,
 )
 from app.services.model_usage import finish_model_usage
 from app.services.page_fit import render_drafts, resume_print_url
@@ -2082,9 +2083,7 @@ async def improve_resume_preview_endpoint(
     except BillingLimitError as error:
         raise HTTPException(status_code=402, detail="No matches remaining") from error
 
-    prepared_request = request.model_copy(
-        update={"progress_id": billing_operation_id}
-    )
+    prepared_request = request.model_copy(update={"progress_id": billing_operation_id})
     detail = "Failed to preview resume. Please try again."
     billing_success = False
     try:
@@ -2096,6 +2095,7 @@ async def improve_resume_preview_endpoint(
             result = await _run_preview_with_progress(
                 prepared_request, resume, job, language, prompt_id, progress, detail
             )
+        await transfer_match_preparation(db, billing_user_id, billing_operation_id)
         billing_success = True
         return result
     finally:
@@ -2106,6 +2106,7 @@ async def improve_resume_preview_endpoint(
                 billing_operation_id,
                 success=False,
             )
+            finish_model_usage(billing_operation_id, status="failed")
 
 
 async def _run_preview_with_progress(
@@ -2772,9 +2773,7 @@ async def apply_keywords_endpoint(
             detail="Preview expired or changed. Please generate a new preview.",
         )
     billing_user_id = current_tenant_id() or "local"
-    billing_operation_id = (
-        preview.get("billing_operation_id") or request.preview_id
-    )
+    billing_operation_id = preview.get("billing_operation_id") or request.preview_id
     try:
         await reserve_match(db, billing_user_id, billing_operation_id)
     except BillingLimitError as error:
@@ -2889,7 +2888,7 @@ async def apply_keywords_endpoint(
             ttl_seconds=settings.preview_ttl_seconds,
             improvements=preview["improvements"],
             source_data=preview["source_data"],
-        billing_operation_id=billing_operation_id,
+            billing_operation_id=billing_operation_id,
         )
     except PreviewConflictError as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
@@ -2967,6 +2966,14 @@ async def improve_resume_confirm_endpoint(
         )
         if claim.response is not None:
             data = ImproveResumeData.model_validate(claim.response)
+            if data.resume_id:
+                await _auto_create_tracker_application(
+                    job_id=request.job_id,
+                    tailored_resume_id=data.resume_id,
+                    master_resume_id=request.resume_id,
+                    job=job,
+                    title=None,
+                )
             billing_success = True
             return ImproveResumeResponse(request_id=data.request_id, data=data)
 
@@ -3132,6 +3139,14 @@ async def improve_resume_confirm_endpoint(
             ],
         )
         data = ImproveResumeData.model_validate(result)
+        if data.resume_id:
+            await _auto_create_tracker_application(
+                job_id=request.job_id,
+                tailored_resume_id=data.resume_id,
+                master_resume_id=request.resume_id,
+                job=job,
+                title=None,
+            )
         billing_success = True
         return ImproveResumeResponse(request_id=data.request_id, data=data)
     except PreviewBusyError as e:
@@ -3174,6 +3189,25 @@ async def improve_resume_confirm_endpoint(
                 logger.exception(
                     "Failed to release confirmation claim for %s", claim.preview_id
                 )
+
+
+@router.post("/improve/preview/{preview_id}/cancel")
+async def cancel_tailoring_preview(preview_id: str) -> dict[str, Any]:
+    """Cancel an unconfirmed tailoring preview and return its reserved match."""
+    preview = await db.get_preview(preview_id)
+    if preview is None:
+        raise HTTPException(status_code=404, detail="Preview not found")
+    if preview.get("result_resume_id") is not None:
+        raise HTTPException(status_code=409, detail="Preview is already confirmed")
+    operation_id = preview.get("billing_operation_id") or preview_id
+    await settle_match(
+        db,
+        current_tenant_id() or "local",
+        operation_id,
+        success=False,
+    )
+    finish_model_usage(operation_id, status="cancelled")
+    return {"cancelled": True, "preview_id": preview_id}
 
 
 async def execute_tailoring_pipeline(

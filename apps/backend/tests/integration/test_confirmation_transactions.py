@@ -79,7 +79,11 @@ async def preview_payload(
     job = await database.create_job("Python engineer at Acme")
     response = await client.post(
         "/api/v1/resumes/improve/preview",
-        json={"resume_id": source["resume_id"], "job_id": job["job_id"]},
+        json={
+            "resume_id": source["resume_id"],
+            "job_id": job["job_id"],
+            "prompt_id": "nudge",
+        },
     )
     assert response.status_code == 200, response.text
     preview = response.json()["data"]
@@ -493,7 +497,11 @@ async def test_new_explicit_preview_recovers_after_deleted_tokenless_result(
 
     preview = await confirmation_client.post(
         "/api/v1/resumes/improve/preview",
-        json={"resume_id": payload["resume_id"], "job_id": payload["job_id"]},
+        json={
+            "resume_id": payload["resume_id"],
+            "job_id": payload["job_id"],
+            "prompt_id": "nudge",
+        },
     )
     assert preview.status_code == 200, preview.text
     fresh = preview.json()["data"]
@@ -721,7 +729,11 @@ async def test_tokenless_replay_prefers_confirmed_over_new_identical_preview(
     assert first.status_code == 200
     new_preview = await confirmation_client.post(
         "/api/v1/resumes/improve/preview",
-        json={"resume_id": payload["resume_id"], "job_id": payload["job_id"]},
+        json={
+            "resume_id": payload["resume_id"],
+            "job_id": payload["job_id"],
+            "prompt_id": "nudge",
+        },
     )
     assert new_preview.status_code == 200
     payload.pop("preview_id")
