@@ -148,6 +148,7 @@ def _init_postgres(engine: Engine, schema: str | None) -> None:
         _add_missing_column(
             conn, BillingAccount.__table__.c.model_features_expires_at, schema
         )
+        _add_missing_column(conn, MatchUsage.__table__.c.credit_source, schema)
         _add_missing_column(conn, MatchUsage.__table__.c.credit_purchase_id, schema)
         for model in (
             Resume,
@@ -262,6 +263,7 @@ def init_models_sync(engine: Engine, schema: str | None = None) -> None:
         _add_missing_column(conn, User.__table__.c.profile_photo_data_url)
         _add_missing_column(conn, LoginSession.__table__.c.provider)
         _add_missing_column(conn, BillingAccount.__table__.c.model_features_expires_at)
+        _add_missing_column(conn, MatchUsage.__table__.c.credit_source)
         _add_missing_column(conn, MatchUsage.__table__.c.credit_purchase_id)
 
         preview_columns = (

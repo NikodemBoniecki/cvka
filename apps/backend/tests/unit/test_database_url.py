@@ -19,7 +19,7 @@ from app.database import (
     _translate_write_errors,
     _write_lock_statements,
 )
-from app.db_engine import make_async_engine, make_sync_engine
+from app.db_engine import init_models_sync, make_async_engine, make_sync_engine
 from app.db_url import normalize_database_url, redact, validate_schema_name
 from app.models import Base, Resume
 from app.preview import job_fingerprint, resume_fingerprint
@@ -156,6 +156,35 @@ def test_sqlite_engine_factories_require_a_path() -> None:
         make_async_engine()
     with pytest.raises(ValueError):
         make_sync_engine()
+
+
+def test_sqlite_startup_adds_missing_match_credit_columns(tmp_path: Path) -> None:
+    engine = make_sync_engine(tmp_path / "legacy.db")
+    try:
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "CREATE TABLE match_usage ("
+                "usage_id VARCHAR PRIMARY KEY, "
+                "user_id VARCHAR NOT NULL, "
+                "operation_id VARCHAR NOT NULL, "
+                "period_start VARCHAR NOT NULL, "
+                "status VARCHAR NOT NULL, "
+                "created_at VARCHAR NOT NULL, "
+                "updated_at VARCHAR NOT NULL)"
+            )
+
+        init_models_sync(engine)
+
+        with engine.connect() as conn:
+            columns = {
+                column["name"]
+                for column in conn.exec_driver_sql("PRAGMA table_info(match_usage)")
+                .mappings()
+                .all()
+            }
+        assert {"credit_source", "credit_purchase_id"} <= columns
+    finally:
+        engine.dispose()
 
 
 async def test_copy_rows_rejects_uninitialized_databases(
