@@ -5,6 +5,13 @@ services:
     environment:
       FRONTEND_BASE_URL: https://cvka.221studio.pl
       AUTH_ENABLED: "true"
+      # Keep payment credentials and one-time admin bootstrap code in the host
+      # .env file. Compose passes them through without storing them in Git.
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_PLUS_MONTHLY: ${STRIPE_PRICE_PLUS_MONTHLY:-}
+      STRIPE_PRICE_PRO_MONTHLY: ${STRIPE_PRICE_PRO_MONTHLY:-}
+      ADMIN_BOOTSTRAP_CODE: ${ADMIN_BOOTSTRAP_CODE:-}
 
 volumes:
   resume-data:
